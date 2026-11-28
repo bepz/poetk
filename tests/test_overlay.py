@@ -89,6 +89,19 @@ class TestMode:
 
         assert visibility == []
 
+    def test_switching_mode_does_not_move_the_panels(
+        self, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        panel = overlay.add_panel("Area")
+        overlay.show()
+        qtbot.waitExposed(overlay.window)
+        passive_position = panel.frame.pos()
+
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.wait(10)
+
+        assert panel.frame.pos() == passive_position
+
     def test_removed_handler_is_not_called(self, overlay: Overlay) -> None:
         modes: list[OverlayMode] = []
         remove = overlay.on_mode_changed(modes.append)

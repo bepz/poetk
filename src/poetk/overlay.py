@@ -333,6 +333,10 @@ class Overlay:
         self._options_button = QPushButton("\N{GEAR}")
         self._options_button.setToolTip("Options")
         self._options_button.setStyleSheet(_OPTIONS_BUTTON_STYLE)
+        # Keep its space while hidden, or the panels below move with the mode.
+        size_policy = self._options_button.sizePolicy()
+        size_policy.setRetainSizeWhenHidden(True)
+        self._options_button.setSizePolicy(size_policy)
         self._options_button.hide()
 
         self._panel_column = QVBoxLayout()
