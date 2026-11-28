@@ -11,3 +11,9 @@ def test_quit_action_calls_handler(qtbot: QtBot) -> None:
 
     assert quits == [None]
     assert tray.toolTip() == "poetk"
+
+
+def test_shows_poetk_icon(qtbot: QtBot) -> None:
+    tray = TrayIcon(on_quit=lambda: None)
+
+    assert not tray.icon().pixmap(16, 16).isNull()
