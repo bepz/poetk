@@ -1,0 +1,114 @@
+"""The poetk application: overlay, options dialog, tray icon, and tools."""
+
+from collections.abc import Callable, Iterable, Mapping
+from pathlib import Path
+from typing import Any
+
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
+
+from poetk.app.hotkey import GlobalHotkey
+from poetk.app.invalid_config import ask_resolution
+from poetk.app.options_dialog import OptionsDialog
+from poetk.app.tool_manager import ToolManager
+from poetk.app.tray import TrayIcon
+from poetk.client_log import CLIENT_LOG_CANDIDATES, ClientLog, find_client_log
+from poetk.config import (
+    GLOBAL_SECTION,
+    ConfigSection,
+    ConfigStore,
+    GlobalConfig,
+    Resolution,
+)
+from poetk.overlay import Overlay
+from poetk.tool import Tool
+
+POLL_INTERVAL_MS = 250
+
+type AskResolution = Callable[[str, ConfigSection[Any]], Resolution]
+
+
+class Application:
+    """Connects the overlay, options dialog, tray icon, client log, and tools."""
+
+    def __init__(
+        self,
+        config_path: Path,
+        tools: Mapping[str, type[Tool[Any]]],
+        *,
+        log_candidates: Iterable[Path] = CLIENT_LOG_CANDIDATES,
+        ask: AskResolution = ask_resolution,
+    ) -> None:
+        """Create all components. Call `start` to load options and show them."""
+        self._log_candidates = list(log_candidates)
+        self._ask = ask
+
+        self.store = ConfigStore(config_path)
+        self.global_config = self.store.register(GLOBAL_SECTION, GlobalConfig)
+        self.client_log = ClientLog()
+        self.overlay = Overlay()
+        self.tools = ToolManager(self.store, self.client_log, self.overlay, tools)
+        self.options = OptionsDialog(self.global_config, self.tools, self.resolve)
+        self.hotkey = GlobalHotkey()
+        self.tray = TrayIcon(on_quit=self.quit)
+        self.poll_timer = QTimer()
+        self.poll_timer.setInterval(POLL_INTERVAL_MS)
+
+        self.poll_timer.timeout.connect(self.client_log.poll)
+        self.hotkey.activated.connect(self.overlay.toggle_mode)
+        self.overlay.on_options_requested(self.open_options)
+        self.global_config.on_change(self._apply_global_config)
+
+    def start(self) -> None:
+        """Load the options, resolve invalid ones, and start the overlay and tools."""
+        self.tray.show()
+        for section in self.store.load():
+            self.resolve(section)
+
+        if not self.global_config.is_valid:
+            self.tray.showMessage(
+                "poetk",
+                "The overlay is disabled because poetk's options are invalid. "
+                f"Fix or delete {self.store.path} and restart poetk.",
+            )
+            return
+
+        self._apply_global_config(self.global_config.value)
+        self.overlay.show()
+        self.poll_timer.start()
+        if self.client_log.path is None or not self.client_log.path.exists():
+            self.tray.showMessage(
+                "poetk",
+                "The game's client log was not found. "
+                "Set the path to Client.txt in the options.",
+            )
+
+    def resolve(self, section: ConfigSection[Any]) -> None:
+        """Ask the user how to resolve the invalid ``section`` and apply it."""
+        if section is self.global_config:
+            title = "poetk"
+        else:
+            title = self.tools.name(self.tools.tool_id_of(section))
+        section.resolve(self._ask(title, section))
+        if self.global_config.is_valid:
+            self.tools.sync(self.global_config.value)
+
+    def open_options(self) -> None:
+        """Show the options dialog with the current values."""
+        self.options.refresh()
+        self.options.show()
+        self.options.raise_()
+        self.options.activateWindow()
+
+    def quit(self) -> None:
+        """Stop all tools and exit poetk."""
+        self.tools.stop_all()
+        QApplication.quit()
+
+    def _apply_global_config(self, config: GlobalConfig) -> None:
+        self.overlay.set_opacity(config.overlay_opacity)
+        self.hotkey.register(config.toggle_shortcut)
+        log_path = config.client_log_path or find_client_log(self._log_candidates)
+        if log_path != self.client_log.path:
+            self.client_log.follow(log_path)
+        self.tools.sync(config)

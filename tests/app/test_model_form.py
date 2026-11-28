@@ -1,0 +1,171 @@
+from enum import Enum
+from pathlib import Path
+
+import pytest
+from pydantic import BaseModel, Field
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QSpinBox,
+)
+from pytestqt.qtbot import QtBot
+
+from poetk.app.model_form import ModelForm, create_editor
+
+
+class Color(Enum):
+    DARK_RED = "dark red"
+    GOLD = "gold"
+
+
+class Options(BaseModel):
+    enabled: bool = True
+    count: int = Field(default=3, ge=1, le=5, title="How many")
+    free_count: int = 0
+    opacity: float = Field(default=0.5, ge=0.1, le=1.0)
+    free_ratio: float = 2.5
+    nickname: str = Field(default="exile", description="Your name.")
+    optional_note: str | None = None
+    log_path: Path | None = None
+    required_path: Path = Path("Client.txt")
+    color: Color = Color.GOLD
+    tags: list[str] = Field(default_factory=lambda: ["a", "b"])
+    size: int | str = 1
+
+
+def editor_widget[W](name: str, widget_type: type[W], value: object = None) -> W:
+    field = Options.model_fields[name]
+    current = getattr(Options(), name) if value is None else value
+    widget = create_editor(field, current).widget
+    assert isinstance(widget, widget_type)
+    return widget
+
+
+def test_values_round_trip_unchanged(qtbot: QtBot) -> None:
+    form = ModelForm(Options, Options())
+
+    assert Options.model_validate(form.values()) == Options()
+
+
+def test_excluded_fields_have_no_editor(qtbot: QtBot) -> None:
+    form = ModelForm(Options, Options(), exclude={"tags"})
+
+    assert "tags" not in form.values()
+
+
+def test_labels_use_title_or_field_name(qtbot: QtBot) -> None:
+    form = ModelForm(Options, Options())
+    labels = [label.text() for label in form.findChildren(QLabel)]
+
+    assert "How many" in labels
+    assert "Optional note" in labels
+
+
+def test_description_becomes_tooltip(qtbot: QtBot) -> None:
+    form = ModelForm(Options, Options())
+    (nickname_label,) = [
+        label for label in form.findChildren(QLabel) if label.text() == "Nickname"
+    ]
+
+    assert nickname_label.toolTip() == "Your name."
+
+
+class TestEditors:
+    def test_bool_is_a_checkbox(self, qtbot: QtBot) -> None:
+        assert editor_widget("enabled", QCheckBox).isChecked()
+
+    def test_int_respects_bounds(self, qtbot: QtBot) -> None:
+        spinbox = editor_widget("count", QSpinBox)
+
+        assert (spinbox.minimum(), spinbox.maximum(), spinbox.value()) == (1, 5, 3)
+
+    def test_unbounded_int_allows_large_values(self, qtbot: QtBot) -> None:
+        spinbox = editor_widget("free_count", QSpinBox)
+
+        assert spinbox.minimum() < -1_000_000 < 1_000_000 < spinbox.maximum()
+
+    def test_float_respects_bounds(self, qtbot: QtBot) -> None:
+        spinbox = editor_widget("opacity", QDoubleSpinBox)
+
+        assert (spinbox.minimum(), spinbox.maximum()) == (0.1, 1.0)
+
+    def test_unbounded_float_allows_large_values(self, qtbot: QtBot) -> None:
+        spinbox = editor_widget("free_ratio", QDoubleSpinBox)
+
+        assert spinbox.minimum() < -1_000_000 < 1_000_000 < spinbox.maximum()
+
+    def test_empty_optional_text_is_none(self, qtbot: QtBot) -> None:
+        field = Options.model_fields["optional_note"]
+
+        assert create_editor(field, None).value() is None
+
+    def test_empty_required_text_stays_empty(self, qtbot: QtBot) -> None:
+        field = Options.model_fields["nickname"]
+        editor = create_editor(field, "exile")
+        editor_line_edit = editor.widget
+        assert isinstance(editor_line_edit, QLineEdit)
+
+        editor_line_edit.clear()
+
+        assert editor.value() == ""
+
+    def test_path_is_text_with_browse_button(self, qtbot: QtBot) -> None:
+        field = Options.model_fields["required_path"]
+        editor = create_editor(field, Path("C:/Client.txt"))
+
+        assert editor.widget.findChild(QPushButton) is not None
+        assert editor.value() == Path("C:/Client.txt")
+
+    def test_empty_optional_path_is_none(self, qtbot: QtBot) -> None:
+        field = Options.model_fields["log_path"]
+
+        assert create_editor(field, None).value() is None
+
+    def test_browse_fills_in_chosen_file(
+        self, qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            QFileDialog, "getOpenFileName", lambda *_: ("C:/logs/Client.txt", "")
+        )
+        editor = create_editor(Options.model_fields["log_path"], None)
+        browse = editor.widget.findChild(QPushButton)
+        assert browse is not None
+
+        browse.click()
+
+        assert editor.value() == Path("C:/logs/Client.txt")
+
+    def test_cancelled_browse_keeps_path(
+        self, qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: ("", ""))
+        editor = create_editor(Options.model_fields["log_path"], Path("old.txt"))
+        browse = editor.widget.findChild(QPushButton)
+        assert browse is not None
+
+        browse.click()
+
+        assert editor.value() == Path("old.txt")
+
+    def test_enum_is_a_combobox(self, qtbot: QtBot) -> None:
+        combobox = editor_widget("color", QComboBox)
+        items = [combobox.itemText(index) for index in range(combobox.count())]
+
+        assert items == ["Dark red", "Gold"]
+        assert combobox.currentData() is Color.GOLD
+
+    def test_unsupported_type_is_read_only(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["tags"], ["a", "b"])
+
+        assert not editor.widget.isEnabled()
+        assert editor.value() == ["a", "b"]
+
+    def test_union_of_several_types_is_read_only(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["size"], 1)
+
+        assert not editor.widget.isEnabled()

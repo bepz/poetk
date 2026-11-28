@@ -1,0 +1,91 @@
+"""Starting and stopping the installed tools."""
+
+import logging
+from collections.abc import Mapping, Set
+from typing import Any
+
+from poetk.client_log import ClientLog
+from poetk.config import ConfigSection, ConfigStore, GlobalConfig
+from poetk.overlay import Overlay
+from poetk.tool import Tool, ToolContext
+
+logger = logging.getLogger(__name__)
+
+
+class ToolManager:
+    """Runs the installed tools that are enabled and have valid options.
+
+    A tool that raises while starting or stopping is logged and skipped, so
+    one broken tool can't take poetk down.
+    """
+
+    def __init__(
+        self,
+        store: ConfigStore,
+        client_log: ClientLog,
+        overlay: Overlay,
+        tools: Mapping[str, type[Tool[Any]]],
+    ) -> None:
+        """Register a configuration section for each tool in ``tools``."""
+        self._client_log = client_log
+        self._overlay = overlay
+        self._tools = dict(tools)
+        self.sections: Mapping[str, ConfigSection[Any]] = {
+            tool_id: store.register(f"tools.{tool_id}", tool.config_model)
+            for tool_id, tool in self._tools.items()
+        }
+        self._running: dict[str, tuple[Tool[Any], ToolContext[Any]]] = {}
+
+    @property
+    def running(self) -> Set[str]:
+        """The ids of the tools that are currently running."""
+        return set(self._running)
+
+    def name(self, tool_id: str) -> str:
+        """The human-readable name of the tool with ``tool_id``."""
+        return self._tools[tool_id].name
+
+    def tool_id_of(self, section: ConfigSection[Any]) -> str:
+        """The id of the tool that owns ``section``."""
+        return next(
+            tool_id for tool_id, owned in self.sections.items() if owned is section
+        )
+
+    def sync(self, config: GlobalConfig) -> None:
+        """Start and stop tools so exactly the enabled, valid ones run."""
+        for tool_id in self._tools:
+            should_run = (
+                config.is_tool_enabled(tool_id) and self.sections[tool_id].is_valid
+            )
+            if should_run and tool_id not in self._running:
+                self._start(tool_id)
+            elif not should_run and tool_id in self._running:
+                self._stop(tool_id)
+
+    def stop_all(self) -> None:
+        """Stop every running tool."""
+        for tool_id in list(self._running):
+            self._stop(tool_id)
+
+    def _start(self, tool_id: str) -> None:
+        tool_class = self._tools[tool_id]
+        context = ToolContext(
+            tool_class.name, self.sections[tool_id], self._client_log, self._overlay
+        )
+        tool = tool_class(context)
+        try:
+            tool.start()
+        except Exception:
+            logger.exception("Tool %r failed to start.", tool_id)
+            context.close()
+            return
+        self._running[tool_id] = (tool, context)
+
+    def _stop(self, tool_id: str) -> None:
+        tool, context = self._running.pop(tool_id)
+        try:
+            tool.stop()
+        except Exception:
+            logger.exception("Tool %r failed to stop cleanly.", tool_id)
+        finally:
+            context.close()
