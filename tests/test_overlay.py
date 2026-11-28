@@ -13,7 +13,9 @@ def options_button(overlay: Overlay) -> QPushButton:
 
 
 def ignores_input(overlay: Overlay) -> bool:
-    flags = overlay.window.windowFlags()
+    """Whether Qt lets input pass through the overlay window."""
+    handle = overlay.window.windowHandle()
+    flags = overlay.window.windowFlags() if handle is None else handle.flags()
     return bool(flags & Qt.WindowType.WindowTransparentForInput)
 
 
@@ -54,6 +56,30 @@ class TestMode:
 
         assert not ignores_input(overlay)
         assert overlay.window.isVisible()
+
+    def test_passive_mode_lets_input_through_again(self, overlay: Overlay) -> None:
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+
+        overlay.set_mode(OverlayMode.PASSIVE)
+
+        assert ignores_input(overlay)
+
+    def test_switching_mode_does_not_hide_the_window(
+        self, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        # Hiding and showing the window again flickers.
+        overlay.show()
+        qtbot.waitExposed(overlay.window)
+        handle = overlay.window.windowHandle()
+        assert handle is not None
+        visibility: list[bool] = []
+        handle.visibleChanged.connect(visibility.append)
+
+        overlay.toggle_mode()
+        overlay.toggle_mode()
+
+        assert visibility == []
 
     def test_removed_handler_is_not_called(self, overlay: Overlay) -> None:
         modes: list[OverlayMode] = []
