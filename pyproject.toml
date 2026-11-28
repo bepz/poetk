@@ -1,0 +1,70 @@
+[project]
+name = "poetk"
+version = "0.1.0"
+description = "Path of Exile Toolkit: a framework and overlay application for Path of Exile tools"
+readme = "README.md"
+authors = [
+    { name = "bepz", email = "bepz@bepz.dev" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+poetk = "poetk:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "poetk-example",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "ty>=0.0.112",
+]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "N",    # pep8-naming
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+    "C4",   # flake8-comprehensions
+    "PTH",  # flake8-use-pathlib
+    "RUF",  # ruff-specific rules
+    "D",    # pydocstyle
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["D"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "tools/*/tests"]
+addopts = ["--import-mode=importlib", "--cov", "--cov-report=term-missing", "--strict-markers"]
+
+[tool.coverage.run]
+source = ["poetk", "poetk_example"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
+skip_covered = true
+
+[tool.uv.workspace]
+members = ["tools/*"]
+
+[tool.uv.sources]
+poetk-example = { workspace = true }
