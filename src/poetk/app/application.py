@@ -7,6 +7,7 @@ from typing import Any
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
+from poetk.app.game_focus import GameFocus
 from poetk.app.hotkey import GlobalHotkey
 from poetk.app.invalid_config import ask_resolution
 from poetk.app.options_panel import OptionsPanel
@@ -50,12 +51,15 @@ class Application:
         self.tools = ToolManager(self.store, self.client_log, self.overlay, tools)
         self.options = OptionsPanel(self.global_config, self.tools, self.resolve)
         self.hotkey = GlobalHotkey()
+        self.game_focus = GameFocus()
         self.tray = TrayIcon(on_quit=self.quit)
         self.poll_timer = QTimer()
         self.poll_timer.setInterval(POLL_INTERVAL_MS)
 
         self.poll_timer.timeout.connect(self.client_log.poll)
         self.hotkey.activated.connect(self.overlay.toggle_mode)
+        self.overlay.set_game_focused(self.game_focus.focused)
+        self.game_focus.changed.connect(self.overlay.set_game_focused)
         self.overlay.on_options_requested(self.open_options)
         self.options.closed.connect(self.overlay.hide_options)
         self.global_config.on_change(self._apply_global_config)

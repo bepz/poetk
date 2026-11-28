@@ -232,7 +232,7 @@ class Overlay:
 
     The overlay covers the primary screen and starts in passive mode. In
     interactive mode, clicking anywhere outside the panels returns to passive
-    mode.
+    mode. It is only visible while the game has focus, see `set_game_focused`.
     """
 
     def __init__(self) -> None:
@@ -279,15 +279,36 @@ class Overlay:
         layout.addLayout(self._content, stretch=1)
 
         self._opacity = 1.0
+        self._shown = False
+        self._game_focused = True
         self._mode = OverlayMode.PASSIVE
         self._mode_handlers: list[Callable[[OverlayMode], None]] = []
         self._panels: list[OverlayPanel] = []
 
     def show(self) -> None:
-        """Show the overlay over the whole primary screen."""
+        """Show the overlay over the whole primary screen while the game has focus."""
         screen = QGuiApplication.primaryScreen()
         self.window.setGeometry(screen.geometry())
-        self.window.show()
+        self._shown = True
+        self._update_visibility()
+
+    @property
+    def game_focused(self) -> bool:
+        """Whether the game has focus. The overlay is hidden while it doesn't."""
+        return self._game_focused
+
+    def set_game_focused(self, focused: bool) -> None:
+        """Hide the overlay while the game doesn't have focus, and show it again.
+
+        Losing focus also returns the overlay to passive mode.
+        """
+        self._game_focused = focused
+        if not focused:
+            self.set_mode(OverlayMode.PASSIVE)
+        self._update_visibility()
+
+    def _update_visibility(self) -> None:
+        self.window.setVisible(self._shown and self._game_focused)
 
     def set_opacity(self, opacity: float) -> None:
         """Set the opacity of the whole overlay, from 0 (invisible) to 1.
@@ -333,8 +354,14 @@ class Overlay:
         return self._mode
 
     def set_mode(self, mode: OverlayMode) -> None:
-        """Switch to ``mode`` and notify mode change handlers."""
+        """Switch to ``mode`` and notify mode change handlers.
+
+        Interactive mode is only possible while the game has focus, because the
+        overlay is hidden otherwise.
+        """
         if mode is self._mode:
+            return
+        if mode is OverlayMode.INTERACTIVE and not self._game_focused:
             return
 
         self._mode = mode

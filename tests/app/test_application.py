@@ -185,6 +185,13 @@ class TestWhileRunning:
 
         assert not app.overlay.options_visible
 
+    def test_overlay_follows_game_focus(self, app: Application) -> None:
+        app.game_focus.changed.emit(False)
+        assert not app.overlay.window.isVisible()
+
+        app.game_focus.changed.emit(True)
+        assert app.overlay.window.isVisible()
+
     def test_disabling_a_tool_stops_it(self, app: Application) -> None:
         app.global_config.update(GlobalConfig(enabled_tools={"counter": False}))
 

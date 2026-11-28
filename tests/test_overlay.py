@@ -121,6 +121,50 @@ class TestWindow:
         assert background.alpha() * overlay.window.windowOpacity() >= 1
 
 
+class TestGameFocus:
+    def test_hides_while_game_is_not_focused(self, overlay: Overlay) -> None:
+        overlay.show()
+
+        overlay.set_game_focused(False)
+        assert not overlay.window.isVisible()
+
+        overlay.set_game_focused(True)
+        assert overlay.window.isVisible()
+
+    def test_show_waits_for_game_focus(self, overlay: Overlay) -> None:
+        overlay.set_game_focused(False)
+
+        overlay.show()
+
+        assert not overlay.window.isVisible()
+        assert not overlay.game_focused
+
+    def test_regained_focus_does_not_show_an_unshown_overlay(
+        self, overlay: Overlay
+    ) -> None:
+        overlay.set_game_focused(False)
+
+        overlay.set_game_focused(True)
+
+        assert not overlay.window.isVisible()
+
+    def test_losing_focus_returns_to_passive_mode(self, overlay: Overlay) -> None:
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+
+        overlay.set_game_focused(False)
+
+        assert overlay.mode is OverlayMode.PASSIVE
+
+    def test_no_interactive_mode_without_focus(self, overlay: Overlay) -> None:
+        overlay.show()
+        overlay.set_game_focused(False)
+
+        overlay.toggle_mode()
+
+        assert overlay.mode is OverlayMode.PASSIVE
+
+
 class TestBackgroundClick:
     @pytest.fixture
     def interactive(self, overlay: Overlay, qtbot: QtBot) -> Overlay:

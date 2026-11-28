@@ -6,6 +6,13 @@ import pytest
 from pydantic import BaseModel, Field
 
 from poetk import NoConfig, Tool
+from poetk.app import game_focus
+
+
+@pytest.fixture(autouse=True)
+def no_foreground_tracking(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the real foreground window, e.g. the terminal, out of the tests."""
+    monkeypatch.setattr(game_focus, "_create_backend", lambda on_change: None)
 
 
 class CounterConfig(BaseModel):

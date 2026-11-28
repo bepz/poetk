@@ -13,6 +13,8 @@ poetk sits as a transparent overlay above the game window. Tools place small
 panels on it to show you information while you play: where you are, what
 just happened, whatever a tool decides is useful.
 
+- **Only over the game:** the overlay is visible while the game has focus,
+  and disappears when you switch to another window.
 - **Passive and interactive mode:** by default the overlay stays out of your
   way and every click goes to the game. Press `Ctrl+Shift+Space` to interact
   with it. Press it again or click anywhere outside the panels to go back.
