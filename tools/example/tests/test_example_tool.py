@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import pytest
 from poetk_example import ExampleConfig, ExampleTool
 from pydantic import ValidationError
@@ -25,15 +27,14 @@ def tool(
     return tool
 
 
-def greeting(overlay: Overlay) -> str:
+def panel_texts(overlay: Overlay) -> list[str]:
     (panel,) = overlay.panels
-    (label,) = panel.widgets
-    assert isinstance(label, QLabel)
-    return label.text()
+    labels = [widget for widget in panel.widgets if isinstance(widget, QLabel)]
+    return [label.text() for label in labels]
 
 
-def test_greets_default_name(tool: ExampleTool, overlay: Overlay) -> None:
-    assert greeting(overlay) == "Hello, Exile!"
+def test_shows_greeting_and_unknown_area(tool: ExampleTool, overlay: Overlay) -> None:
+    assert panel_texts(overlay) == ["Hello, Exile!", "Area: unknown"]
 
 
 def test_greets_configured_name(
@@ -41,7 +42,19 @@ def test_greets_configured_name(
 ) -> None:
     config.update(ExampleConfig(name="Kitava"))
 
-    assert greeting(overlay) == "Hello, Kitava!"
+    assert panel_texts(overlay)[0] == "Hello, Kitava!"
+
+
+def test_shows_entered_area(
+    tool: ExampleTool,
+    overlay: Overlay,
+    client_log: ClientLog,
+    write_log: Callable[[str], None],
+) -> None:
+    write_log("[SCENE] Set Source [Dreadnought Vanguard]")
+    client_log.poll()
+
+    assert panel_texts(overlay)[1] == "Area: Dreadnought Vanguard"
 
 
 def test_panel_is_titled_with_tool_name(tool: ExampleTool, overlay: Overlay) -> None:
