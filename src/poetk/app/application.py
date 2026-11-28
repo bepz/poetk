@@ -1,4 +1,4 @@
-"""The poetk application: overlay, options dialog, tray icon, and tools."""
+"""The poetk application: overlay, options panel, tray icon, and tools."""
 
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication
 
 from poetk.app.hotkey import GlobalHotkey
 from poetk.app.invalid_config import ask_resolution
-from poetk.app.options_dialog import OptionsDialog
+from poetk.app.options_panel import OptionsPanel
 from poetk.app.tool_manager import ToolManager
 from poetk.app.tray import TrayIcon
 from poetk.client_log import CLIENT_LOG_CANDIDATES, ClientLog, find_client_log
@@ -29,7 +29,7 @@ type AskResolution = Callable[[str, ConfigSection[Any]], Resolution]
 
 
 class Application:
-    """Connects the overlay, options dialog, tray icon, client log, and tools."""
+    """Connects the overlay, options panel, tray icon, client log, and tools."""
 
     def __init__(
         self,
@@ -48,7 +48,7 @@ class Application:
         self.client_log = ClientLog()
         self.overlay = Overlay()
         self.tools = ToolManager(self.store, self.client_log, self.overlay, tools)
-        self.options = OptionsDialog(self.global_config, self.tools, self.resolve)
+        self.options = OptionsPanel(self.global_config, self.tools, self.resolve)
         self.hotkey = GlobalHotkey()
         self.tray = TrayIcon(on_quit=self.quit)
         self.poll_timer = QTimer()
@@ -57,6 +57,7 @@ class Application:
         self.poll_timer.timeout.connect(self.client_log.poll)
         self.hotkey.activated.connect(self.overlay.toggle_mode)
         self.overlay.on_options_requested(self.open_options)
+        self.options.closed.connect(self.overlay.hide_options)
         self.global_config.on_change(self._apply_global_config)
 
     def start(self) -> None:
@@ -94,11 +95,9 @@ class Application:
             self.tools.sync(self.global_config.value)
 
     def open_options(self) -> None:
-        """Show the options dialog with the current values."""
+        """Show the options on the overlay with the current values."""
         self.options.refresh()
-        self.options.show()
-        self.options.raise_()
-        self.options.activateWindow()
+        self.overlay.show_options(self.options)
 
     def quit(self) -> None:
         """Stop all tools and exit poetk."""

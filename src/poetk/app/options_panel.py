@@ -1,13 +1,12 @@
-"""The central options dialog with global and tool-specific options."""
+"""The central options panel with global and tool-specific options."""
 
 from collections.abc import Callable
-from typing import Any, override
+from typing import Any
 
 from pydantic import BaseModel, ValidationError
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDialog,
     QDialogButtonBox,
     QLabel,
     QPushButton,
@@ -23,12 +22,15 @@ from poetk.config import ConfigSection, GlobalConfig
 type Resolve = Callable[[ConfigSection[Any]], None]
 
 
-class OptionsDialog(QDialog):
+class OptionsPanel(QWidget):
     """Shows a General tab for poetk and one tab per installed tool.
 
     Each tool's tab has a switch to enable the tool and a form generated from
     its configuration model. Changes are validated and saved on OK or Apply.
     """
+
+    closed = Signal()
+    """Emitted when the user is done: after a successful OK, or on Cancel."""
 
     def __init__(
         self,
@@ -36,10 +38,8 @@ class OptionsDialog(QDialog):
         tools: ToolManager,
         resolve: Resolve,
     ) -> None:
-        """Create the dialog. ``resolve`` is called to fix an invalid section."""
+        """Create the panel. ``resolve`` is called to fix an invalid section."""
         super().__init__()
-        self.setWindowTitle("poetk options")
-        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
         self.setMinimumWidth(480)
         self._global_config = global_config
         self._tools = tools
@@ -57,11 +57,12 @@ class OptionsDialog(QDialog):
             | QDialogButtonBox.StandardButton.Apply
         )
         buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
+        buttons.rejected.connect(self.closed)
         self.apply_button = buttons.button(QDialogButtonBox.StandardButton.Apply)
         self.apply_button.clicked.connect(self.apply)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.tabs)
         layout.addWidget(self.error_label)
         layout.addWidget(buttons)
@@ -91,7 +92,7 @@ class OptionsDialog(QDialog):
 
         Returns:
             Whether all values were valid and saved. If not, nothing is saved
-            and the errors are shown in the dialog.
+            and the errors are shown in the panel.
         """
         if self._general_form is None:
             return True
@@ -128,10 +129,10 @@ class OptionsDialog(QDialog):
             self._global_config.update(global_value)
         return True
 
-    @override
     def accept(self) -> None:
+        """Save all changes and close, unless some values are invalid."""
         if self.apply():
-            super().accept()
+            self.closed.emit()
 
     def _tool_tab(self, tool_id: str, section: ConfigSection[Any]) -> QWidget:
         tab = QWidget()

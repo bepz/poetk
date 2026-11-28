@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -20,8 +21,53 @@ QFrame#panel {
     border: 1px solid rgba(200, 170, 110, 160);
     border-radius: 4px;
 }
-QLabel { color: #e6e1d6; }
+QLabel, QCheckBox { color: #e6e1d6; }
 QLabel#title { color: #c8aa6e; font-weight: bold; }
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {
+    background-color: rgba(0, 0, 0, 160);
+    color: #e6e1d6;
+    border: 1px solid rgba(200, 170, 110, 100);
+    border-radius: 3px;
+    padding: 2px 4px;
+}
+QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {
+    border-color: #c8aa6e;
+}
+QCheckBox::indicator {
+    width: 12px;
+    height: 12px;
+    background-color: rgba(0, 0, 0, 160);
+    border: 1px solid rgba(200, 170, 110, 160);
+    border-radius: 3px;
+}
+QCheckBox::indicator:checked { background-color: #c8aa6e; }
+QComboBox QAbstractItemView {
+    background-color: #141414;
+    color: #e6e1d6;
+    selection-background-color: rgba(200, 170, 110, 90);
+}
+QPushButton {
+    background-color: rgba(200, 170, 110, 40);
+    color: #c8aa6e;
+    border: 1px solid rgba(200, 170, 110, 160);
+    border-radius: 3px;
+    padding: 4px 12px;
+}
+QPushButton:hover { background-color: rgba(200, 170, 110, 80); }
+QTabWidget::pane {
+    border: 1px solid rgba(200, 170, 110, 100);
+    border-radius: 3px;
+}
+QTabWidget > QStackedWidget > QWidget { background: transparent; }
+QTabBar::tab {
+    background: transparent;
+    color: #a09a8c;
+    padding: 4px 12px;
+}
+QTabBar::tab:selected {
+    background-color: rgba(200, 170, 110, 40);
+    color: #c8aa6e;
+}
 """
 
 _OPTIONS_BUTTON_STYLE = """
@@ -110,6 +156,12 @@ class Overlay:
         self._panel_column = QVBoxLayout()
         self._panel_column.addStretch()
 
+        self._options_panel = OverlayPanel("Options")
+        self._options_panel.frame.setSizePolicy(
+            QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Maximum
+        )
+        self._options_panel.frame.hide()
+
         top_bar = QHBoxLayout()
         top_bar.addStretch()
         top_bar.addWidget(self._options_button)
@@ -120,8 +172,12 @@ class Overlay:
         content = QHBoxLayout()
         content.addLayout(self._panel_column)
         content.addStretch()
+        content.addWidget(
+            self._options_panel.frame, alignment=Qt.AlignmentFlag.AlignTop
+        )
         layout.addLayout(content, stretch=1)
 
+        self._opacity = 1.0
         self._mode = OverlayMode.PASSIVE
         self._mode_handlers: list[Callable[[OverlayMode], None]] = []
         self._panels: list[OverlayPanel] = []
@@ -133,12 +189,42 @@ class Overlay:
         self.window.show()
 
     def set_opacity(self, opacity: float) -> None:
-        """Set the opacity of the whole overlay, from 0 (invisible) to 1."""
-        self.window.setWindowOpacity(opacity)
+        """Set the opacity of the whole overlay, from 0 (invisible) to 1.
+
+        While the options are shown, the overlay stays fully opaque so they
+        remain readable at any opacity.
+        """
+        self._opacity = opacity
+        self._update_opacity()
 
     def on_options_requested(self, handler: Callable[[], None]) -> None:
         """Call ``handler`` when the user clicks the options icon."""
         self._options_button.clicked.connect(handler)
+
+    @property
+    def options_visible(self) -> bool:
+        """Whether the options panel is shown."""
+        return not self._options_panel.frame.isHidden()
+
+    def show_options(self, widget: QWidget) -> None:
+        """Show ``widget`` in the options panel below the options icon.
+
+        A different widget shown before is removed and deleted. The panel
+        closes when the overlay becomes passive.
+        """
+        if widget not in self._options_panel.widgets:
+            self._options_panel.clear()
+            self._options_panel.add_widget(widget)
+        self._options_panel.frame.show()
+        self._update_opacity()
+
+    def hide_options(self) -> None:
+        """Close the options panel."""
+        self._options_panel.frame.hide()
+        self._update_opacity()
+
+    def _update_opacity(self) -> None:
+        self.window.setWindowOpacity(1.0 if self.options_visible else self._opacity)
 
     @property
     def mode(self) -> OverlayMode:
@@ -157,6 +243,8 @@ class Overlay:
             Qt.WindowType.WindowTransparentForInput, not interactive
         )
         self._options_button.setVisible(interactive)
+        if not interactive:
+            self.hide_options()
         if was_visible:
             self.window.show()  # Changing window flags hides the window.
         if interactive:

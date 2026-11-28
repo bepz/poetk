@@ -168,13 +168,22 @@ class TestWhileRunning:
 
         assert app.overlay.mode is OverlayMode.INTERACTIVE
 
-    def test_options_icon_opens_options(self, app: Application) -> None:
+    def test_options_icon_opens_options_on_the_overlay(self, app: Application) -> None:
         app.overlay.set_mode(OverlayMode.INTERACTIVE)
 
         app.open_options()
 
-        assert app.options.isVisible()
+        assert app.overlay.options_visible
+        assert app.options.window() is app.overlay.window
         assert app.options.tabs.count() == 2
+
+    def test_closing_options_hides_them(self, app: Application) -> None:
+        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        app.open_options()
+
+        app.options.closed.emit()
+
+        assert not app.overlay.options_visible
 
     def test_disabling_a_tool_stops_it(self, app: Application) -> None:
         app.global_config.update(GlobalConfig(enabled_tools={"counter": False}))

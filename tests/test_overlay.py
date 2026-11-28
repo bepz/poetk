@@ -128,3 +128,66 @@ class TestOptionsIcon:
         qtbot.mouseClick(options_button(overlay), Qt.MouseButton.LeftButton)
 
         assert requests == [None]
+
+
+class TestOptionsPanel:
+    @pytest.fixture
+    def interactive(self, overlay: Overlay) -> Overlay:
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        return overlay
+
+    def test_starts_hidden(self, overlay: Overlay) -> None:
+        assert not overlay.options_visible
+
+    def test_shows_widget_on_the_overlay(self, interactive: Overlay) -> None:
+        options = QLabel("options")
+
+        interactive.show_options(options)
+
+        assert interactive.options_visible
+        assert options.isVisible()
+        assert options.window() is interactive.window
+
+    def test_showing_again_keeps_the_widget(self, interactive: Overlay) -> None:
+        options = QLabel("options")
+        interactive.show_options(options)
+        interactive.hide_options()
+
+        interactive.show_options(options)
+
+        assert options.isVisible()
+
+    def test_new_widget_replaces_the_previous_one(
+        self, interactive: Overlay, qtbot: QtBot
+    ) -> None:
+        old, new = QLabel("old"), QLabel("new")
+        interactive.show_options(old)
+
+        with qtbot.waitSignal(old.destroyed):
+            interactive.show_options(new)
+
+        assert new.isVisible()
+
+    def test_hide_closes_the_panel(self, interactive: Overlay) -> None:
+        interactive.show_options(QLabel("options"))
+
+        interactive.hide_options()
+
+        assert not interactive.options_visible
+
+    def test_passive_mode_closes_the_panel(self, interactive: Overlay) -> None:
+        interactive.show_options(QLabel("options"))
+
+        interactive.set_mode(OverlayMode.PASSIVE)
+
+        assert not interactive.options_visible
+
+    def test_overlay_is_opaque_while_shown(self, interactive: Overlay) -> None:
+        interactive.set_opacity(0.5)
+
+        interactive.show_options(QLabel("options"))
+        assert interactive.window.windowOpacity() == 1.0
+
+        interactive.hide_options()
+        assert interactive.window.windowOpacity() == pytest.approx(0.5, abs=0.01)

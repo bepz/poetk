@@ -16,8 +16,8 @@ just happened, whatever a tool decides is useful.
 - **Passive and interactive mode:** by default the overlay stays out of your
   way and every click goes to the game. Press `Ctrl+Shift+Space` to interact
   with it, and press it again to go back.
-- **One options dialog for everything:** poetk's own settings and every tool's
-  options in one place, opened from the cogwheel on the overlay.
+- **One options panel for everything:** poetk's own settings and every tool's
+  options in one place, right on the overlay. Click the cogwheel to open it.
 - **Lives in the system tray:** close poetk from its tray icon.
 - **Reads the game's client log:** area changes, level-ups, chat, and more
   become events that tools can react to.
@@ -42,7 +42,7 @@ run.
 ## Writing a tool
 
 A tool is a Python package with a `Tool` subclass. poetk handles the
-overlay, the options dialog, and saving settings, so the tool only
+overlay, the options panel, and saving settings, so the tool only
 describes what it shows and which options it has.
 
 ```python
@@ -75,7 +75,7 @@ startup:
 area = "poetk_area:AreaTool"
 ```
 
-Its options show up in poetk's options dialog automatically, built from the
+Its options show up in poetk's options panel automatically, built from the
 Pydantic model's fields, titles, and validation rules.
 
 [`tools/example`](tools/example) contains a complete example tool with tests.
