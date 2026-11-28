@@ -45,6 +45,9 @@ class OverlayLayout(BaseModel):
     """
 
     panel_positions: dict[str, Position] = Field(default_factory=dict)
+    hidden_panels: list[str] = Field(
+        default_factory=list, description="Panels hidden in passive mode."
+    )
 
 
 class Application:
@@ -82,7 +85,8 @@ class Application:
         self.game_focus.changed.connect(self.overlay.set_game_focused)
         self.overlay.on_options_requested(self.open_options)
         self.options.closed.connect(self.overlay.hide_options)
-        self.overlay.on_panels_moved(self._save_layout)
+        self.overlay.on_panels_moved(lambda positions: self._save_layout())
+        self.overlay.on_panels_hidden(lambda hidden: self._save_layout())
         self.options.reset_positions_requested.connect(
             self.overlay.reset_panel_positions
         )
@@ -146,10 +150,17 @@ class Application:
             self.layout_store.path.unlink()
             return
         if self.layout.is_valid:
-            self.overlay.restore_panel_positions(self.layout.value.panel_positions)
+            layout = self.layout.value
+            self.overlay.restore_panel_positions(layout.panel_positions)
+            self.overlay.restore_hidden_panels(layout.hidden_panels)
 
-    def _save_layout(self, positions: Mapping[str, Position]) -> None:
-        self.layout.update(OverlayLayout(panel_positions=dict(positions)))
+    def _save_layout(self) -> None:
+        self.layout.update(
+            OverlayLayout(
+                panel_positions=dict(self.overlay.panel_positions),
+                hidden_panels=sorted(self.overlay.hidden_panels),
+            )
+        )
 
     def _apply_global_config(self, config: GlobalConfig) -> None:
         self.overlay.set_opacity(config.overlay_opacity)

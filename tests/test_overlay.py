@@ -1,11 +1,17 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Set
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QLabel, QPushButton, QWidget
+from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 
-from poetk.overlay import Overlay, OverlayMode, OverlayPanel, Position
+from poetk.overlay import (
+    Overlay,
+    OverlayMode,
+    OverlayPanel,
+    Position,
+    _PanelMenu,
+)
 
 
 def options_button(overlay: Overlay) -> QPushButton:
@@ -473,6 +479,277 @@ class TestRememberedPositions:
         frame = options.parentWidget()
         assert frame is not None
         assert frame.pos() == QPoint(50, 60)
+
+
+def hover(widget: QWidget) -> None:
+    QApplication.sendEvent(widget, QEvent(QEvent.Type.Enter))
+
+
+def unhover(widget: QWidget) -> None:
+    QApplication.sendEvent(widget, QEvent(QEvent.Type.Leave))
+
+
+def is_faded(panel: OverlayPanel) -> bool:
+    effect = panel.frame.graphicsEffect()
+    return effect is not None and effect.isEnabled()
+
+
+class TestPanelMenu:
+    @pytest.fixture
+    def interactive(self, overlay: Overlay, qtbot: QtBot) -> Overlay:
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(overlay.window)
+        return overlay
+
+    @pytest.fixture
+    def menu(self, overlay: Overlay) -> _PanelMenu:
+        menu = overlay.window.findChild(_PanelMenu)
+        assert menu is not None
+        return menu
+
+    @pytest.fixture
+    def panel(self, interactive: Overlay, qtbot: QtBot) -> OverlayPanel:
+        panel = interactive.add_panel("Area")
+        qtbot.wait(10)
+        return panel
+
+    def test_hovering_a_panel_shows_the_menu_next_to_it(
+        self, panel: OverlayPanel, menu: _PanelMenu
+    ) -> None:
+        hover(panel.frame)
+
+        assert menu.panel is panel
+        assert menu.x() > panel.frame.geometry().right()
+        assert menu.y() == panel.frame.y()
+
+    def test_menu_is_left_of_a_panel_at_the_right_edge(
+        self, interactive: Overlay, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        interactive.restore_panel_positions({"Area": (100_000, 100)})
+        panel = interactive.add_panel("Area")
+        qtbot.wait(10)
+
+        hover(panel.frame)
+
+        assert menu.geometry().right() < panel.frame.x()
+
+    def test_leaving_the_panel_hides_the_menu(
+        self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        hover(panel.frame)
+
+        unhover(panel.frame)
+
+        qtbot.waitUntil(lambda: menu.panel is None)
+
+    def test_menu_stays_while_moving_from_panel_to_menu(
+        self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        hover(panel.frame)
+
+        unhover(panel.frame)
+        hover(menu)
+        qtbot.wait(400)
+
+        assert menu.panel is panel
+
+    def test_menu_stays_when_entered_before_leaving_the_panel(
+        self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        hover(panel.frame)
+
+        hover(menu)
+        unhover(panel.frame)
+        qtbot.wait(400)
+
+        assert menu.panel is panel
+
+    def test_leaving_the_menu_hides_it(
+        self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        hover(panel.frame)
+        unhover(panel.frame)
+        hover(menu)
+
+        unhover(menu)
+
+        qtbot.waitUntil(lambda: menu.panel is None)
+
+    def test_reset_is_disabled_for_a_panel_in_its_automatic_place(
+        self, panel: OverlayPanel, menu: _PanelMenu
+    ) -> None:
+        hover(panel.frame)
+
+        assert not menu.reset_button.isEnabled()
+
+    def test_reset_moves_only_the_hovered_panel_back(
+        self, interactive: Overlay, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        first = interactive.add_panel("First")
+        second = interactive.add_panel("Second")
+        qtbot.wait(10)
+        first_default = first.frame.pos()
+        drag(qtbot, first.frame, QPoint(300, 200))
+        drag(qtbot, second.frame, QPoint(300, 400))
+        reports: list[Mapping[str, Position]] = []
+        interactive.on_panels_moved(reports.append)
+        hover(first.frame)
+        assert menu.reset_button.isEnabled()
+
+        menu.reset_button.click()
+        qtbot.wait(10)
+
+        assert first.frame.pos() == first_default
+        assert interactive.is_moved(second)
+        assert reports == [interactive.panel_positions]
+        assert list(interactive.panel_positions) == ["Second"]
+        assert menu.panel is None
+
+    def test_hiding_a_panel_hides_it_in_passive_mode_only(
+        self, interactive: Overlay, panel: OverlayPanel, menu: _PanelMenu
+    ) -> None:
+        reports: list[Set[str]] = []
+        interactive.on_panels_hidden(reports.append)
+        hover(panel.frame)
+
+        menu.hide_button.click()
+
+        assert reports == [{"Area"}]
+        assert panel.frame.isVisible()
+        assert is_faded(panel)
+        assert menu.panel is panel
+        interactive.set_mode(OverlayMode.PASSIVE)
+        assert not panel.frame.isVisible()
+        interactive.set_mode(OverlayMode.INTERACTIVE)
+        assert panel.frame.isVisible()
+
+    def test_showing_a_hidden_panel_again(
+        self, interactive: Overlay, panel: OverlayPanel, menu: _PanelMenu
+    ) -> None:
+        interactive.restore_hidden_panels({"Area"})
+        hover(panel.frame)
+        assert menu.hide_button.isChecked()
+        assert "Click to show it" in menu.hide_button.toolTip()
+        assert not menu.hide_button.icon().isNull()
+
+        menu.hide_button.click()
+
+        assert interactive.hidden_panels == set()
+        assert not is_faded(panel)
+        assert "Click to hide it" in menu.hide_button.toolTip()
+        assert not menu.hide_button.icon().isNull()
+        interactive.set_mode(OverlayMode.PASSIVE)
+        assert panel.frame.isVisible()
+
+    def test_removed_hide_handler_is_not_called(
+        self, interactive: Overlay, panel: OverlayPanel
+    ) -> None:
+        reports: list[Set[str]] = []
+        remove = interactive.on_panels_hidden(reports.append)
+
+        remove()
+        interactive.set_hidden_when_passive(panel, True)
+
+        assert reports == []
+
+    def test_restored_hidden_panels_include_panels_added_later(
+        self, overlay: Overlay
+    ) -> None:
+        overlay.restore_hidden_panels({"Area"})
+        overlay.show()
+
+        panel = overlay.add_panel("Area")
+
+        assert not panel.frame.isVisible()
+        assert overlay.is_hidden_when_passive(panel)
+
+    def test_hidden_panel_keeps_its_space(self, overlay: Overlay, qtbot: QtBot) -> None:
+        first = overlay.add_panel("First")
+        second = overlay.add_panel("Second")
+        overlay.show()
+        qtbot.waitExposed(overlay.window)
+        second_position = second.frame.pos()
+
+        overlay.set_hidden_when_passive(first, True)
+        qtbot.wait(10)
+
+        assert second.frame.pos() == second_position
+
+    def test_options_panel_cannot_be_hidden(
+        self, interactive: Overlay, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        options = QLabel("options")
+        interactive.show_options(options)
+        qtbot.wait(10)
+        frame = options.parentWidget()
+        assert frame is not None
+
+        hover(frame)
+
+        assert menu.hide_button.isHidden()
+
+    def test_dragging_closes_the_menu(
+        self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        hover(panel.frame)
+
+        drag(qtbot, panel.frame, QPoint(300, 200))
+
+        assert menu.panel is None
+
+    def test_passive_mode_closes_the_menu(
+        self, interactive: Overlay, panel: OverlayPanel, menu: _PanelMenu
+    ) -> None:
+        hover(panel.frame)
+
+        interactive.set_mode(OverlayMode.PASSIVE)
+
+        assert menu.panel is None
+
+    def test_removing_the_panel_closes_the_menu(
+        self, interactive: Overlay, panel: OverlayPanel, menu: _PanelMenu
+    ) -> None:
+        hover(panel.frame)
+
+        interactive.remove_panel(panel)
+
+        assert menu.panel is None
+
+    def test_removing_another_panel_keeps_the_menu(
+        self, interactive: Overlay, panel: OverlayPanel, menu: _PanelMenu
+    ) -> None:
+        other = interactive.add_panel("Other")
+        hover(panel.frame)
+
+        interactive.remove_panel(other)
+
+        assert menu.panel is panel
+
+    def test_closing_the_options_closes_their_menu(
+        self, interactive: Overlay, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        options = QLabel("options")
+        interactive.show_options(options)
+        qtbot.wait(10)
+        frame = options.parentWidget()
+        assert frame is not None
+        hover(frame)
+        assert menu.panel is not None
+
+        interactive.hide_options()
+
+        assert menu.panel is None
+
+    def test_closing_the_options_keeps_another_panels_menu(
+        self, interactive: Overlay, panel: OverlayPanel, menu: _PanelMenu
+    ) -> None:
+        interactive.show_options(QLabel("options"))
+        hover(panel.frame)
+
+        interactive.hide_options()
+
+        assert menu.panel is panel
 
 
 class TestOptionsPanel:

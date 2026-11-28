@@ -183,8 +183,8 @@ class TestPanelLayout:
         qtbot.mouseRelease(title, Qt.MouseButton.LeftButton, pos=QPoint(305, 205))
 
         saved = tomllib.loads(layout_path.read_text())
-        assert saved == {
-            "overlay": {"panel_positions": {"counter": [frame.x(), frame.y()]}}
+        assert saved["overlay"]["panel_positions"] == {
+            "counter": [frame.x(), frame.y()]
         }
 
     def test_saved_position_is_restored(self, make_app: Any, layout_path: Path) -> None:
@@ -194,6 +194,20 @@ class TestPanelLayout:
         app.start()
 
         assert app.overlay.panels[0].frame.pos() == QPoint(300, 200)
+
+    def test_hidden_panel_is_saved(self, app: Application, layout_path: Path) -> None:
+        app.overlay.set_hidden_when_passive(app.overlay.panels[0], True)
+
+        saved = tomllib.loads(layout_path.read_text())
+        assert saved["overlay"]["hidden_panels"] == ["counter"]
+
+    def test_hidden_panel_is_restored(self, make_app: Any, layout_path: Path) -> None:
+        layout_path.write_text("[overlay]\nhidden_panels = ['counter']\n")
+        app = make_app()
+
+        app.start()
+
+        assert not app.overlay.panels[0].frame.isVisible()
 
     def test_reset_from_the_options_clears_saved_positions(
         self, make_app: Any, layout_path: Path
@@ -205,7 +219,7 @@ class TestPanelLayout:
         app.options.reset_positions_requested.emit()
 
         saved = tomllib.loads(layout_path.read_text())
-        assert saved == {"overlay": {"panel_positions": {}}}
+        assert saved["overlay"]["panel_positions"] == {}
         assert app.overlay.panel_positions == {}
 
     def test_invalid_layout_is_ignored(

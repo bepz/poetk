@@ -2,20 +2,23 @@
 
 import math
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from enum import Enum, auto
+from pathlib import Path
 from typing import override
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, QSignalBlocker, QSize, Qt, QTimer
 from PySide6.QtGui import (
     QColor,
     QGuiApplication,
+    QIcon,
     QMouseEvent,
     QPainter,
     QPaintEvent,
 )
 from PySide6.QtWidgets import (
     QFrame,
+    QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
     QLayout,
@@ -185,6 +188,10 @@ class OverlayPanel:
         self.frame = QFrame()
         self.frame.setObjectName("panel")
         self.frame.setStyleSheet(_PANEL_STYLE)
+        self._fade = QGraphicsOpacityEffect(self.frame)
+        self._fade.setOpacity(_HIDDEN_PANEL_OPACITY)
+        self._fade.setEnabled(False)
+        self.frame.setGraphicsEffect(self._fade)
         self._layout = QVBoxLayout(self.frame)
         self._layout.addWidget(
             _TitleBar(
@@ -201,6 +208,9 @@ class OverlayPanel:
         # content changes, so let its own layout do that.
         self._layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         self.frame.adjustSize()
+
+    def _set_faded(self, faded: bool) -> None:
+        self._fade.setEnabled(faded)
 
     def _size_to_layout(self) -> None:
         """Undo `_size_to_content`, so the overlay's layout sizes the panel again."""
@@ -318,6 +328,148 @@ if sys.platform == "win32":  # pragma: no cover - tests use Qt's offscreen platf
         _user32.SetWindowLongPtrW(window, _GWL_EXSTYLE, style)
 
 
+_PANEL_MENU_HIDE_DELAY_MS = 300
+"""Leaves time to move the mouse from a panel to its menu."""
+
+_PANEL_MENU_GAP = 4
+
+_PANEL_MENU_BUTTON_STYLE = (
+    _OPTIONS_BUTTON_STYLE
+    + """
+QPushButton:disabled { color: rgba(200, 170, 110, 70); }
+QPushButton:checked { background-color: rgba(200, 170, 110, 90); }
+QPushButton { padding: 0; }
+"""
+)
+
+_PANEL_MENU_BUTTON_SIZE = 30
+"""Width and height of the square buttons in the panel menu, in pixels."""
+
+_ICONS = Path(__file__).with_name("icons")
+
+_HIDDEN_PANEL_OPACITY = 0.45
+"""How panels that are hidden in passive mode look in interactive mode."""
+
+
+class _PanelMenu(QFrame):
+    """Buttons next to the panel under the mouse, for actions on that panel."""
+
+    def __init__(self, overlay: Overlay) -> None:
+        super().__init__(overlay.window)
+        self.setObjectName("panelMenu")
+        self._overlay = overlay
+        self._panels: dict[QObject, OverlayPanel] = {}
+        self._panel: OverlayPanel | None = None
+        self._hovered: set[QObject] = set()
+
+        self.reset_button = QPushButton("\N{ANTICLOCKWISE OPEN CIRCLE ARROW}")
+        self.reset_button.setToolTip("Reset position")
+        self.reset_button.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
+        self.reset_button.clicked.connect(self._reset_position)
+
+        self.hide_button = QPushButton()
+        self.hide_button.setCheckable(True)
+        self.hide_button.setIconSize(QSize(18, 18))
+        self.hide_button.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
+        self.hide_button.toggled.connect(self._set_hidden_when_passive)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(_PANEL_MENU_GAP)
+        for button in (self.hide_button, self.reset_button):
+            button.setFixedSize(_PANEL_MENU_BUTTON_SIZE, _PANEL_MENU_BUTTON_SIZE)
+            layout.addWidget(button)
+
+        self._hide_timer = QTimer(self)
+        self._hide_timer.setSingleShot(True)
+        self._hide_timer.setInterval(_PANEL_MENU_HIDE_DELAY_MS)
+        self._hide_timer.timeout.connect(self._hide_unless_hovered)
+        self.installEventFilter(self)
+        self.hide()
+
+    @property
+    def panel(self) -> OverlayPanel | None:
+        """The panel the menu is shown for, if it is shown."""
+        return self._panel if self.isVisible() else None
+
+    def watch(self, panel: OverlayPanel) -> None:
+        """Show the menu whenever the mouse is over ``panel``."""
+        self._panels[panel.frame] = panel
+        panel.frame.installEventFilter(self)
+
+    def forget(self, panel: OverlayPanel) -> None:
+        """Stop watching ``panel``, e.g. because it is removed."""
+        del self._panels[panel.frame]
+        self._hovered.discard(panel.frame)
+        if self._panel is panel:
+            self.close_menu()
+
+    def close_menu(self) -> None:
+        """Hide the menu right away.
+
+        It shows again when the mouse enters a panel the next time.
+        """
+        self._hide_timer.stop()
+        # A hidden or click-through overlay may not report the mouse leaving.
+        self._hovered.clear()
+        self._panel = None
+        self.hide()
+
+    @override
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.Enter:
+            self._hovered.add(watched)
+            self._hide_timer.stop()
+            if watched in self._panels:
+                self._show_for(self._panels[watched])
+        elif event.type() == QEvent.Type.Leave:
+            self._hovered.discard(watched)
+            self._hide_timer.start()
+        return False
+
+    def _show_for(self, panel: OverlayPanel) -> None:
+        self._panel = panel
+        self.reset_button.setEnabled(self._overlay.is_moved(panel))
+        self.hide_button.setVisible(self._overlay.can_hide(panel))
+        with QSignalBlocker(self.hide_button):  # Showing the state changes nothing.
+            self.hide_button.setChecked(self._overlay.is_hidden_when_passive(panel))
+        self._update_hide_button()
+        self.adjustSize()
+        frame = panel.frame.geometry()
+        x = frame.right() + 1 + _PANEL_MENU_GAP
+        overlay = self.parentWidget()
+        if overlay is not None and x + self.width() > overlay.width():
+            x = frame.left() - _PANEL_MENU_GAP - self.width()
+        self.move(x, frame.top())
+        self.show()
+        self.raise_()
+
+    def _hide_unless_hovered(self) -> None:
+        if not self._hovered:
+            self.close_menu()
+
+    def _current_panel(self) -> OverlayPanel:
+        assert self._panel is not None, "The buttons are only visible with a panel."
+        return self._panel
+
+    def _reset_position(self) -> None:
+        panel = self._current_panel()
+        self.close_menu()  # The panel moves away from the menu.
+        self._overlay.reset_panel_position(panel)
+
+    def _set_hidden_when_passive(self, hidden: bool) -> None:
+        self._overlay.set_hidden_when_passive(self._current_panel(), hidden)
+        self._update_hide_button()
+
+    def _update_hide_button(self) -> None:
+        if self.hide_button.isChecked():
+            self.hide_button.setIcon(QIcon(str(_ICONS / "eye-off.svg")))
+            self.hide_button.setToolTip("Hidden in passive mode. Click to show it.")
+        else:
+            self.hide_button.setIcon(QIcon(str(_ICONS / "eye.svg")))
+            self.hide_button.setToolTip("Shown in passive mode. Click to hide it.")
+
+
 class Overlay:
     """The transparent window above the game that holds the tools' panels.
 
@@ -352,7 +504,7 @@ class Overlay:
         self._panel_column.addStretch()
 
         self._options_panel = OverlayPanel(
-            "Options", "options", self._release_from_layout, self._finish_drag
+            "Options", "options", self._start_drag, self._finish_drag
         )
         self._options_panel.frame.setSizePolicy(
             QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Maximum
@@ -382,6 +534,10 @@ class Overlay:
         self._panels: list[OverlayPanel] = []
         self._positions: dict[str, QPoint] = {}
         self._position_handlers: list[Callable[[Mapping[str, Position]], None]] = []
+        self._hidden_when_passive: set[str] = set()
+        self._visibility_handlers: list[Callable[[Set[str]], None]] = []
+        self._panel_menu = _PanelMenu(self)
+        self._panel_menu.watch(self._options_panel)
         _set_click_through(self.window, True)
 
     def show(self) -> None:
@@ -443,6 +599,8 @@ class Overlay:
 
     def hide_options(self) -> None:
         """Close the options panel."""
+        if self._panel_menu.panel is self._options_panel:
+            self._panel_menu.close_menu()
         self._options_panel.frame.hide()
         self._update_opacity()
 
@@ -472,6 +630,9 @@ class Overlay:
         self._options_button.setVisible(interactive)
         if not interactive:
             self.hide_options()
+            self._panel_menu.close_menu()
+        for panel in self._panels:
+            self._update_panel_visibility(panel)
         if interactive:
             self.window.activateWindow()
 
@@ -509,18 +670,24 @@ class Overlay:
             panel_id: Identifies the panel, e.g. to remember where the user
                 moved it. Defaults to the title.
         """
-        panel = OverlayPanel(
-            title, panel_id, self._release_from_layout, self._finish_drag
-        )
+        panel = OverlayPanel(title, panel_id, self._start_drag, self._finish_drag)
+        self._panel_menu.watch(panel)
+        # Keep the space of a panel hidden in passive mode, so that the others
+        # don't move when switching modes.
+        size_policy = panel.frame.sizePolicy()
+        size_policy.setRetainSizeWhenHidden(True)
+        panel.frame.setSizePolicy(size_policy)
         stretch_index = self._panel_column.count() - 1
         self._panel_column.insertWidget(stretch_index, panel.frame)
         self._panels.append(panel)
         self._place(panel)
+        self._update_panel_visibility(panel)
         return panel
 
     def remove_panel(self, panel: OverlayPanel) -> None:
         """Remove ``panel`` and its widgets from the overlay."""
         self._panels.remove(panel)
+        self._panel_menu.forget(panel)
         panel.frame.deleteLater()
 
     @property
@@ -547,18 +714,75 @@ class Overlay:
 
     def reset_panel_positions(self) -> None:
         """Put all moved panels back where the overlay places them automatically."""
-        self._positions.clear()
-        for panel in self._panels:
-            self._panel_column.removeWidget(panel.frame)
-            stretch_index = self._panel_column.count() - 1
-            self._panel_column.insertWidget(stretch_index, panel.frame)
-            panel._size_to_layout()
-        self._content.removeWidget(self._options_panel.frame)
-        self._content.addWidget(
-            self._options_panel.frame, alignment=Qt.AlignmentFlag.AlignTop
-        )
-        self._options_panel._size_to_layout()
+        for panel in self._all_panels():
+            self._return_to_layout(panel)
         self._report_positions()
+
+    def reset_panel_position(self, panel: OverlayPanel) -> None:
+        """Put ``panel`` back where the overlay places it automatically."""
+        self._return_to_layout(panel)
+        self._report_positions()
+
+    def is_moved(self, panel: OverlayPanel) -> bool:
+        """Whether the user moved ``panel`` away from its automatic place."""
+        return panel.id in self._positions
+
+    @property
+    def hidden_panels(self) -> Set[str]:
+        """The ids of the panels that are hidden in passive mode."""
+        return frozenset(self._hidden_when_passive)
+
+    def can_hide(self, panel: OverlayPanel) -> bool:
+        """Whether ``panel`` can be hidden in passive mode.
+
+        The options panel can't: it is only shown in interactive mode anyway.
+        """
+        return panel is not self._options_panel
+
+    def is_hidden_when_passive(self, panel: OverlayPanel) -> bool:
+        """Whether ``panel`` is hidden in passive mode."""
+        return panel.id in self._hidden_when_passive
+
+    def set_hidden_when_passive(self, panel: OverlayPanel, hidden: bool) -> None:
+        """Hide ``panel`` in passive mode, or show it again.
+
+        In interactive mode, hidden panels are shown faded, so the user can
+        show them again.
+        """
+        if hidden:
+            self._hidden_when_passive.add(panel.id)
+        else:
+            self._hidden_when_passive.discard(panel.id)
+        self._update_panel_visibility(panel)
+        hidden_panels = self.hidden_panels
+        for handler in list(self._visibility_handlers):
+            handler(hidden_panels)
+
+    def restore_hidden_panels(self, panel_ids: Iterable[str]) -> None:
+        """Hide panels in passive mode, e.g. like in an earlier session.
+
+        This also applies to panels that are added later.
+        """
+        self._hidden_when_passive = set(panel_ids)
+        for panel in self._panels:
+            self._update_panel_visibility(panel)
+
+    def on_panels_hidden(
+        self, handler: Callable[[Set[str]], None]
+    ) -> Callable[[], None]:
+        """Call ``handler`` with `hidden_panels` whenever the user hides or shows one.
+
+        Returns:
+            A function that removes the handler again.
+        """
+        self._visibility_handlers.append(handler)
+        return lambda: self._visibility_handlers.remove(handler)
+
+    def _update_panel_visibility(self, panel: OverlayPanel) -> None:
+        hidden = self.is_hidden_when_passive(panel)
+        interactive = self._mode is OverlayMode.INTERACTIVE
+        panel.frame.setVisible(interactive or not hidden)
+        panel._set_faded(interactive and hidden)
 
     def on_panels_moved(
         self, handler: Callable[[Mapping[str, Position]], None]
@@ -591,6 +815,23 @@ class Overlay:
         self._panel_column.removeWidget(panel.frame)
         self._content.removeWidget(panel.frame)
         panel._size_to_content()
+
+    def _start_drag(self, panel: OverlayPanel) -> None:
+        self._panel_menu.close_menu()
+        self._release_from_layout(panel)
+
+    def _return_to_layout(self, panel: OverlayPanel) -> None:
+        self._positions.pop(panel.id, None)
+        if panel is self._options_panel:
+            self._content.removeWidget(panel.frame)
+            self._content.addWidget(panel.frame, alignment=Qt.AlignmentFlag.AlignTop)
+        else:
+            # Keep the order in which the panels were added.
+            self._panel_column.removeWidget(panel.frame)
+            earlier = self._panels[: self._panels.index(panel)]
+            index = sum(1 for other in earlier if not self.is_moved(other))
+            self._panel_column.insertWidget(index, panel.frame)
+        panel._size_to_layout()
 
     def _finish_drag(self, panel: OverlayPanel) -> None:
         self._positions[panel.id] = panel.frame.pos()

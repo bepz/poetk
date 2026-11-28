@@ -19,7 +19,8 @@ just happened, whatever a tool decides is useful.
   way and every click goes to the game. Press `Ctrl+Shift+Space` to interact
   with it. Press it again or click anywhere outside the panels to go back.
   While interacting, drag a panel by its title to move it. poetk remembers
-  where you put it.
+  where you put it. Hover over a panel to show its menu: reset its position,
+  or hide it in passive mode.
 - **One options panel for everything:** poetk's own settings and every tool's
   options in one place, right on the overlay. Click the cogwheel to open it.
 - **Lives in the system tray:** close poetk from its tray icon.
