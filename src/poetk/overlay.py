@@ -2,13 +2,15 @@
 
 from collections.abc import Callable, Sequence
 from enum import Enum, auto
+from typing import override
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QGuiApplication, QMouseEvent
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QPushButton,
     QSizePolicy,
     QVBoxLayout,
@@ -92,20 +94,79 @@ class OverlayMode(Enum):
     """The user can interact with the overlay."""
 
 
-class OverlayPanel:
-    """A region of the overlay that belongs to one tool."""
+class _TitleBar(QLabel):
+    """A panel's title. Dragging it with the left mouse button moves the panel."""
 
-    def __init__(self, title: str) -> None:
-        """Create a panel. Use `Overlay.add_panel` instead of calling this."""
+    def __init__(self, title: str, frame: QFrame, on_drag_started: Callable[[], None]):
+        super().__init__(title)
+        self.setObjectName("title")
+        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        self._frame = frame
+        self._on_drag_started = on_drag_started
+        self._grab_point: QPoint | None = None
+        """Where in the frame the user grabbed it, while dragging."""
+
+    @override
+    def mousePressEvent(self, ev: QMouseEvent) -> None:
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self._grab_point = self.mapTo(self._frame, ev.position().toPoint())
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            self._on_drag_started()
+            self._frame.raise_()
+
+    @override
+    def mouseMoveEvent(self, ev: QMouseEvent) -> None:
+        overlay = self._frame.parentWidget()
+        if self._grab_point is None or overlay is None:
+            return
+        cursor = overlay.mapFromGlobal(ev.globalPosition().toPoint())
+        self._frame.move(_keep_inside(cursor - self._grab_point, self._frame, overlay))
+
+    @override
+    def mouseReleaseEvent(self, ev: QMouseEvent) -> None:
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self._grab_point = None
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+
+
+def _keep_inside(position: QPoint, widget: QWidget, area: QWidget) -> QPoint:
+    """Limit ``position`` so that ``widget`` stays fully inside ``area``."""
+    x = min(max(position.x(), 0), area.width() - widget.width())
+    y = min(max(position.y(), 0), area.height() - widget.height())
+    return QPoint(x, y)
+
+
+class OverlayPanel:
+    """A region of the overlay that belongs to one tool.
+
+    The user can move the panel by dragging its title in interactive mode.
+    """
+
+    def __init__(
+        self,
+        title: str,
+        on_drag_started: Callable[[OverlayPanel], None] = lambda panel: None,
+    ) -> None:
+        """Create a panel. Use `Overlay.add_panel` instead of calling this.
+
+        Args:
+            title: Shown at the top of the panel.
+            on_drag_started: Called with the panel when the user starts dragging it.
+        """
         self.title = title
         self.frame = QFrame()
         self.frame.setObjectName("panel")
         self.frame.setStyleSheet(_PANEL_STYLE)
-        title_label = QLabel(title)
-        title_label.setObjectName("title")
+        self._on_drag_started = on_drag_started
         self._layout = QVBoxLayout(self.frame)
-        self._layout.addWidget(title_label)
+        self._layout.addWidget(_TitleBar(title, self.frame, self._start_drag))
         self._widgets: list[QWidget] = []
+
+    def _start_drag(self) -> None:
+        # Outside the overlay's layout, nothing resizes the panel when its
+        # content changes, so let its own layout do that.
+        self._layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
+        self._on_drag_started(self)
 
     @property
     def widgets(self) -> Sequence[QWidget]:
@@ -156,7 +217,7 @@ class Overlay:
         self._panel_column = QVBoxLayout()
         self._panel_column.addStretch()
 
-        self._options_panel = OverlayPanel("Options")
+        self._options_panel = OverlayPanel("Options", self._release_from_layout)
         self._options_panel.frame.setSizePolicy(
             QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Maximum
         )
@@ -169,13 +230,13 @@ class Overlay:
         layout = QVBoxLayout(self.window)
         layout.setContentsMargins(16, 16, 16, 16)
         layout.addLayout(top_bar)
-        content = QHBoxLayout()
-        content.addLayout(self._panel_column)
-        content.addStretch()
-        content.addWidget(
+        self._content = QHBoxLayout()
+        self._content.addLayout(self._panel_column)
+        self._content.addStretch()
+        self._content.addWidget(
             self._options_panel.frame, alignment=Qt.AlignmentFlag.AlignTop
         )
-        layout.addLayout(content, stretch=1)
+        layout.addLayout(self._content, stretch=1)
 
         self._opacity = 1.0
         self._mode = OverlayMode.PASSIVE
@@ -278,8 +339,9 @@ class Overlay:
 
     def add_panel(self, title: str) -> OverlayPanel:
         """Add an empty panel with ``title`` and return it."""
-        panel = OverlayPanel(title)
-        self._panel_column.insertWidget(len(self._panels), panel.frame)
+        panel = OverlayPanel(title, self._release_from_layout)
+        stretch_index = self._panel_column.count() - 1
+        self._panel_column.insertWidget(stretch_index, panel.frame)
         self._panels.append(panel)
         return panel
 
@@ -287,3 +349,8 @@ class Overlay:
         """Remove ``panel`` and its widgets from the overlay."""
         self._panels.remove(panel)
         panel.frame.deleteLater()
+
+    def _release_from_layout(self, panel: OverlayPanel) -> None:
+        """Let a dragged panel stay where the user puts it."""
+        self._panel_column.removeWidget(panel.frame)
+        self._content.removeWidget(panel.frame)

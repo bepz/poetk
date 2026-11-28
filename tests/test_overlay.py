@@ -1,9 +1,9 @@
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel, QPushButton
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QLabel, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 
-from poetk.overlay import Overlay, OverlayMode
+from poetk.overlay import Overlay, OverlayMode, OverlayPanel
 
 
 def options_button(overlay: Overlay) -> QPushButton:
@@ -128,6 +128,93 @@ class TestOptionsIcon:
         qtbot.mouseClick(options_button(overlay), Qt.MouseButton.LeftButton)
 
         assert requests == [None]
+
+
+def drag(
+    qtbot: QtBot,
+    frame: QWidget,
+    offset: QPoint,
+    button: Qt.MouseButton = Qt.MouseButton.LeftButton,
+) -> None:
+    """Press ``button`` on the panel's title, move by ``offset``, and release."""
+    title = frame.findChild(QLabel, "title")
+    assert isinstance(title, QLabel)
+    grab = QPoint(5, 5)
+    qtbot.mousePress(title, button, pos=grab)
+    qtbot.mouseMove(title, grab + offset)
+    qtbot.mouseRelease(title, button, pos=grab + offset)
+
+
+class TestDragging:
+    @pytest.fixture
+    def panel(self, overlay: Overlay, qtbot: QtBot) -> OverlayPanel:
+        panel = overlay.add_panel("Area")
+        panel.add_label("G1_4")
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(overlay.window)
+        return panel
+
+    def test_title_drag_moves_panel(self, panel: OverlayPanel, qtbot: QtBot) -> None:
+        start = panel.frame.pos()
+
+        drag(qtbot, panel.frame, QPoint(300, 200))
+
+        assert panel.frame.pos() == start + QPoint(300, 200)
+
+    def test_right_button_does_not_move_panel(
+        self, panel: OverlayPanel, qtbot: QtBot
+    ) -> None:
+        start = panel.frame.pos()
+
+        drag(qtbot, panel.frame, QPoint(300, 200), Qt.MouseButton.RightButton)
+
+        assert panel.frame.pos() == start
+
+    def test_panel_stays_on_the_overlay(
+        self, overlay: Overlay, panel: OverlayPanel, qtbot: QtBot
+    ) -> None:
+        drag(qtbot, panel.frame, QPoint(-500, -500))
+
+        assert panel.frame.pos() == QPoint(0, 0)
+
+    def test_moved_panel_keeps_its_position(
+        self, overlay: Overlay, panel: OverlayPanel, qtbot: QtBot
+    ) -> None:
+        drag(qtbot, panel.frame, QPoint(300, 200))
+        moved_to = panel.frame.pos()
+
+        new_panel = overlay.add_panel("New")
+        panel.add_label("another line")
+        qtbot.wait(10)
+
+        assert panel.frame.pos() == moved_to
+        assert new_panel.frame.isVisible()
+
+    def test_moved_panel_grows_with_its_content(
+        self, panel: OverlayPanel, qtbot: QtBot
+    ) -> None:
+        drag(qtbot, panel.frame, QPoint(300, 200))
+        height = panel.frame.height()
+
+        panel.add_label("another line")
+        qtbot.wait(10)
+
+        assert panel.frame.height() > height
+
+    def test_options_panel_can_be_moved(
+        self, overlay: Overlay, panel: OverlayPanel, qtbot: QtBot
+    ) -> None:
+        options = QLabel("options")
+        overlay.show_options(options)
+        qtbot.wait(10)
+        frame = options.parentWidget()
+        assert frame is not None
+        start = frame.pos()
+
+        drag(qtbot, frame, QPoint(-100, 100))
+
+        assert frame.pos() == start + QPoint(-100, 100)
 
 
 class TestOptionsPanel:
