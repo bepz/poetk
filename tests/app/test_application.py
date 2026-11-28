@@ -1,8 +1,10 @@
+import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import QApplication, QLabel
 from pytestqt.qtbot import QtBot
 
 from poetk import Tool
@@ -160,6 +162,61 @@ class TestInvalidOptionsOnStart:
 
         assert app.overlay.window.isVisible()
         assert app.tools.running == {"counter"}
+
+
+class TestPanelLayout:
+    @pytest.fixture
+    def layout_path(self, config_path: Path) -> Path:
+        return config_path.with_name("layout.toml")
+
+    def test_moved_panel_is_saved(
+        self, app: Application, layout_path: Path, qtbot: QtBot
+    ) -> None:
+        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(app.overlay.window)
+        frame = app.overlay.panels[0].frame
+        title = frame.findChild(QLabel, "title")
+        assert isinstance(title, QLabel)
+
+        qtbot.mousePress(title, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+        qtbot.mouseMove(title, QPoint(305, 205))
+        qtbot.mouseRelease(title, Qt.MouseButton.LeftButton, pos=QPoint(305, 205))
+
+        saved = tomllib.loads(layout_path.read_text())
+        assert saved == {
+            "overlay": {"panel_positions": {"counter": [frame.x(), frame.y()]}}
+        }
+
+    def test_saved_position_is_restored(self, make_app: Any, layout_path: Path) -> None:
+        layout_path.write_text("[overlay.panel_positions]\ncounter = [300, 200]\n")
+        app = make_app()
+
+        app.start()
+
+        assert app.overlay.panels[0].frame.pos() == QPoint(300, 200)
+
+    def test_invalid_layout_is_ignored(
+        self, make_app: Any, layout_path: Path, user: FakeUser
+    ) -> None:
+        layout_path.write_text("[overlay]\npanel_positions = 'everywhere'\n")
+        app = make_app()
+
+        app.start()
+
+        assert app.overlay.panel_positions == {}
+        assert user.asked == []
+
+    def test_unreadable_layout_is_backed_up_and_ignored(
+        self, make_app: Any, layout_path: Path
+    ) -> None:
+        layout_path.write_text("this is not TOML [")
+        app = make_app()
+
+        app.start()
+
+        assert app.overlay.panel_positions == {}
+        assert not layout_path.exists()
+        assert len(list(layout_path.parent.glob("layout.toml.*.bak"))) == 1
 
 
 class TestWhileRunning:

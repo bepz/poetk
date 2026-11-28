@@ -70,7 +70,11 @@ class ToolManager:
     def _start(self, tool_id: str) -> None:
         tool_class = self._tools[tool_id]
         context = ToolContext(
-            tool_class.name, self.sections[tool_id], self._client_log, self._overlay
+            tool_class.name,
+            self.sections[tool_id],
+            self._client_log,
+            self._overlay,
+            panel_id=tool_id,
         )
         tool = tool_class(context)
         try:

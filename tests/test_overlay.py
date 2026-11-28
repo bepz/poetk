@@ -1,9 +1,11 @@
+from collections.abc import Mapping
+
 import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QLabel, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 
-from poetk.overlay import Overlay, OverlayMode, OverlayPanel
+from poetk.overlay import Overlay, OverlayMode, OverlayPanel, Position
 
 
 def options_button(overlay: Overlay) -> QPushButton:
@@ -352,6 +354,78 @@ class TestDragging:
         drag(qtbot, frame, QPoint(-100, 100))
 
         assert frame.pos() == start + QPoint(-100, 100)
+
+
+class TestRememberedPositions:
+    @pytest.fixture
+    def interactive(self, overlay: Overlay, qtbot: QtBot) -> Overlay:
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(overlay.window)
+        return overlay
+
+    def test_panel_id_defaults_to_title(self, overlay: Overlay) -> None:
+        assert overlay.add_panel("Area").id == "Area"
+
+    def test_dropping_a_panel_reports_all_positions(
+        self, interactive: Overlay, qtbot: QtBot
+    ) -> None:
+        panel = interactive.add_panel("Area", "area")
+        reports: list[Mapping[str, Position]] = []
+        interactive.on_panels_moved(reports.append)
+
+        drag(qtbot, panel.frame, QPoint(300, 200))
+
+        moved_to = (panel.frame.x(), panel.frame.y())
+        assert reports == [{"area": moved_to}]
+        assert interactive.panel_positions == {"area": moved_to}
+
+    def test_removed_handler_is_not_called(
+        self, interactive: Overlay, qtbot: QtBot
+    ) -> None:
+        panel = interactive.add_panel("Area")
+        reports: list[Mapping[str, Position]] = []
+        remove = interactive.on_panels_moved(reports.append)
+
+        remove()
+        drag(qtbot, panel.frame, QPoint(300, 200))
+
+        assert reports == []
+
+    def test_restores_panels_added_later(self, overlay: Overlay) -> None:
+        overlay.restore_panel_positions({"area": (300, 200)})
+        overlay.show()
+
+        panel = overlay.add_panel("Area", "area")
+
+        assert panel.frame.pos() == QPoint(300, 200)
+
+    def test_restores_existing_panels(self, overlay: Overlay) -> None:
+        panel = overlay.add_panel("Area", "area")
+        overlay.show()
+
+        overlay.restore_panel_positions({"area": (300, 200)})
+
+        assert panel.frame.pos() == QPoint(300, 200)
+        assert overlay.panel_positions == {"area": (300, 200)}
+
+    def test_restored_panel_stays_on_a_smaller_screen(self, overlay: Overlay) -> None:
+        overlay.restore_panel_positions({"area": (100_000, 100_000)})
+        panel = overlay.add_panel("Area", "area")
+
+        overlay.show()
+
+        assert overlay.window.rect().contains(panel.frame.geometry())
+
+    def test_restores_the_options_panel(self, interactive: Overlay) -> None:
+        interactive.restore_panel_positions({"options": (50, 60)})
+        options = QLabel("options")
+
+        interactive.show_options(options)
+
+        frame = options.parentWidget()
+        assert frame is not None
+        assert frame.pos() == QPoint(50, 60)
 
 
 class TestOptionsPanel:

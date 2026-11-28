@@ -37,12 +37,24 @@ class ToolContext[C: BaseModel]:
         config: ConfigSection[C],
         client_log: ClientLog,
         overlay: Overlay,
+        *,
+        panel_id: str | None = None,
     ) -> None:
-        """Create a context. poetk does this for every tool it starts."""
+        """Create a context. poetk does this for every tool it starts.
+
+        Args:
+            name: The tool's name, used as the title of its panel.
+            config: The tool's configuration section.
+            client_log: The game's client log.
+            overlay: The overlay that holds the tool's panel.
+            panel_id: Identifies the tool's panel, e.g. to remember where the
+                user moved it. Defaults to ``name``.
+        """
         self.name = name
         self._config = config
         self._client_log = client_log
         self._overlay = overlay
+        self._panel_id = panel_id
         self._panel: OverlayPanel | None = None
         self._cancellations: list[Callable[[], None]] = []
 
@@ -55,7 +67,7 @@ class ToolContext[C: BaseModel]:
     def panel(self) -> OverlayPanel:
         """The tool's overlay panel, created on first access."""
         if self._panel is None:
-            self._panel = self._overlay.add_panel(self.name)
+            self._panel = self._overlay.add_panel(self.name, self._panel_id)
         return self._panel
 
     def subscribe[E: LogEvent](

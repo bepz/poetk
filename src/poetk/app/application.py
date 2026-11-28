@@ -1,9 +1,12 @@
 """The poetk application: overlay, options panel, tray icon, and tools."""
 
+import logging
+import tomllib
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel, Field
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
@@ -21,12 +24,27 @@ from poetk.config import (
     GlobalConfig,
     Resolution,
 )
-from poetk.overlay import Overlay
+from poetk.overlay import Overlay, Position
 from poetk.tool import Tool
 
 POLL_INTERVAL_MS = 250
 
+LAYOUT_FILE_NAME = "layout.toml"
+"""Stored next to the configuration file."""
+
+logger = logging.getLogger(__name__)
+
 type AskResolution = Callable[[str, ConfigSection[Any]], Resolution]
+
+
+class OverlayLayout(BaseModel):
+    """Where the user moved the overlay's panels to.
+
+    This is state rather than options, so it has its own file and doesn't
+    appear in the options panel.
+    """
+
+    panel_positions: dict[str, Position] = Field(default_factory=dict)
 
 
 class Application:
@@ -46,6 +64,8 @@ class Application:
 
         self.store = ConfigStore(config_path)
         self.global_config = self.store.register(GLOBAL_SECTION, GlobalConfig)
+        self.layout_store = ConfigStore(config_path.with_name(LAYOUT_FILE_NAME))
+        self.layout = self.layout_store.register("overlay", OverlayLayout)
         self.client_log = ClientLog()
         self.overlay = Overlay()
         self.tools = ToolManager(self.store, self.client_log, self.overlay, tools)
@@ -62,11 +82,13 @@ class Application:
         self.game_focus.changed.connect(self.overlay.set_game_focused)
         self.overlay.on_options_requested(self.open_options)
         self.options.closed.connect(self.overlay.hide_options)
+        self.overlay.on_panels_moved(self._save_layout)
         self.global_config.on_change(self._apply_global_config)
 
     def start(self) -> None:
         """Load the options, resolve invalid ones, and start the overlay and tools."""
         self.tray.show()
+        self._restore_layout()
         for section in self.store.load():
             self.resolve(section)
 
@@ -107,6 +129,24 @@ class Application:
         """Stop all tools and exit poetk."""
         self.tools.stop_all()
         QApplication.quit()
+
+    def _restore_layout(self) -> None:
+        # A broken layout isn't worth asking the user about: the panels just
+        # start at their default places.
+        try:
+            self.layout_store.load()
+        except tomllib.TOMLDecodeError:
+            logger.warning(
+                "Ignoring unreadable %s, a backup is kept.", self.layout_store.path
+            )
+            self.layout_store.backup()
+            self.layout_store.path.unlink()
+            return
+        if self.layout.is_valid:
+            self.overlay.restore_panel_positions(self.layout.value.panel_positions)
+
+    def _save_layout(self, positions: Mapping[str, Position]) -> None:
+        self.layout.update(OverlayLayout(panel_positions=dict(positions)))
 
     def _apply_global_config(self, config: GlobalConfig) -> None:
         self.overlay.set_opacity(config.overlay_opacity)

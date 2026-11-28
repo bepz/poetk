@@ -2,7 +2,7 @@
 
 import math
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from enum import Enum, auto
 from typing import override
 
@@ -24,6 +24,9 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+type Position = tuple[int, int]
+"""A point on the overlay, as ``(x, y)`` in pixels from its top left corner."""
 
 _PANEL_STYLE = """
 QFrame#panel {
@@ -105,12 +108,19 @@ class OverlayMode(Enum):
 class _TitleBar(QLabel):
     """A panel's title. Dragging it with the left mouse button moves the panel."""
 
-    def __init__(self, title: str, frame: QFrame, on_drag_started: Callable[[], None]):
+    def __init__(
+        self,
+        title: str,
+        frame: QFrame,
+        on_drag_started: Callable[[], None],
+        on_drag_finished: Callable[[], None],
+    ) -> None:
         super().__init__(title)
         self.setObjectName("title")
         self.setCursor(Qt.CursorShape.OpenHandCursor)
         self._frame = frame
         self._on_drag_started = on_drag_started
+        self._on_drag_finished = on_drag_finished
         self._grab_point: QPoint | None = None
         """Where in the frame the user grabbed it, while dragging."""
 
@@ -132,9 +142,10 @@ class _TitleBar(QLabel):
 
     @override
     def mouseReleaseEvent(self, ev: QMouseEvent) -> None:
-        if ev.button() == Qt.MouseButton.LeftButton:
+        if ev.button() == Qt.MouseButton.LeftButton and self._grab_point is not None:
             self._grab_point = None
             self.setCursor(Qt.CursorShape.OpenHandCursor)
+            self._on_drag_finished()
 
 
 def _keep_inside(position: QPoint, widget: QWidget, area: QWidget) -> QPoint:
@@ -153,28 +164,40 @@ class OverlayPanel:
     def __init__(
         self,
         title: str,
+        panel_id: str | None = None,
         on_drag_started: Callable[[OverlayPanel], None] = lambda panel: None,
+        on_drag_finished: Callable[[OverlayPanel], None] = lambda panel: None,
     ) -> None:
         """Create a panel. Use `Overlay.add_panel` instead of calling this.
 
         Args:
             title: Shown at the top of the panel.
+            panel_id: Identifies the panel, e.g. to remember where the user
+                moved it. Defaults to the title.
             on_drag_started: Called with the panel when the user starts dragging it.
+            on_drag_finished: Called with the panel when the user drops it.
         """
         self.title = title
+        self.id = panel_id or title
         self.frame = QFrame()
         self.frame.setObjectName("panel")
         self.frame.setStyleSheet(_PANEL_STYLE)
-        self._on_drag_started = on_drag_started
         self._layout = QVBoxLayout(self.frame)
-        self._layout.addWidget(_TitleBar(title, self.frame, self._start_drag))
+        self._layout.addWidget(
+            _TitleBar(
+                title,
+                self.frame,
+                on_drag_started=lambda: on_drag_started(self),
+                on_drag_finished=lambda: on_drag_finished(self),
+            )
+        )
         self._widgets: list[QWidget] = []
 
-    def _start_drag(self) -> None:
+    def _size_to_content(self) -> None:
         # Outside the overlay's layout, nothing resizes the panel when its
         # content changes, so let its own layout do that.
         self._layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
-        self._on_drag_started(self)
+        self.frame.adjustSize()
 
     @property
     def widgets(self) -> Sequence[QWidget]:
@@ -315,7 +338,9 @@ class Overlay:
         self._panel_column = QVBoxLayout()
         self._panel_column.addStretch()
 
-        self._options_panel = OverlayPanel("Options", self._release_from_layout)
+        self._options_panel = OverlayPanel(
+            "Options", "options", self._release_from_layout, self._finish_drag
+        )
         self._options_panel.frame.setSizePolicy(
             QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Maximum
         )
@@ -342,6 +367,8 @@ class Overlay:
         self._mode = OverlayMode.PASSIVE
         self._mode_handlers: list[Callable[[OverlayMode], None]] = []
         self._panels: list[OverlayPanel] = []
+        self._positions: dict[str, QPoint] = {}
+        self._position_handlers: list[Callable[[Mapping[str, Position]], None]] = []
         _set_click_through(self.window, True)
 
     def show(self) -> None:
@@ -349,6 +376,8 @@ class Overlay:
         screen = QGuiApplication.primaryScreen()
         self.window.setGeometry(screen.geometry())
         self._shown = True
+        for panel in self._all_panels():
+            self._place(panel)  # The screen may be smaller than when it was moved.
         self._update_visibility()
 
     @property
@@ -459,12 +488,21 @@ class Overlay:
         """The panels currently on the overlay, in the order they were added."""
         return list(self._panels)
 
-    def add_panel(self, title: str) -> OverlayPanel:
-        """Add an empty panel with ``title`` and return it."""
-        panel = OverlayPanel(title, self._release_from_layout)
+    def add_panel(self, title: str, panel_id: str | None = None) -> OverlayPanel:
+        """Add an empty panel with ``title`` and return it.
+
+        Args:
+            title: Shown at the top of the panel.
+            panel_id: Identifies the panel, e.g. to remember where the user
+                moved it. Defaults to the title.
+        """
+        panel = OverlayPanel(
+            title, panel_id, self._release_from_layout, self._finish_drag
+        )
         stretch_index = self._panel_column.count() - 1
         self._panel_column.insertWidget(stretch_index, panel.frame)
         self._panels.append(panel)
+        self._place(panel)
         return panel
 
     def remove_panel(self, panel: OverlayPanel) -> None:
@@ -472,7 +510,60 @@ class Overlay:
         self._panels.remove(panel)
         panel.frame.deleteLater()
 
+    @property
+    def panel_positions(self) -> Mapping[str, Position]:
+        """Where the user moved panels to, by panel id.
+
+        Panels that aren't listed are placed automatically.
+        """
+        return {
+            panel_id: (position.x(), position.y())
+            for panel_id, position in self._positions.items()
+        }
+
+    def restore_panel_positions(self, positions: Mapping[str, Position]) -> None:
+        """Move panels to where the user put them before, e.g. in an earlier session.
+
+        This also applies to panels that are added later.
+        """
+        self._positions = {
+            panel_id: QPoint(x, y) for panel_id, (x, y) in positions.items()
+        }
+        for panel in self._all_panels():
+            self._place(panel)
+
+    def on_panels_moved(
+        self, handler: Callable[[Mapping[str, Position]], None]
+    ) -> Callable[[], None]:
+        """Call ``handler`` with `panel_positions` whenever the user drops a panel.
+
+        Returns:
+            A function that removes the handler again.
+        """
+        self._position_handlers.append(handler)
+        return lambda: self._position_handlers.remove(handler)
+
+    def _all_panels(self) -> list[OverlayPanel]:
+        return [*self._panels, self._options_panel]
+
+    def _place(self, panel: OverlayPanel) -> None:
+        """Move ``panel`` to its remembered position, if it has one."""
+        position = self._positions.get(panel.id)
+        if position is None:
+            return
+        self._release_from_layout(panel)
+        if self._shown:
+            position = _keep_inside(position, panel.frame, self.window)
+        panel.frame.move(position)
+
     def _release_from_layout(self, panel: OverlayPanel) -> None:
-        """Let a dragged panel stay where the user puts it."""
+        """Let a moved panel stay where the user puts it."""
         self._panel_column.removeWidget(panel.frame)
         self._content.removeWidget(panel.frame)
+        panel._size_to_content()
+
+    def _finish_drag(self, panel: OverlayPanel) -> None:
+        self._positions[panel.id] = panel.frame.pos()
+        positions = self.panel_positions
+        for handler in list(self._position_handlers):
+            handler(positions)
