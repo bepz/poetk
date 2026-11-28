@@ -9,19 +9,28 @@ options, and each tool gets a ``tools.<tool id>`` section:
 overlay_opacity = 0.8
 
 [tools.example]
-show_area_level = false
+name = "Kitava"
 ```
+
+Sections nobody registered (e.g. of an uninstalled tool) are kept as they are.
 """
 
+import os
+import shutil
+import tomllib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum, auto
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field
+import tomli_w
+from pydantic import BaseModel, Field, ValidationError
 
 GLOBAL_SECTION = "poetk"
+
+type Table = dict[str, Any]
 
 
 class GlobalConfig(BaseModel):
@@ -49,6 +58,10 @@ class GlobalConfig(BaseModel):
         description="Tools that are not listed are enabled.",
     )
 
+    def is_tool_enabled(self, tool_id: str) -> bool:
+        """Whether the tool with ``tool_id`` should run."""
+        return self.enabled_tools.get(tool_id, True)
+
 
 class NoConfig(BaseModel):
     """Configuration model for tools that have no options."""
@@ -75,14 +88,25 @@ class FieldError:
     message: str
 
 
+class InvalidConfigError(Exception):
+    """Raised when reading a section whose persisted values are invalid."""
+
+
 class ConfigSection[M: BaseModel]:
-    """One named, validated section of the configuration file."""
+    """One named, validated section of the configuration file.
+
+    Until the store is loaded, the section holds the model's defaults.
+    """
 
     def __init__(self, store: ConfigStore, name: str, model: type[M]) -> None:
         """Create a section. Use `ConfigStore.register` instead of calling this."""
         self.store = store
         self.name = name
         self.model = model
+        self._value = model()
+        self._persisted: Table = {}
+        self._errors: list[FieldError] = []
+        self._handlers: list[Callable[[M], None]] = []
 
     @property
     def value(self) -> M:
@@ -92,28 +116,48 @@ class ConfigSection[M: BaseModel]:
             InvalidConfigError: If the persisted values are invalid and have not
                 been resolved yet.
         """
-        raise NotImplementedError
+        if self._errors:
+            raise InvalidConfigError(f"Section [{self.name}] has invalid values.")
+        return self._value
 
     @property
     def errors(self) -> Sequence[FieldError]:
         """Validation errors of the persisted values. Empty if they are valid."""
-        raise NotImplementedError
+        return list(self._errors)
 
     @property
     def is_valid(self) -> bool:
         """Whether the persisted values passed validation."""
-        raise NotImplementedError
+        return not self._errors
 
     def update(self, value: M) -> None:
         """Replace the values of this section and save them to disk."""
-        raise NotImplementedError
+        self._value = value
+        self._errors = []
+        self._persisted = value.model_dump(mode="json", exclude_none=True)
+        self.store.save_section(self.name, self._persisted)
+        for handler in list(self._handlers):
+            handler(value)
 
     def resolve(self, resolution: Resolution) -> None:
         """Resolve invalid persisted values.
 
         A backup of the configuration file is written before anything changes.
         """
-        raise NotImplementedError
+        if resolution is Resolution.LEAVE:
+            return
+
+        self.store.backup()
+        if resolution is Resolution.KEEP_VALID:
+            invalid_fields = {error.field.split(".")[0] for error in self._errors}
+            valid = {
+                key: value
+                for key, value in self._persisted.items()
+                if key not in invalid_fields
+            }
+            self.update(self.model.model_validate(valid))
+        else:
+            self.update(self.model())
 
     def on_change(self, handler: Callable[[M], None]) -> Callable[[], None]:
         """Call ``handler`` with the new values whenever they change.
@@ -121,11 +165,22 @@ class ConfigSection[M: BaseModel]:
         Returns:
             A function that removes the handler again.
         """
-        raise NotImplementedError
+        self._handlers.append(handler)
+        return lambda: self._handlers.remove(handler)
 
-
-class InvalidConfigError(Exception):
-    """Raised when reading a section whose persisted values are invalid."""
+    def load(self, persisted: Table) -> None:
+        """Validate ``persisted`` values. Called by `ConfigStore.load`."""
+        self._persisted = persisted
+        try:
+            self._value = self.model.model_validate(persisted)
+            self._errors = []
+        except ValidationError as error:
+            self._errors = [
+                FieldError(
+                    ".".join(str(part) for part in details["loc"]), details["msg"]
+                )
+                for details in error.errors()
+            ]
 
 
 class ConfigStore:
@@ -134,10 +189,13 @@ class ConfigStore:
     def __init__(self, path: Path) -> None:
         """Create a store backed by the TOML file at ``path``."""
         self.path = path
+        self._sections: list[ConfigSection[Any]] = []
 
     def register[M: BaseModel](self, name: str, model: type[M]) -> ConfigSection[M]:
         """Register ``model`` as the section called ``name``."""
-        raise NotImplementedError
+        section = ConfigSection(self, name, model)
+        self._sections.append(section)
+        return section
 
     def load(self) -> Sequence[ConfigSection[Any]]:
         """Read the file and validate every registered section.
@@ -147,9 +205,48 @@ class ConfigStore:
         Returns:
             The sections whose persisted values are invalid.
         """
-        raise NotImplementedError
+        document = self._read()
+        for section in self._sections:
+            section.load(_get_table(document, section.name))
+        return [section for section in self._sections if not section.is_valid]
+
+    def save_section(self, name: str, values: Table) -> None:
+        """Write ``values`` as the section called ``name``, keeping all others."""
+        document = self._read()
+        _set_table(document, name, values)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.path.write_text(tomli_w.dumps(document), encoding="utf-8")
+
+    def backup(self) -> None:
+        """Copy the file to ``<name>.<timestamp>.bak`` next to it."""
+        timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        shutil.copy(self.path, self.path.with_name(f"{self.path.name}.{timestamp}.bak"))
+
+    def _read(self) -> Table:
+        if not self.path.exists():
+            return {}
+        return tomllib.loads(self.path.read_text(encoding="utf-8"))
+
+
+def _get_table(document: Table, dotted_name: str) -> Table:
+    table = document
+    for key in dotted_name.split("."):
+        table = table.get(key, {})
+    return table
+
+
+def _set_table(document: Table, dotted_name: str, values: Table) -> None:
+    *parents, name = dotted_name.split(".")
+    table = document
+    for key in parents:
+        table = table.setdefault(key, {})
+    table[name] = values
 
 
 def default_config_path() -> Path:
-    """Return the path of the configuration file: ``%APPDATA%/poetk/config.toml``."""
-    raise NotImplementedError
+    """Return the path of the configuration file: ``%APPDATA%/poetk/config.toml``.
+
+    Outside Windows, ``~/.config`` is used instead of ``%APPDATA%``.
+    """
+    config_dir = os.environ.get("APPDATA") or Path.home() / ".config"
+    return Path(config_dir) / "poetk" / "config.toml"

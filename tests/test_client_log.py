@@ -194,3 +194,83 @@ class TestFindClientLog:
 
     def test_returns_none_if_no_candidate_exists(self, tmp_path: Path) -> None:
         assert find_client_log([tmp_path / "Client.txt"]) is None
+
+
+class TestFollowingFiles:
+    def test_half_written_line_is_published_once_complete(
+        self, client_log: ClientLog, client_log_path: Path
+    ) -> None:
+        lines: list[LogLine] = []
+        client_log.subscribe(LogLine, lines.append)
+
+        with client_log_path.open("a", encoding="utf-8") as log:
+            log.write(f"{PREFIX} Connecting")
+            log.flush()
+            client_log.poll()
+            log.write(" to instance server\n")
+        client_log.poll()
+
+        assert [line.message for line in lines] == ["Connecting to instance server"]
+
+    def test_windows_line_endings_are_stripped(
+        self, client_log: ClientLog, client_log_path: Path
+    ) -> None:
+        lines: list[LogLine] = []
+        client_log.subscribe(LogLine, lines.append)
+
+        client_log_path.write_bytes(f"{PREFIX} [WINDOW] Lost focus\r\n".encode())
+        client_log.poll()
+
+        assert [line.message for line in lines] == ["[WINDOW] Lost focus"]
+
+    def test_truncated_file_is_read_from_the_start(
+        self, client_log_path: Path, write_log: Callable[[str], None]
+    ) -> None:
+        write_log("Old session with a long message")
+        client_log = ClientLog(client_log_path)
+        lines: list[LogLine] = []
+        client_log.subscribe(LogLine, lines.append)
+
+        client_log_path.write_text("")
+        write_log("New")
+        client_log.poll()
+
+        assert [line.message for line in lines] == ["New"]
+
+    def test_file_created_later_is_read_from_the_start(self, tmp_path: Path) -> None:
+        path = tmp_path / "Client.txt"
+        client_log = ClientLog(path)
+        lines: list[LogLine] = []
+        client_log.subscribe(LogLine, lines.append)
+
+        client_log.poll()
+        path.write_text(f"{PREFIX} First line\n")
+        client_log.poll()
+
+        assert [line.message for line in lines] == ["First line"]
+
+    def test_follow_switches_to_another_file(
+        self, client_log: ClientLog, tmp_path: Path
+    ) -> None:
+        other = tmp_path / "Other.txt"
+        other.write_text(f"{PREFIX} Existing line\n")
+        lines: list[LogLine] = []
+        client_log.subscribe(LogLine, lines.append)
+
+        client_log.follow(other)
+        with other.open("a") as log:
+            log.write(f"{PREFIX} New line\n")
+        client_log.poll()
+
+        assert client_log.path == other
+        assert [line.message for line in lines] == ["New line"]
+
+    def test_without_file_poll_does_nothing(self) -> None:
+        client_log = ClientLog()
+        lines: list[LogLine] = []
+        client_log.subscribe(LogLine, lines.append)
+
+        client_log.poll()
+
+        assert client_log.path is None
+        assert lines == []

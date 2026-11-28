@@ -14,11 +14,13 @@ continuations of multi-line debug entries and are ignored.
 such as `AreaGenerated`.
 """
 
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
+from typing import Any
 
 CLIENT_LOG_CANDIDATES: tuple[Path, ...] = (
     Path(
@@ -157,12 +159,75 @@ def find_client_log(
     candidates: Iterable[Path] = CLIENT_LOG_CANDIDATES,
 ) -> Path | None:
     """Return the first existing client log among ``candidates``, if any."""
-    raise NotImplementedError
+    return next((path for path in candidates if path.is_file()), None)
+
+
+_PREFIX = re.compile(
+    r"(?P<timestamp>\d{4}/\d\d/\d\d \d\d:\d\d:\d\d) \d+ \w+ \[\w+ Client \d+\] "
+    r"(?P<message>.*)"
+)
+_TIMESTAMP_FORMAT = "%Y/%m/%d %H:%M:%S"
+
+_AREA_GENERATED = re.compile(
+    r'Generating level (?P<level>\d+) area "(?P<area_id>[^"]+)" with seed (?P<seed>\d+)'
+)
+_AREA_ENTERED = re.compile(r"\[SCENE\] Set Source \[(?P<name>.+)\]")
+_LOADING_SOURCES = {"(null)", "(unknown)"}
+_LEVEL_UP = re.compile(
+    r": (?P<character>\S+) \((?P<character_class>[^)]+)\) is now level (?P<level>\d+)"
+)
+_SLAIN = re.compile(r": (?P<character>\S+) has been slain\.")
+_JOINED = re.compile(r": (?P<character>\S+) has joined the area\.")
+_LEFT = re.compile(r": (?P<character>\S+) has left the area\.")
+_CHAT = re.compile(r"(?P<channel>[#$&%]|@From |@To )(?P<sender>[^:]+): (?P<text>.*)")
+_FOCUS = re.compile(r"\[WINDOW\] (?P<state>Gained|Lost) focus")
+_AFK = re.compile(r": AFK mode is now (?P<state>ON|OFF)\.")
 
 
 def parse_line(line: str) -> LogEvent | None:
     """Parse a line into a specific event, or `None` if it isn't recognised."""
-    raise NotImplementedError
+    entry = _split_line(line)
+    return _parse_message(*entry) if entry else None
+
+
+def _split_line(line: str) -> tuple[datetime, str] | None:
+    match = _PREFIX.fullmatch(line.rstrip("\r\n"))
+    if match is None:
+        return None
+    timestamp = datetime.strptime(match["timestamp"], _TIMESTAMP_FORMAT)
+    return timestamp, match["message"]
+
+
+def _parse_message(timestamp: datetime, message: str) -> LogEvent | None:
+    if match := _AREA_GENERATED.fullmatch(message):
+        return AreaGenerated(
+            timestamp, match["area_id"], int(match["level"]), int(match["seed"])
+        )
+    if match := _AREA_ENTERED.fullmatch(message):
+        if match["name"] in _LOADING_SOURCES:
+            return None
+        return AreaEntered(timestamp, match["name"])
+    if match := _LEVEL_UP.fullmatch(message):
+        return LevelUp(
+            timestamp, match["character"], match["character_class"], int(match["level"])
+        )
+    if match := _SLAIN.fullmatch(message):
+        return CharacterSlain(timestamp, match["character"])
+    if match := _JOINED.fullmatch(message):
+        return PlayerJoinedArea(timestamp, match["character"])
+    if match := _LEFT.fullmatch(message):
+        return PlayerLeftArea(timestamp, match["character"])
+    if match := _CHAT.fullmatch(message):
+        channel = ChatChannel(match["channel"].rstrip())
+        return ChatMessage(timestamp, channel, match["sender"], match["text"])
+    if match := _FOCUS.fullmatch(message):
+        return GameFocusChanged(timestamp, focused=match["state"] == "Gained")
+    if match := _AFK.fullmatch(message):
+        return AfkModeChanged(timestamp, afk=match["state"] == "ON")
+    return None
+
+
+type _Subscription = tuple[type[LogEvent], Callable[[Any], None]]
 
 
 class ClientLog:
@@ -172,9 +237,25 @@ class ClientLog:
     regularly (poetk does this for you) to read and publish new lines.
     """
 
-    def __init__(self, path: Path) -> None:
-        """Open the client log at ``path`` and skip its existing content."""
-        self.path = path
+    def __init__(self, path: Path | None = None) -> None:
+        """Follow the client log at ``path``. See `follow`."""
+        self._subscriptions: list[_Subscription] = []
+        self.follow(path)
+
+    @property
+    def path(self) -> Path | None:
+        """The followed client log, or `None` if no log is followed."""
+        return self._path
+
+    def follow(self, path: Path | None) -> None:
+        """Follow the client log at ``path`` instead, skipping its existing content.
+
+        If the file doesn't exist yet, it is read from the start once it appears.
+        `None` stops following any file.
+        """
+        self._path = path
+        self._position = path.stat().st_size if path and path.exists() else 0
+        self._partial_line = b""
 
     def subscribe[E: LogEvent](
         self, event_type: type[E], handler: Callable[[E], None]
@@ -184,8 +265,35 @@ class ClientLog:
         Returns:
             A function that cancels the subscription.
         """
-        raise NotImplementedError
+        subscription: _Subscription = (event_type, handler)
+        self._subscriptions.append(subscription)
+        return lambda: self._subscriptions.remove(subscription)
 
     def poll(self) -> None:
         """Read lines appended since the last poll and publish them."""
-        raise NotImplementedError
+        for line in self._read_new_lines():
+            entry = _split_line(line)
+            if entry is None:
+                continue
+            self._publish(LogLine(*entry))
+            if event := _parse_message(*entry):
+                self._publish(event)
+
+    def _read_new_lines(self) -> list[str]:
+        if self._path is None or not self._path.exists():
+            return []
+        if self._path.stat().st_size < self._position:
+            self._position = 0  # The file was truncated or replaced.
+
+        with self._path.open("rb") as log:
+            log.seek(self._position)
+            data = self._partial_line + log.read()
+            self._position = log.tell()
+
+        *lines, self._partial_line = data.split(b"\n")
+        return [line.decode("utf-8", errors="replace") for line in lines]
+
+    def _publish(self, event: LogEvent) -> None:
+        for event_type, handler in list(self._subscriptions):
+            if isinstance(event, event_type):
+                handler(event)

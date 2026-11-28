@@ -39,10 +39,4 @@ __all__ = [
     "PlayerLeftArea",
     "Tool",
     "ToolContext",
-    "main",
 ]
-
-
-def main() -> None:
-    """Run the poetk application."""
-    print("Hello from poetk!")

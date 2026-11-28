@@ -12,6 +12,7 @@ configuration, the client log, and its own overlay panel.
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
+from importlib.metadata import entry_points
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
@@ -42,34 +43,43 @@ class ToolContext[C: BaseModel]:
         self._config = config
         self._client_log = client_log
         self._overlay = overlay
+        self._panel: OverlayPanel | None = None
+        self._cancellations: list[Callable[[], None]] = []
 
     @property
     def config(self) -> C:
         """The tool's current configuration values."""
-        raise NotImplementedError
+        return self._config.value
 
     @property
     def panel(self) -> OverlayPanel:
         """The tool's overlay panel, created on first access."""
-        raise NotImplementedError
+        if self._panel is None:
+            self._panel = self._overlay.add_panel(self.name)
+        return self._panel
 
     def subscribe[E: LogEvent](
         self, event_type: type[E], handler: Callable[[E], None]
     ) -> None:
         """Call ``handler`` for every new client log event of ``event_type``."""
-        raise NotImplementedError
+        self._cancellations.append(self._client_log.subscribe(event_type, handler))
 
     def on_mode_changed(self, handler: Callable[[OverlayMode], None]) -> None:
         """Call ``handler`` whenever the overlay switches mode."""
-        raise NotImplementedError
+        self._cancellations.append(self._overlay.on_mode_changed(handler))
 
     def on_config_changed(self, handler: Callable[[C], None]) -> None:
         """Call ``handler`` with the new values whenever the tool's options change."""
-        raise NotImplementedError
+        self._cancellations.append(self._config.on_change(handler))
 
     def close(self) -> None:
         """Remove the panel and cancel all subscriptions made through this context."""
-        raise NotImplementedError
+        for cancel in self._cancellations:
+            cancel()
+        self._cancellations.clear()
+        if self._panel is not None:
+            self._overlay.remove_panel(self._panel)
+            self._panel = None
 
 
 class Tool[C: BaseModel](ABC):
@@ -102,4 +112,7 @@ def discover_tools() -> Mapping[str, type[Tool[Any]]]:
     Returns:
         The tool classes by tool id.
     """
-    raise NotImplementedError
+    return {
+        entry_point.name: entry_point.load()
+        for entry_point in entry_points(group=TOOL_ENTRY_POINT_GROUP)
+    }

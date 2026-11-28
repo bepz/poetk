@@ -80,7 +80,9 @@ class TestInvalidConfig:
 
         assert invalid == [section]
         assert not section.is_valid
-        assert section.errors == [FieldError("volume", "Input should be <= 100")]
+        assert section.errors == [
+            FieldError("volume", "Input should be less than or equal to 100")
+        ]
 
     def test_invalid_section_value_cannot_be_read(self, store: ConfigStore) -> None:
         section = store.register("tools.sample", SampleConfig)
@@ -134,9 +136,39 @@ class TestInvalidConfig:
         assert global_section.value == GlobalConfig()
 
 
+def test_tools_are_enabled_unless_disabled() -> None:
+    config = GlobalConfig(enabled_tools={"example": False})
+
+    assert not config.is_tool_enabled("example")
+    assert config.is_tool_enabled("other")
+
+
+def test_unregistered_sections_are_kept(config_store: ConfigStore) -> None:
+    config_store.path.write_text('[tools.uninstalled]\nkey = "value"\n')
+
+    config_store.register("tools.sample", SampleConfig).update(SampleConfig())
+
+    assert '[tools.uninstalled]\nkey = "value"' in config_store.path.read_text()
+
+
+def test_unset_optional_values_are_not_written(config_store: ConfigStore) -> None:
+    config_store.register(GLOBAL_SECTION, GlobalConfig).update(GlobalConfig())
+
+    assert "client_log_path" not in config_store.path.read_text()
+
+
 def test_default_config_path_is_in_appdata(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setenv("APPDATA", str(tmp_path))
 
     assert default_config_path() == tmp_path / "poetk" / "config.toml"
+
+
+def test_default_config_path_falls_back_to_home_config(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("APPDATA", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    assert default_config_path() == tmp_path / ".config" / "poetk" / "config.toml"

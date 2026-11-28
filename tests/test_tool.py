@@ -99,3 +99,12 @@ class TestToolContext:
         config.update(SampleConfig(greeting="Stay a while"))
 
         assert configs == [SampleConfig(greeting="Stay a while")]
+
+    def test_close_without_panel_leaves_overlay_untouched(
+        self, context: ToolContext[SampleConfig], overlay: Overlay
+    ) -> None:
+        other = overlay.add_panel("Other tool")
+
+        context.close()
+
+        assert overlay.panels == [other]
