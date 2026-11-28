@@ -1,11 +1,18 @@
 """The in-game overlay and the panels tools place on it."""
 
+import math
 from collections.abc import Callable, Sequence
 from enum import Enum, auto
 from typing import override
 
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QGuiApplication, QMouseEvent
+from PySide6.QtGui import (
+    QColor,
+    QGuiApplication,
+    QMouseEvent,
+    QPainter,
+    QPaintEvent,
+)
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -191,15 +198,48 @@ class OverlayPanel:
         self._widgets.clear()
 
 
+class _OverlayWindow(QWidget):
+    """The overlay's window. Reports clicks on its empty background."""
+
+    def __init__(self, on_background_clicked: Callable[[], None]) -> None:
+        super().__init__()
+        self._on_background_clicked = on_background_clicked
+        self._tint = QColor(0, 0, 0, 1)
+
+    def set_opacity(self, opacity: float) -> None:
+        """Set the window opacity, from 0 (invisible) to 1."""
+        self.setWindowOpacity(opacity)
+        # The tint must not fade to fully transparent at low opacity. Qt rounds
+        # the opacity, so use the value it actually applies.
+        stored_opacity = max(self.windowOpacity(), 1 / 255)
+        self._tint.setAlpha(min(math.ceil(1 / stored_opacity), 255))
+        self.update()
+
+    @override
+    def paintEvent(self, event: QPaintEvent) -> None:
+        # Windows lets clicks on fully transparent pixels fall through to the
+        # window below. An invisible tint keeps them on the overlay.
+        QPainter(self).fillRect(self.rect(), self._tint)
+
+    @override
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if self.childAt(event.position().toPoint()) is None:
+            self._on_background_clicked()
+
+
 class Overlay:
     """The transparent window above the game that holds the tools' panels.
 
-    The overlay covers the primary screen and starts in passive mode.
+    The overlay covers the primary screen and starts in passive mode. In
+    interactive mode, clicking anywhere outside the panels returns to passive
+    mode.
     """
 
     def __init__(self) -> None:
         """Create the overlay window. Call `show` to display it."""
-        self.window = QWidget()
+        self.window = _OverlayWindow(
+            on_background_clicked=lambda: self.set_mode(OverlayMode.PASSIVE)
+        )
         self.window.setWindowTitle("poetk overlay")
         self.window.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.window.setWindowFlags(
@@ -285,7 +325,7 @@ class Overlay:
         self._update_opacity()
 
     def _update_opacity(self) -> None:
-        self.window.setWindowOpacity(1.0 if self.options_visible else self._opacity)
+        self.window.set_opacity(1.0 if self.options_visible else self._opacity)
 
     @property
     def mode(self) -> OverlayMode:

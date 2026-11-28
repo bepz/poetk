@@ -109,6 +109,50 @@ class TestWindow:
         # Qt stores opacity in steps of 1/255.
         assert overlay.window.windowOpacity() == pytest.approx(0.5, abs=0.01)
 
+    @pytest.mark.parametrize("opacity", [0.1, 0.37, 1.0])
+    def test_background_is_never_fully_transparent(
+        self, overlay: Overlay, opacity: float
+    ) -> None:
+        # Windows lets clicks on fully transparent pixels fall through.
+        overlay.set_opacity(opacity)
+
+        background = overlay.window.grab().toImage().pixelColor(QPoint(1, 1))
+
+        assert background.alpha() * overlay.window.windowOpacity() >= 1
+
+
+class TestBackgroundClick:
+    @pytest.fixture
+    def interactive(self, overlay: Overlay, qtbot: QtBot) -> Overlay:
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(overlay.window)
+        return overlay
+
+    def test_returns_to_passive_mode(self, interactive: Overlay, qtbot: QtBot) -> None:
+        center = interactive.window.rect().center()
+
+        qtbot.mouseClick(interactive.window, Qt.MouseButton.LeftButton, pos=center)
+
+        assert interactive.mode is OverlayMode.PASSIVE
+
+    def test_click_on_a_panel_stays_interactive(
+        self, interactive: Overlay, qtbot: QtBot
+    ) -> None:
+        label = interactive.add_panel("Area").add_label("G1_4")
+        qtbot.wait(10)
+
+        qtbot.mouseClick(label, Qt.MouseButton.LeftButton)
+
+        assert interactive.mode is OverlayMode.INTERACTIVE
+
+    def test_click_on_options_icon_stays_interactive(
+        self, interactive: Overlay, qtbot: QtBot
+    ) -> None:
+        qtbot.mouseClick(options_button(interactive), Qt.MouseButton.LeftButton)
+
+        assert interactive.mode is OverlayMode.INTERACTIVE
+
 
 class TestOptionsIcon:
     def test_is_only_visible_in_interactive_mode(self, overlay: Overlay) -> None:

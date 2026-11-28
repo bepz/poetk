@@ -15,8 +15,8 @@ just happened, whatever a tool decides is useful.
 
 - **Passive and interactive mode:** by default the overlay stays out of your
   way and every click goes to the game. Press `Ctrl+Shift+Space` to interact
-  with it, and press it again to go back. While interacting, drag a panel by
-  its title to move it.
+  with it. Press it again or click anywhere outside the panels to go back.
+  While interacting, drag a panel by its title to move it.
 - **One options panel for everything:** poetk's own settings and every tool's
   options in one place, right on the overlay. Click the cogwheel to open it.
 - **Lives in the system tray:** close poetk from its tray icon.
