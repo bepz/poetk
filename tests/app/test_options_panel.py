@@ -164,6 +164,20 @@ def test_cancel_closes_without_saving(
     assert not config_store.path.exists()
 
 
+def test_reset_positions_button_requests_reset(
+    panel: OptionsPanel, closes: list[None]
+) -> None:
+    requests: list[None] = []
+    panel.reset_positions_requested.connect(lambda: requests.append(None))
+    buttons = tab(panel, "General").findChildren(QPushButton)
+    reset = next(b for b in buttons if b.text() == "Reset panel positions")
+
+    reset.click()
+
+    assert requests == [None]
+    assert closes == []
+
+
 def test_apply_before_refresh_saves_nothing(
     qtbot: QtBot,
     global_config: ConfigSection[GlobalConfig],

@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialogButtonBox,
@@ -31,6 +31,9 @@ class OptionsPanel(QWidget):
 
     closed = Signal()
     """Emitted when the user is done: after a successful OK, or on Cancel."""
+
+    reset_positions_requested = Signal()
+    """Emitted when the user wants all panels back in their default places."""
 
     def __init__(
         self,
@@ -78,10 +81,7 @@ class OptionsPanel(QWidget):
         self._enabled_checkboxes.clear()
         self.error_label.hide()
 
-        self._general_form = ModelForm(
-            GlobalConfig, self._global_config.value, exclude={"enabled_tools"}
-        )
-        self.tabs.addTab(self._general_form, "General")
+        self.tabs.addTab(self._general_tab(), "General")
         for tool_id, section in self._tools.sections.items():
             self.tabs.addTab(
                 self._tool_tab(tool_id, section), self._tools.name(tool_id)
@@ -133,6 +133,24 @@ class OptionsPanel(QWidget):
         """Save all changes and close, unless some values are invalid."""
         if self.apply():
             self.closed.emit()
+
+    def _general_tab(self) -> QWidget:
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+
+        self._general_form = ModelForm(
+            GlobalConfig, self._global_config.value, exclude={"enabled_tools"}
+        )
+        layout.addWidget(self._general_form)
+
+        # Takes effect right away: panel positions aren't an option to apply.
+        reset = QPushButton("Reset panel positions")
+        reset.setToolTip("Move all panels back to where poetk places them.")
+        reset.clicked.connect(self.reset_positions_requested)
+        layout.addWidget(reset, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        layout.addStretch()
+        return tab
 
     def _tool_tab(self, tool_id: str, section: ConfigSection[Any]) -> QWidget:
         tab = QWidget()

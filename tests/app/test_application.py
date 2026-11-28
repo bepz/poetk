@@ -195,6 +195,19 @@ class TestPanelLayout:
 
         assert app.overlay.panels[0].frame.pos() == QPoint(300, 200)
 
+    def test_reset_from_the_options_clears_saved_positions(
+        self, make_app: Any, layout_path: Path
+    ) -> None:
+        layout_path.write_text("[overlay.panel_positions]\ncounter = [300, 200]\n")
+        app = make_app()
+        app.start()
+
+        app.options.reset_positions_requested.emit()
+
+        saved = tomllib.loads(layout_path.read_text())
+        assert saved == {"overlay": {"panel_positions": {}}}
+        assert app.overlay.panel_positions == {}
+
     def test_invalid_layout_is_ignored(
         self, make_app: Any, layout_path: Path, user: FakeUser
     ) -> None:

@@ -83,6 +83,9 @@ class Application:
         self.overlay.on_options_requested(self.open_options)
         self.options.closed.connect(self.overlay.hide_options)
         self.overlay.on_panels_moved(self._save_layout)
+        self.options.reset_positions_requested.connect(
+            self.overlay.reset_panel_positions
+        )
         self.global_config.on_change(self._apply_global_config)
 
     def start(self) -> None:

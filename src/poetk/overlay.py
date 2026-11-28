@@ -25,6 +25,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+_QWIDGETSIZE_MAX = (1 << 24) - 1
+"""Qt's largest widget size, which PySide6 doesn't export."""
+
 type Position = tuple[int, int]
 """A point on the overlay, as ``(x, y)`` in pixels from its top left corner."""
 
@@ -198,6 +201,12 @@ class OverlayPanel:
         # content changes, so let its own layout do that.
         self._layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         self.frame.adjustSize()
+
+    def _size_to_layout(self) -> None:
+        """Undo `_size_to_content`, so the overlay's layout sizes the panel again."""
+        self._layout.setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
+        self.frame.setMinimumSize(0, 0)
+        self.frame.setMaximumSize(_QWIDGETSIZE_MAX, _QWIDGETSIZE_MAX)
 
     @property
     def widgets(self) -> Sequence[QWidget]:
@@ -536,10 +545,27 @@ class Overlay:
         for panel in self._all_panels():
             self._place(panel)
 
+    def reset_panel_positions(self) -> None:
+        """Put all moved panels back where the overlay places them automatically."""
+        self._positions.clear()
+        for panel in self._panels:
+            self._panel_column.removeWidget(panel.frame)
+            stretch_index = self._panel_column.count() - 1
+            self._panel_column.insertWidget(stretch_index, panel.frame)
+            panel._size_to_layout()
+        self._content.removeWidget(self._options_panel.frame)
+        self._content.addWidget(
+            self._options_panel.frame, alignment=Qt.AlignmentFlag.AlignTop
+        )
+        self._options_panel._size_to_layout()
+        self._report_positions()
+
     def on_panels_moved(
         self, handler: Callable[[Mapping[str, Position]], None]
     ) -> Callable[[], None]:
-        """Call ``handler`` with `panel_positions` whenever the user drops a panel.
+        """Call ``handler`` with `panel_positions` whenever they change.
+
+        That is when the user drops a panel, and when the positions are reset.
 
         Returns:
             A function that removes the handler again.
@@ -568,6 +594,9 @@ class Overlay:
 
     def _finish_drag(self, panel: OverlayPanel) -> None:
         self._positions[panel.id] = panel.frame.pos()
+        self._report_positions()
+
+    def _report_positions(self) -> None:
         positions = self.panel_positions
         for handler in list(self._position_handlers):
             handler(positions)

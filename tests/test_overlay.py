@@ -430,6 +430,40 @@ class TestRememberedPositions:
 
         assert overlay.window.rect().contains(panel.frame.geometry())
 
+    def test_reset_returns_panels_to_their_automatic_places(
+        self, interactive: Overlay, qtbot: QtBot
+    ) -> None:
+        first = interactive.add_panel("First")
+        second = interactive.add_panel("Second")
+        qtbot.wait(10)
+        defaults = [first.frame.geometry(), second.frame.geometry()]
+        reports: list[Mapping[str, Position]] = []
+        interactive.on_panels_moved(reports.append)
+        drag(qtbot, first.frame, QPoint(300, 200))
+
+        interactive.reset_panel_positions()
+        qtbot.wait(10)
+
+        assert [first.frame.geometry(), second.frame.geometry()] == defaults
+        assert interactive.panel_positions == {}
+        assert reports[-1] == {}
+
+    def test_reset_returns_the_options_panel(
+        self, interactive: Overlay, qtbot: QtBot
+    ) -> None:
+        options = QLabel("options")
+        interactive.show_options(options)
+        qtbot.wait(10)
+        frame = options.parentWidget()
+        assert frame is not None
+        default = frame.geometry()
+        drag(qtbot, frame, QPoint(-300, 200))
+
+        interactive.reset_panel_positions()
+        qtbot.wait(10)
+
+        assert frame.geometry() == default
+
     def test_restores_the_options_panel(self, interactive: Overlay) -> None:
         interactive.restore_panel_positions({"options": (50, 60)})
         options = QLabel("options")
