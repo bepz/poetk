@@ -1,8 +1,10 @@
 """The poetk desktop application, built on the poetk framework."""
 
 import logging
+import signal
 import sys
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
 from poetk.app.application import Application
@@ -19,4 +21,18 @@ def main() -> None:  # pragma: no cover - runs the Qt event loop until the user 
     qt_app.setQuitOnLastWindowClosed(False)
     app = Application(default_config_path(), discover_tools())
     app.start()
+    _quit_on_ctrl_c(qt_app, app)
     sys.exit(qt_app.exec())
+
+
+def _quit_on_ctrl_c(  # pragma: no cover - needs a real SIGINT
+    qt_app: QApplication, app: Application
+) -> None:
+    # Without a handler, the KeyboardInterrupt surfaces inside whichever Python
+    # callback Qt calls next, where Qt can't handle it.
+    signal.signal(signal.SIGINT, lambda signum, frame: app.quit())
+    # Python only runs signal handlers while it executes Python code, so wake it
+    # regularly while Qt's event loop is idle.
+    timer = QTimer(qt_app)
+    timer.timeout.connect(lambda: None)
+    timer.start(200)
