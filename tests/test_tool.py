@@ -1,0 +1,101 @@
+from collections.abc import Callable
+
+import pytest
+from poetk_example import ExampleTool
+from pydantic import BaseModel
+
+from poetk.client_log import AreaGenerated, ClientLog
+from poetk.config import ConfigSection, ConfigStore
+from poetk.overlay import Overlay, OverlayMode
+from poetk.tool import ToolContext, discover_tools
+
+
+class SampleConfig(BaseModel):
+    greeting: str = "Hello, exile"
+
+
+@pytest.fixture
+def config(config_store: ConfigStore) -> ConfigSection[SampleConfig]:
+    section = config_store.register("tools.sample", SampleConfig)
+    config_store.load()
+    return section
+
+
+@pytest.fixture
+def context(
+    config: ConfigSection[SampleConfig], client_log: ClientLog, overlay: Overlay
+) -> ToolContext[SampleConfig]:
+    return ToolContext("Sample", config, client_log, overlay)
+
+
+def test_discover_tools_finds_builtin_tools() -> None:
+    assert discover_tools()["example"] is ExampleTool
+
+
+class TestToolContext:
+    def test_config_returns_current_values(
+        self, context: ToolContext[SampleConfig], config: ConfigSection[SampleConfig]
+    ) -> None:
+        config.update(SampleConfig(greeting="Stay a while"))
+
+        assert context.config.greeting == "Stay a while"
+
+    def test_panel_is_created_once_with_tool_name(
+        self, context: ToolContext[SampleConfig], overlay: Overlay
+    ) -> None:
+        panel = context.panel
+
+        assert context.panel is panel
+        assert overlay.panels == [panel]
+        assert panel.title == "Sample"
+
+    def test_subscribe_forwards_client_log_events(
+        self,
+        context: ToolContext[SampleConfig],
+        client_log: ClientLog,
+        write_log: Callable[[str], None],
+    ) -> None:
+        areas: list[AreaGenerated] = []
+        context.subscribe(AreaGenerated, areas.append)
+
+        write_log('Generating level 32 area "G2_12_2" with seed 348206764')
+        client_log.poll()
+
+        assert [area.area_id for area in areas] == ["G2_12_2"]
+
+    def test_close_removes_panel_and_subscriptions(
+        self,
+        context: ToolContext[SampleConfig],
+        config: ConfigSection[SampleConfig],
+        client_log: ClientLog,
+        overlay: Overlay,
+        write_log: Callable[[str], None],
+    ) -> None:
+        areas: list[AreaGenerated] = []
+        modes: list[OverlayMode] = []
+        configs: list[SampleConfig] = []
+        context.subscribe(AreaGenerated, areas.append)
+        context.on_mode_changed(modes.append)
+        context.on_config_changed(configs.append)
+        _ = context.panel
+
+        context.close()
+        write_log('Generating level 32 area "G2_12_2" with seed 348206764')
+        client_log.poll()
+        overlay.toggle_mode()
+        config.update(SampleConfig(greeting="Too late"))
+
+        assert overlay.panels == []
+        assert areas == []
+        assert modes == []
+        assert configs == []
+
+    def test_config_change_handlers_receive_new_values(
+        self, context: ToolContext[SampleConfig], config: ConfigSection[SampleConfig]
+    ) -> None:
+        configs: list[SampleConfig] = []
+        context.on_config_changed(configs.append)
+
+        config.update(SampleConfig(greeting="Stay a while"))
+
+        assert configs == [SampleConfig(greeting="Stay a while")]
