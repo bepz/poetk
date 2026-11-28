@@ -1,0 +1,121 @@
+# poetk
+
+**Path of Exile Toolkit**: an in-game overlay for Path of Exile 2, and a
+Python framework for building the tools that run in it.
+
+> [!NOTE]
+> poetk is in early development. The framework API exists as stubs and is
+> being implemented towards the first MVP. Expect breaking changes.
+
+## What it does
+
+poetk sits as a transparent overlay above the game window. Tools place small
+panels on it to show you information while you play: where you are, what
+just happened, whatever a tool decides is useful.
+
+- **Passive and interactive mode:** by default the overlay stays out of your
+  way and every click goes to the game. Press `Ctrl+Shift+Space` to interact
+  with it, and press it again to go back.
+- **One options dialog for everything:** poetk's own settings and every tool's
+  options in one place, opened from the cogwheel on the overlay.
+- **Lives in the system tray:** close poetk from its tray icon.
+- **Reads the game's client log:** area changes, level-ups, chat, and more
+  become events that tools can react to.
+
+poetk supports **Path of Exile 2 on Windows**. Path of Exile 1 support is
+planned for later.
+
+## Running poetk
+
+poetk is not packaged yet. To run it from source you need
+[uv](https://docs.astral.sh/uv/):
+
+```sh
+git clone <repository-url>
+cd poetk
+uv run poetk
+```
+
+uv installs the right Python version (3.14) and all dependencies on first
+run.
+
+## Writing a tool
+
+A tool is a Python package with a `Tool` subclass. poetk handles the
+overlay, the options dialog, and saving settings, so the tool only
+describes what it shows and which options it has.
+
+```python
+from pydantic import BaseModel, Field
+
+from poetk import AreaEntered, Tool
+
+
+class AreaConfig(BaseModel):
+    prefix: str = Field(default="You are in", title="Prefix")
+
+
+class AreaTool(Tool[AreaConfig]):
+    name = "Current area"
+    config_model = AreaConfig
+
+    def start(self) -> None:
+        self._label = self.context.panel.add_label("Waiting for area...")
+        self.context.subscribe(AreaEntered, self._show_area)
+
+    def _show_area(self, event: AreaEntered) -> None:
+        self._label.setText(f"{self.context.config.prefix}: {event.name}")
+```
+
+Register it in your package's `pyproject.toml`, and poetk finds it on
+startup:
+
+```toml
+[project.entry-points."poetk.tools"]
+area = "poetk_area:AreaTool"
+```
+
+Its options show up in poetk's options dialog automatically, built from the
+Pydantic model's fields, titles, and validation rules.
+
+[`tools/example`](tools/example) contains a complete example tool with tests.
+
+### Client log events
+
+| Event              | When                                          |
+| ------------------ | --------------------------------------------- |
+| `AreaGenerated`    | The game generates an area (id, level, seed)  |
+| `AreaEntered`      | You enter an area (readable name)             |
+| `LevelUp`          | A character in the area reaches a new level   |
+| `CharacterSlain`   | A character in the area dies                  |
+| `PlayerJoinedArea` | Another player joins the area                 |
+| `PlayerLeftArea`   | Another player leaves the area                |
+| `ChatMessage`      | A chat message or whisper                     |
+| `GameFocusChanged` | The game window gains or loses focus          |
+| `AfkModeChanged`   | AFK mode turns on or off                      |
+| `LogLine`          | Any line of the log                           |
+
+## Development
+
+```sh
+uv sync                      # set up the environment
+uv run pytest                # run the tests (100% coverage required)
+uv run ty check              # type check
+uv run ruff format .         # format
+uv run ruff check .          # lint
+```
+
+The repository is a uv workspace: the framework and application live in
+`src/poetk/`, and built-in tools live in `tools/<name>/`, each as its own
+package.
+
+- [TASK.md](TASK.md): MVP scope and requirements
+- [AGENTS.md](AGENTS.md): conventions for code, tests, and commits
+  (also for AI coding agents)
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
+
+## Disclaimer
+
+poetk is a fan project and is not affiliated with or endorsed by Grinding
+Gear Games. Path of Exile is a trademark of Grinding Gear Games.
