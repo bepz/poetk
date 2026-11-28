@@ -16,6 +16,9 @@ Guidance for AI coding agents working in this repository.
 
 ## Tooling
 
+The project targets **Python 3.14** on **Windows**. Scope and requirements of
+the MVP are defined in [TASK.md](TASK.md).
+
 All tooling is run through [uv](https://docs.astral.sh/uv/). Never use `pip`,
 `venv`, `poetry`, or a global Python directly.
 
