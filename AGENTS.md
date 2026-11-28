@@ -14,6 +14,25 @@ Guidance for AI coding agents working in this repository.
 - Fully type-annotate all code, including tests.
 - Public functions, classes, and modules get docstrings (Google style).
 
+## Project layout
+
+The repository is a [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/).
+
+```text
+src/poetk/            framework and application (the root package)
+tests/                tests for poetk
+tools/<name>/         built-in tools, one workspace member each
+  src/poetk_<name>/
+  tests/
+```
+
+- Each built-in tool is its own package named `poetk-<name>`. It depends on
+  `poetk` and registers itself in the `poetk.tools` entry point group.
+- Tools use only poetk's public framework API, exactly like third-party
+  tools would. The root package never imports from a tool.
+- New built-in tools are added to the root `dev` dependency group so
+  `uv sync` installs them.
+
 ## Tooling
 
 The project targets **Python 3.14** on **Windows**. Scope and requirements of
