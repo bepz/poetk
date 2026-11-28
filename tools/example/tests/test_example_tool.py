@@ -1,0 +1,55 @@
+import pytest
+from poetk_example import ExampleConfig, ExampleTool
+from pydantic import ValidationError
+from PySide6.QtWidgets import QLabel
+
+from poetk.client_log import ClientLog
+from poetk.config import ConfigSection, ConfigStore
+from poetk.overlay import Overlay
+from poetk.tool import ToolContext
+
+
+@pytest.fixture
+def config(config_store: ConfigStore) -> ConfigSection[ExampleConfig]:
+    section = config_store.register("tools.example", ExampleConfig)
+    config_store.load()
+    return section
+
+
+@pytest.fixture
+def tool(
+    config: ConfigSection[ExampleConfig], client_log: ClientLog, overlay: Overlay
+) -> ExampleTool:
+    tool = ExampleTool(ToolContext(ExampleTool.name, config, client_log, overlay))
+    tool.start()
+    return tool
+
+
+def greeting(overlay: Overlay) -> str:
+    (panel,) = overlay.panels
+    (label,) = panel.widgets
+    assert isinstance(label, QLabel)
+    return label.text()
+
+
+def test_greets_default_name(tool: ExampleTool, overlay: Overlay) -> None:
+    assert greeting(overlay) == "Hello, Exile!"
+
+
+def test_greets_configured_name(
+    tool: ExampleTool, overlay: Overlay, config: ConfigSection[ExampleConfig]
+) -> None:
+    config.update(ExampleConfig(name="Kitava"))
+
+    assert greeting(overlay) == "Hello, Kitava!"
+
+
+def test_panel_is_titled_with_tool_name(tool: ExampleTool, overlay: Overlay) -> None:
+    (panel,) = overlay.panels
+
+    assert panel.title == "Hello World"
+
+
+def test_name_must_not_be_empty() -> None:
+    with pytest.raises(ValidationError):
+        ExampleConfig(name="")
