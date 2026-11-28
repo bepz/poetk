@@ -169,6 +169,6 @@ def test_default_config_path_falls_back_to_home_config(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.delenv("APPDATA", raising=False)
-    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
     assert default_config_path() == tmp_path / ".config" / "poetk" / "config.toml"

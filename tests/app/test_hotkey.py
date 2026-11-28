@@ -1,3 +1,4 @@
+import sys
 from collections.abc import Callable
 
 import pytest
@@ -42,7 +43,17 @@ def test_register_rejects_invalid_shortcut(
     assert "Invalid toggle shortcut 'Ctrl+Home'." in caplog.text
 
 
-def test_register_needs_windows(qtbot: QtBot, caplog: pytest.LogCaptureFixture) -> None:
+def test_no_backend_outside_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+
+    assert hotkey._create_backend(lambda: None) is None
+
+
+def test_register_needs_windows(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(hotkey, "_create_backend", lambda on_activated: None)
+
     assert not GlobalHotkey().register("Ctrl+Shift+Space")
     assert "only supported on Windows" in caplog.text
 

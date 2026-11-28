@@ -151,7 +151,9 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
 
         @override
         def nativeEventFilter(
-            self, eventType: QByteArray | bytes, message: int
+            self,
+            eventType: QByteArray | bytes | bytearray | memoryview,
+            message: int,
         ) -> tuple[bool, int]:
             msg = wintypes.MSG.from_address(int(message))
             if msg.message == _WM_HOTKEY and msg.wParam == self._HOTKEY_ID:
