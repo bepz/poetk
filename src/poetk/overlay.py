@@ -199,28 +199,45 @@ class OverlayPanel:
         self._widgets.clear()
 
 
+_DIM_ALPHA = 110
+"""How strongly the background darkens the game in interactive mode, of 255."""
+
+_TINT_ALPHA = 1
+"""The invisible background in passive mode, of 255.
+
+Windows lets clicks on fully transparent pixels fall through to the window
+below, so the background is never fully transparent.
+"""
+
+
 class _OverlayWindow(QWidget):
     """The overlay's window. Reports clicks on its empty background."""
 
     def __init__(self, on_background_clicked: Callable[[], None]) -> None:
         super().__init__()
         self._on_background_clicked = on_background_clicked
-        self._tint = QColor(0, 0, 0, 1)
+        self._dimmed = False
 
     def set_opacity(self, opacity: float) -> None:
         """Set the window opacity, from 0 (invisible) to 1."""
         self.setWindowOpacity(opacity)
-        # The tint must not fade to fully transparent at low opacity. Qt rounds
-        # the opacity, so use the value it actually applies.
-        stored_opacity = max(self.windowOpacity(), 1 / 255)
-        self._tint.setAlpha(min(math.ceil(1 / stored_opacity), 255))
+        self.update()
+
+    def set_dimmed(self, dimmed: bool) -> None:
+        """Darken the game below the overlay, or stop darkening it."""
+        self._dimmed = dimmed
         self.update()
 
     @override
     def paintEvent(self, event: QPaintEvent) -> None:
-        # Windows lets clicks on fully transparent pixels fall through to the
-        # window below. An invisible tint keeps them on the overlay.
-        QPainter(self).fillRect(self.rect(), self._tint)
+        QPainter(self).fillRect(self.rect(), self._background())
+
+    def _background(self) -> QColor:
+        # The window opacity fades the background too, so compensate for it.
+        # Qt rounds the opacity, so use the value it actually applies.
+        opacity = max(self.windowOpacity(), 1 / 255)
+        alpha = _DIM_ALPHA if self._dimmed else _TINT_ALPHA
+        return QColor(0, 0, 0, min(math.ceil(alpha / opacity), 255))
 
     @override
     def mousePressEvent(self, event: QMouseEvent) -> None:
@@ -409,6 +426,7 @@ class Overlay:
         self._mode = mode
         interactive = mode is OverlayMode.INTERACTIVE
         _set_click_through(self.window, not interactive)
+        self.window.set_dimmed(interactive)
         self._options_button.setVisible(interactive)
         if not interactive:
             self.hide_options()

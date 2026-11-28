@@ -19,6 +19,12 @@ def ignores_input(overlay: Overlay) -> bool:
     return bool(flags & Qt.WindowType.WindowTransparentForInput)
 
 
+def background_alpha(overlay: Overlay) -> float:
+    """How opaque the empty overlay background ends up on screen, of 255."""
+    background = overlay.window.grab().toImage().pixelColor(QPoint(1, 1))
+    return background.alpha() * overlay.window.windowOpacity()
+
+
 class TestMode:
     def test_starts_passive(self, overlay: Overlay) -> None:
         assert overlay.mode is OverlayMode.PASSIVE
@@ -142,9 +148,26 @@ class TestWindow:
         # Windows lets clicks on fully transparent pixels fall through.
         overlay.set_opacity(opacity)
 
-        background = overlay.window.grab().toImage().pixelColor(QPoint(1, 1))
+        assert background_alpha(overlay) >= 1
 
-        assert background.alpha() * overlay.window.windowOpacity() >= 1
+    @pytest.mark.parametrize("opacity", [0.5, 1.0])
+    def test_interactive_mode_darkens_the_game(
+        self, overlay: Overlay, opacity: float
+    ) -> None:
+        overlay.set_opacity(opacity)
+        passive = background_alpha(overlay)
+
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+
+        assert passive < 2
+        assert background_alpha(overlay) == pytest.approx(110, abs=3)
+
+    def test_passive_mode_stops_darkening(self, overlay: Overlay) -> None:
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+
+        overlay.set_mode(OverlayMode.PASSIVE)
+
+        assert background_alpha(overlay) < 2
 
 
 class TestGameFocus:
