@@ -1,5 +1,6 @@
 [project]
 site_name = "poetk"
+site_url = "https://pages.bepz.dev/poetk/"
 site_description = "An in-game overlay for Path of Exile 2, and a framework for the tools that run in it."
 
 nav = [
