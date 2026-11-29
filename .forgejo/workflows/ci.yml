@@ -3,9 +3,6 @@ name: CI
 on:
   push:
     branches: [main]
-    # Releases: run the checks, then publish the documentation (see the docs
-    # job below).
-    tags: ["*"]
   pull_request:
 
 jobs:
@@ -54,7 +51,7 @@ jobs:
 
       - name: Build documentation
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        run: uv run zensical build
+        run: uv run zensical build --strict
 
       - name: Upload coverage report
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
@@ -62,65 +59,3 @@ jobs:
         with:
           name: coverage-report
           path: coverage.xml
-
-  # Releases publish their documentation to pages.bepz.dev/bepz/poetk/<version>/,
-  # but only once the checks pass.
-  docs:
-    needs: checks
-    if: ${{ startsWith(forgejo.ref, 'refs/tags/') }}
-    runs-on: docker
-    timeout-minutes: 20
-
-    steps:
-      - name: Checkout repository
-        uses: https://data.forgejo.org/actions/checkout@v7
-
-      # The tag v0.1.0 publishes to .../poetk/0.1.0/. Only the highest release
-      # also becomes .../poetk/latest/, so a patch for an older version doesn't
-      # replace it. Pre-releases like v1.0.0-rc1 never do.
-      - name: Choose the addresses
-        id: address
-        env:
-          TAG: ${{ forgejo.ref_name }}
-        run: |
-          version="${TAG#v}"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          git fetch --quiet --force --tags origin
-          highest="$(git tag --list | sed 's/^v//' \
-            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
-          if [ "$version" = "$highest" ]; then
-            echo "latest=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Install uv
-        uses: https://github.com/astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: true
-
-      - name: Install dependencies
-        run: uv sync --locked
-
-      # The site's own address ends up in its links and sitemap.
-      - name: Build documentation
-        env:
-          SITE_URL: https://pages.bepz.dev/${{ forgejo.repository }}/${{ steps.address.outputs.version }}/
-        run: |
-          sed -i "s|^site_url = .*|site_url = \"$SITE_URL\"|" zensical.toml
-          uv run zensical build
-
-      - name: Deploy to git-pages
-        uses: https://codeberg.org/git-pages/action@v2.2.0
-        with:
-          site: https://pages.bepz.dev/${{ forgejo.repository }}/
-          path: ${{ steps.address.outputs.version }}
-          token: ${{ forgejo.token }}
-          source: site/
-
-      - name: Deploy as latest release to git-pages
-        if: ${{ steps.address.outputs.latest == 'true' }}
-        uses: https://codeberg.org/git-pages/action@v2.2.0
-        with:
-          site: https://pages.bepz.dev/${{ forgejo.repository }}/
-          path: latest
-          token: ${{ forgejo.token }}
-          source: site/
