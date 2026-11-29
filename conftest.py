@@ -21,6 +21,12 @@ def config_store(tmp_path: Path) -> ConfigStore:
 
 
 @pytest.fixture
+def tool_data_root(tmp_path: Path) -> Path:
+    """The folder that holds the tools' data folders. Not created yet."""
+    return tmp_path / "tools"
+
+
+@pytest.fixture
 def client_log_path(tmp_path: Path) -> Path:
     """An empty client log file."""
     path = tmp_path / "Client.txt"

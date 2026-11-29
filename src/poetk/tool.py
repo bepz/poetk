@@ -7,12 +7,14 @@ group. The entry point's name is the tool's id::
     example = "poetk_example:ExampleTool"
 
 poetk creates one `ToolContext` per tool, which gives the tool access to its
-configuration, the client log, and its own overlay panel.
+configuration, the client log, its own overlay panel, and a folder for its
+files.
 """
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from importlib.metadata import entry_points
+from pathlib import Path
 from typing import Any, ClassVar
 
 from pydantic import BaseModel
@@ -38,6 +40,7 @@ class ToolContext[C: BaseModel]:
         client_log: ClientLog,
         overlay: Overlay,
         *,
+        data_dir: Path,
         panel_id: str | None = None,
     ) -> None:
         """Create a context. poetk does this for every tool it starts.
@@ -47,6 +50,8 @@ class ToolContext[C: BaseModel]:
             config: The tool's configuration section.
             client_log: The game's client log.
             overlay: The overlay that holds the tool's panel.
+            data_dir: The folder for the tool's own files. It is created when
+                the tool first accesses it.
             panel_id: Identifies the tool's panel, e.g. to remember where the
                 user moved it. Defaults to ``name``.
         """
@@ -54,6 +59,7 @@ class ToolContext[C: BaseModel]:
         self._config = config
         self._client_log = client_log
         self._overlay = overlay
+        self._data_dir = data_dir
         self._panel_id = panel_id
         self._panel: OverlayPanel | None = None
         self._cancellations: list[Callable[[], None]] = []
@@ -62,6 +68,15 @@ class ToolContext[C: BaseModel]:
     def config(self) -> C:
         """The tool's current configuration values."""
         return self._config.value
+
+    @property
+    def data_dir(self) -> Path:
+        """A folder for the tool's own files, such as state that isn't an option.
+
+        The folder is created on first access and kept when the tool stops.
+        """
+        self._data_dir.mkdir(parents=True, exist_ok=True)
+        return self._data_dir
 
     @property
     def panel(self) -> OverlayPanel:

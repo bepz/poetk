@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -19,8 +20,9 @@ def manager(
     client_log: ClientLog,
     overlay: Overlay,
     sample_tools: dict[str, type[Tool[Any]]],
+    tool_data_root: Path,
 ) -> ToolManager:
-    return ToolManager(config_store, client_log, overlay, sample_tools)
+    return ToolManager(config_store, client_log, overlay, sample_tools, tool_data_root)
 
 
 def test_registers_a_section_per_tool(
@@ -76,14 +78,33 @@ def test_tool_failing_to_start_is_skipped_and_cleaned_up(
     overlay: Overlay,
     broken_tool: type[Tool[Any]],
     caplog: pytest.LogCaptureFixture,
+    tool_data_root: Path,
 ) -> None:
-    manager = ToolManager(config_store, client_log, overlay, {"broken": broken_tool})
+    manager = ToolManager(
+        config_store, client_log, overlay, {"broken": broken_tool}, tool_data_root
+    )
 
     manager.sync(ALL_ENABLED)
 
     assert manager.running == set()
     assert overlay.panels == []
     assert "Tool 'broken' failed to start." in caplog.text
+
+
+def test_each_tool_gets_its_own_data_dir(
+    config_store: ConfigStore,
+    client_log: ClientLog,
+    overlay: Overlay,
+    data_tool: type[Tool[Any]],
+    tool_data_root: Path,
+) -> None:
+    manager = ToolManager(
+        config_store, client_log, overlay, {"data": data_tool}, tool_data_root
+    )
+
+    manager.sync(ALL_ENABLED)
+
+    assert (tool_data_root / "data" / "started").is_file()
 
 
 class ToolWithoutOptions(Tool):
@@ -94,10 +115,13 @@ class ToolWithoutOptions(Tool):
 
 
 def test_tool_without_options_runs(
-    config_store: ConfigStore, client_log: ClientLog, overlay: Overlay
+    config_store: ConfigStore,
+    client_log: ClientLog,
+    overlay: Overlay,
+    tool_data_root: Path,
 ) -> None:
     manager = ToolManager(
-        config_store, client_log, overlay, {"plain": ToolWithoutOptions}
+        config_store, client_log, overlay, {"plain": ToolWithoutOptions}, tool_data_root
     )
 
     manager.sync(ALL_ENABLED)
@@ -122,8 +146,11 @@ def test_tool_failing_to_stop_is_still_cleaned_up(
     client_log: ClientLog,
     overlay: Overlay,
     caplog: pytest.LogCaptureFixture,
+    tool_data_root: Path,
 ) -> None:
-    manager = ToolManager(config_store, client_log, overlay, {"stop": FailingStopTool})
+    manager = ToolManager(
+        config_store, client_log, overlay, {"stop": FailingStopTool}, tool_data_root
+    )
     manager.sync(ALL_ENABLED)
 
     manager.stop_all()

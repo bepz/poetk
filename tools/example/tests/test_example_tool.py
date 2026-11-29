@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 from poetk_example import ExampleConfig, ExampleTool
@@ -20,9 +21,19 @@ def config(config_store: ConfigStore) -> ConfigSection[ExampleConfig]:
 
 @pytest.fixture
 def tool(
-    config: ConfigSection[ExampleConfig], client_log: ClientLog, overlay: Overlay
+    config: ConfigSection[ExampleConfig],
+    client_log: ClientLog,
+    overlay: Overlay,
+    tool_data_root: Path,
 ) -> ExampleTool:
-    tool = ExampleTool(ToolContext(ExampleTool.name, config, client_log, overlay))
+    context = ToolContext(
+        ExampleTool.name,
+        config,
+        client_log,
+        overlay,
+        data_dir=tool_data_root / "example",
+    )
+    tool = ExampleTool(context)
     tool.start()
     return tool
 

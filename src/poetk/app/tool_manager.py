@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Mapping, Set
+from pathlib import Path
 from typing import Any
 
 from poetk.client_log import ClientLog
@@ -25,9 +26,14 @@ class ToolManager:
         client_log: ClientLog,
         overlay: Overlay,
         tools: Mapping[str, type[Tool[Any]]],
+        data_root: Path,
     ) -> None:
-        """Register a configuration section for each tool in ``tools``."""
+        """Register a configuration section for each tool in ``tools``.
+
+        Each tool's data folder is ``data_root / <tool id>``.
+        """
         self._client_log = client_log
+        self._data_root = data_root
         self._overlay = overlay
         self._tools = dict(tools)
         self.sections: Mapping[str, ConfigSection[Any]] = {
@@ -74,6 +80,7 @@ class ToolManager:
             self.sections[tool_id],
             self._client_log,
             self._overlay,
+            data_dir=self._data_root / tool_id,
             panel_id=tool_id,
         )
         tool = tool_class(context)

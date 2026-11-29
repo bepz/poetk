@@ -116,6 +116,7 @@ a `ToolContext`:
 | `subscribe`              | React to events from the game's client log.                        |
 | `on_config_changed`      | React when the user changes the tool's options.                    |
 | `on_mode_changed`        | React when the overlay switches between passive and interactive mode. |
+| `data_dir`               | Keep the tool's own files, such as state that isn't an option.     |
 
 The example tool adds three labels to its panel and keeps them up to date:
 
@@ -172,7 +173,21 @@ These events are available:
 Their fields are listed in the [client log reference](reference/client-log.md).
 Only lines the game writes while poetk runs become events.
 
-## 5. Register the tool
+## 5. Keep files
+
+Options are for what the user sets. Anything else a tool wants to remember,
+like progress or history, goes into its data folder, `self.context.data_dir`:
+
+```python
+state_file = self.context.data_dir / "state.json"
+```
+
+Each tool has its own folder, `%APPDATA%/poetk/tools/<tool id>/` next to
+`config.json`. poetk creates it the first time the tool accesses
+`data_dir`, and keeps it when the tool stops or is disabled. The format of
+the files inside is up to the tool.
+
+## 6. Register the tool
 
 poetk finds tools through the `poetk.tools` [entry point group][entry-points].
 The entry point's name is the tool's id, and its value points to the `Tool`
@@ -192,15 +207,15 @@ the overlay, and its tab in the options.
 
 [entry-points]: https://packaging.python.org/en/latest/specifications/entry-points/
 
-## 6. Test the tool
+## 7. Test the tool
 
 A tool is easy to test without the game: create a `ToolContext` with a
-temporary options file, a temporary client log, and an overlay, then write
-log lines and check the panel. The example tool's tests use fixtures for
-these from poetk's `conftest.py`:
+temporary options file, a temporary client log, an overlay, and a temporary
+data folder, then write log lines and check the panel. The example tool's
+tests use fixtures for these from poetk's `conftest.py`:
 
 ```python
---8<-- "tools/example/tests/test_example_tool.py:1:63"
+--8<-- "tools/example/tests/test_example_tool.py:1:74"
 ```
 
 The tests need [pytest-qt](https://pytest-qt.readthedocs.io/) for the Qt

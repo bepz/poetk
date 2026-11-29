@@ -1,5 +1,6 @@
 import json
 from importlib.metadata import version
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -42,8 +43,9 @@ def tools(
     client_log: ClientLog,
     overlay: Overlay,
     sample_tools: dict[str, type[Tool[Any]]],
+    tool_data_root: Path,
 ) -> ToolManager:
-    return ToolManager(config_store, client_log, overlay, sample_tools)
+    return ToolManager(config_store, client_log, overlay, sample_tools, tool_data_root)
 
 
 @pytest.fixture
@@ -269,10 +271,14 @@ class ToolWithoutOptions(Tool):
 
 
 def test_tool_without_options_has_only_its_switch(
-    make_panel: Any, config_store: ConfigStore, client_log: ClientLog, overlay: Overlay
+    make_panel: Any,
+    config_store: ConfigStore,
+    client_log: ClientLog,
+    overlay: Overlay,
+    tool_data_root: Path,
 ) -> None:
     tools = ToolManager(
-        config_store, client_log, overlay, {"plain": ToolWithoutOptions}
+        config_store, client_log, overlay, {"plain": ToolWithoutOptions}, tool_data_root
     )
     panel = make_panel(tools)
 

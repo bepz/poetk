@@ -37,6 +37,15 @@ class BrokenTool(Tool[NoConfig]):
         raise RuntimeError("broken on purpose")
 
 
+class DataTool(Tool):
+    """Leaves a file in its data folder when it starts."""
+
+    name = "Data"
+
+    def start(self) -> None:
+        (self.context.data_dir / "started").touch()
+
+
 @pytest.fixture
 def sample_tools() -> dict[str, type[Tool[Any]]]:
     return {"counter": CounterTool}
@@ -45,6 +54,11 @@ def sample_tools() -> dict[str, type[Tool[Any]]]:
 @pytest.fixture
 def counter_config() -> type[CounterConfig]:
     return CounterConfig
+
+
+@pytest.fixture
+def data_tool() -> type[DataTool]:
+    return DataTool
 
 
 @pytest.fixture

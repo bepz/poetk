@@ -31,6 +31,9 @@ POLL_INTERVAL_MS = 250
 LAYOUT_FILE_NAME = "layout.json"
 """Stored next to the configuration file."""
 
+TOOL_DATA_DIR_NAME = "tools"
+"""Holds a data folder per tool, next to the configuration file."""
+
 logger = logging.getLogger(__name__)
 
 
@@ -66,7 +69,13 @@ class Application:
         self.layout = self.layout_store.register("overlay", OverlayLayout)
         self.client_log = ClientLog()
         self.overlay = Overlay()
-        self.tools = ToolManager(self.store, self.client_log, self.overlay, tools)
+        self.tools = ToolManager(
+            self.store,
+            self.client_log,
+            self.overlay,
+            tools,
+            config_path.with_name(TOOL_DATA_DIR_NAME),
+        )
         self.options = OptionsPanel(self.global_config, self.tools, self.resolve)
         self.hotkey = GlobalHotkey()
         self.game_focus = GameFocus()

@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 from poetk_example import ExampleTool
@@ -22,10 +23,18 @@ def config(config_store: ConfigStore) -> ConfigSection[SampleConfig]:
 
 
 @pytest.fixture
+def data_dir(tool_data_root: Path) -> Path:
+    return tool_data_root / "sample"
+
+
+@pytest.fixture
 def context(
-    config: ConfigSection[SampleConfig], client_log: ClientLog, overlay: Overlay
+    config: ConfigSection[SampleConfig],
+    client_log: ClientLog,
+    overlay: Overlay,
+    data_dir: Path,
 ) -> ToolContext[SampleConfig]:
-    return ToolContext("Sample", config, client_log, overlay)
+    return ToolContext("Sample", config, client_log, overlay, data_dir=data_dir)
 
 
 def test_discover_tools_finds_builtin_tools() -> None:
@@ -39,6 +48,23 @@ class TestToolContext:
         config.update(SampleConfig(greeting="Stay a while"))
 
         assert context.config.greeting == "Stay a while"
+
+    def test_data_dir_is_created_on_first_access(
+        self, context: ToolContext[SampleConfig], data_dir: Path
+    ) -> None:
+        assert not data_dir.exists()
+
+        assert context.data_dir == data_dir
+        assert data_dir.is_dir()
+
+    def test_data_dir_is_kept_when_closed(
+        self, context: ToolContext[SampleConfig], data_dir: Path
+    ) -> None:
+        (context.data_dir / "state.json").write_text("{}")
+
+        context.close()
+
+        assert (data_dir / "state.json").read_text() == "{}"
 
     def test_panel_is_created_once_with_tool_name(
         self, context: ToolContext[SampleConfig], overlay: Overlay

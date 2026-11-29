@@ -62,6 +62,15 @@ class TestStart:
         assert app.tools.running == {"counter"}
         assert app.poll_timer.isActive()
 
+    def test_keeps_tool_data_next_to_the_config(
+        self, config_path: Path, data_tool: type[Tool[Any]]
+    ) -> None:
+        app = Application(config_path, {"data": data_tool}, log_candidates=[])
+
+        app.start()
+
+        assert (config_path.parent / "tools" / "data" / "started").is_file()
+
     def test_follows_auto_detected_client_log(
         self, app: Application, client_log_path: Path, messages: list[str]
     ) -> None:
