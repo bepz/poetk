@@ -11,7 +11,8 @@ these routes on the overlay.
 
 As of patch 0.5.x the campaign is Acts 1–4 (about levels 1–53), then three
 interludes (about levels 54–64), then the endgame town. Version 1.0 releases
-on 2026-12-11 and adds Acts 5 and 6, and may remove the interludes. Their
+on 2026-12-11 and adds Acts 5 and 6. According to poe2db, the interludes
+then leave the campaign and their zones move into the endgame. The new
 area ids are unknown until then, so nothing about specific zones may be
 hard-coded: routes are user data, and the zone list is generated (see
 [Zone list](#zone-list)).
@@ -199,21 +200,33 @@ Lives on an overlay panel; users hide it in passive mode with the panel menu.
 A generated, checked-in `zones.json` in the package, used for zone names
 and the editor's picker.
 
-- Source: the poe2wiki Cargo `areas` table, e.g.
-  `https://www.poe2wiki.net/index.php?title=Special:CargoExport&tables=areas&fields=areas.id,areas.name,areas.act&limit=2000&format=json`
+- Source: the poe2wiki Cargo `areas` table, which returns every area as
+  JSON in one request:
+  `https://www.poe2wiki.net/index.php?title=Special:CargoExport&tables=areas&fields=areas.id,areas.name,areas.act,areas.area_level&limit=2000&format=json`
+  [poe2db.tw](https://poe2db.tw/us/Interlude) (pages per act, e.g.
+  `/us/Act_4`, `/us/Interlude`) lists the same ids and names and serves as
+  a cross-check; it has no machine-readable export, so it isn't the source.
 - Script `tools/campaign-buddy/scripts/update_zones.py`, run with `uv run`,
   standard library only (`urllib`, `json`, `html`). It:
   - keeps campaign ids: `^(G|P)\d+_` and `G_Endgame_Town`
   - drops ids ending in `_WorldMap` and names starting with `[DNT`
   - decodes HTML entities in names (`&#039;` → `'`) and strips whitespace
-  - groups by act: `G<n>_` → "Act n", `P1_`/`P2_`/`P3_` → the three
-    interludes (verify their in-game names and order), `G_Endgame_Town` →
-    "Endgame"
-  - sorts zones within a group by area level, then id
-  - writes `[{"group": "Act 1", "zones": [{"id": "G1_1", "name": "The Riverbank"}, …]}, …]`
+  - groups by act: `G<n>_` → "Act n", `G_Endgame_Town` → "Endgame", and
+    the interludes as below (confirmed on poe2db's interlude pages):
+
+    | Ids | Town | Group |
+    | --- | ---- | ----- |
+    | `P1_*` | The Refuge | Interlude: The Curse of Holten |
+    | `P2_*` | The Khari Bazaar | Interlude: The Stolen Barya |
+    | `P3_*` | The Glade | Interlude: Doryani's Contingency |
+
+  - sorts zones within a group by area level, then id (for the interludes
+    this matches poe2db's order)
+  - writes `{"source": "…", "groups": [{"name": "Act 1", "zones": [{"id": "G1_1", "name": "The Riverbank"}, …]}, …]}`
 - Rerun after 1.0 to pick up Acts 5 and 6.
-- Credit the poe2wiki in the tool's README and check its content licence
-  (CC BY-NC-SA) allows this use.
+- poe2wiki and poe2db both publish under CC BY-NC-SA 3.0. Credit the
+  poe2wiki in the tool's README and next to `zones.json` (e.g. a
+  `"source"` field in the file), and note the licence there.
 
 ## Framework change
 
