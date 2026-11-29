@@ -1,3 +1,4 @@
+from importlib.metadata import version
 from typing import Any
 
 import pytest
@@ -8,6 +9,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QWidget,
 )
 from pytestqt.qtbot import QtBot
 
@@ -23,6 +25,8 @@ from poetk.config import (
     Resolution,
 )
 from poetk.overlay import Overlay
+
+type Resolved = list[tuple[ConfigSection[Any], Resolution]]
 
 
 @pytest.fixture
@@ -41,61 +45,106 @@ def tools(
 
 
 @pytest.fixture
-def resolved() -> list[ConfigSection[Any]]:
+def resolved() -> Resolved:
     return []
 
 
 @pytest.fixture
-def panel(
-    qtbot: QtBot,
-    global_config: ConfigSection[GlobalConfig],
-    tools: ToolManager,
-    resolved: list[ConfigSection[Any]],
-) -> OptionsPanel:
-    panel = OptionsPanel(global_config, tools, resolved.append)
-    qtbot.addWidget(panel)
-    panel.refresh()
-    return panel
+def make_panel(
+    qtbot: QtBot, global_config: ConfigSection[GlobalConfig], resolved: Resolved
+) -> Any:
+    def make(tools: ToolManager) -> OptionsPanel:
+        def resolve(section: ConfigSection[Any], resolution: Resolution) -> None:
+            resolved.append((section, resolution))
+            section.resolve(resolution)
+
+        panel = OptionsPanel(global_config, tools, resolve)
+        qtbot.addWidget(panel)
+        panel.refresh()
+        return panel
+
+    return make
 
 
-def tab_titles(panel: OptionsPanel) -> list[str]:
-    return [panel.tabs.tabText(index) for index in range(panel.tabs.count())]
+@pytest.fixture
+def panel(make_panel: Any, tools: ToolManager) -> OptionsPanel:
+    return make_panel(tools)
 
 
-def tab(panel: OptionsPanel, title: str) -> Any:
-    return panel.tabs.widget(tab_titles(panel).index(title))
+def find[W: QWidget](page: QWidget, widget_type: type[W]) -> W:
+    widget = page.findChild(widget_type)
+    assert isinstance(widget, widget_type)
+    return widget
 
 
-def test_has_general_tab_and_one_tab_per_tool(panel: OptionsPanel) -> None:
-    assert tab_titles(panel) == ["General", "Counter"]
+def current_page(panel: OptionsPanel) -> QWidget:
+    page = panel.pages.currentWidget()
+    assert page is not None
+    return page
+
+
+def button(page: QWidget, text: str) -> QPushButton:
+    return next(b for b in page.findChildren(QPushButton) if b.text() == text)
+
+
+def tool_switch(panel: OptionsPanel, name: str) -> QCheckBox:
+    switches = panel.show_page("Tools").findChildren(QCheckBox)
+    return next(switch for switch in switches if switch.text() == name)
+
+
+def texts(page: QWidget) -> str:
+    return "\n".join(label.text() for label in page.findChildren(QLabel))
+
+
+def test_has_general_tools_tool_and_about_pages(panel: OptionsPanel) -> None:
+    assert panel.page_titles() == ["General", "Tools", "Counter", "About"]
+
+
+def test_choosing_a_page_shows_it(panel: OptionsPanel) -> None:
+    page = panel.show_page("Counter")
+
+    assert current_page(panel) is page
+    assert "Counter" in texts(page)
 
 
 def test_general_options_are_saved(
     panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
 ) -> None:
-    tab(panel, "General").findChild(QDoubleSpinBox).setValue(0.5)
+    find(panel.show_page("General"), QDoubleSpinBox).setValue(0.5)
 
     assert panel.apply()
 
     assert global_config.value.overlay_opacity == 0.5
 
 
-def test_disabling_a_tool_is_saved(
-    panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
-) -> None:
-    tab(panel, "Counter").findChild(QCheckBox).setChecked(False)
-
-    panel.apply()
-
-    assert global_config.value.enabled_tools == {"counter": False}
-
-
 def test_tool_options_are_saved(panel: OptionsPanel, tools: ToolManager) -> None:
-    tab(panel, "Counter").findChild(QLineEdit).setText("Deaths")
+    find(panel.show_page("Counter"), QLineEdit).setText("Deaths")
 
     panel.apply()
 
     assert tools.sections["counter"].value.label == "Deaths"
+
+
+def test_disabling_a_tool_hides_its_page_and_is_saved(
+    panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
+) -> None:
+    tool_switch(panel, "Counter").setChecked(False)
+
+    assert "Counter" not in panel.page_titles()
+    panel.apply()
+    assert global_config.value.enabled_tools == {"counter": False}
+
+
+def test_enabling_a_tool_shows_its_page(
+    panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
+) -> None:
+    global_config.update(GlobalConfig(enabled_tools={"counter": False}))
+    panel.refresh()
+    assert "Counter" not in panel.page_titles()
+
+    tool_switch(panel, "Counter").setChecked(True)
+
+    assert "Counter" in panel.page_titles()
 
 
 def test_unchanged_options_are_not_saved_again(
@@ -109,8 +158,8 @@ def test_unchanged_options_are_not_saved_again(
 def test_invalid_values_are_shown_and_nothing_is_saved(
     panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
 ) -> None:
-    tab(panel, "General").findChild(QDoubleSpinBox).setValue(0.5)
-    tab(panel, "Counter").findChild(QLineEdit).setText("")
+    find(panel.show_page("General"), QDoubleSpinBox).setValue(0.5)
+    find(panel.show_page("Counter"), QLineEdit).setText("")
 
     assert not panel.apply()
 
@@ -120,6 +169,10 @@ def test_invalid_values_are_shown_and_nothing_is_saved(
     assert global_config.value.overlay_opacity == 0.9
 
 
+def test_about_shows_the_version(panel: OptionsPanel) -> None:
+    assert f"poetk {version('poetk')}" in texts(panel.show_page("About"))
+
+
 @pytest.fixture
 def closes(panel: OptionsPanel) -> list[None]:
     closes: list[None] = []
@@ -127,16 +180,16 @@ def closes(panel: OptionsPanel) -> list[None]:
     return closes
 
 
-def click(panel: OptionsPanel, button: QDialogButtonBox.StandardButton) -> None:
-    buttons = panel.findChild(QDialogButtonBox)
-    assert buttons is not None
-    buttons.button(button).click()
+def click(
+    panel: OptionsPanel, standard_button: QDialogButtonBox.StandardButton
+) -> None:
+    find(panel, QDialogButtonBox).button(standard_button).click()
 
 
 def test_ok_saves_and_closes(
     panel: OptionsPanel, global_config: ConfigSection[GlobalConfig], closes: list[None]
 ) -> None:
-    tab(panel, "General").findChild(QDoubleSpinBox).setValue(0.5)
+    find(panel.show_page("General"), QDoubleSpinBox).setValue(0.5)
 
     click(panel, QDialogButtonBox.StandardButton.Ok)
 
@@ -147,7 +200,7 @@ def test_ok_saves_and_closes(
 def test_ok_with_invalid_values_stays_open(
     panel: OptionsPanel, closes: list[None]
 ) -> None:
-    tab(panel, "Counter").findChild(QLineEdit).setText("")
+    find(panel.show_page("Counter"), QLineEdit).setText("")
 
     click(panel, QDialogButtonBox.StandardButton.Ok)
 
@@ -157,7 +210,7 @@ def test_ok_with_invalid_values_stays_open(
 def test_cancel_closes_without_saving(
     panel: OptionsPanel, config_store: ConfigStore, closes: list[None]
 ) -> None:
-    tab(panel, "General").findChild(QDoubleSpinBox).setValue(0.5)
+    find(panel.show_page("General"), QDoubleSpinBox).setValue(0.5)
 
     click(panel, QDialogButtonBox.StandardButton.Cancel)
 
@@ -170,10 +223,8 @@ def test_reset_positions_button_requests_reset(
 ) -> None:
     requests: list[None] = []
     panel.reset_positions_requested.connect(lambda: requests.append(None))
-    buttons = tab(panel, "General").findChildren(QPushButton)
-    reset = next(b for b in buttons if b.text() == "Reset panel positions")
 
-    reset.click()
+    button(panel.show_page("General"), "Reset panel positions").click()
 
     assert requests == [None]
     assert closes == []
@@ -186,26 +237,17 @@ class ToolWithoutOptions(Tool):
         pass
 
 
-def test_tool_without_options_has_only_the_enabled_switch(
-    qtbot: QtBot,
-    config_store: ConfigStore,
-    global_config: ConfigSection[GlobalConfig],
-    client_log: ClientLog,
-    overlay: Overlay,
+def test_tool_without_options_has_only_its_switch(
+    make_panel: Any, config_store: ConfigStore, client_log: ClientLog, overlay: Overlay
 ) -> None:
     tools = ToolManager(
         config_store, client_log, overlay, {"plain": ToolWithoutOptions}
     )
-    panel = OptionsPanel(global_config, tools, lambda section: None)
-    qtbot.addWidget(panel)
-    panel.refresh()
+    panel = make_panel(tools)
 
-    texts = [
-        label.text() for label in tab(panel, "Without options").findChildren(QLabel)
-    ]
+    tool_switch(panel, "Without options").setChecked(False)
 
-    assert tab(panel, "Without options").findChild(QCheckBox) is not None
-    assert "This tool has no options." in texts
+    assert panel.page_titles() == ["General", "Tools", "About"]
     assert panel.apply()
 
 
@@ -215,7 +257,7 @@ def test_apply_before_refresh_saves_nothing(
     tools: ToolManager,
     config_store: ConfigStore,
 ) -> None:
-    panel = OptionsPanel(global_config, tools, lambda _: None)
+    panel = OptionsPanel(global_config, tools, lambda section, resolution: None)
     qtbot.addWidget(panel)
 
     assert panel.apply()
@@ -225,34 +267,94 @@ def test_apply_before_refresh_saves_nothing(
 class TestInvalidToolOptions:
     @pytest.fixture
     def panel(
+        self, make_panel: Any, tools: ToolManager, config_store: ConfigStore
+    ) -> OptionsPanel:
+        config_store.path.write_text("[tools.counter]\nlabel = 'Deaths'\nstep = 99\n")
+        config_store.load()
+        return make_panel(tools)
+
+    def test_page_shows_the_problems_instead_of_the_form(
+        self, panel: OptionsPanel
+    ) -> None:
+        page = panel.show_page("Counter")
+
+        assert page.findChild(QLineEdit) is None
+        assert "step: Input should be less than or equal to 10" in texts(page)
+
+    @pytest.mark.parametrize(
+        ("choice", "resolution", "label"),
+        [
+            ("Keep valid values", Resolution.KEEP_VALID, "Deaths"),
+            ("Reset to defaults", Resolution.RESET_SECTION, "Kills"),
+        ],
+    )
+    def test_resolving_shows_the_form(
         self,
-        qtbot: QtBot,
+        panel: OptionsPanel,
+        tools: ToolManager,
+        resolved: Resolved,
+        choice: str,
+        resolution: Resolution,
+        label: str,
+    ) -> None:
+        button(panel.show_page("Counter"), choice).click()
+
+        assert resolved == [(tools.sections["counter"], resolution)]
+        page = current_page(panel)
+        assert "Counter" in texts(page)
+        assert find(page, QLineEdit).text() == label
+
+    def test_other_options_can_still_be_saved(
+        self, panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
+    ) -> None:
+        find(panel.show_page("General"), QDoubleSpinBox).setValue(0.5)
+
+        assert panel.apply()
+
+        assert global_config.value.overlay_opacity == 0.5
+
+
+class TestInvalidGlobalOptions:
+    @pytest.fixture
+    def panel(
+        self,
+        make_panel: Any,
+        tools: ToolManager,
         config_store: ConfigStore,
         global_config: ConfigSection[GlobalConfig],
-        tools: ToolManager,
     ) -> OptionsPanel:
-        config_store.path.write_text("[tools.counter]\nstep = 99\n")
+        config_store.path.write_text("[poetk]\noverlay_opacity = 5\n")
         config_store.load()
+        return make_panel(tools)
 
-        def resolve(section: ConfigSection[Any]) -> None:
-            section.resolve(Resolution.RESET_SECTION)
+    def test_general_page_shows_the_problems(self, panel: OptionsPanel) -> None:
+        page = panel.show_page("General")
 
-        panel = OptionsPanel(global_config, tools, resolve)
-        qtbot.addWidget(panel)
-        panel.refresh()
-        return panel
+        assert page.findChild(QDoubleSpinBox) is None
+        assert "overlay_opacity" in texts(page)
 
-    def test_tab_offers_to_resolve(self, panel: OptionsPanel) -> None:
-        assert tab(panel, "Counter").findChild(QLineEdit) is None
-        assert tab(panel, "Counter").findChild(QPushButton).text() == "Resolve..."
+    def test_tools_cannot_be_switched_until_resolved(self, panel: OptionsPanel) -> None:
+        assert not tool_switch(panel, "Counter").isEnabled()
+        assert "Fix poetk's options" in texts(panel.show_page("Tools"))
+
+    def test_tool_options_can_still_be_saved(
+        self,
+        panel: OptionsPanel,
+        tools: ToolManager,
+        global_config: ConfigSection[GlobalConfig],
+    ) -> None:
+        find(panel.show_page("Counter"), QLineEdit).setText("Deaths")
+
+        assert panel.apply()
+
+        assert tools.sections["counter"].value.label == "Deaths"
+        assert not global_config.is_valid
 
     def test_resolving_shows_the_form(
-        self, panel: OptionsPanel, tools: ToolManager
+        self, panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
     ) -> None:
-        panel.tabs.setCurrentIndex(1)
+        button(panel.show_page("General"), "Reset to defaults").click()
 
-        tab(panel, "Counter").findChild(QPushButton).click()
-
-        assert tools.sections["counter"].is_valid
-        assert tab(panel, "Counter").findChild(QLineEdit) is not None
-        assert panel.tabs.currentIndex() == 1
+        assert global_config.value == GlobalConfig()
+        assert find(current_page(panel), QDoubleSpinBox).value() == 0.9
+        assert tool_switch(panel, "Counter").isEnabled()

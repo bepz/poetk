@@ -2,7 +2,7 @@
 
 import logging
 import tomllib
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +12,6 @@ from PySide6.QtWidgets import QApplication
 
 from poetk.app.game_focus import GameFocus
 from poetk.app.hotkey import GlobalHotkey
-from poetk.app.invalid_config import ask_resolution
 from poetk.app.options_panel import OptionsPanel
 from poetk.app.tool_manager import ToolManager
 from poetk.app.tray import TrayIcon
@@ -33,8 +32,6 @@ LAYOUT_FILE_NAME = "layout.toml"
 """Stored next to the configuration file."""
 
 logger = logging.getLogger(__name__)
-
-type AskResolution = Callable[[str, ConfigSection[Any]], Resolution]
 
 
 class OverlayLayout(BaseModel):
@@ -59,11 +56,9 @@ class Application:
         tools: Mapping[str, type[Tool[Any]]],
         *,
         log_candidates: Iterable[Path] = CLIENT_LOG_CANDIDATES,
-        ask: AskResolution = ask_resolution,
     ) -> None:
         """Create all components. Call `start` to load options and show them."""
         self._log_candidates = list(log_candidates)
-        self._ask = ask
 
         self.store = ConfigStore(config_path)
         self.global_config = self.store.register(GLOBAL_SECTION, GlobalConfig)
@@ -93,39 +88,44 @@ class Application:
         self.global_config.on_change(self._apply_global_config)
 
     def start(self) -> None:
-        """Load the options, resolve invalid ones, and start the overlay and tools."""
+        """Load the options, and start the overlay and tools.
+
+        Tools with invalid options don't start until the user resolves them in
+        the options. While poetk's own options are invalid, their valid values
+        and the defaults for the invalid ones are used.
+        """
         self.tray.show()
         self._restore_layout()
-        for section in self.store.load():
-            self.resolve(section)
+        invalid = self.store.load()
 
-        if not self.global_config.is_valid:
-            self.tray.showMessage(
-                "poetk",
-                "The overlay is disabled because poetk's options are invalid. "
-                f"Fix or delete {self.store.path} and restart poetk.",
-            )
-            return
-
-        self._apply_global_config(self.global_config.value)
+        self._apply_global_config(self.global_config.value_with_defaults)
         self.overlay.show()
         self.poll_timer.start()
-        if self.client_log.path is None or not self.client_log.path.exists():
-            self.tray.showMessage(
-                "poetk",
-                "The game's client log was not found. "
-                "Set the path to Client.txt in the options.",
-            )
 
-    def resolve(self, section: ConfigSection[Any]) -> None:
-        """Ask the user how to resolve the invalid ``section`` and apply it."""
+        problems: list[str] = []
+        if invalid:
+            names = ", ".join(self._section_title(section) for section in invalid)
+            problems.append(
+                f"The saved options of {names} are invalid. "
+                "Open the options to fix them."
+            )
+        if self.client_log.path is None or not self.client_log.path.exists():
+            problems.append(
+                "The game's client log was not found. "
+                "Set the path to Client.txt in the options."
+            )
+        if problems:
+            self.tray.showMessage("poetk", "\n".join(problems))
+
+    def resolve(self, section: ConfigSection[Any], resolution: Resolution) -> None:
+        """Resolve the invalid ``section`` and start what it kept from running."""
+        section.resolve(resolution)
+        self.tools.sync(self.global_config.value_with_defaults)
+
+    def _section_title(self, section: ConfigSection[Any]) -> str:
         if section is self.global_config:
-            title = "poetk"
-        else:
-            title = self.tools.name(self.tools.tool_id_of(section))
-        section.resolve(self._ask(title, section))
-        if self.global_config.is_valid:
-            self.tools.sync(self.global_config.value)
+            return "poetk"
+        return self.tools.name(self.tools.tool_id_of(section))
 
     def open_options(self) -> None:
         """Show the options on the overlay with the current values."""

@@ -87,6 +87,23 @@ QTabBar::tab:selected {
     background-color: rgba(200, 170, 110, 40);
     color: #c8aa6e;
 }
+QListWidget {
+    background: transparent;
+    border: none;
+    border-right: 1px solid rgba(200, 170, 110, 100);
+    color: #a09a8c;
+    outline: 0;
+}
+QListWidget::item {
+    padding: 6px 10px;
+    border-radius: 3px;
+}
+QListWidget::item:hover { background-color: rgba(200, 170, 110, 20); }
+QListWidget::item:selected {
+    background-color: rgba(200, 170, 110, 40);
+    color: #c8aa6e;
+}
+QStackedWidget > QWidget { background: transparent; }
 """
 
 _OPTIONS_BUTTON_STYLE = """

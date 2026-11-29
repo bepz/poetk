@@ -63,8 +63,8 @@ class ExampleConfig(BaseModel):
 
 If saved values break these rules, for example after the user edited
 `config.toml` by hand or a new version of the tool tightened a rule, poetk
-doesn't start the tool. It asks the user whether to keep the valid values,
-reset the tool's options, or leave them for now.
+doesn't start the tool. The tool's page in the options shows what is
+invalid and lets the user keep the valid values or reset the tool's options.
 
 The options show these field types as editors:
 
@@ -102,7 +102,8 @@ class ClockTool(Tool):
     name = "Clock"
 ```
 
-It still gets a tab in the options, with the switch to enable or disable it.
+It gets no page in the options, but a switch on the *Tools* page to enable or
+disable it, like every tool.
 
 poetk calls `start` when the tool is enabled, and `stop` when it's disabled
 or poetk closes. Everything the tool may use comes through `self.context`,

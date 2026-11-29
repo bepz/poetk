@@ -121,6 +121,20 @@ class ConfigSection[M: BaseModel]:
         return self._value
 
     @property
+    def value_with_defaults(self) -> M:
+        """The current values, with invalid persisted ones replaced by defaults.
+
+        Unlike `value`, this also works while the section is invalid.
+        """
+        invalid_fields = {error.field.split(".")[0] for error in self._errors}
+        valid = {
+            key: value
+            for key, value in self._persisted.items()
+            if key not in invalid_fields
+        }
+        return self.model.model_validate(valid)
+
+    @property
     def errors(self) -> Sequence[FieldError]:
         """Validation errors of the persisted values. Empty if they are valid."""
         return list(self._errors)
@@ -149,13 +163,7 @@ class ConfigSection[M: BaseModel]:
 
         self.store.backup()
         if resolution is Resolution.KEEP_VALID:
-            invalid_fields = {error.field.split(".")[0] for error in self._errors}
-            valid = {
-                key: value
-                for key, value in self._persisted.items()
-                if key not in invalid_fields
-            }
-            self.update(self.model.model_validate(valid))
+            self.update(self.value_with_defaults)
         else:
             self.update(self.model())
 

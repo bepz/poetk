@@ -99,6 +99,17 @@ class TestInvalidConfig:
 
         assert section.value == SampleConfig(volume=50, nickname="Kitava")
 
+    def test_value_with_defaults_replaces_only_invalid_fields(
+        self, store: ConfigStore
+    ) -> None:
+        section = store.register("tools.sample", SampleConfig)
+        original = store.path.read_text()
+        store.load()
+
+        assert section.value_with_defaults == SampleConfig(volume=50, nickname="Kitava")
+        assert not section.is_valid
+        assert store.path.read_text() == original
+
     def test_reset_section_restores_all_defaults(self, store: ConfigStore) -> None:
         section = store.register("tools.sample", SampleConfig)
         store.load()

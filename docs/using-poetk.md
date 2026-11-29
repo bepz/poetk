@@ -31,23 +31,34 @@ In interactive mode:
     - The eye button hides the panel in passive mode, or shows it again. In
       interactive mode, hidden panels are shown faded, so you can find them.
     - The arrow button moves the panel back to its automatic place.
-- **Reset all panels** with *Reset panel positions* on the *General* tab of
+- **Reset all panels** with *Reset panel positions* on the *General* page of
   the options.
 
 ## Options
 
 Click the cogwheel in the top right corner of the overlay in interactive
-mode. The options open on the overlay:
+mode. The options open on the overlay, with a list of pages on the left:
 
-| Option                   | Meaning                                                                    |
-| ------------------------ | -------------------------------------------------------------------------- |
-| **Client log path**      | Where the game's `Client.txt` is. Leave it empty to detect it automatically. |
-| **Mode toggle shortcut** | The shortcut that switches between passive and interactive mode.          |
-| **Overlay opacity**      | How opaque the overlay is, from 0.1 to 1.                                  |
+General
+:   poetk's own options:
 
-Every installed tool has its own tab with an *Enabled* switch and the tool's
-own options. **OK** saves your changes and closes the options, **Apply**
-saves them and keeps the options open, and **Cancel** discards them.
+    | Option                   | Meaning                                                                    |
+    | ------------------------ | -------------------------------------------------------------------------- |
+    | **Client log path**      | Where the game's `Client.txt` is. Leave it empty to detect it automatically. |
+    | **Mode toggle shortcut** | The shortcut that switches between passive and interactive mode.          |
+    | **Overlay opacity**      | How opaque the overlay is, from 0.1 to 1.                                  |
+
+Tools
+:   A switch for every installed tool, to enable or disable it.
+
+One page per tool
+:   The options of each enabled tool that has any.
+
+About
+:   The version of poetk.
+
+**OK** saves your changes and closes the options, **Apply** saves them and
+keeps the options open, and **Cancel** discards them.
 
 ## Closing poetk
 
@@ -62,11 +73,14 @@ Windows may hide new tray icons behind the arrow next to the clock.
 | `%APPDATA%\poetk\layout.toml`     | Where you moved panels, and which ones you hid. |
 
 If the saved options become invalid, for example after you edited
-`config.toml` by hand or a tool changed its options, poetk asks on startup
-how to fix them: keep the valid values, reset the affected section to its
-defaults, or leave it for now. A tool with invalid options doesn't start
-until they're fixed. poetk makes a backup next to the file before it changes
-anything.
+`config.toml` by hand or a tool changed its options, poetk tells you on
+startup with a notification. The affected page in the options lists the
+invalid values and offers to fix them: keep the valid values and reset only
+the invalid ones, or reset all of them to their defaults. poetk makes a
+backup next to the file before it changes anything.
+
+Until then, a tool with invalid options doesn't start. If poetk's own options
+are invalid, it uses the valid ones and the defaults for the rest.
 
 ## Troubleshooting
 

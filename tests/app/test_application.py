@@ -4,26 +4,13 @@ from typing import Any
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QApplication, QLabel
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 from pytestqt.qtbot import QtBot
 
 from poetk import Tool
 from poetk.app.application import Application
-from poetk.config import ConfigSection, GlobalConfig, Resolution
+from poetk.config import GlobalConfig, Resolution
 from poetk.overlay import OverlayMode
-
-
-class FakeUser:
-    """Answers the invalid-options dialog and records tray messages."""
-
-    def __init__(self, resolution: Resolution = Resolution.LEAVE) -> None:
-        self.resolution = resolution
-        self.asked: list[str] = []
-        self.messages: list[str] = []
-
-    def ask(self, title: str, section: ConfigSection[Any]) -> Resolution:
-        self.asked.append(title)
-        return self.resolution
 
 
 @pytest.fixture
@@ -32,8 +19,9 @@ def config_path(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def user() -> FakeUser:
-    return FakeUser()
+def messages() -> list[str]:
+    """The tray messages shown to the user."""
+    return []
 
 
 @pytest.fixture
@@ -42,7 +30,7 @@ def make_app(
     config_path: Path,
     client_log_path: Path,
     sample_tools: dict[str, type[Tool[Any]]],
-    user: FakeUser,
+    messages: list[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> Any:
     def make(log_candidates: list[Path] | None = None) -> Application:
@@ -52,10 +40,9 @@ def make_app(
             log_candidates=[client_log_path]
             if log_candidates is None
             else log_candidates,
-            ask=user.ask,
         )
         monkeypatch.setattr(
-            app.tray, "showMessage", lambda _title, text: user.messages.append(text)
+            app.tray, "showMessage", lambda _title, text: messages.append(text)
         )
         return app
 
@@ -76,10 +63,10 @@ class TestStart:
         assert app.poll_timer.isActive()
 
     def test_follows_auto_detected_client_log(
-        self, app: Application, client_log_path: Path, user: FakeUser
+        self, app: Application, client_log_path: Path, messages: list[str]
     ) -> None:
         assert app.client_log.path == client_log_path
-        assert user.messages == []
+        assert messages == []
 
     def test_follows_configured_client_log(
         self, make_app: Any, config_path: Path, tmp_path: Path
@@ -95,14 +82,14 @@ class TestStart:
         assert app.client_log.path == configured
 
     def test_tells_user_if_client_log_is_missing(
-        self, make_app: Any, user: FakeUser
+        self, make_app: Any, messages: list[str]
     ) -> None:
         app = make_app(log_candidates=[])
 
         app.start()
 
         assert app.client_log.path is None
-        assert "client log was not found" in user.messages[0]
+        assert "client log was not found" in messages[0]
         assert app.overlay.window.isVisible()
 
     def test_applies_overlay_opacity(self, make_app: Any, config_path: Path) -> None:
@@ -115,53 +102,67 @@ class TestStart:
 
 
 class TestInvalidOptionsOnStart:
-    def test_invalid_tool_is_not_started_if_left(
-        self, make_app: Any, config_path: Path, user: FakeUser
+    def test_invalid_tool_is_not_started(
+        self, make_app: Any, config_path: Path, messages: list[str]
     ) -> None:
         config_path.write_text("[tools.counter]\nstep = 99\n")
         app = make_app()
 
         app.start()
 
-        assert user.asked == ["Counter"]
         assert app.tools.running == set()
         assert app.overlay.window.isVisible()
+        assert messages == [
+            "The saved options of Counter are invalid. Open the options to fix them."
+        ]
 
-    def test_resolved_tool_is_started(
-        self, make_app: Any, config_path: Path, user: FakeUser
+    def test_resolved_tool_is_started(self, make_app: Any, config_path: Path) -> None:
+        config_path.write_text("[tools.counter]\nstep = 99\n")
+        app = make_app()
+        app.start()
+
+        app.resolve(app.tools.sections["counter"], Resolution.KEEP_VALID)
+
+        assert app.tools.running == {"counter"}
+
+    def test_invalid_global_options_use_their_valid_values(
+        self, make_app: Any, config_path: Path, messages: list[str]
+    ) -> None:
+        config_path.write_text(
+            "[poetk]\noverlay_opacity = 5\nenabled_tools = { counter = false }\n"
+        )
+        app = make_app()
+
+        app.start()
+
+        assert app.overlay.window.isVisible()
+        assert app.overlay.window.windowOpacity() == pytest.approx(0.9, abs=0.01)
+        assert app.tools.running == set()
+        assert "options of poetk are invalid" in messages[0]
+
+    def test_resolved_global_options_apply(
+        self, make_app: Any, config_path: Path
+    ) -> None:
+        config_path.write_text("[poetk]\noverlay_opacity = 5\n")
+        app = make_app()
+        app.start()
+
+        app.resolve(app.global_config, Resolution.RESET_SECTION)
+
+        assert app.global_config.value == GlobalConfig()
+        assert app.tools.running == {"counter"}
+
+    def test_problems_are_reported_together(
+        self, make_app: Any, config_path: Path, messages: list[str]
     ) -> None:
         config_path.write_text("[tools.counter]\nstep = 99\n")
-        user.resolution = Resolution.KEEP_VALID
-        app = make_app()
+        app = make_app(log_candidates=[])
 
         app.start()
 
-        assert app.tools.running == {"counter"}
-
-    def test_invalid_global_options_disable_the_overlay(
-        self, make_app: Any, config_path: Path, user: FakeUser
-    ) -> None:
-        config_path.write_text("[poetk]\noverlay_opacity = 5\n")
-        app = make_app()
-
-        app.start()
-
-        assert user.asked == ["poetk"]
-        assert not app.overlay.window.isVisible()
-        assert app.tools.running == set()
-        assert "overlay is disabled" in user.messages[0]
-
-    def test_resolved_global_options_enable_the_overlay(
-        self, make_app: Any, config_path: Path, user: FakeUser
-    ) -> None:
-        config_path.write_text("[poetk]\noverlay_opacity = 5\n")
-        user.resolution = Resolution.RESET_SECTION
-        app = make_app()
-
-        app.start()
-
-        assert app.overlay.window.isVisible()
-        assert app.tools.running == {"counter"}
+        assert len(messages) == 1
+        assert "Counter" in messages[0]
+        assert "client log was not found" in messages[0]
 
 
 class TestPanelLayout:
@@ -223,7 +224,7 @@ class TestPanelLayout:
         assert app.overlay.panel_positions == {}
 
     def test_invalid_layout_is_ignored(
-        self, make_app: Any, layout_path: Path, user: FakeUser
+        self, make_app: Any, layout_path: Path, messages: list[str]
     ) -> None:
         layout_path.write_text("[overlay]\npanel_positions = 'everywhere'\n")
         app = make_app()
@@ -231,7 +232,7 @@ class TestPanelLayout:
         app.start()
 
         assert app.overlay.panel_positions == {}
-        assert user.asked == []
+        assert messages == []
 
     def test_unreadable_layout_is_backed_up_and_ignored(
         self, make_app: Any, layout_path: Path
@@ -259,7 +260,24 @@ class TestWhileRunning:
 
         assert app.overlay.options_visible
         assert app.options.window() is app.overlay.window
-        assert app.options.tabs.count() == 2
+        assert app.options.page_titles() == ["General", "Tools", "Counter", "About"]
+
+    def test_resolving_in_the_options_starts_the_tool(
+        self, make_app: Any, config_path: Path
+    ) -> None:
+        config_path.write_text("[tools.counter]\nstep = 99\n")
+        app = make_app()
+        app.start()
+        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        app.open_options()
+        page = app.options.show_page("Counter")
+        keep = next(
+            b for b in page.findChildren(QPushButton) if b.text() == "Keep valid values"
+        )
+
+        keep.click()
+
+        assert app.tools.running == {"counter"}
 
     def test_closing_options_hides_them(self, app: Application) -> None:
         app.overlay.set_mode(OverlayMode.INTERACTIVE)
