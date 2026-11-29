@@ -5,6 +5,7 @@ site_description = "An in-game overlay for Path of Exile 2, and a framework for 
 nav = [
   { "Home" = "index.md" },
   { "Using poetk" = "using-poetk.md" },
+  { "Campaign Buddy" = "campaign-buddy.md" },
   { "Writing tools" = "writing-tools.md" },
   { "API reference" = [
     "reference/index.md",

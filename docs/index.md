@@ -35,6 +35,8 @@ whenever the game is in front.
 
 - [Using poetk](using-poetk.md): the overlay, its modes, the options, and
   what to do when something doesn't work.
+- [Campaign Buddy](campaign-buddy.md): follow your own route through the
+  campaign, with notes for each zone and level.
 - [Writing tools](writing-tools.md): build your own tool, step by step along
   the example tool that ships with poetk.
 - [API reference](reference/index.md): everything the framework offers to
