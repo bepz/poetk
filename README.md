@@ -4,8 +4,8 @@
 Python framework for building the tools that run in it.
 
 > [!NOTE]
-> poetk is in early development. The framework API exists as stubs and is
-> being implemented towards the first MVP. Expect breaking changes.
+> poetk is working towards its first release. Expect breaking changes in the
+> framework API.
 
 ## What it does
 
@@ -84,6 +84,7 @@ Its options show up in poetk's options panel automatically, built from the
 Pydantic model's fields, titles, and validation rules.
 
 [`tools/example`](tools/example) contains a complete example tool with tests.
+The [tool guide](docs/writing-tools.md) walks through it step by step.
 
 ### Client log events
 
@@ -108,6 +109,7 @@ uv run pytest                # run the tests (100% coverage required)
 uv run ty check              # type check
 uv run ruff format .         # format
 uv run ruff check .          # lint
+uv run zensical serve        # preview the documentation
 ```
 
 The repository is a uv workspace: the framework and application live in

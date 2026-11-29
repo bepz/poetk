@@ -1,0 +1,85 @@
+# Using poetk
+
+## The overlay
+
+poetk shows its overlay above the game whenever the game window is in front.
+When you switch to another window, the overlay disappears, and it comes back
+when you return to the game.
+
+The overlay has two modes:
+
+Passive mode
+:   The default. The overlay shows the tools' panels, but every click and key
+    press goes to the game, as if the overlay weren't there.
+
+Interactive mode
+:   Press ++ctrl+shift+space++ to switch. The game is darkened, and you can
+    use the overlay: move panels, open their menus, and change options. Press
+    the shortcut again, or click anywhere outside the panels, to return to
+    passive mode.
+
+You can change the shortcut in the options. poetk also returns to passive
+mode when the game loses focus.
+
+## Arranging panels
+
+In interactive mode:
+
+- **Move a panel** by dragging its title. poetk remembers where you put it,
+  also across restarts.
+- **Hover over a panel** to show its menu next to it:
+    - The eye button hides the panel in passive mode, or shows it again. In
+      interactive mode, hidden panels are shown faded, so you can find them.
+    - The arrow button moves the panel back to its automatic place.
+- **Reset all panels** with *Reset panel positions* on the *General* tab of
+  the options.
+
+## Options
+
+Click the cogwheel in the top right corner of the overlay in interactive
+mode. The options open on the overlay:
+
+| Option                   | Meaning                                                                    |
+| ------------------------ | -------------------------------------------------------------------------- |
+| **Client log path**      | Where the game's `Client.txt` is. Leave it empty to detect it automatically. |
+| **Mode toggle shortcut** | The shortcut that switches between passive and interactive mode.          |
+| **Overlay opacity**      | How opaque the overlay is, from 0.1 to 1.                                  |
+
+Every installed tool has its own tab with an *Enabled* switch and the tool's
+own options. **OK** saves your changes and closes the options, **Apply**
+saves them and keeps the options open, and **Cancel** discards them.
+
+## Closing poetk
+
+Right-click the poetk icon in the system tray and choose *Quit poetk*.
+Windows may hide new tray icons behind the arrow next to the clock.
+
+## Where poetk keeps its files
+
+| File                              | Contents                                         |
+| --------------------------------- | ------------------------------------------------ |
+| `%APPDATA%\poetk\config.toml`     | The options of poetk and all tools.              |
+| `%APPDATA%\poetk\layout.toml`     | Where you moved panels, and which ones you hid. |
+
+If the saved options become invalid, for example after you edited
+`config.toml` by hand or a tool changed its options, poetk asks on startup
+how to fix them: keep the valid values, reset the affected section to its
+defaults, or leave it for now. A tool with invalid options doesn't start
+until they're fixed. poetk makes a backup next to the file before it changes
+anything.
+
+## Troubleshooting
+
+**The tools don't react to the game.**
+poetk didn't find the game's client log. It looks in the default Steam
+library and the standalone install folder. If you installed the game
+elsewhere, for example in another Steam library, set *Client log path* to
+the `logs\Client.txt` file in the game folder.
+
+**The overlay doesn't appear above the game.**
+The overlay can only appear above the game in windowed or borderless
+fullscreen mode. Exclusive fullscreen hides every other window.
+
+**The shortcut does nothing.**
+Another program may already use ++ctrl+shift+space++. Choose a different
+shortcut in the options.

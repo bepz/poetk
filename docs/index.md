@@ -1,0 +1,41 @@
+﻿# poetk
+
+**Path of Exile Toolkit**: an in-game overlay for Path of Exile 2, and a
+Python framework for building the tools that run in it.
+
+poetk sits as a transparent overlay above the game window. Tools place small
+panels on it to show you information while you play: where you are, what
+just happened, whatever a tool decides is useful. poetk reads the game's
+client log, so tools can react to area changes, level-ups, chat messages,
+and more.
+
+poetk supports **Path of Exile 2 on Windows**.
+
+!!! note "Early development"
+
+    poetk is working towards its first release. Expect breaking changes in
+    the framework API.
+
+## Getting started
+
+poetk isn't packaged yet. To run it from source you need
+[uv](https://docs.astral.sh/uv/):
+
+```sh
+git clone <repository-url>
+cd poetk
+uv run poetk
+```
+
+uv installs the right Python version (3.14) and all dependencies on the first
+run. poetk then shows an icon in the system tray, and its overlay appears
+whenever the game is in front.
+
+## Where to go next
+
+- [Using poetk](using-poetk.md): the overlay, its modes, the options, and
+  what to do when something doesn't work.
+- [Writing tools](writing-tools.md): build your own tool, step by step along
+  the example tool that ships with poetk.
+- [API reference](reference/index.md): everything the framework offers to
+  tools.

@@ -1,0 +1,192 @@
+# Writing tools
+
+A tool is a Python package with a `Tool` subclass. poetk takes care of the
+overlay, the options, and saving settings, so a tool only describes what it
+shows, which options it has, and which game events it reacts to.
+
+This guide walks through the example tool that ships with poetk, in
+`tools/example`. It greets the player by a configurable name and shows the
+area they're in:
+
+```python
+--8<-- "tools/example/src/poetk_example/__init__.py"
+```
+
+## 1. Create the package
+
+poetk isn't published on PyPI yet, so for now tools live in the poetk
+repository as packages of its [uv workspace][workspace], one folder per tool:
+
+```text
+tools/example/
+  pyproject.toml
+  src/poetk_example/__init__.py
+  tests/test_example_tool.py
+```
+
+The package depends on `poetk` and on Pydantic, which defines the tool's
+options. Add it to the root project's `dev` dependency group, so that
+`uv sync` installs it next to poetk.
+
+[workspace]: https://docs.astral.sh/uv/concepts/projects/workspaces/
+
+## 2. Describe the options
+
+A tool's options are a [Pydantic](https://docs.pydantic.dev/) model. poetk
+builds the tool's tab in the options from it, validates what the user enters,
+and saves the values in `config.toml`:
+
+```python
+class ExampleConfig(BaseModel):
+    """Options of the example tool."""
+
+    name: str = Field(
+        default="Exile",
+        min_length=1,
+        title="Name",
+        description="Who to greet.",
+    )
+```
+
+- `title` is the label in the options, and `description` its tooltip.
+- Every field needs a default, so the tool works before the user changes
+  anything.
+- Validation rules like `min_length`, `ge`, and `le` are enforced. For
+  numbers, `ge` and `le` also limit the input field.
+
+The options show these field types as editors:
+
+| Type                       | Editor                    |
+| -------------------------- | ------------------------- |
+| `bool`                     | Checkbox                  |
+| `int`, `float`             | Number field              |
+| `str`                      | Text field                |
+| `Path`                     | Text field with *Browse…* |
+| `Enum`                     | Drop-down list            |
+
+Fields can also be optional, like `str | None`: an empty text field then
+means `None`. Fields of other types are shown read-only.
+
+A tool without options uses `NoConfig` as its model.
+
+## 3. Write the tool
+
+The tool subclasses `Tool`, with its options model as type parameter, and
+sets two class attributes: `name` is shown as the title of its panel and its
+tab in the options, and `config_model` is the options model.
+
+```python
+class ExampleTool(Tool[ExampleConfig]):
+    """Shows a greeting and the current area in the overlay."""
+
+    name = "Hello World"
+    config_model = ExampleConfig
+```
+
+poetk calls `start` when the tool is enabled, and `stop` when it's disabled
+or poetk closes. Everything the tool may use comes through `self.context`,
+a `ToolContext`:
+
+| `self.context.…`         | Use it to…                                                         |
+| ------------------------ | ------------------------------------------------------------------ |
+| `panel`                  | Show widgets on the tool's overlay panel, which is created on first use. |
+| `config`                 | Read the current option values.                                    |
+| `subscribe`              | React to events from the game's client log.                        |
+| `on_config_changed`      | React when the user changes the tool's options.                    |
+| `on_mode_changed`        | React when the overlay switches between passive and interactive mode. |
+
+The example tool adds two labels to its panel and keeps them up to date:
+
+```python
+    def start(self) -> None:
+        """Add the labels and keep them up to date."""
+        panel = self.context.panel
+        self._greeting = panel.add_label(greet(self.context.config))
+        self._area = panel.add_label("Area: unknown")
+
+        self.context.on_config_changed(self._update_greeting)
+        self.context.subscribe(AreaEntered, self._update_area)
+```
+
+`add_label` returns a Qt `QLabel`, which the tool updates later with
+`setText`. For anything beyond text, `panel.add_widget` takes any Qt widget.
+The panel's style applies to the widgets on it, so they match the overlay.
+
+!!! tip "No cleanup needed"
+
+    When a tool stops, poetk removes its panel and cancels every subscription
+    made through the context. Override `stop` only to release resources the
+    tool created itself, like a thread or a network connection.
+
+If `start` or `stop` raises an exception, poetk logs it and skips the tool,
+so a broken tool can't take poetk down.
+
+## 4. React to the game
+
+`self.context.subscribe` calls a handler for every new event of a type. The
+example tool listens for `AreaEntered`:
+
+```python
+    def _update_area(self, event: AreaEntered) -> None:
+        self._area.setText(f"Area: {event.name}")
+```
+
+These events are available:
+
+| Event              | When                                          |
+| ------------------ | --------------------------------------------- |
+| `AreaGenerated`    | The game generates an area (id, level, seed). |
+| `AreaEntered`      | The player enters an area (readable name).    |
+| `LevelUp`          | A character in the area reaches a new level.  |
+| `CharacterSlain`   | A character in the area dies.                 |
+| `PlayerJoinedArea` | Another player joins the area.                |
+| `PlayerLeftArea`   | Another player leaves the area.               |
+| `ChatMessage`      | A chat message or whisper.                    |
+| `GameFocusChanged` | The game window gains or loses focus.         |
+| `AfkModeChanged`   | AFK mode turns on or off.                     |
+| `LogLine`          | Any line of the log, also unrecognised ones.  |
+
+Their fields are listed in the [client log reference](reference/client-log.md).
+Only lines the game writes while poetk runs become events.
+
+## 5. Register the tool
+
+poetk finds tools through the `poetk.tools` [entry point group][entry-points].
+The entry point's name is the tool's id, and its value points to the `Tool`
+subclass:
+
+```toml
+[project.entry-points."poetk.tools"]
+example = "poetk_example:ExampleTool"
+```
+
+The id names the tool's section in `config.toml`, `[tools.example]`, and
+identifies its panel in `layout.toml`. Keep it stable: changing it loses the
+user's settings.
+
+After `uv sync`, start poetk with `uv run poetk`. The tool's panel appears on
+the overlay, and its tab in the options.
+
+[entry-points]: https://packaging.python.org/en/latest/specifications/entry-points/
+
+## 6. Test the tool
+
+A tool is easy to test without the game: create a `ToolContext` with a
+temporary options file, a temporary client log, and an overlay, then write
+log lines and check the panel. The example tool's tests use fixtures for
+these from poetk's `conftest.py`:
+
+```python
+--8<-- "tools/example/tests/test_example_tool.py:1:57"
+```
+
+The tests need [pytest-qt](https://pytest-qt.readthedocs.io/) for the Qt
+application behind the overlay. To write a log line, append it to the file in
+the game's format and call `client_log.poll()`:
+
+```text
+2025/01/12 18:03:44 1234567 cff945b9 [DEBUG Client 1844] [SCENE] Set Source [Dreadnought Vanguard]
+```
+
+See the [API reference](reference/index.md) for everything the framework
+offers.

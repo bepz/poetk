@@ -1,0 +1,15 @@
+# API reference
+
+This reference is generated from the docstrings of the framework. Tools
+import the names they need from the `poetk` package:
+
+```python
+from poetk import AreaEntered, Tool
+```
+
+| Page                              | Contents                                                        |
+| --------------------------------- | --------------------------------------------------------------- |
+| [Tools](tool.md)                  | `Tool`, the base class of every tool, and its `ToolContext`.    |
+| [Overlay](overlay.md)             | Overlay panels and modes.                                       |
+| [Client log](client-log.md)       | The events poetk reads from the game's client log.              |
+| [Configuration](config.md)        | How options are stored, and `NoConfig` for tools without any.   |
