@@ -91,6 +91,11 @@ class ToolContext[C: BaseModel]:
         """Call ``handler`` for every new client log event of ``event_type``."""
         self._cancellations.append(self._client_log.subscribe(event_type, handler))
 
+    @property
+    def mode(self) -> OverlayMode:
+        """The overlay's current mode. See `on_mode_changed` to follow changes."""
+        return self._overlay.mode
+
     def on_mode_changed(self, handler: Callable[[OverlayMode], None]) -> None:
         """Call ``handler`` whenever the overlay switches mode."""
         self._cancellations.append(self._overlay.on_mode_changed(handler))

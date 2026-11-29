@@ -116,6 +116,15 @@ class TestToolContext:
         assert modes == []
         assert configs == []
 
+    def test_mode_is_the_overlays_current_mode(
+        self, context: ToolContext[SampleConfig], overlay: Overlay
+    ) -> None:
+        assert context.mode is OverlayMode.PASSIVE
+
+        overlay.toggle_mode()
+
+        assert context.mode is OverlayMode.INTERACTIVE
+
     def test_config_change_handlers_receive_new_values(
         self, context: ToolContext[SampleConfig], config: ConfigSection[SampleConfig]
     ) -> None:

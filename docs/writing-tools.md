@@ -115,6 +115,7 @@ a `ToolContext`:
 | `config`                 | Read the current option values.                                    |
 | `subscribe`              | React to events from the game's client log.                        |
 | `on_config_changed`      | React when the user changes the tool's options.                    |
+| `mode`                   | Check whether the overlay is in passive or interactive mode.       |
 | `on_mode_changed`        | React when the overlay switches between passive and interactive mode. |
 | `data_dir`               | Keep the tool's own files, such as state that isn't an option.     |
 
