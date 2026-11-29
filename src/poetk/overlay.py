@@ -119,7 +119,7 @@ class _TitleBar(QLabel):
         title: str,
         frame: QFrame,
         on_drag_started: Callable[[], None],
-        on_drag_finished: Callable[[], None],
+        on_drag_finished: Callable[[bool], None],
     ) -> None:
         super().__init__(title)
         self.setObjectName("title")
@@ -151,7 +151,8 @@ class _TitleBar(QLabel):
         if ev.button() == Qt.MouseButton.LeftButton and self._grab_point is not None:
             self._grab_point = None
             self.setCursor(Qt.CursorShape.OpenHandCursor)
-            self._on_drag_finished()
+            released_at = self.mapTo(self._frame, ev.position().toPoint())
+            self._on_drag_finished(self._frame.rect().contains(released_at))
 
 
 def _keep_inside(position: QPoint, widget: QWidget, area: QWidget) -> QPoint:
@@ -172,7 +173,9 @@ class OverlayPanel:
         title: str,
         panel_id: str | None = None,
         on_drag_started: Callable[[OverlayPanel], None] = lambda panel: None,
-        on_drag_finished: Callable[[OverlayPanel], None] = lambda panel: None,
+        on_drag_finished: Callable[[OverlayPanel, bool], None] = lambda panel, over: (
+            None
+        ),
     ) -> None:
         """Create a panel. Use `Overlay.add_panel` instead of calling this.
 
@@ -181,7 +184,8 @@ class OverlayPanel:
             panel_id: Identifies the panel, e.g. to remember where the user
                 moved it. Defaults to the title.
             on_drag_started: Called with the panel when the user starts dragging it.
-            on_drag_finished: Called with the panel when the user drops it.
+            on_drag_finished: Called with the panel when the user drops it, and
+                whether the mouse is still over the panel.
         """
         self.title = title
         self.id = panel_id or title
@@ -198,7 +202,7 @@ class OverlayPanel:
                 title,
                 self.frame,
                 on_drag_started=lambda: on_drag_started(self),
-                on_drag_finished=lambda: on_drag_finished(self),
+                on_drag_finished=lambda over: on_drag_finished(self, over),
             )
         )
         self._widgets: list[QWidget] = []
@@ -403,6 +407,14 @@ class _PanelMenu(QFrame):
         self._hovered.discard(panel.frame)
         if self._panel is panel:
             self.close_menu()
+
+    def reopen(self, panel: OverlayPanel) -> None:
+        """Show the menu for ``panel``, which the mouse is over, e.g. after a drag.
+
+        The mouse didn't enter the panel, so there was no hover to show it.
+        """
+        self._hovered.add(panel.frame)
+        self._show_for(panel)
 
     def close_menu(self) -> None:
         """Hide the menu right away.
@@ -833,9 +845,11 @@ class Overlay:
             self._panel_column.insertWidget(index, panel.frame)
         panel._size_to_layout()
 
-    def _finish_drag(self, panel: OverlayPanel) -> None:
+    def _finish_drag(self, panel: OverlayPanel, mouse_over_panel: bool) -> None:
         self._positions[panel.id] = panel.frame.pos()
         self._report_positions()
+        if mouse_over_panel:
+            self._panel_menu.reopen(panel)
 
     def _report_positions(self) -> None:
         positions = self.panel_positions

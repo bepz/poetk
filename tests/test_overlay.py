@@ -689,12 +689,28 @@ class TestPanelMenu:
 
         assert menu.hide_button.isHidden()
 
-    def test_dragging_closes_the_menu(
+    def test_menu_closes_while_dragging_and_returns_after(
         self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot
     ) -> None:
         hover(panel.frame)
+        title = panel.frame.findChild(QLabel, "title")
+        assert isinstance(title, QLabel)
 
-        drag(qtbot, panel.frame, QPoint(300, 200))
+        qtbot.mousePress(title, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+        qtbot.mouseMove(title, QPoint(305, 205))
+        assert menu.panel is None
+
+        qtbot.mouseRelease(title, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+        assert menu.panel is panel
+        assert menu.x() > panel.frame.geometry().right()
+
+    def test_menu_stays_closed_when_dropped_away_from_the_panel(
+        self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        # At the edge of the overlay, the panel stops but the mouse moves on.
+        hover(panel.frame)
+
+        drag(qtbot, panel.frame, QPoint(-500, -500))
 
         assert menu.panel is None
 
