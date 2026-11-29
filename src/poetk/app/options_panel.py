@@ -2,11 +2,20 @@
 
 from collections.abc import Callable
 from importlib.metadata import version
-from typing import Any
+from typing import Any, override
 
 from pydantic import BaseModel, ValidationError
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import (
+    QModelIndex,
+    QPersistentModelIndex,
+    QRectF,
+    QSize,
+    Qt,
+    Signal,
+)
+from PySide6.QtGui import QColor, QPainter, QPalette
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QDialogButtonBox,
     QHBoxLayout,
@@ -15,6 +24,9 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QPushButton,
     QStackedWidget,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QVBoxLayout,
     QWidget,
 )
@@ -27,6 +39,92 @@ type Resolve = Callable[[ConfigSection[Any], Resolution], None]
 
 _ERROR_STYLE = "color: #d9534f;"
 _NAVIGATION_WIDTH = 180
+
+TOOL_PAGE_ROLE = Qt.ItemDataRole.UserRole
+"""Marks the entries of the page list that belong to a tool."""
+
+SEPARATOR_ROLE = Qt.ItemDataRole.UserRole + 1
+"""Marks the lines in the page list that set the tool pages apart."""
+
+_PAGE_INDEX_ROLE = Qt.ItemDataRole.UserRole + 2
+
+_ITEM_PADDING = 10  # Matches the padding of the list's items in the panel style.
+_BAR_WIDTH = 3
+_BAR_HEIGHT = 16
+_BAR_GAP = 9
+_UNSELECTED_BAR_ALPHA = 90
+_SEPARATOR_HEIGHT = 13
+_SEPARATOR_ALPHA = 100
+
+
+class _PageListDelegate(QStyledItemDelegate):
+    """Draws the separator lines, and tool pages with a small bar in front."""
+
+    @override
+    def paint(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> None:
+        if index.data(SEPARATOR_ROLE):
+            self._paint_separator(painter, option)
+        elif index.data(TOOL_PAGE_ROLE):
+            self._paint_tool_page(painter, option, index)
+        else:
+            super().paint(painter, option, index)
+
+    def _paint_separator(self, painter: QPainter, option: QStyleOptionViewItem) -> None:
+        line = QColor(option.palette.color(QPalette.ColorRole.HighlightedText))
+        line.setAlpha(_SEPARATOR_ALPHA)
+        rect = option.rect
+        painter.save()
+        painter.setPen(line)
+        y = rect.center().y()
+        painter.drawLine(
+            rect.left() + _ITEM_PADDING, y, rect.right() - _ITEM_PADDING, y
+        )
+        painter.restore()
+
+    def _paint_tool_page(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> None:
+        item = QStyleOptionViewItem(option)
+        self.initStyleOption(item, index)
+        text, item.text = item.text, ""
+        # The style draws the background, e.g. of the selected page, without text.
+        style = item.widget.style() if item.widget else QApplication.style()
+        style.drawControl(
+            QStyle.ControlElement.CE_ItemViewItem, item, painter, item.widget
+        )
+
+        selected = bool(item.state & QStyle.StateFlag.State_Selected)
+        gold = item.palette.color(QPalette.ColorRole.HighlightedText)
+        bar = QColor(gold)
+        if not selected:
+            bar.setAlpha(_UNSELECTED_BAR_ALPHA)
+        rect = item.rect
+        bar_x = rect.left() + _ITEM_PADDING
+
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(bar)
+        painter.drawRoundedRect(
+            QRectF(bar_x, rect.center().y() - _BAR_HEIGHT / 2, _BAR_WIDTH, _BAR_HEIGHT),
+            _BAR_WIDTH / 2,
+            _BAR_WIDTH / 2,
+        )
+        painter.setPen(
+            gold if selected else item.palette.color(QPalette.ColorRole.Text)
+        )
+        painter.setFont(item.font)
+        text_rect = rect.adjusted(bar_x + _BAR_WIDTH + _BAR_GAP - rect.left(), 0, 0, 0)
+        painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter, text)
+        painter.restore()
 
 
 class OptionsPanel(QWidget):
@@ -59,8 +157,11 @@ class OptionsPanel(QWidget):
 
         self.navigation = QListWidget()
         self.navigation.setFixedWidth(_NAVIGATION_WIDTH)
+        self.navigation.setItemDelegate(_PageListDelegate(self.navigation))
         self.pages = QStackedWidget()
-        self.navigation.currentRowChanged.connect(self.pages.setCurrentIndex)
+        self.navigation.currentItemChanged.connect(
+            lambda current, previous: self._show_page_of(current)
+        )
 
         self.error_label = QLabel()
         self.error_label.setStyleSheet(_ERROR_STYLE)
@@ -104,31 +205,29 @@ class OptionsPanel(QWidget):
         self.error_label.hide()
 
         self._add_page("General", self._general_page())
+        self._add_separator()
         self._add_page("Tools", self._tools_page())
         for tool_id, section in self._tools.sections.items():
             if section.model.model_fields:
                 name = self._tools.name(tool_id)
                 item = self._add_page(name, self._tool_page(name, tool_id, section))
+                item.setData(TOOL_PAGE_ROLE, True)
                 self._tool_items[tool_id] = item
                 item.setHidden(not self._enabled_checkboxes[tool_id].isChecked())
+        self._add_separator()
         self._add_page("About", self._about_page())
         self.navigation.setCurrentRow(0)
 
     def page_titles(self) -> list[str]:
         """The titles of the pages the user can choose, in order."""
-        items = (self.navigation.item(row) for row in range(self.navigation.count()))
-        return [item.text() for item in items if not item.isHidden()]
+        return [item.text() for item in self._page_items() if not item.isHidden()]
 
     def show_page(self, title: str) -> QWidget:
         """Show the page called ``title`` and return it."""
-        row = next(
-            row
-            for row in range(self.navigation.count())
-            if self.navigation.item(row).text() == title
-        )
-        self.navigation.setCurrentRow(row)
-        page = self.pages.widget(row)
-        assert page is not None, "Every entry in the list has a page."
+        item = next(item for item in self._page_items() if item.text() == title)
+        self.navigation.setCurrentItem(item)
+        page = self.pages.widget(item.data(_PAGE_INDEX_ROLE))
+        assert page is not None, "Every page entry in the list has a page."
         return page
 
     def apply(self) -> bool:
@@ -177,9 +276,24 @@ class OptionsPanel(QWidget):
 
     def _add_page(self, title: str, page: QWidget) -> QListWidgetItem:
         item = QListWidgetItem(title)
+        item.setData(_PAGE_INDEX_ROLE, self.pages.addWidget(page))
         self.navigation.addItem(item)
-        self.pages.addWidget(page)
         return item
+
+    def _add_separator(self) -> None:
+        item = QListWidgetItem()
+        item.setFlags(Qt.ItemFlag.NoItemFlags)  # The user can't select it.
+        item.setData(SEPARATOR_ROLE, True)
+        item.setSizeHint(QSize(0, _SEPARATOR_HEIGHT))
+        self.navigation.addItem(item)
+
+    def _page_items(self) -> list[QListWidgetItem]:
+        items = (self.navigation.item(row) for row in range(self.navigation.count()))
+        return [item for item in items if not item.data(SEPARATOR_ROLE)]
+
+    def _show_page_of(self, item: QListWidgetItem | None) -> None:
+        if item is not None:  # None while the list is rebuilt.
+            self.pages.setCurrentIndex(item.data(_PAGE_INDEX_ROLE))
 
     def _global_values(self, form: ModelForm) -> dict[str, Any]:
         enabled_tools = dict(self._global_config.value.enabled_tools)

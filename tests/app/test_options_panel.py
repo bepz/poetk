@@ -2,6 +2,7 @@ from importlib.metadata import version
 from typing import Any
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialogButtonBox,
@@ -14,7 +15,7 @@ from PySide6.QtWidgets import (
 from pytestqt.qtbot import QtBot
 
 from poetk import Tool
-from poetk.app.options_panel import OptionsPanel
+from poetk.app.options_panel import SEPARATOR_ROLE, TOOL_PAGE_ROLE, OptionsPanel
 from poetk.app.tool_manager import ToolManager
 from poetk.client_log import ClientLog
 from poetk.config import (
@@ -98,6 +99,35 @@ def texts(page: QWidget) -> str:
 
 def test_has_general_tools_tool_and_about_pages(panel: OptionsPanel) -> None:
     assert panel.page_titles() == ["General", "Tools", "Counter", "About"]
+
+
+def test_only_tool_pages_are_marked_as_such(panel: OptionsPanel) -> None:
+    navigation = panel.navigation
+    marked = [
+        navigation.item(row).text()
+        for row in range(navigation.count())
+        if navigation.item(row).data(TOOL_PAGE_ROLE)
+    ]
+
+    assert marked == ["Counter"]
+
+
+def test_lines_set_the_tools_apart(panel: OptionsPanel) -> None:
+    navigation = panel.navigation
+    rows = [navigation.item(row) for row in range(navigation.count())]
+
+    entries = ["---" if row.data(SEPARATOR_ROLE) else row.text() for row in rows]
+
+    assert entries == ["General", "---", "Tools", "Counter", "---", "About"]
+    separators = [row for row in rows if row.data(SEPARATOR_ROLE)]
+    assert all(row.flags() == Qt.ItemFlag.NoItemFlags for row in separators)
+
+
+@pytest.mark.parametrize("selected", ["General", "Counter"])
+def test_page_list_draws_tool_pages(panel: OptionsPanel, selected: str) -> None:
+    panel.show_page(selected)
+
+    assert not panel.navigation.grab().isNull()
 
 
 def test_choosing_a_page_shows_it(panel: OptionsPanel) -> None:

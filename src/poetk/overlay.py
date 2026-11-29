@@ -92,6 +92,7 @@ QListWidget {
     border: none;
     border-right: 1px solid rgba(200, 170, 110, 100);
     color: #a09a8c;
+    selection-color: #c8aa6e;
     outline: 0;
 }
 QListWidget::item {
