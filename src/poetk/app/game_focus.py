@@ -1,4 +1,4 @@
-"""Tracks whether the game, or poetk itself, is the foreground window."""
+"""Tracks whether the game is the foreground window, so the overlay shows."""
 
 import os
 import sys
@@ -11,20 +11,27 @@ GAME_EXECUTABLE_PREFIX = "pathofexile"
 """Covers the standalone and Steam clients of both games, e.g. PathOfExileSteam.exe."""
 
 
-def keeps_overlay_visible(process_id: int, executable: str) -> bool:
-    """Whether a foreground window of this process lets the overlay stay visible.
+def overlay_visibility(process_id: int, executable: str) -> bool | None:
+    """Whether a foreground window of this process shows or hides the overlay.
 
-    That is the case for the game and for poetk's own windows, such as the
-    overlay in interactive mode or a file dialog.
+    The game shows it, and other programs hide it. poetk's own windows, such
+    as the overlay in interactive mode, a file dialog or the tray menu, leave
+    it as it is: shown if the user came from the game, hidden otherwise.
+
+    Returns:
+        `True` to show the overlay, `False` to hide it, `None` to keep it.
     """
     if process_id == os.getpid():
-        return True
+        return None
     name = PureWindowsPath(executable).name.lower()
     return name.startswith(GAME_EXECUTABLE_PREFIX)
 
 
 class GameFocus(QObject):
-    """Emits `changed` when the game or poetk gains or loses the foreground.
+    """Emits `changed` when the game gains or loses the foreground.
+
+    Switching to one of poetk's own windows changes nothing, see
+    `overlay_visibility`.
 
     Only Windows is supported. Elsewhere, the game always counts as focused.
     """
@@ -39,16 +46,16 @@ class GameFocus(QObject):
 
     @property
     def focused(self) -> bool:
-        """Whether the game or poetk is the foreground window."""
+        """Whether the game was the last foreground window other than poetk's."""
         return self._focused
 
-    def _update(self, focused: bool) -> None:
-        if focused != self._focused:
+    def _update(self, focused: bool | None) -> None:
+        if focused is not None and focused != self._focused:
             self._focused = focused
             self.changed.emit(focused)
 
 
-def _create_backend(on_change: Callable[[bool], None]) -> object | None:
+def _create_backend(on_change: Callable[[bool | None], None]) -> object | None:
     if sys.platform == "win32":
         return _WindowsBackend(on_change)  # pragma: no cover - Windows only
     return None
@@ -76,7 +83,7 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
     class _WindowsBackend:
         """Listens for foreground window changes with a WinEvent hook."""
 
-        def __init__(self, on_change: Callable[[bool], None]) -> None:
+        def __init__(self, on_change: Callable[[bool | None], None]) -> None:
             self._on_change = on_change
             self._user32 = ctypes.WinDLL("user32", use_last_error=True)
             self._kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -95,7 +102,7 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
                 0,
                 _WINEVENT_OUTOFCONTEXT,
             )
-            on_change(self._keeps_overlay_visible(self._user32.GetForegroundWindow()))
+            on_change(self._overlay_visibility(self._user32.GetForegroundWindow()))
 
         def _on_foreground_changed(
             self,
@@ -107,14 +114,14 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
             thread_id: int,
             time: int,
         ) -> None:
-            self._on_change(self._keeps_overlay_visible(window))
+            self._on_change(self._overlay_visibility(window))
 
-        def _keeps_overlay_visible(self, window: int | None) -> bool:
+        def _overlay_visibility(self, window: int | None) -> bool | None:
             if not window:
                 return False
             process_id = wintypes.DWORD()
             self._user32.GetWindowThreadProcessId(window, ctypes.byref(process_id))
-            return keeps_overlay_visible(
+            return overlay_visibility(
                 process_id.value, self._executable(process_id.value)
             )
 
