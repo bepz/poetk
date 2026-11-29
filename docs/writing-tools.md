@@ -112,6 +112,7 @@ a `ToolContext`:
 | `self.context.…`         | Use it to…                                                         |
 | ------------------------ | ------------------------------------------------------------------ |
 | `panel`                  | Show widgets on the tool's overlay panel, which is created on first use. |
+| `add_panel`              | Add more panels, also ones that only open on demand.               |
 | `config`                 | Read the current option values.                                    |
 | `subscribe`              | React to events from the game's client log.                        |
 | `on_config_changed`      | React when the user changes the tool's options.                    |
@@ -139,12 +140,33 @@ The panel's style applies to the widgets on it, so they match the overlay.
 
 !!! tip "No cleanup needed"
 
-    When a tool stops, poetk removes its panel and cancels every subscription
-    made through the context. Override `stop` only to release resources the
+    When a tool stops, poetk removes its panels and cancels every
+    subscription made through the context. Override `stop` only to release resources the
     tool created itself, like a thread or a network connection.
 
 If `start` or `stop` raises an exception, poetk logs it and skips the tool,
 so a broken tool can't take poetk down.
+
+### More panels
+
+Most tools need one panel. A tool can add more with
+`self.context.add_panel`, for example an editor next to what the tool
+shows:
+
+```python
+self.editor = self.context.add_panel("editor", "Route editor", on_demand=True)
+self.editor.add_widget(RouteEditor())
+```
+
+The first argument tells the tool's panels apart, and identifies the panel
+when poetk remembers where the user moved it, so keep it stable.
+
+With `on_demand=True`, the panel works like the options: it is closed until
+the tool calls `self.context.open_panel(self.editor)`, for example from a
+button on its main panel, and it closes again when the overlay returns to
+passive mode or the tool calls `close_panel`. Panels shown on demand appear
+next to the options, and the user can't hide them in passive mode, as they
+are only open in interactive mode anyway.
 
 ## 4. React to the game
 

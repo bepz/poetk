@@ -829,3 +829,93 @@ class TestOptionsPanel:
 
         interactive.hide_options()
         assert interactive.window.windowOpacity() == pytest.approx(0.5, abs=0.01)
+
+
+class TestOnDemandPanels:
+    @pytest.fixture
+    def interactive(self, overlay: Overlay, qtbot: QtBot) -> Overlay:
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(overlay.window)
+        return overlay
+
+    @pytest.fixture
+    def editor(self, interactive: Overlay) -> OverlayPanel:
+        return interactive.add_panel("Editor", on_demand=True)
+
+    def test_starts_closed(self, editor: OverlayPanel, interactive: Overlay) -> None:
+        assert not interactive.is_open(editor)
+        assert editor.frame.isHidden()
+
+    def test_open_shows_it_and_close_hides_it(
+        self, editor: OverlayPanel, interactive: Overlay
+    ) -> None:
+        interactive.open_panel(editor)
+        assert interactive.is_open(editor)
+        assert editor.frame.isVisible()
+
+        interactive.close_panel(editor)
+        assert not interactive.is_open(editor)
+        assert editor.frame.isHidden()
+
+    def test_passive_mode_closes_it(
+        self, editor: OverlayPanel, interactive: Overlay
+    ) -> None:
+        interactive.open_panel(editor)
+
+        interactive.set_mode(OverlayMode.PASSIVE)
+
+        assert not interactive.is_open(editor)
+        assert editor.frame.isHidden()
+
+    def test_cannot_be_hidden_by_the_user(
+        self, editor: OverlayPanel, interactive: Overlay, qtbot: QtBot
+    ) -> None:
+        menu = interactive.window.findChild(_PanelMenu)
+        assert menu is not None
+        interactive.open_panel(editor)
+        qtbot.wait(10)
+
+        hover(editor.frame)
+
+        assert menu.panel is editor
+        assert menu.hide_button.isHidden()
+
+    def test_closing_closes_its_menu(
+        self, editor: OverlayPanel, interactive: Overlay, qtbot: QtBot
+    ) -> None:
+        menu = interactive.window.findChild(_PanelMenu)
+        assert menu is not None
+        interactive.open_panel(editor)
+        qtbot.wait(10)
+        hover(editor.frame)
+
+        interactive.close_panel(editor)
+
+        assert menu.panel is None
+
+    def test_removed_panel_is_no_longer_open(
+        self, editor: OverlayPanel, interactive: Overlay
+    ) -> None:
+        interactive.open_panel(editor)
+
+        interactive.remove_panel(editor)
+
+        assert not interactive.is_open(editor)
+
+    def test_reset_returns_it_to_its_place(
+        self, interactive: Overlay, qtbot: QtBot
+    ) -> None:
+        interactive.add_panel("Area")
+        first = interactive.add_panel("First", on_demand=True)
+        second = interactive.add_panel("Second", on_demand=True)
+        interactive.open_panel(first)
+        interactive.open_panel(second)
+        qtbot.wait(10)
+        default = second.frame.geometry()
+        drag(qtbot, second.frame, QPoint(-200, 100))
+
+        interactive.reset_panel_position(second)
+        qtbot.wait(10)
+
+        assert second.frame.geometry() == default

@@ -195,6 +195,8 @@ class OverlayPanel:
         on_drag_finished: Callable[[OverlayPanel, bool], None] = lambda panel, over: (
             None
         ),
+        *,
+        on_demand: bool = False,
     ) -> None:
         """Create a panel. Use `Overlay.add_panel` instead of calling this.
 
@@ -205,9 +207,12 @@ class OverlayPanel:
             on_drag_started: Called with the panel when the user starts dragging it.
             on_drag_finished: Called with the panel when the user drops it, and
                 whether the mouse is still over the panel.
+            on_demand: Whether the panel is only shown while opened, see
+                `Overlay.open_panel`.
         """
         self.title = title
         self.id = panel_id or title
+        self.on_demand = on_demand
         self.frame = QFrame()
         self.frame.setObjectName("panel")
         self.frame.setStyleSheet(_PANEL_STYLE)
@@ -535,8 +540,10 @@ class Overlay:
         self._panel_column.addStretch()
 
         self._options_panel = OverlayPanel(
-            "Options", "options", self._start_drag, self._finish_drag
+            "Options", "options", self._start_drag, self._finish_drag, on_demand=True
         )
+        self._on_demand_column = QVBoxLayout()
+        self._on_demand_column.addStretch()
         self._options_panel.frame.setSizePolicy(
             QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Maximum
         )
@@ -552,6 +559,7 @@ class Overlay:
         self._content = QHBoxLayout()
         self._content.addLayout(self._panel_column)
         self._content.addStretch()
+        self._content.addLayout(self._on_demand_column)
         self._content.addWidget(
             self._options_panel.frame, alignment=Qt.AlignmentFlag.AlignTop
         )
@@ -563,6 +571,7 @@ class Overlay:
         self._mode = OverlayMode.PASSIVE
         self._mode_handlers: list[Callable[[OverlayMode], None]] = []
         self._panels: list[OverlayPanel] = []
+        self._open_panels: set[OverlayPanel] = set()
         self._positions: dict[str, QPoint] = {}
         self._position_handlers: list[Callable[[Mapping[str, Position]], None]] = []
         self._hidden_when_passive: set[str] = set()
@@ -661,6 +670,8 @@ class Overlay:
         self._options_button.setVisible(interactive)
         if not interactive:
             self.hide_options()
+            for panel in list(self._open_panels):
+                self.close_panel(panel)
             self._panel_menu.close_menu()
         for panel in self._panels:
             self._update_panel_visibility(panel)
@@ -693,23 +704,33 @@ class Overlay:
         """The panels currently on the overlay, in the order they were added."""
         return list(self._panels)
 
-    def add_panel(self, title: str, panel_id: str | None = None) -> OverlayPanel:
+    def add_panel(
+        self, title: str, panel_id: str | None = None, *, on_demand: bool = False
+    ) -> OverlayPanel:
         """Add an empty panel with ``title`` and return it.
 
         Args:
             title: Shown at the top of the panel.
             panel_id: Identifies the panel, e.g. to remember where the user
                 moved it. Defaults to the title.
+            on_demand: Show the panel only while it is opened with
+                `open_panel`, like the options. Such panels sit next to the
+                options and can't be hidden in passive mode by the user.
         """
-        panel = OverlayPanel(title, panel_id, self._start_drag, self._finish_drag)
+        panel = OverlayPanel(
+            title, panel_id, self._start_drag, self._finish_drag, on_demand=on_demand
+        )
         self._panel_menu.watch(panel)
-        # Keep the space of a panel hidden in passive mode, so that the others
-        # don't move when switching modes.
-        size_policy = panel.frame.sizePolicy()
-        size_policy.setRetainSizeWhenHidden(True)
-        panel.frame.setSizePolicy(size_policy)
-        stretch_index = self._panel_column.count() - 1
-        self._panel_column.insertWidget(stretch_index, panel.frame)
+        if on_demand:
+            column = self._on_demand_column
+        else:
+            # Keep the space of a panel hidden in passive mode, so that the
+            # others don't move when switching modes.
+            size_policy = panel.frame.sizePolicy()
+            size_policy.setRetainSizeWhenHidden(True)
+            panel.frame.setSizePolicy(size_policy)
+            column = self._panel_column
+        column.insertWidget(column.count() - 1, panel.frame)
         self._panels.append(panel)
         self._place(panel)
         self._update_panel_visibility(panel)
@@ -718,6 +739,7 @@ class Overlay:
     def remove_panel(self, panel: OverlayPanel) -> None:
         """Remove ``panel`` and its widgets from the overlay."""
         self._panels.remove(panel)
+        self._open_panels.discard(panel)
         self._panel_menu.forget(panel)
         panel.frame.deleteLater()
 
@@ -766,9 +788,29 @@ class Overlay:
     def can_hide(self, panel: OverlayPanel) -> bool:
         """Whether ``panel`` can be hidden in passive mode.
 
-        The options panel can't: it is only shown in interactive mode anyway.
+        Panels shown on demand, like the options, can't: they close when the
+        overlay becomes passive anyway.
         """
-        return panel is not self._options_panel
+        return not panel.on_demand
+
+    def open_panel(self, panel: OverlayPanel) -> None:
+        """Show ``panel``, which was added with ``on_demand=True``.
+
+        It stays open until `close_panel`, or until the overlay becomes passive.
+        """
+        self._open_panels.add(panel)
+        self._update_panel_visibility(panel)
+
+    def close_panel(self, panel: OverlayPanel) -> None:
+        """Hide ``panel``, which was opened with `open_panel`."""
+        self._open_panels.discard(panel)
+        if self._panel_menu.panel is panel:
+            self._panel_menu.close_menu()
+        self._update_panel_visibility(panel)
+
+    def is_open(self, panel: OverlayPanel) -> bool:
+        """Whether ``panel``, added with ``on_demand=True``, is open."""
+        return panel in self._open_panels
 
     def is_hidden_when_passive(self, panel: OverlayPanel) -> bool:
         """Whether ``panel`` is hidden in passive mode."""
@@ -810,6 +852,9 @@ class Overlay:
         return lambda: self._visibility_handlers.remove(handler)
 
     def _update_panel_visibility(self, panel: OverlayPanel) -> None:
+        if panel.on_demand:
+            panel.frame.setVisible(self.is_open(panel))
+            return
         hidden = self.is_hidden_when_passive(panel)
         interactive = self._mode is OverlayMode.INTERACTIVE
         panel.frame.setVisible(interactive or not hidden)
@@ -844,6 +889,7 @@ class Overlay:
     def _release_from_layout(self, panel: OverlayPanel) -> None:
         """Let a moved panel stay where the user puts it."""
         self._panel_column.removeWidget(panel.frame)
+        self._on_demand_column.removeWidget(panel.frame)
         self._content.removeWidget(panel.frame)
         panel._size_to_content()
 
@@ -858,10 +904,15 @@ class Overlay:
             self._content.addWidget(panel.frame, alignment=Qt.AlignmentFlag.AlignTop)
         else:
             # Keep the order in which the panels were added.
-            self._panel_column.removeWidget(panel.frame)
+            column = self._on_demand_column if panel.on_demand else self._panel_column
+            column.removeWidget(panel.frame)
             earlier = self._panels[: self._panels.index(panel)]
-            index = sum(1 for other in earlier if not self.is_moved(other))
-            self._panel_column.insertWidget(index, panel.frame)
+            index = sum(
+                1
+                for other in earlier
+                if other.on_demand == panel.on_demand and not self.is_moved(other)
+            )
+            column.insertWidget(index, panel.frame)
         panel._size_to_layout()
 
     def _finish_drag(self, panel: OverlayPanel, mouse_over_panel: bool) -> None:

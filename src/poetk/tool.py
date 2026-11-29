@@ -29,7 +29,7 @@ TOOL_ENTRY_POINT_GROUP = "poetk.tools"
 class ToolContext[C: BaseModel]:
     """Everything a running tool can access.
 
-    Subscriptions and the panel made through the context are cleaned up
+    Subscriptions and the panels made through the context are cleaned up
     automatically when the tool stops.
     """
 
@@ -62,6 +62,7 @@ class ToolContext[C: BaseModel]:
         self._data_dir = data_dir
         self._panel_id = panel_id
         self._panel: OverlayPanel | None = None
+        self._extra_panels: list[OverlayPanel] = []
         self._cancellations: list[Callable[[], None]] = []
 
     @property
@@ -85,6 +86,35 @@ class ToolContext[C: BaseModel]:
             self._panel = self._overlay.add_panel(self.name, self._panel_id)
         return self._panel
 
+    def add_panel(
+        self, key: str, title: str, *, on_demand: bool = False
+    ) -> OverlayPanel:
+        """Add another panel besides `panel`, e.g. for an editor.
+
+        Args:
+            key: Tells the tool's panels apart. Keep it stable: it identifies
+                the panel, e.g. to remember where the user moved it.
+            title: Shown at the top of the panel.
+            on_demand: Show the panel only while it is opened with
+                `open_panel`. It closes when the overlay becomes passive,
+                like the options.
+        """
+        panel_id = f"{self._panel_id or self.name}.{key}"
+        panel = self._overlay.add_panel(title, panel_id, on_demand=on_demand)
+        self._extra_panels.append(panel)
+        return panel
+
+    def open_panel(self, panel: OverlayPanel) -> None:
+        """Show ``panel``, which was added with ``on_demand=True``.
+
+        It stays open until `close_panel`, or until the overlay becomes passive.
+        """
+        self._overlay.open_panel(panel)
+
+    def close_panel(self, panel: OverlayPanel) -> None:
+        """Hide ``panel``, which was opened with `open_panel`."""
+        self._overlay.close_panel(panel)
+
     def subscribe[E: LogEvent](
         self, event_type: type[E], handler: Callable[[E], None]
     ) -> None:
@@ -105,13 +135,16 @@ class ToolContext[C: BaseModel]:
         self._cancellations.append(self._config.on_change(handler))
 
     def close(self) -> None:
-        """Remove the panel and cancel all subscriptions made through this context."""
+        """Remove the panels and cancel all subscriptions made through this context."""
         for cancel in self._cancellations:
             cancel()
         self._cancellations.clear()
         if self._panel is not None:
             self._overlay.remove_panel(self._panel)
             self._panel = None
+        for panel in self._extra_panels:
+            self._overlay.remove_panel(panel)
+        self._extra_panels.clear()
 
 
 class Tool[C: BaseModel = NoConfig](ABC):

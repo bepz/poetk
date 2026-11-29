@@ -135,6 +135,38 @@ class TestToolContext:
 
         assert configs == [SampleConfig(greeting="Stay a while")]
 
+    def test_extra_panels_are_named_after_the_tool(
+        self, context: ToolContext[SampleConfig], overlay: Overlay
+    ) -> None:
+        editor = context.add_panel("editor", "Sample editor")
+
+        assert overlay.panels == [editor]
+        assert editor.title == "Sample editor"
+        assert editor.id == "Sample.editor"
+        assert not editor.on_demand
+
+    def test_on_demand_panel_opens_and_closes(
+        self, context: ToolContext[SampleConfig], overlay: Overlay
+    ) -> None:
+        editor = context.add_panel("editor", "Sample editor", on_demand=True)
+        assert not overlay.is_open(editor)
+
+        context.open_panel(editor)
+        assert overlay.is_open(editor)
+
+        context.close_panel(editor)
+        assert not overlay.is_open(editor)
+
+    def test_close_removes_extra_panels(
+        self, context: ToolContext[SampleConfig], overlay: Overlay
+    ) -> None:
+        _ = context.panel
+        context.add_panel("editor", "Sample editor", on_demand=True)
+
+        context.close()
+
+        assert overlay.panels == []
+
     def test_close_without_panel_leaves_overlay_untouched(
         self, context: ToolContext[SampleConfig], overlay: Overlay
     ) -> None:
