@@ -116,9 +116,8 @@ The repository is a uv workspace: the framework and application live in
 `src/poetk/`, and built-in tools live in `tools/<name>/`, each as its own
 package.
 
-- [TASK.md](TASK.md): MVP scope and requirements
-- [AGENTS.md](AGENTS.md): conventions for code, tests, and commits
-  (also for AI coding agents)
+[AGENTS.md](AGENTS.md) describes the conventions for code, tests, and
+commits (also for AI coding agents).
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
