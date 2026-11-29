@@ -31,8 +31,8 @@ poetk supports **Path of Exile 2 on Windows**. Path of Exile 1 support is
 planned for later.
 
 The documentation of the latest release is at
-<https://pages.bepz.dev/poetk/latest/>, and each release's at
-`https://pages.bepz.dev/poetk/<version>/`.
+<https://pages.bepz.dev/bepz/poetk/latest/>, and each release's at
+`https://pages.bepz.dev/bepz/poetk/<version>/`.
 
 ## Running poetk
 

@@ -63,7 +63,7 @@ jobs:
           name: coverage-report
           path: coverage.xml
 
-  # Releases publish their documentation to pages.bepz.dev/poetk/<version>/,
+  # Releases publish their documentation to pages.bepz.dev/bepz/poetk/<version>/,
   # but only once the checks pass.
   docs:
     needs: checks
@@ -103,7 +103,7 @@ jobs:
       # The site's own address ends up in its links and sitemap.
       - name: Build documentation
         env:
-          SITE_URL: https://pages.bepz.dev/poetk/${{ steps.address.outputs.version }}/
+          SITE_URL: https://pages.bepz.dev/${{ forgejo.repository }}/${{ steps.address.outputs.version }}/
         run: |
           sed -i "s|^site_url = .*|site_url = \"$SITE_URL\"|" zensical.toml
           uv run zensical build
@@ -111,7 +111,7 @@ jobs:
       - name: Deploy to git-pages
         uses: https://codeberg.org/git-pages/action@v2.2.0
         with:
-          site: https://pages.bepz.dev/poetk/
+          site: https://pages.bepz.dev/${{ forgejo.repository }}/
           path: ${{ steps.address.outputs.version }}
           token: ${{ forgejo.token }}
           source: site/
@@ -120,7 +120,7 @@ jobs:
         if: ${{ steps.address.outputs.latest == 'true' }}
         uses: https://codeberg.org/git-pages/action@v2.2.0
         with:
-          site: https://pages.bepz.dev/poetk/
+          site: https://pages.bepz.dev/${{ forgejo.repository }}/
           path: latest
           token: ${{ forgejo.token }}
           source: site/
