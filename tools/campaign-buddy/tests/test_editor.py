@@ -1,11 +1,8 @@
-from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 from poetk_campaign_buddy.editing import Position
 from poetk_campaign_buddy.editor import (
-    EDITOR_STATE_FILE_NAME,
-    CampaignBuddyEditor,
     RouteEditor,
     ZonePicker,
     notes_from_text,
@@ -22,12 +19,6 @@ from poetk_campaign_buddy.zones import Zone, ZoneGroup, ZoneList
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 from pytestqt.qtbot import QtBot
-
-from poetk import NoConfig
-from poetk.client_log import ClientLog
-from poetk.config import ConfigStore
-from poetk.overlay import Overlay
-from poetk.tool import ToolContext
 
 ZONES = ZoneList(
     source="test",
@@ -72,14 +63,14 @@ def route_file(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def files() -> list[Path]:
-    """The files the editor reported opening or saving."""
+def closes() -> list[None]:
+    """One entry each time the user clicked Close."""
     return []
 
 
 @pytest.fixture
-def editor(qtbot: QtBot, files: list[Path]) -> RouteEditor:
-    editor = RouteEditor(ZONES, files.append)
+def editor(qtbot: QtBot, closes: list[None]) -> RouteEditor:
+    editor = RouteEditor(ZONES, lambda: closes.append(None))
     qtbot.addWidget(editor)
     return editor
 
@@ -156,9 +147,7 @@ class TestFiles:
         assert outline(editor) == []
         assert not editor.add_step_button.isEnabled()
 
-    def test_opening_shows_the_route(
-        self, opened: RouteEditor, files: list[Path], route_file: Path
-    ) -> None:
+    def test_opening_shows_the_route(self, opened: RouteEditor) -> None:
         assert opened.file_label.text() == "route.json"
         assert opened.name.text() == "League start"
         assert outline(opened) == [
@@ -168,7 +157,6 @@ class TestFiles:
             "Act 4",
         ]
         assert opened.selected() == Position(0)
-        assert files == [route_file]
 
     def test_opening_a_missing_file_keeps_the_route(
         self, editor: RouteEditor, tmp_path: Path
@@ -188,7 +176,7 @@ class TestFiles:
         assert editor.status.text().startswith("route.json isn't a valid route: ")
 
     def test_changes_are_marked_until_saved(
-        self, opened: RouteEditor, route_file: Path, files: list[Path], qtbot: QtBot
+        self, opened: RouteEditor, route_file: Path, qtbot: QtBot
     ) -> None:
         qtbot.keyClicks(opened.name, "!")
 
@@ -198,7 +186,6 @@ class TestFiles:
         assert opened.file_label.text() == "route.json"
         assert opened.status.text() == "Saved route.json."
         assert load_route(route_file).name == "League start!"
-        assert files == [route_file, route_file]
 
     def test_saving_a_new_route_asks_for_a_file(
         self, editor: RouteEditor, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -419,62 +406,7 @@ class TestLevelNotes:
         assert editor.level_list.count() == 100
 
 
-type StartTool = Callable[[], CampaignBuddyEditor]
+def test_close_button_asks_to_close(editor: RouteEditor, closes: list[None]) -> None:
+    editor.close_button.click()
 
-
-@pytest.fixture
-def start_tool(
-    config_store: ConfigStore,
-    client_log: ClientLog,
-    overlay: Overlay,
-    tool_data_root: Path,
-) -> Iterator[StartTool]:
-    """Start the editor tool, as poetk does. Can start it again, like a restart."""
-    section = config_store.register("tools.campaign-buddy-editor", NoConfig)
-    contexts: list[ToolContext[NoConfig]] = []
-
-    def start() -> CampaignBuddyEditor:
-        for context in contexts:
-            context.close()
-        context = ToolContext(
-            CampaignBuddyEditor.name,
-            section,
-            client_log,
-            overlay,
-            data_dir=tool_data_root / "campaign-buddy-editor",
-        )
-        contexts.append(context)
-        tool = CampaignBuddyEditor(context)
-        tool.start()
-        return tool
-
-    yield start
-    for context in contexts:
-        context.close()
-
-
-class TestTool:
-    def test_starts_with_a_new_route(self, start_tool: StartTool) -> None:
-        tool = start_tool()
-
-        assert tool.editor.path is None
-
-    def test_reopens_the_last_file(
-        self, start_tool: StartTool, route_file: Path
-    ) -> None:
-        start_tool().editor.open_route(route_file)
-
-        tool = start_tool()
-
-        assert tool.editor.path == route_file
-
-    def test_ignores_an_unreadable_state_file(
-        self, start_tool: StartTool, tool_data_root: Path
-    ) -> None:
-        state = tool_data_root / "campaign-buddy-editor" / EDITOR_STATE_FILE_NAME
-        state.parent.mkdir(parents=True)
-        state.write_text("not json", encoding="utf-8")
-
-        tool = start_tool()
-
-        assert tool.editor.path is None
+    assert closes == [None]

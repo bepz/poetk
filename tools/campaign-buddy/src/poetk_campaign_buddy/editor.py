@@ -1,10 +1,10 @@
-"""The Campaign Buddy Editor tool: writes routes on the overlay."""
+"""The route editor, which the Campaign Buddy opens on demand."""
 
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from poetk import Tool
 from poetk_campaign_buddy.editing import (
     Position,
     add_level_note,
@@ -38,20 +37,11 @@ from poetk_campaign_buddy.editing import (
 )
 from poetk_campaign_buddy.panel import DIM_STYLE, StepView, add_group_header, step_title
 from poetk_campaign_buddy.route import LevelNote, Route, load_route, save_route
-from poetk_campaign_buddy.zones import ZoneList, bundled_zones
-
-EDITOR_STATE_FILE_NAME = "editor.json"
-"""Kept in the tool's data folder."""
+from poetk_campaign_buddy.zones import ZoneList
 
 FILE_FILTER = "Routes (*.json)"
 PREVIEW_UPCOMING_STEPS = 3
 NOTES_HEIGHT = 110
-
-
-class EditorState(BaseModel):
-    """What the editor remembers between sessions."""
-
-    route_file: Path | None = None
 
 
 def notes_from_text(text: str) -> list[str]:
@@ -95,19 +85,16 @@ class ZonePicker(QComboBox):
 class RouteEditor(QWidget):
     """Edits a route: its name, sections, steps and level notes, with a preview."""
 
-    def __init__(
-        self, zones: ZoneList, on_file_changed: Callable[[Path], None]
-    ) -> None:
+    def __init__(self, zones: ZoneList, on_close: Callable[[], None]) -> None:
         """Create the editor with a new, empty route.
 
         Args:
             zones: The zones to choose from and to name steps by.
-            on_file_changed: Called with the file the route was opened from
-                or saved to.
+            on_close: Called when the user clicks *Close*.
         """
         super().__init__()
         self._zones = zones
-        self._on_file_changed = on_file_changed
+        self._on_close = on_close
         self.route = Route(name="New route")
         self.path: Path | None = None
         self.dirty = False
@@ -139,10 +126,12 @@ class RouteEditor(QWidget):
         self.open_button = QPushButton("Open…")
         self.save_button = QPushButton("Save")
         self.save_as_button = QPushButton("Save as…")
+        self.close_button = QPushButton("Close")
         self.new_button.clicked.connect(self.new_route)
         self.open_button.clicked.connect(self._ask_open)
         self.save_button.clicked.connect(self.save)
         self.save_as_button.clicked.connect(self.save_as)
+        self.close_button.clicked.connect(self._on_close)
         row = QHBoxLayout()
         row.addWidget(self.file_label, stretch=1)
         for button in (
@@ -150,6 +139,7 @@ class RouteEditor(QWidget):
             self.open_button,
             self.save_button,
             self.save_as_button,
+            self.close_button,
         ):
             row.addWidget(button)
         return row
@@ -269,7 +259,6 @@ class RouteEditor(QWidget):
             )
             return False
         self._replace(route, path)
-        self._on_file_changed(path)
         return True
 
     def save(self) -> bool:
@@ -319,7 +308,6 @@ class RouteEditor(QWidget):
         self.dirty = False
         self.status.setText(f"Saved {path.name}.")
         self._show_file()
-        self._on_file_changed(path)
         return True
 
     def _replace(self, route: Route, path: Path | None) -> None:
@@ -513,32 +501,3 @@ class RouteEditor(QWidget):
         assert note is not None
         note.notes = notes_from_text(self.level_notes.toPlainText())
         self._changed()
-
-
-class CampaignBuddyEditor(Tool):
-    """Edits Campaign Buddy routes on an overlay panel."""
-
-    name = "Campaign Buddy Editor"
-
-    def start(self) -> None:
-        """Show the editor with the route that was open last time."""
-        self._state_file = self.context.data_dir / EDITOR_STATE_FILE_NAME
-        self.editor = RouteEditor(bundled_zones(), self._remember)
-        self.context.panel.add_widget(self.editor)
-        last = self._load_state().route_file
-        if last is not None:
-            self.editor.open_route(last)
-
-    def _load_state(self) -> EditorState:
-        try:
-            return EditorState.model_validate_json(
-                self._state_file.read_text(encoding="utf-8")
-            )
-        except OSError, ValidationError:
-            return EditorState()
-
-    def _remember(self, path: Path) -> None:
-        state = EditorState(route_file=path)
-        self._state_file.write_text(
-            state.model_dump_json(indent=2) + "\n", encoding="utf-8"
-        )

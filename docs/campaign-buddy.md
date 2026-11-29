@@ -4,10 +4,8 @@ The Campaign Buddy follows you through the campaign along a route you wrote,
 and shows the notes for where you are: what to do in this zone, which zones
 come next, and what to do when your character reaches a level.
 
-It comes as two tools, which you enable on the *Tools* page of the options:
-
-- **Campaign Buddy** shows the notes while you play.
-- **Campaign Buddy Editor** writes and changes routes on the overlay.
+Enable it on the *Tools* page of the options. It comes with an editor for
+routes, right on the overlay.
 
 The Campaign Buddy doesn't come with notes. Routes are yours: write the one
 that fits how you play.
@@ -87,6 +85,8 @@ interactive mode, the panel has controls to fix that:
 - **Previous** and **Next** move one step.
 - The **list of steps**, grouped by section, jumps to any step.
 
+Next to the list of steps, **Edit route** opens the editor.
+
 ### Level notes
 
 When your character levels up, the panel shows the note for the highest
@@ -98,13 +98,14 @@ Enter your character's name in the *Character* option to only count yours.
 
 ## The editor
 
-The *Campaign Buddy Editor* panel edits routes right on the overlay. Use it
-in interactive mode; with the eye button of its panel menu you can hide it
-while you play.
+Click **Edit route** on the Campaign Buddy's panel in interactive mode. The
+editor opens next to it with the route you follow, or a new one if you
+haven't chosen a route yet. It closes with **Close**, or when you return to
+passive mode; unsaved changes are kept until you open it again.
 
 - **New**, **Open…**, **Save** and **Save as…** work on route files. The
-  file name shows a `*` while there are unsaved changes. The editor reopens
-  the last file the next time.
+  file name shows a `*` while there are unsaved changes. To follow a route
+  saved under a new name, choose it in the options.
 - The **Steps** tab lists sections and their steps. Add, remove and move
   them with the buttons above the list; a step moved past the start or end
   of its section moves into the neighbouring section.

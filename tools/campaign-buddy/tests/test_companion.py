@@ -14,7 +14,7 @@ from pytestqt.qtbot import QtBot
 
 from poetk.client_log import ClientLog
 from poetk.config import ConfigSection, ConfigStore
-from poetk.overlay import Overlay
+from poetk.overlay import Overlay, OverlayPanel
 from poetk.tool import ToolContext
 
 ROUTE = Route(
@@ -147,7 +147,10 @@ class TestRoute:
         tool = start_tool()
 
         assert tool.step_view.notes.text() == NO_ROUTE_MESSAGE
-        assert not tool.controls.isEnabled()
+        assert not tool.controls.previous.isEnabled()
+        assert not tool.controls.next.isEnabled()
+        assert not tool.controls.steps.isEnabled()
+        assert tool.controls.edit.isEnabled()
 
     def test_tells_if_the_route_file_is_missing(
         self, start_tool: StartTool, route_file: Path
@@ -414,3 +417,73 @@ class TestLevelNotes:
         tool = start_tool()
 
         assert tool.level_view.isHidden()
+
+
+def editor_panel(overlay: Overlay) -> OverlayPanel:
+    (panel,) = [panel for panel in overlay.panels if panel.on_demand]
+    return panel
+
+
+class TestEditRoute:
+    def test_editor_is_closed_at_first(
+        self, tool: CampaignBuddy, overlay: Overlay
+    ) -> None:
+        assert not overlay.is_open(editor_panel(overlay))
+
+    def test_opens_the_editor_with_the_followed_route(
+        self, tool: CampaignBuddy, overlay: Overlay, route_file: Path
+    ) -> None:
+        tool.controls.edit.click()
+
+        assert overlay.is_open(editor_panel(overlay))
+        assert tool.editor.path == route_file
+        assert tool.editor.name.text() == "League start"
+
+    def test_opens_a_new_route_without_a_followed_one(
+        self,
+        tool: CampaignBuddy,
+        config: ConfigSection[CampaignBuddyConfig],
+    ) -> None:
+        tool.controls.edit.click()
+        change_options(config, route_file=None)
+
+        tool.controls.edit.click()
+
+        assert tool.editor.path is None
+        assert tool.editor.name.text() == "New route"
+
+    def test_keeps_unsaved_changes_in_the_editor(
+        self,
+        tool: CampaignBuddy,
+        config: ConfigSection[CampaignBuddyConfig],
+        qtbot: QtBot,
+        tmp_path: Path,
+    ) -> None:
+        tool.controls.edit.click()
+        qtbot.keyClicks(tool.editor.name, "!")
+        other = tmp_path / "other.json"
+        save_route(ROUTE, other)
+        change_options(config, route_file=other)
+
+        tool.controls.edit.click()
+
+        assert tool.editor.name.text() == "League start!"
+
+    def test_can_fix_an_invalid_route(
+        self, start_tool: StartTool, route_file: Path
+    ) -> None:
+        route_file.write_text('{"name": ""}', encoding="utf-8")
+        tool = start_tool()
+
+        tool.controls.edit.click()
+
+        assert tool.editor.status.text().startswith("route.json isn't a valid route")
+
+    def test_close_closes_the_editor(
+        self, tool: CampaignBuddy, overlay: Overlay
+    ) -> None:
+        tool.controls.edit.click()
+
+        tool.editor.close_button.click()
+
+        assert not overlay.is_open(editor_panel(overlay))

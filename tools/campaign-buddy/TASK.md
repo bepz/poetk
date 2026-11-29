@@ -66,7 +66,7 @@ scale with the order they are played in.
 | Correcting progress | Previous/next buttons and a step list in interactive mode. No automatic catch-up. |
 | Panel | Current step's notes plus the titles of the next *N* steps. |
 | Level notes | Separate from the route, triggered by level-ups of the configured character. |
-| Editor | A second tool in the same package, on an overlay panel. |
+| Editor | A second panel of the Campaign Buddy, opened on demand with *Edit route* (originally planned as a second tool). |
 | Zone picker | Choose zones by name, grouped by act, from a generated zone list. |
 | Initial content | Format and tools now; real notes are written after 1.0. |
 
@@ -171,14 +171,15 @@ States without a route:
   validation error. Fix the file and the companion picks it up on the next
   change on disk.
 
-## The editor tool
+## The editor
 
-Entry point `campaign-buddy-editor`, name *Campaign Buddy Editor*. No options.
-Lives on an overlay panel; users hide it in passive mode with the panel menu.
+A second panel of the Campaign Buddy, added with `on_demand=True`: closed
+until *Edit route* (next to the step list) opens it, closed again by its
+*Close* button or when the overlay becomes passive. It opens the followed
+route, unless it holds unsaved changes.
 
 - **Files:** New, Open…, Save, Save as… (`QFileDialog`, JSON filter). The
-  panel shows the file name and whether there are unsaved changes. Remember
-  the last opened file in the tool's data folder and reopen it on start.
+  panel shows the file name and whether there are unsaved changes.
 - **Route name:** a text field.
 - **Sections:** add, rename, remove, move up/down.
 - **Steps:** add, remove, move up/down (also across section boundaries).
@@ -245,7 +246,7 @@ Tools need somewhere to keep state that isn't an option.
 
 ```text
 tools/campaign-buddy/
-  pyproject.toml          poetk-campaign-buddy, two entry points
+  pyproject.toml          poetk-campaign-buddy, one entry point
   README.md
   src/poetk_campaign_buddy/
     __init__.py
@@ -256,7 +257,7 @@ tools/campaign-buddy/
     update_zones.py       regenerates zones.json
     panel.py              widgets shared by companion and preview
     companion.py          the Campaign Buddy tool
-    editor.py             the Campaign Buddy Editor tool
+    editor.py             the route editor panel
   tests/
 ```
 
@@ -269,7 +270,6 @@ package skeleton exists already (`pyproject.toml`, README, empty
 ```toml
 [project.entry-points."poetk.tools"]
 campaign-buddy = "poetk_campaign_buddy.companion:CampaignBuddy"
-campaign-buddy-editor = "poetk_campaign_buddy.editor:CampaignBuddyEditor"
 ```
 
 ## Documentation

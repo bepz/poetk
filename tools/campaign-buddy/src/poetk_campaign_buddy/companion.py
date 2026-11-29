@@ -8,6 +8,7 @@ from PySide6.QtCore import QFileSystemWatcher
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from poetk import AreaGenerated, LevelUp, OverlayMode, Tool
+from poetk_campaign_buddy.editor import RouteEditor
 from poetk_campaign_buddy.panel import (
     PANEL_WIDTH,
     LevelNoteView,
@@ -56,10 +57,13 @@ class CampaignBuddyConfig(BaseModel):
 
 
 class StepControls(QWidget):
-    """Buttons and a list to move through the route by hand."""
+    """Buttons and a list to move through the route by hand, and to edit it."""
 
     def __init__(
-        self, on_step_chosen: Callable[[int], None], on_dismiss: Callable[[], None]
+        self,
+        on_step_chosen: Callable[[int], None],
+        on_dismiss: Callable[[], None],
+        on_edit: Callable[[], None],
     ) -> None:
         """Create the controls. They call back with the step the user chose."""
         super().__init__()
@@ -69,20 +73,25 @@ class StepControls(QWidget):
         self.previous = QPushButton("Previous")
         self.next = QPushButton("Next")
         self.steps = QComboBox()
+        self.edit = QPushButton("Edit route")
         self.dismiss = QPushButton("Dismiss level note")
 
         buttons = QHBoxLayout()
         buttons.addWidget(self.previous)
         buttons.addWidget(self.next)
+        route_row = QHBoxLayout()
+        route_row.addWidget(self.steps, stretch=1)
+        route_row.addWidget(self.edit)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(buttons)
-        layout.addWidget(self.steps)
+        layout.addLayout(route_row)
         layout.addWidget(self.dismiss)
 
         self.previous.clicked.connect(lambda: on_step_chosen(self._step - 1))
         self.next.clicked.connect(lambda: on_step_chosen(self._step + 1))
         self.steps.activated.connect(self._choose)
+        self.edit.clicked.connect(on_edit)
         self.dismiss.clicked.connect(on_dismiss)
 
     def show_route(
@@ -103,6 +112,13 @@ class StepControls(QWidget):
         self.next.setEnabled(step < len(steps) - 1)
         self.steps.setEnabled(bool(steps))
         self.dismiss.setVisible(has_level_note)
+
+    def show_no_route(self) -> None:
+        """Leave only *Edit route* usable, e.g. to fix an invalid route."""
+        self.steps.clear()
+        for widget in (self.previous, self.next, self.steps):
+            widget.setEnabled(False)
+        self.dismiss.setVisible(False)
 
     def _choose(self, combo_index: int) -> None:
         self._on_step_chosen(self.steps.itemData(combo_index))
@@ -127,9 +143,16 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
         panel = self.context.panel
         self.step_view = StepView()
         self.level_view = LevelNoteView()
-        self.controls = StepControls(self._go_to, self._dismiss_level_note)
+        self.controls = StepControls(
+            self._go_to, self._dismiss_level_note, self._edit_route
+        )
         for widget in (self.step_view, self.level_view, self.controls):
             panel.add_widget(widget)
+        self.editor = RouteEditor(self._zones, self._close_editor)
+        self._editor_panel = self.context.add_panel(
+            "editor", "Route editor", on_demand=True
+        )
+        self._editor_panel.add_widget(self.editor)
 
         self._watcher = QFileSystemWatcher()
         self._watcher.fileChanged.connect(self._reload)
@@ -218,6 +241,18 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
             self._save()
             self._render()
 
+    def _edit_route(self) -> None:
+        # Unsaved changes in the editor win over the route that is followed.
+        if not self.editor.dirty and self.editor.path != self._route_file:
+            if self._route_file is None:
+                self.editor.new_route()
+            else:
+                self.editor.open_route(self._route_file)
+        self.context.open_panel(self._editor_panel)
+
+    def _close_editor(self) -> None:
+        self.context.close_panel(self._editor_panel)
+
     def _save(self) -> None:
         save_progress(self._progress, self._progress_file)
 
@@ -227,7 +262,7 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
             self.step_view.show_message(self._problem)
             self._level_note = None
             self.level_view.show_note(None)
-            self.controls.setEnabled(False)
+            self.controls.show_no_route()
             return
         if route.steps():
             self.step_view.show_step(
@@ -242,7 +277,6 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
             route, self._progress.level, self._progress.dismissed_levels
         )
         self.level_view.show_note(self._level_note)
-        self.controls.setEnabled(True)
         self.controls.show_route(
             route, self._progress.step, self._zones, self._level_note is not None
         )
