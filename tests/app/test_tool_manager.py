@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 import pytest
@@ -52,7 +53,7 @@ def test_sync_stops_disabled_tools(manager: ToolManager, overlay: Overlay) -> No
 def test_sync_skips_tools_with_invalid_options(
     manager: ToolManager, config_store: ConfigStore
 ) -> None:
-    config_store.path.write_text("[tools.counter]\nstep = 99\n")
+    config_store.path.write_text(json.dumps({"tools": {"counter": {"step": 99}}}))
     config_store.load()
 
     manager.sync(ALL_ENABLED)

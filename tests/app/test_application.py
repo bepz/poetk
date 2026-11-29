@@ -1,4 +1,4 @@
-import tomllib
+import json
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +15,7 @@ from poetk.overlay import OverlayMode
 
 @pytest.fixture
 def config_path(tmp_path: Path) -> Path:
-    return tmp_path / "config.toml"
+    return tmp_path / "config.json"
 
 
 @pytest.fixture
@@ -74,7 +74,9 @@ class TestStart:
         configured = tmp_path / "custom" / "Client.txt"
         configured.parent.mkdir()
         configured.touch()
-        config_path.write_text(f"[poetk]\nclient_log_path = '{configured}'\n")
+        config_path.write_text(
+            json.dumps({"poetk": {"client_log_path": str(configured)}})
+        )
         app = make_app()
 
         app.start()
@@ -93,7 +95,7 @@ class TestStart:
         assert app.overlay.window.isVisible()
 
     def test_applies_overlay_opacity(self, make_app: Any, config_path: Path) -> None:
-        config_path.write_text("[poetk]\noverlay_opacity = 0.5\n")
+        config_path.write_text(json.dumps({"poetk": {"overlay_opacity": 0.5}}))
         app = make_app()
 
         app.start()
@@ -105,7 +107,7 @@ class TestInvalidOptionsOnStart:
     def test_invalid_tool_is_not_started(
         self, make_app: Any, config_path: Path, messages: list[str]
     ) -> None:
-        config_path.write_text("[tools.counter]\nstep = 99\n")
+        config_path.write_text(json.dumps({"tools": {"counter": {"step": 99}}}))
         app = make_app()
 
         app.start()
@@ -117,7 +119,7 @@ class TestInvalidOptionsOnStart:
         ]
 
     def test_resolved_tool_is_started(self, make_app: Any, config_path: Path) -> None:
-        config_path.write_text("[tools.counter]\nstep = 99\n")
+        config_path.write_text(json.dumps({"tools": {"counter": {"step": 99}}}))
         app = make_app()
         app.start()
 
@@ -129,7 +131,9 @@ class TestInvalidOptionsOnStart:
         self, make_app: Any, config_path: Path, messages: list[str]
     ) -> None:
         config_path.write_text(
-            "[poetk]\noverlay_opacity = 5\nenabled_tools = { counter = false }\n"
+            json.dumps(
+                {"poetk": {"overlay_opacity": 5, "enabled_tools": {"counter": False}}}
+            )
         )
         app = make_app()
 
@@ -143,7 +147,7 @@ class TestInvalidOptionsOnStart:
     def test_resolved_global_options_apply(
         self, make_app: Any, config_path: Path
     ) -> None:
-        config_path.write_text("[poetk]\noverlay_opacity = 5\n")
+        config_path.write_text(json.dumps({"poetk": {"overlay_opacity": 5}}))
         app = make_app()
         app.start()
 
@@ -155,7 +159,7 @@ class TestInvalidOptionsOnStart:
     def test_problems_are_reported_together(
         self, make_app: Any, config_path: Path, messages: list[str]
     ) -> None:
-        config_path.write_text("[tools.counter]\nstep = 99\n")
+        config_path.write_text(json.dumps({"tools": {"counter": {"step": 99}}}))
         app = make_app(log_candidates=[])
 
         app.start()
@@ -168,7 +172,7 @@ class TestInvalidOptionsOnStart:
 class TestPanelLayout:
     @pytest.fixture
     def layout_path(self, config_path: Path) -> Path:
-        return config_path.with_name("layout.toml")
+        return config_path.with_name("layout.json")
 
     def test_moved_panel_is_saved(
         self, app: Application, layout_path: Path, qtbot: QtBot
@@ -183,13 +187,15 @@ class TestPanelLayout:
         qtbot.mouseMove(title, QPoint(305, 205))
         qtbot.mouseRelease(title, Qt.MouseButton.LeftButton, pos=QPoint(305, 205))
 
-        saved = tomllib.loads(layout_path.read_text())
+        saved = json.loads(layout_path.read_text())
         assert saved["overlay"]["panel_positions"] == {
             "counter": [frame.x(), frame.y()]
         }
 
     def test_saved_position_is_restored(self, make_app: Any, layout_path: Path) -> None:
-        layout_path.write_text("[overlay.panel_positions]\ncounter = [300, 200]\n")
+        layout_path.write_text(
+            json.dumps({"overlay": {"panel_positions": {"counter": [300, 200]}}})
+        )
         app = make_app()
 
         app.start()
@@ -199,11 +205,11 @@ class TestPanelLayout:
     def test_hidden_panel_is_saved(self, app: Application, layout_path: Path) -> None:
         app.overlay.set_hidden_when_passive(app.overlay.panels[0], True)
 
-        saved = tomllib.loads(layout_path.read_text())
+        saved = json.loads(layout_path.read_text())
         assert saved["overlay"]["hidden_panels"] == ["counter"]
 
     def test_hidden_panel_is_restored(self, make_app: Any, layout_path: Path) -> None:
-        layout_path.write_text("[overlay]\nhidden_panels = ['counter']\n")
+        layout_path.write_text(json.dumps({"overlay": {"hidden_panels": ["counter"]}}))
         app = make_app()
 
         app.start()
@@ -213,20 +219,24 @@ class TestPanelLayout:
     def test_reset_from_the_options_clears_saved_positions(
         self, make_app: Any, layout_path: Path
     ) -> None:
-        layout_path.write_text("[overlay.panel_positions]\ncounter = [300, 200]\n")
+        layout_path.write_text(
+            json.dumps({"overlay": {"panel_positions": {"counter": [300, 200]}}})
+        )
         app = make_app()
         app.start()
 
         app.options.reset_positions_requested.emit()
 
-        saved = tomllib.loads(layout_path.read_text())
+        saved = json.loads(layout_path.read_text())
         assert saved["overlay"]["panel_positions"] == {}
         assert app.overlay.panel_positions == {}
 
     def test_invalid_layout_is_ignored(
         self, make_app: Any, layout_path: Path, messages: list[str]
     ) -> None:
-        layout_path.write_text("[overlay]\npanel_positions = 'everywhere'\n")
+        layout_path.write_text(
+            json.dumps({"overlay": {"panel_positions": "everywhere"}})
+        )
         app = make_app()
 
         app.start()
@@ -237,14 +247,14 @@ class TestPanelLayout:
     def test_unreadable_layout_is_backed_up_and_ignored(
         self, make_app: Any, layout_path: Path
     ) -> None:
-        layout_path.write_text("this is not TOML [")
+        layout_path.write_text("this is not JSON {")
         app = make_app()
 
         app.start()
 
         assert app.overlay.panel_positions == {}
         assert not layout_path.exists()
-        assert len(list(layout_path.parent.glob("layout.toml.*.bak"))) == 1
+        assert len(list(layout_path.parent.glob("layout.json.*.bak"))) == 1
 
 
 class TestWhileRunning:
@@ -265,7 +275,7 @@ class TestWhileRunning:
     def test_resolving_in_the_options_starts_the_tool(
         self, make_app: Any, config_path: Path
     ) -> None:
-        config_path.write_text("[tools.counter]\nstep = 99\n")
+        config_path.write_text(json.dumps({"tools": {"counter": {"step": 99}}}))
         app = make_app()
         app.start()
         app.overlay.set_mode(OverlayMode.INTERACTIVE)

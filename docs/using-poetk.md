@@ -69,11 +69,11 @@ Windows may hide new tray icons behind the arrow next to the clock.
 
 | File                              | Contents                                         |
 | --------------------------------- | ------------------------------------------------ |
-| `%APPDATA%\poetk\config.toml`     | The options of poetk and all tools.              |
-| `%APPDATA%\poetk\layout.toml`     | Where you moved panels, and which ones you hid. |
+| `%APPDATA%\poetk\config.json`     | The options of poetk and all tools.              |
+| `%APPDATA%\poetk\layout.json`     | Where you moved panels, and which ones you hid. |
 
 If the saved options become invalid, for example after you edited
-`config.toml` by hand or a tool changed its options, poetk tells you on
+`config.json` by hand or a tool changed its options, poetk tells you on
 startup with a notification. The affected page in the options lists the
 invalid values and offers to fix them: keep the valid values and reset only
 the invalid ones, or reset all of them to their defaults. poetk makes a

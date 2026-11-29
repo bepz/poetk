@@ -1,3 +1,4 @@
+import json
 from importlib.metadata import version
 from typing import Any
 
@@ -299,7 +300,9 @@ class TestInvalidToolOptions:
     def panel(
         self, make_panel: Any, tools: ToolManager, config_store: ConfigStore
     ) -> OptionsPanel:
-        config_store.path.write_text("[tools.counter]\nlabel = 'Deaths'\nstep = 99\n")
+        config_store.path.write_text(
+            json.dumps({"tools": {"counter": {"label": "Deaths", "step": 99}}})
+        )
         config_store.load()
         return make_panel(tools)
 
@@ -353,7 +356,7 @@ class TestInvalidGlobalOptions:
         config_store: ConfigStore,
         global_config: ConfigSection[GlobalConfig],
     ) -> OptionsPanel:
-        config_store.path.write_text("[poetk]\noverlay_opacity = 5\n")
+        config_store.path.write_text(json.dumps({"poetk": {"overlay_opacity": 5}}))
         config_store.load()
         return make_panel(tools)
 

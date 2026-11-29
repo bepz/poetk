@@ -17,7 +17,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 @pytest.fixture
 def config_store(tmp_path: Path) -> ConfigStore:
     """A configuration store backed by a file in a temporary directory."""
-    return ConfigStore(tmp_path / "config.toml")
+    return ConfigStore(tmp_path / "config.json")
 
 
 @pytest.fixture

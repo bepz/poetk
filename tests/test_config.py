@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -37,7 +38,7 @@ def test_global_options_have_documented_defaults(config_store: ConfigStore) -> N
 
 
 def test_updated_values_survive_a_restart(tmp_path: Path) -> None:
-    path = tmp_path / "config.toml"
+    path = tmp_path / "config.json"
     first_run = ConfigStore(path)
     first_run.register("tools.sample", SampleConfig).update(SampleConfig(volume=80))
 
@@ -48,10 +49,28 @@ def test_updated_values_survive_a_restart(tmp_path: Path) -> None:
     assert section.value.volume == 80
 
 
-def test_sections_are_stored_as_toml_tables(config_store: ConfigStore) -> None:
+def test_sections_are_stored_as_nested_objects(config_store: ConfigStore) -> None:
     config_store.register("tools.sample", SampleConfig).update(SampleConfig(volume=80))
 
-    assert "[tools.sample]\nvolume = 80" in config_store.path.read_text()
+    saved = json.loads(config_store.path.read_text())
+    assert saved == {"tools": {"sample": {"volume": 80, "nickname": "exile"}}}
+
+
+class OptionalConfig(BaseModel):
+    limit: int | None = 5
+
+
+def test_none_survives_a_restart(tmp_path: Path) -> None:
+    path = tmp_path / "config.json"
+    ConfigStore(path).register("tools.sample", OptionalConfig).update(
+        OptionalConfig(limit=None)
+    )
+
+    second_run = ConfigStore(path)
+    section = second_run.register("tools.sample", OptionalConfig)
+    second_run.load()
+
+    assert section.value.limit is None
 
 
 def test_change_handlers_receive_new_values(config_store: ConfigStore) -> None:
@@ -69,7 +88,8 @@ class TestInvalidConfig:
     @pytest.fixture
     def store(self, config_store: ConfigStore) -> ConfigStore:
         config_store.path.write_text(
-            '[tools.sample]\nvolume = 500\nnickname = "Kitava"\n', encoding="utf-8"
+            json.dumps({"tools": {"sample": {"volume": 500, "nickname": "Kitava"}}}),
+            encoding="utf-8",
         )
         return config_store
 
@@ -135,7 +155,7 @@ class TestInvalidConfig:
 
         section.resolve(Resolution.RESET_SECTION)
 
-        backups = list(store.path.parent.glob("config.toml.*.bak"))
+        backups = list(store.path.parent.glob("config.json.*.bak"))
         assert [backup.read_text() for backup in backups] == [original]
 
     def test_other_sections_stay_usable(self, store: ConfigStore) -> None:
@@ -155,17 +175,12 @@ def test_tools_are_enabled_unless_disabled() -> None:
 
 
 def test_unregistered_sections_are_kept(config_store: ConfigStore) -> None:
-    config_store.path.write_text('[tools.uninstalled]\nkey = "value"\n')
+    config_store.path.write_text(json.dumps({"tools": {"uninstalled": {"key": "v"}}}))
 
     config_store.register("tools.sample", SampleConfig).update(SampleConfig())
 
-    assert '[tools.uninstalled]\nkey = "value"' in config_store.path.read_text()
-
-
-def test_unset_optional_values_are_not_written(config_store: ConfigStore) -> None:
-    config_store.register(GLOBAL_SECTION, GlobalConfig).update(GlobalConfig())
-
-    assert "client_log_path" not in config_store.path.read_text()
+    saved = json.loads(config_store.path.read_text())
+    assert saved["tools"]["uninstalled"] == {"key": "v"}
 
 
 def test_default_config_path_is_in_appdata(
@@ -173,7 +188,7 @@ def test_default_config_path_is_in_appdata(
 ) -> None:
     monkeypatch.setenv("APPDATA", str(tmp_path))
 
-    assert default_config_path() == tmp_path / "poetk" / "config.toml"
+    assert default_config_path() == tmp_path / "poetk" / "config.json"
 
 
 def test_default_config_path_falls_back_to_home_config(
@@ -182,4 +197,4 @@ def test_default_config_path_falls_back_to_home_config(
     monkeypatch.delenv("APPDATA", raising=False)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
-    assert default_config_path() == tmp_path / ".config" / "poetk" / "config.toml"
+    assert default_config_path() == tmp_path / ".config" / "poetk" / "config.json"

@@ -34,7 +34,7 @@ options. Add it to the root project's `dev` dependency group, so that
 
 A tool's options are a [Pydantic](https://docs.pydantic.dev/) model. poetk
 builds the tool's tab in the options from it, validates what the user enters,
-and saves the values in `config.toml`:
+and saves the values in `config.json`:
 
 ```python
 class ExampleConfig(BaseModel):
@@ -62,7 +62,7 @@ class ExampleConfig(BaseModel):
   numbers, `ge` and `le` also limit the input field.
 
 If saved values break these rules, for example after the user edited
-`config.toml` by hand or a new version of the tool tightened a rule, poetk
+`config.json` by hand or a new version of the tool tightened a rule, poetk
 doesn't start the tool. The tool's page in the options shows what is
 invalid and lets the user keep the valid values or reset the tool's options.
 
@@ -183,8 +183,8 @@ subclass:
 example = "poetk_example:ExampleTool"
 ```
 
-The id names the tool's section in `config.toml`, `[tools.example]`, and
-identifies its panel in `layout.toml`. Keep it stable: changing it loses the
+The id names the tool's section in `config.json` (`"tools": {"example": …}`),
+and identifies its panel in `layout.json`. Keep it stable: changing it loses the
 user's settings.
 
 After `uv sync`, start poetk with `uv run poetk`. The tool's panel appears on

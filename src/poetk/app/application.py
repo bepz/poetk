@@ -1,7 +1,7 @@
 """The poetk application: overlay, options panel, tray icon, and tools."""
 
+import json
 import logging
-import tomllib
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
@@ -28,7 +28,7 @@ from poetk.tool import Tool
 
 POLL_INTERVAL_MS = 250
 
-LAYOUT_FILE_NAME = "layout.toml"
+LAYOUT_FILE_NAME = "layout.json"
 """Stored next to the configuration file."""
 
 logger = logging.getLogger(__name__)
@@ -142,7 +142,7 @@ class Application:
         # start at their default places.
         try:
             self.layout_store.load()
-        except tomllib.TOMLDecodeError:
+        except json.JSONDecodeError:
             logger.warning(
                 "Ignoring unreadable %s, a backup is kept.", self.layout_store.path
             )

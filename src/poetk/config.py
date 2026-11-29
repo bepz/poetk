@@ -1,23 +1,28 @@
 """Central configuration management based on Pydantic models.
 
 Every part of poetk that has options registers a Pydantic model as a named
-section of one TOML file. The application registers ``poetk`` for the global
+section of one JSON file. The application registers ``poetk`` for the global
 options, and each tool gets a ``tools.<tool id>`` section:
 
-```toml
-[poetk]
-overlay_opacity = 0.8
-
-[tools.example]
-name = "Kitava"
+```json
+{
+  "poetk": {
+    "overlay_opacity": 0.8
+  },
+  "tools": {
+    "example": {
+      "name": "Kitava"
+    }
+  }
+}
 ```
 
 Sections nobody registered (e.g. of an uninstalled tool) are kept as they are.
 """
 
+import json
 import os
 import shutil
-import tomllib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -25,7 +30,6 @@ from enum import Enum, auto
 from pathlib import Path
 from typing import Any
 
-import tomli_w
 from pydantic import BaseModel, Field, ValidationError
 
 GLOBAL_SECTION = "poetk"
@@ -148,7 +152,7 @@ class ConfigSection[M: BaseModel]:
         """Replace the values of this section and save them to disk."""
         self._value = value
         self._errors = []
-        self._persisted = value.model_dump(mode="json", exclude_none=True)
+        self._persisted = value.model_dump(mode="json")
         self.store.save_section(self.name, self._persisted)
         for handler in list(self._handlers):
             handler(value)
@@ -192,10 +196,10 @@ class ConfigSection[M: BaseModel]:
 
 
 class ConfigStore:
-    """Loads, validates, and saves all configuration sections in one TOML file."""
+    """Loads, validates, and saves all configuration sections in one JSON file."""
 
     def __init__(self, path: Path) -> None:
-        """Create a store backed by the TOML file at ``path``."""
+        """Create a store backed by the JSON file at ``path``."""
         self.path = path
         self._sections: list[ConfigSection[Any]] = []
 
@@ -223,7 +227,7 @@ class ConfigStore:
         document = self._read()
         _set_table(document, name, values)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(tomli_w.dumps(document), encoding="utf-8")
+        self.path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
 
     def backup(self) -> None:
         """Copy the file to ``<name>.<timestamp>.bak`` next to it."""
@@ -233,7 +237,7 @@ class ConfigStore:
     def _read(self) -> Table:
         if not self.path.exists():
             return {}
-        return tomllib.loads(self.path.read_text(encoding="utf-8"))
+        return json.loads(self.path.read_text(encoding="utf-8"))
 
 
 def _get_table(document: Table, dotted_name: str) -> Table:
@@ -252,9 +256,9 @@ def _set_table(document: Table, dotted_name: str, values: Table) -> None:
 
 
 def default_config_path() -> Path:
-    """Return the path of the configuration file: ``%APPDATA%/poetk/config.toml``.
+    """Return the path of the configuration file: ``%APPDATA%/poetk/config.json``.
 
     Outside Windows, ``~/.config`` is used instead of ``%APPDATA%``.
     """
     config_dir = os.environ.get("APPDATA") or Path.home() / ".config"
-    return Path(config_dir) / "poetk" / "config.toml"
+    return Path(config_dir) / "poetk" / "config.json"
