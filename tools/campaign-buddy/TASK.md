@@ -185,7 +185,8 @@ Lives on an overlay panel; users hide it in passive mode with the panel menu.
   Each step has a zone picker, an optional title, and its notes as a
   multi-line text field (one note per line, empty lines dropped).
 - **Zone picker:** a combo box with zones grouped by act (group headers not
-  selectable), showing names. Typing filters by name. Zones with the same
+  selectable), showing names. Typing jumps to the first zone whose name
+  starts with what was typed (Qt's type-ahead), it doesn't filter. Zones with the same
   name show their id as well. An id in the file that the zone list doesn't
   know is shown as the id itself and kept.
 - **Level notes:** add, remove, edit level and notes. Kept sorted by level.
