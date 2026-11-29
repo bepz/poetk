@@ -5,8 +5,8 @@ overlay, the options, and saving settings, so a tool only describes what it
 shows, which options it has, and which game events it reacts to.
 
 This guide walks through the example tool that ships with poetk, in
-`tools/example`. It greets the player by a configurable name and shows the
-area they're in:
+`tools/example`. It greets the player by a configurable name, shows the
+character level they're working towards, and the area they're in:
 
 ```python
 --8<-- "tools/example/src/poetk_example/__init__.py"
@@ -46,6 +46,13 @@ class ExampleConfig(BaseModel):
         title="Name",
         description="Who to greet.",
     )
+    target_level: int = Field(
+        default=90,
+        ge=1,
+        le=100,
+        title="Target level",
+        description="The character level you're working towards.",
+    )
 ```
 
 - `title` is the label in the options, and `description` its tooltip.
@@ -53,6 +60,11 @@ class ExampleConfig(BaseModel):
   anything.
 - Validation rules like `min_length`, `ge`, and `le` are enforced. For
   numbers, `ge` and `le` also limit the input field.
+
+If saved values break these rules, for example after the user edited
+`config.toml` by hand or a new version of the tool tightened a rule, poetk
+doesn't start the tool. It asks the user whether to keep the valid values,
+reset the tool's options, or leave them for now.
 
 The options show these field types as editors:
 
@@ -77,7 +89,7 @@ model as type parameter and sets it as `config_model`:
 
 ```python
 class ExampleTool(Tool[ExampleConfig]):
-    """Shows a greeting and the current area in the overlay."""
+    """Shows a greeting, the target level, and the current area in the overlay."""
 
     name = "Hello World"
     config_model = ExampleConfig
@@ -104,16 +116,17 @@ a `ToolContext`:
 | `on_config_changed`      | React when the user changes the tool's options.                    |
 | `on_mode_changed`        | React when the overlay switches between passive and interactive mode. |
 
-The example tool adds two labels to its panel and keeps them up to date:
+The example tool adds three labels to its panel and keeps them up to date:
 
 ```python
     def start(self) -> None:
         """Add the labels and keep them up to date."""
         panel = self.context.panel
         self._greeting = panel.add_label(greet(self.context.config))
+        self._target = panel.add_label(target(self.context.config))
         self._area = panel.add_label("Area: unknown")
 
-        self.context.on_config_changed(self._update_greeting)
+        self.context.on_config_changed(self._update_options)
         self.context.subscribe(AreaEntered, self._update_area)
 ```
 
@@ -186,7 +199,7 @@ log lines and check the panel. The example tool's tests use fixtures for
 these from poetk's `conftest.py`:
 
 ```python
---8<-- "tools/example/tests/test_example_tool.py:1:57"
+--8<-- "tools/example/tests/test_example_tool.py:1:63"
 ```
 
 The tests need [pytest-qt](https://pytest-qt.readthedocs.io/) for the Qt

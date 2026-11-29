@@ -1,4 +1,4 @@
-"""Example poetk tool: greets the player and shows the current area."""
+"""Example poetk tool: greets the player and shows their goal and current area."""
 
 from pydantic import BaseModel, Field
 
@@ -14,10 +14,17 @@ class ExampleConfig(BaseModel):
         title="Name",
         description="Who to greet.",
     )
+    target_level: int = Field(
+        default=90,
+        ge=1,
+        le=100,
+        title="Target level",
+        description="The character level you're working towards.",
+    )
 
 
 class ExampleTool(Tool[ExampleConfig]):
-    """Shows a greeting and the current area in the overlay."""
+    """Shows a greeting, the target level, and the current area in the overlay."""
 
     name = "Hello World"
     config_model = ExampleConfig
@@ -26,13 +33,15 @@ class ExampleTool(Tool[ExampleConfig]):
         """Add the labels and keep them up to date."""
         panel = self.context.panel
         self._greeting = panel.add_label(greet(self.context.config))
+        self._target = panel.add_label(target(self.context.config))
         self._area = panel.add_label("Area: unknown")
 
-        self.context.on_config_changed(self._update_greeting)
+        self.context.on_config_changed(self._update_options)
         self.context.subscribe(AreaEntered, self._update_area)
 
-    def _update_greeting(self, config: ExampleConfig) -> None:
+    def _update_options(self, config: ExampleConfig) -> None:
         self._greeting.setText(greet(config))
+        self._target.setText(target(config))
 
     def _update_area(self, event: AreaEntered) -> None:
         self._area.setText(f"Area: {event.name}")
@@ -41,3 +50,8 @@ class ExampleTool(Tool[ExampleConfig]):
 def greet(config: ExampleConfig) -> str:
     """Return the greeting for the configured name."""
     return f"Hello, {config.name}!"
+
+
+def target(config: ExampleConfig) -> str:
+    """Return the text that shows the target level."""
+    return f"Target level: {config.target_level}"

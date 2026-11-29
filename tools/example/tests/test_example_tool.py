@@ -33,16 +33,22 @@ def panel_texts(overlay: Overlay) -> list[str]:
     return [label.text() for label in labels]
 
 
-def test_shows_greeting_and_unknown_area(tool: ExampleTool, overlay: Overlay) -> None:
-    assert panel_texts(overlay) == ["Hello, Exile!", "Area: unknown"]
+def test_shows_greeting_target_and_unknown_area(
+    tool: ExampleTool, overlay: Overlay
+) -> None:
+    assert panel_texts(overlay) == [
+        "Hello, Exile!",
+        "Target level: 90",
+        "Area: unknown",
+    ]
 
 
-def test_greets_configured_name(
+def test_shows_changed_options(
     tool: ExampleTool, overlay: Overlay, config: ConfigSection[ExampleConfig]
 ) -> None:
-    config.update(ExampleConfig(name="Kitava"))
+    config.update(ExampleConfig(name="Kitava", target_level=65))
 
-    assert panel_texts(overlay)[0] == "Hello, Kitava!"
+    assert panel_texts(overlay)[:2] == ["Hello, Kitava!", "Target level: 65"]
 
 
 def test_shows_entered_area(
@@ -54,7 +60,7 @@ def test_shows_entered_area(
     write_log("[SCENE] Set Source [Dreadnought Vanguard]")
     client_log.poll()
 
-    assert panel_texts(overlay)[1] == "Area: Dreadnought Vanguard"
+    assert panel_texts(overlay)[2] == "Area: Dreadnought Vanguard"
 
 
 def test_panel_is_titled_with_tool_name(tool: ExampleTool, overlay: Overlay) -> None:
@@ -66,3 +72,9 @@ def test_panel_is_titled_with_tool_name(tool: ExampleTool, overlay: Overlay) -> 
 def test_name_must_not_be_empty() -> None:
     with pytest.raises(ValidationError):
         ExampleConfig(name="")
+
+
+@pytest.mark.parametrize("level", [0, 101])
+def test_target_level_must_be_a_character_level(level: int) -> None:
+    with pytest.raises(ValidationError):
+        ExampleConfig(target_level=level)
