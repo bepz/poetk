@@ -42,14 +42,15 @@ QFrame#panel {
 }
 QLabel, QCheckBox { color: #e6e1d6; }
 QLabel#title { color: #c8aa6e; font-weight: bold; }
-QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {
+QLineEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
     background-color: rgba(0, 0, 0, 160);
     color: #e6e1d6;
     border: 1px solid rgba(200, 170, 110, 100);
     border-radius: 3px;
     padding: 2px 4px;
 }
-QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {
+QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus,
+QComboBox:focus {
     border-color: #c8aa6e;
 }
 QCheckBox::indicator {
