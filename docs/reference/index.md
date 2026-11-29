@@ -12,4 +12,4 @@ from poetk import AreaEntered, Tool
 | [Tools](tool.md)                  | `Tool`, the base class of every tool, and its `ToolContext`.    |
 | [Overlay](overlay.md)             | Overlay panels and modes.                                       |
 | [Client log](client-log.md)       | The events poetk reads from the game's client log.              |
-| [Configuration](config.md)        | How options are stored, and `NoConfig` for tools without any.   |
+| [Configuration](config.md)        | How options are stored and validated.                           |

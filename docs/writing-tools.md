@@ -67,13 +67,13 @@ The options show these field types as editors:
 Fields can also be optional, like `str | None`: an empty text field then
 means `None`. Fields of other types are shown read-only.
 
-A tool without options uses `NoConfig` as its model.
+Options are optional: a tool that needs none skips this step.
 
 ## 3. Write the tool
 
-The tool subclasses `Tool`, with its options model as type parameter, and
-sets two class attributes: `name` is shown as the title of its panel and its
-tab in the options, and `config_model` is the options model.
+The tool subclasses `Tool` and sets `name`, which is shown as the title of
+its panel and its tab in the options. A tool with options also passes its
+model as type parameter and sets it as `config_model`:
 
 ```python
 class ExampleTool(Tool[ExampleConfig]):
@@ -82,6 +82,15 @@ class ExampleTool(Tool[ExampleConfig]):
     name = "Hello World"
     config_model = ExampleConfig
 ```
+
+A tool without options leaves both out:
+
+```python
+class ClockTool(Tool):
+    name = "Clock"
+```
+
+It still gets a tab in the options, with the switch to enable or disable it.
 
 poetk calls `start` when the tool is enabled, and `stop` when it's disabled
 or poetk closes. Everything the tool may use comes through `self.context`,

@@ -165,6 +165,8 @@ class OptionsPanel(QWidget):
             form = ModelForm(section.model, section.value)
             self._tool_forms[tool_id] = form
             layout.addWidget(form)
+            if not section.model.model_fields:
+                layout.addWidget(QLabel("This tool has no options."))
         else:
             layout.addWidget(QLabel("The saved options of this tool are invalid."))
             resolve = QPushButton("Resolve...")

@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDialogButtonBox,
     QDoubleSpinBox,
+    QLabel,
     QLineEdit,
     QPushButton,
 )
@@ -176,6 +177,36 @@ def test_reset_positions_button_requests_reset(
 
     assert requests == [None]
     assert closes == []
+
+
+class ToolWithoutOptions(Tool):
+    name = "Without options"
+
+    def start(self) -> None:
+        pass
+
+
+def test_tool_without_options_has_only_the_enabled_switch(
+    qtbot: QtBot,
+    config_store: ConfigStore,
+    global_config: ConfigSection[GlobalConfig],
+    client_log: ClientLog,
+    overlay: Overlay,
+) -> None:
+    tools = ToolManager(
+        config_store, client_log, overlay, {"plain": ToolWithoutOptions}
+    )
+    panel = OptionsPanel(global_config, tools, lambda section: None)
+    qtbot.addWidget(panel)
+    panel.refresh()
+
+    texts = [
+        label.text() for label in tab(panel, "Without options").findChildren(QLabel)
+    ]
+
+    assert tab(panel, "Without options").findChild(QCheckBox) is not None
+    assert "This tool has no options." in texts
+    assert panel.apply()
 
 
 def test_apply_before_refresh_saves_nothing(

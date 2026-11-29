@@ -18,7 +18,7 @@ from typing import Any, ClassVar
 from pydantic import BaseModel
 
 from poetk.client_log import ClientLog, LogEvent
-from poetk.config import ConfigSection
+from poetk.config import ConfigSection, NoConfig
 from poetk.overlay import Overlay, OverlayMode, OverlayPanel
 
 TOOL_ENTRY_POINT_GROUP = "poetk.tools"
@@ -94,17 +94,19 @@ class ToolContext[C: BaseModel]:
             self._panel = None
 
 
-class Tool[C: BaseModel](ABC):
+class Tool[C: BaseModel = NoConfig](ABC):
     """Base class of all poetk tools.
 
-    Subclasses set `name` and `config_model` and implement `start`.
+    Subclasses set `name` and implement `start`. A tool with options also
+    sets `config_model` and passes it as type parameter:
+    ``class MyTool(Tool[MyConfig])``.
     """
 
     name: ClassVar[str]
-    """Human-readable name, shown in the options dialog and the overlay."""
+    """Human-readable name, shown in the options panel and the overlay."""
 
-    config_model: type[C]
-    """Pydantic model of the tool's options. Use `NoConfig` if it has none."""
+    config_model: type[C] = NoConfig  # ty: ignore[invalid-assignment] - only tools without options use it, and their C defaults to NoConfig
+    """Pydantic model of the tool's options. Tools without options keep the default."""
 
     def __init__(self, context: ToolContext[C]) -> None:
         """Create the tool. poetk does this when the tool is enabled."""

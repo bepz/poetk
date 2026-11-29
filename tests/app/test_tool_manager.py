@@ -85,6 +85,26 @@ def test_tool_failing_to_start_is_skipped_and_cleaned_up(
     assert "Tool 'broken' failed to start." in caplog.text
 
 
+class ToolWithoutOptions(Tool):
+    name = "Without options"
+
+    def start(self) -> None:
+        self.context.panel.add_label("running")
+
+
+def test_tool_without_options_runs(
+    config_store: ConfigStore, client_log: ClientLog, overlay: Overlay
+) -> None:
+    manager = ToolManager(
+        config_store, client_log, overlay, {"plain": ToolWithoutOptions}
+    )
+
+    manager.sync(ALL_ENABLED)
+
+    assert manager.running == {"plain"}
+    assert manager.sections["plain"].model is NoConfig
+
+
 class FailingStopTool(Tool[NoConfig]):
     name = "Failing stop"
     config_model = NoConfig
