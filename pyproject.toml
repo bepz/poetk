@@ -67,7 +67,7 @@ testpaths = ["tests", "tools/*/tests"]
 addopts = ["--import-mode=importlib", "--cov", "--cov-report=term-missing", "--strict-markers"]
 
 [tool.coverage.run]
-source = ["poetk", "poetk_example"]
+source = ["poetk", "poetk_campaign_buddy", "poetk_example"]
 branch = true
 
 [tool.coverage.report]

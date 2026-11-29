@@ -206,7 +206,8 @@ and the editor's picker.
   [poe2db.tw](https://poe2db.tw/us/Interlude) (pages per act, e.g.
   `/us/Act_4`, `/us/Interlude`) lists the same ids and names and serves as
   a cross-check; it has no machine-readable export, so it isn't the source.
-- Script `tools/campaign-buddy/scripts/update_zones.py`, run with `uv run`,
+- Module `poetk_campaign_buddy.update_zones`, run with
+  `uv run python -m poetk_campaign_buddy.update_zones`,
   standard library only (`urllib`, `json`, `html`). It:
   - keeps campaign ids: `^(G|P)\d+_` and `G_Endgame_Town`
   - drops ids ending in `_WorldMap` and names starting with `[DNT`
@@ -245,13 +246,13 @@ Tools need somewhere to keep state that isn't an option.
 tools/campaign-buddy/
   pyproject.toml          poetk-campaign-buddy, two entry points
   README.md
-  scripts/update_zones.py
   src/poetk_campaign_buddy/
     __init__.py
     route.py              Pydantic route model, loading and saving
     progress.py           step and level note logic, no Qt
     zones.py              loading zones.json, name lookup
     zones.json
+    update_zones.py       regenerates zones.json
     panel.py              widgets shared by companion and preview
     companion.py          the Campaign Buddy tool
     editor.py             the Campaign Buddy Editor tool
