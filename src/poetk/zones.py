@@ -12,15 +12,11 @@ as ``zones.json`` next to this module.
 from collections import Counter
 from functools import cache
 from importlib.resources import files
-from typing import Annotated, override
+from typing import Annotated
 
 from pydantic import BaseModel
-from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtGui import QColor, QMouseEvent, QStandardItemModel
-from PySide6.QtWidgets import QComboBox
 
-HEADER_COLOR = "#c8aa6e"
-"""Group headers stand out like the titles of the overlay's panels."""
+from poetk.widgets import GroupedComboBox
 
 ZONES_FILE_NAME = "zones.json"
 
@@ -79,7 +75,7 @@ ZoneId = Annotated[str, ZoneIdMarker()]
 """
 
 
-class ZonePicker(QComboBox):
+class ZonePicker(GroupedComboBox):
     """Chooses a zone by name, grouped by act. Typing jumps to a zone.
 
     The acts' names are headers: they group the zones, but can't be chosen.
@@ -88,10 +84,9 @@ class ZonePicker(QComboBox):
     def __init__(self, zones: ZoneList) -> None:
         """List the zones of ``zones``, showing ids for names used twice."""
         super().__init__()
-        self.view().viewport().installEventFilter(self)
         names = Counter(zone.name for group in zones.groups for zone in group.zones)
         for group in zones.groups:
-            self._add_header(group.name)
+            self.add_header(group.name)
             for zone in group.zones:
                 text = (
                     zone.name if names[zone.name] == 1 else f"{zone.name} ({zone.id})"
@@ -107,26 +102,3 @@ class ZonePicker(QComboBox):
         if self.findData(zone_id) < 0:
             self.insertItem(0, f"{zone_id} (unknown zone)", zone_id)
         self.setCurrentIndex(self.findData(zone_id))
-
-    @override
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        """Keep the list open when the user clicks a header."""
-        if isinstance(event, QMouseEvent) and event.type() in (
-            QEvent.Type.MouseButtonPress,
-            QEvent.Type.MouseButtonRelease,
-        ):
-            index = self.view().indexAt(event.position().toPoint())
-            if index.isValid() and not index.flags() & Qt.ItemFlag.ItemIsEnabled:
-                return True
-        return super().eventFilter(watched, event)
-
-    def _add_header(self, text: str) -> None:
-        self.addItem(text)
-        model = self.model()
-        assert isinstance(model, QStandardItemModel)  # QComboBox's default model
-        header = model.item(self.count() - 1)
-        header.setFlags(Qt.ItemFlag.NoItemFlags)
-        header.setForeground(QColor(HEADER_COLOR))
-        font = header.font()
-        font.setBold(True)
-        header.setFont(font)

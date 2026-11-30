@@ -15,6 +15,7 @@ nav = [
     { "Client log" = "reference/client-log.md" },
     { "Configuration" = "reference/config.md" },
     { "Zones" = "reference/zones.md" },
+    { "Widgets" = "reference/widgets.md" },
   ] },
 ]
 

@@ -151,6 +151,8 @@ The example tool adds three labels to its panel and keeps them up to date:
 `add_label` returns a Qt `QLabel`, which the tool updates later with
 `setText`. For anything beyond text, `panel.add_widget` takes any Qt widget.
 The panel's style applies to the widgets on it, so they match the overlay.
+poetk adds a few widgets of its own, such as `GroupedComboBox`, a drop-down
+list with group headers; see the [widgets reference](reference/widgets.md).
 `panel.set_title` changes the title, for example to name what the panel
 currently shows.
 
