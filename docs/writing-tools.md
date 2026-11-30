@@ -163,10 +163,11 @@ when poetk remembers where the user moved it, so keep it stable.
 
 With `on_demand=True`, the panel works like the options: it is closed until
 the tool calls `self.context.open_panel(self.editor)`, for example from a
-button on its main panel, and it closes again when the overlay returns to
-passive mode or the tool calls `close_panel`. Panels shown on demand appear
-next to the options, as wide as their content, and the user can't hide them
-in passive mode, as they are only open in interactive mode anyway.
+button on its main panel, and it stays open until the tool calls
+`close_panel`. While the overlay is passive, it is hidden, and it comes back
+in interactive mode. Panels shown on demand appear next to the options, as
+wide as their content, and the user can't hide them in passive mode, as they
+only show in interactive mode anyway.
 
 ## 4. React to the game
 

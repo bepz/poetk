@@ -96,8 +96,7 @@ class ToolContext[C: BaseModel]:
                 the panel, e.g. to remember where the user moved it.
             title: Shown at the top of the panel.
             on_demand: Show the panel only while it is opened with
-                `open_panel`. It closes when the overlay becomes passive,
-                like the options.
+                `open_panel` and the overlay is interactive, like the options.
         """
         panel_id = f"{self._panel_id or self.name}.{key}"
         panel = self._overlay.add_panel(title, panel_id, on_demand=on_demand)
@@ -107,7 +106,8 @@ class ToolContext[C: BaseModel]:
     def open_panel(self, panel: OverlayPanel) -> None:
         """Show ``panel``, which was added with ``on_demand=True``.
 
-        It stays open until `close_panel`, or until the overlay becomes passive.
+        It stays open until `close_panel`, but is hidden while the overlay is
+        passive.
         """
         self._overlay.open_panel(panel)
 

@@ -814,12 +814,41 @@ class TestOptionsPanel:
 
         assert not interactive.options_visible
 
-    def test_passive_mode_closes_the_panel(self, interactive: Overlay) -> None:
+    def test_passive_mode_hides_the_panel(self, interactive: Overlay) -> None:
         interactive.show_options(QLabel("options"))
 
         interactive.set_mode(OverlayMode.PASSIVE)
 
         assert not interactive.options_visible
+
+    def test_interactive_mode_shows_the_panel_again(self, interactive: Overlay) -> None:
+        interactive.show_options(QLabel("options"))
+        interactive.set_mode(OverlayMode.PASSIVE)
+
+        interactive.set_mode(OverlayMode.INTERACTIVE)
+
+        assert interactive.options_visible
+
+    def test_closed_panel_stays_closed_in_interactive_mode(
+        self, interactive: Overlay
+    ) -> None:
+        interactive.show_options(QLabel("options"))
+        interactive.hide_options()
+        interactive.set_mode(OverlayMode.PASSIVE)
+
+        interactive.set_mode(OverlayMode.INTERACTIVE)
+
+        assert not interactive.options_visible
+
+    def test_overlay_keeps_its_opacity_while_the_panel_is_hidden(
+        self, interactive: Overlay
+    ) -> None:
+        interactive.set_opacity(0.5)
+        interactive.show_options(QLabel("options"))
+
+        interactive.set_mode(OverlayMode.PASSIVE)
+
+        assert interactive.window.windowOpacity() == pytest.approx(0.5, abs=0.01)
 
     def test_overlay_is_opaque_while_shown(self, interactive: Overlay) -> None:
         interactive.set_opacity(0.5)
@@ -867,15 +896,47 @@ class TestOnDemandPanels:
 
         qtbot.waitUntil(lambda: editor.frame.width() == editor.frame.sizeHint().width())
 
-    def test_passive_mode_closes_it(
+    def test_passive_mode_hides_it(
         self, editor: OverlayPanel, interactive: Overlay
     ) -> None:
         interactive.open_panel(editor)
 
         interactive.set_mode(OverlayMode.PASSIVE)
 
-        assert not interactive.is_open(editor)
+        assert interactive.is_open(editor)
         assert editor.frame.isHidden()
+
+    def test_interactive_mode_shows_it_again(
+        self, editor: OverlayPanel, interactive: Overlay
+    ) -> None:
+        interactive.open_panel(editor)
+        interactive.set_mode(OverlayMode.PASSIVE)
+
+        interactive.set_mode(OverlayMode.INTERACTIVE)
+
+        assert editor.frame.isVisible()
+
+    def test_closed_panel_stays_closed_in_interactive_mode(
+        self, editor: OverlayPanel, interactive: Overlay
+    ) -> None:
+        interactive.open_panel(editor)
+        interactive.close_panel(editor)
+        interactive.set_mode(OverlayMode.PASSIVE)
+
+        interactive.set_mode(OverlayMode.INTERACTIVE)
+
+        assert editor.frame.isHidden()
+
+    def test_opened_in_passive_mode_shows_in_interactive_mode(
+        self, editor: OverlayPanel, interactive: Overlay
+    ) -> None:
+        interactive.set_mode(OverlayMode.PASSIVE)
+
+        interactive.open_panel(editor)
+        assert editor.frame.isHidden()
+
+        interactive.set_mode(OverlayMode.INTERACTIVE)
+        assert editor.frame.isVisible()
 
     def test_cannot_be_hidden_by_the_user(
         self, editor: OverlayPanel, interactive: Overlay, qtbot: QtBot

@@ -572,6 +572,7 @@ class Overlay:
         self._mode_handlers: list[Callable[[OverlayMode], None]] = []
         self._panels: list[OverlayPanel] = []
         self._open_panels: set[OverlayPanel] = set()
+        self._options_open = False
         self._positions: dict[str, QPoint] = {}
         self._position_handlers: list[Callable[[Mapping[str, Position]], None]] = []
         self._hidden_when_passive: set[str] = set()
@@ -629,19 +630,25 @@ class Overlay:
         """Show ``widget`` in the options panel below the options icon.
 
         A different widget shown before is removed and deleted. The panel
-        closes when the overlay becomes passive.
+        stays open until `hide_options`, but is hidden while the overlay is
+        passive.
         """
         if widget not in self._options_panel.widgets:
             self._options_panel.clear()
             self._options_panel.add_widget(widget)
-        self._options_panel.frame.show()
-        self._update_opacity()
+        self._options_open = True
+        self._update_options_visibility()
 
     def hide_options(self) -> None:
         """Close the options panel."""
         if self._panel_menu.panel is self._options_panel:
             self._panel_menu.close_menu()
-        self._options_panel.frame.hide()
+        self._options_open = False
+        self._update_options_visibility()
+
+    def _update_options_visibility(self) -> None:
+        interactive = self._mode is OverlayMode.INTERACTIVE
+        self._options_panel.frame.setVisible(self._options_open and interactive)
         self._update_opacity()
 
     def _update_opacity(self) -> None:
@@ -669,10 +676,8 @@ class Overlay:
         self.window.set_dimmed(interactive)
         self._options_button.setVisible(interactive)
         if not interactive:
-            self.hide_options()
-            for panel in list(self._open_panels):
-                self.close_panel(panel)
             self._panel_menu.close_menu()
+        self._update_options_visibility()
         for panel in self._panels:
             self._update_panel_visibility(panel)
         if interactive:
@@ -714,8 +719,9 @@ class Overlay:
             panel_id: Identifies the panel, e.g. to remember where the user
                 moved it. Defaults to the title.
             on_demand: Show the panel only while it is opened with
-                `open_panel`, like the options. Such panels sit next to the
-                options and can't be hidden in passive mode by the user.
+                `open_panel` and the overlay is interactive, like the options.
+                Such panels sit next to the options and can't be hidden in
+                passive mode by the user.
         """
         panel = OverlayPanel(
             title, panel_id, self._start_drag, self._finish_drag, on_demand=on_demand
@@ -800,7 +806,8 @@ class Overlay:
     def open_panel(self, panel: OverlayPanel) -> None:
         """Show ``panel``, which was added with ``on_demand=True``.
 
-        It stays open until `close_panel`, or until the overlay becomes passive.
+        It stays open until `close_panel`, but is hidden while the overlay is
+        passive.
         """
         self._open_panels.add(panel)
         self._update_panel_visibility(panel)
@@ -856,11 +863,11 @@ class Overlay:
         return lambda: self._visibility_handlers.remove(handler)
 
     def _update_panel_visibility(self, panel: OverlayPanel) -> None:
+        interactive = self._mode is OverlayMode.INTERACTIVE
         if panel.on_demand:
-            panel.frame.setVisible(self.is_open(panel))
+            panel.frame.setVisible(self.is_open(panel) and interactive)
             return
         hidden = self.is_hidden_when_passive(panel)
-        interactive = self._mode is OverlayMode.INTERACTIVE
         panel.frame.setVisible(interactive or not hidden)
         panel._set_faded(interactive and hidden)
 

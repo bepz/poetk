@@ -30,8 +30,9 @@ In interactive mode:
 - **Hover over a panel** to show its menu next to it:
     - The eye button hides the panel in passive mode, or shows it again. In
       interactive mode, hidden panels are shown faded, so you can find them.
-      Panels that only open on demand, like the options, close in passive
-      mode anyway and have no eye button.
+      Panels that only open on demand, like the options, are hidden in
+      passive mode anyway and have no eye button. They come back when you
+      return to interactive mode, until you close them.
     - The arrow button moves the panel back to its automatic place.
 - **Reset all panels** with *Reset panel positions* on the *General* page of
   the options.
