@@ -10,6 +10,7 @@ from poetk_campaign_buddy.companion import (
 )
 from poetk_campaign_buddy.progress import load_progress
 from poetk_campaign_buddy.route import LevelNote, Route, Section, Step, save_route
+from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
 from poetk.client_log import ClientLog
@@ -381,6 +382,20 @@ class TestControls:
             "  Vastiri Outskirts",
         ]
         assert steps.currentText() == "  Clearfell"
+
+    def test_clicking_a_section_in_the_step_list_does_nothing(
+        self, tool: CampaignBuddy, qtbot: QtBot
+    ) -> None:
+        steps = tool.controls.steps
+        steps.show()
+        steps.showPopup()
+        view = steps.view()
+        section = view.visualRect(steps.model().index(3, 0)).center()
+
+        qtbot.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=section)
+
+        assert view.isVisible()
+        assert tool.step_view.breadcrumbs.text() == "Act 1 / Clearfell"
 
     def test_choosing_from_the_step_list_jumps_there(self, tool: CampaignBuddy) -> None:
         tool.controls.steps.activated.emit(4)

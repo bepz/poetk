@@ -3,12 +3,9 @@ from poetk_campaign_buddy.panel import (
     LevelNoteView,
     MarkdownView,
     StepView,
-    add_group_header,
     step_title,
 )
 from poetk_campaign_buddy.route import LevelNote, Route, Section, Step
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QComboBox
 
 from poetk import Zone, ZoneGroup, ZoneList
 
@@ -70,21 +67,6 @@ class TestMarkdownView:
         view.show_markdown("- One\n- Two\n- Three")
 
         assert view.height() > one_line
-
-
-def is_enabled(combo: QComboBox, row: int) -> bool:
-    model = combo.model()
-    return bool(model.flags(model.index(row, 0)) & Qt.ItemFlag.ItemIsEnabled)
-
-
-def test_group_header_cannot_be_selected(qapp: object) -> None:
-    combo = QComboBox()
-
-    add_group_header(combo, "Act 1")
-    combo.addItem("Clearfell")
-
-    assert not is_enabled(combo, 0)
-    assert is_enabled(combo, 1)
 
 
 class TestStepView:

@@ -3,9 +3,7 @@
 import math
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QStandardItemModel
 from PySide6.QtWidgets import (
-    QComboBox,
     QFrame,
     QLabel,
     QSizePolicy,
@@ -32,14 +30,6 @@ LIST_INDENT = 14
 def step_title(step: Step, zones: ZoneList) -> str:
     """The step's own title, else its zone's name, else the zone's id."""
     return step.title or zones.name(step.zone) or step.zone
-
-
-def add_group_header(combo: QComboBox, text: str) -> None:
-    """Add ``text`` to ``combo`` as a header that can't be selected."""
-    combo.addItem(text)
-    model = combo.model()
-    assert isinstance(model, QStandardItemModel)  # QComboBox's default model
-    model.item(combo.count() - 1).setEnabled(False)
 
 
 def _label(style: str = "") -> QLabel:

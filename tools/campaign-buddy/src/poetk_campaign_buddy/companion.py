@@ -6,15 +6,22 @@ from pathlib import Path
 from pydantic import BaseModel, Field, ValidationError
 from PySide6.QtCore import QFileSystemWatcher, QSize
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
-from poetk import AreaGenerated, LevelUp, OverlayMode, Tool, ZoneList, bundled_zones
+from poetk import (
+    AreaGenerated,
+    GroupedComboBox,
+    LevelUp,
+    OverlayMode,
+    Tool,
+    ZoneList,
+    bundled_zones,
+)
 from poetk_campaign_buddy.editor import RouteEditor
 from poetk_campaign_buddy.panel import (
     PANEL_WIDTH,
     LevelNoteView,
     StepView,
-    add_group_header,
     step_title,
 )
 from poetk_campaign_buddy.progress import (
@@ -78,7 +85,7 @@ class StepControls(QWidget):
         self._step = 0
         self.previous = _icon_button("previous.svg", "Previous step")
         self.next = _icon_button("next.svg", "Next step")
-        self.steps = QComboBox()
+        self.steps = GroupedComboBox()
         self.edit = _icon_button("edit.svg", "Edit route")
         self.dismiss = QPushButton("Dismiss level note")
 
@@ -109,7 +116,7 @@ class StepControls(QWidget):
         for index, route_step in enumerate(steps):
             if route_step.section is not section:
                 section = route_step.section
-                add_group_header(self.steps, section.name)
+                self.steps.add_header(section.name)
             self.steps.addItem(f"  {step_title(route_step.step, zones)}", index)
         self.steps.setCurrentIndex(self.steps.findData(step))
         self.previous.setEnabled(step > 0)
