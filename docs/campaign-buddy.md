@@ -23,18 +23,18 @@ step belongs to a zone and holds your notes for it. A route can also have
     {
       "name": "Act 1",
       "steps": [
-        { "zone": "G1_2", "notes": ["Find the Mud Burrow entrance"] },
-        { "zone": "G1_3", "notes": ["Kill the Devourer"] },
+        { "zone": "G1_2", "notes": "Find the **Mud Burrow** entrance" },
+        { "zone": "G1_3", "notes": "- Kill the Devourer\n- Take its gem" },
         {
           "zone": "G1_2",
           "title": "Clearfell, again",
-          "notes": ["Go on to The Grelwood"]
+          "notes": "Go on to The Grelwood"
         }
       ]
     }
   ],
   "levels": [
-    { "level": 12, "notes": ["Swap to Lightning Arrow"] }
+    { "level": 12, "notes": "Swap to *Lightning Arrow*" }
   ]
 }
 ```
@@ -45,9 +45,16 @@ step belongs to a zone and holds your notes for it. A route can also have
 | `sections`         | Groups of steps, in order. Name them as you like.              |
 | `steps[].zone`     | The zone's area id, such as `G1_2` for Clearfell.              |
 | `steps[].title`    | Optional. Shown instead of the zone's name.                    |
-| `steps[].notes`    | Your notes for the step, one entry per line on the panel.      |
+| `steps[].notes`    | Your notes for the step, in Markdown.                          |
 | `levels[].level`   | The character level, from 1 to 100. Each level once.           |
-| `levels[].notes`   | Your notes for that level.                                     |
+| `levels[].notes`   | Your notes for that level, in Markdown.                        |
+
+Notes are [Markdown](https://commonmark.org/help/): `**bold**`, `*italic*`,
+`- ` for a bullet, `1. ` for a numbered list, and so on. Lines only break where
+a list item starts or after an empty line, so put each note on its own `- `
+line. Routes from before notes were Markdown have a list of notes, like
+`["Kill the Devourer", "Take its gem"]`; they still work, with each note as a
+bullet.
 
 Zones are identified by their area id rather than their name, because names
 aren't unique: Arastas, for example, has the ids `G4_8a` and `G4_8b`, one for
@@ -113,9 +120,9 @@ it comes back when you return to interactive mode.
   of its section moves into the neighbouring section.
 - Selecting a **step** shows its zone, title and notes. Pick the zone from
   the list, grouped by act; type the first letters of a zone's name to jump
-  to it. Write one note per line.
+  to it. Write the notes in Markdown.
 - The **preview** shows how the Campaign Buddy's panel will look at the
-  selected step.
+  selected step, with the notes rendered.
 - The **Level notes** tab lists the level notes by level.
 
 The Campaign Buddy picks up a saved route right away, so you can adjust your

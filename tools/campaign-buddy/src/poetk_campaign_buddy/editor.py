@@ -44,14 +44,9 @@ PREVIEW_UPCOMING_STEPS = 3
 NOTES_HEIGHT = 110
 
 
-def notes_from_text(text: str) -> list[str]:
-    """One note per non-empty line of ``text``."""
-    return [line.strip() for line in text.splitlines() if line.strip()]
-
-
 def _notes_edit() -> QPlainTextEdit:
     edit = QPlainTextEdit()
-    edit.setPlaceholderText("One note per line")
+    edit.setPlaceholderText("Markdown, e.g.\n- Kill the **Devourer**\n- Take its gem")
     edit.setFixedHeight(NOTES_HEIGHT)
     return edit
 
@@ -383,7 +378,7 @@ class RouteEditor(QWidget):
             self.zone.set_zone(step.zone)
             self.step_title.setText(step.title or "")
             self.step_title.setPlaceholderText(self._zones.name(step.zone) or "")
-            self.step_notes.setPlainText("\n".join(step.notes))
+            self.step_notes.setPlainText(step.notes)
             self._preview_step(at.section, at.step)
         self._loading = False
         self.add_step_button.setEnabled(at is not None)
@@ -446,7 +441,7 @@ class RouteEditor(QWidget):
         step = self.route.sections[at.section].steps[at.step]
         step.zone = self.zone.zone()
         step.title = self.step_title.text() or None
-        step.notes = notes_from_text(self.step_notes.toPlainText())
+        step.notes = self.step_notes.toPlainText()
         self.step_title.setPlaceholderText(self._zones.name(step.zone) or "")
         self.outline.currentItem().setText(f"    {step_title(step, self._zones)}")
         self._preview_step(at.section, at.step)
@@ -472,7 +467,7 @@ class RouteEditor(QWidget):
         note = self.selected_level_note()
         self._loading = True
         self.level.setValue(note.level if note else 1)
-        self.level_notes.setPlainText("\n".join(note.notes) if note else "")
+        self.level_notes.setPlainText(note.notes if note else "")
         self._loading = False
         for widget in (self.level, self.level_notes, self.remove_level_button):
             widget.setEnabled(note is not None)
@@ -504,5 +499,5 @@ class RouteEditor(QWidget):
         # The field is disabled while no level note is selected.
         note = self.selected_level_note()
         assert note is not None
-        note.notes = notes_from_text(self.level_notes.toPlainText())
+        note.notes = self.level_notes.toPlainText()
         self._changed()

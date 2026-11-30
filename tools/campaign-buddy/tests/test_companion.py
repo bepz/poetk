@@ -23,18 +23,18 @@ ROUTE = Route(
         Section(
             name="Act 1",
             steps=[
-                Step(zone="G1_2", notes=["Find the Mud Burrow entrance"]),
-                Step(zone="G1_3", notes=["Kill the Devourer"]),
+                Step(zone="G1_2", notes="Find the Mud Burrow entrance"),
+                Step(zone="G1_3", notes="Kill the Devourer"),
             ],
         ),
         Section(
             name="Act 2",
-            steps=[Step(zone="G2_1", notes=["Find the caravan"])],
+            steps=[Step(zone="G2_1", notes="Find the caravan")],
         ),
     ],
     levels=[
-        LevelNote(level=5, notes=["Get a second skill"]),
-        LevelNote(level=12, notes=["Swap to Lightning Arrow"]),
+        LevelNote(level=5, notes="Get a second skill"),
+        LevelNote(level=12, notes="Swap to Lightning Arrow"),
     ],
 )
 
@@ -132,7 +132,7 @@ def change_options(
 class TestRoute:
     def test_shows_the_first_step(self, tool: CampaignBuddy) -> None:
         assert tool.step_view.breadcrumbs.text() == "Act 1 / Clearfell"
-        assert tool.step_view.notes.text() == "• Find the Mud Burrow entrance"
+        assert tool.step_view.notes.text() == "Find the Mud Burrow entrance"
         assert (
             tool.step_view.upcoming.text()
             == "Then: Mud Burrow\nThen: Vastiri Outskirts"
@@ -224,11 +224,11 @@ class TestRoute:
         self, tool: CampaignBuddy, route_file: Path, qtbot: QtBot
     ) -> None:
         changed = ROUTE.model_copy(deep=True)
-        changed.sections[0].steps[0].notes = ["Rewritten"]
+        changed.sections[0].steps[0].notes = "**Rewritten**"
 
         save_route(changed, route_file)
 
-        qtbot.waitUntil(lambda: tool.step_view.notes.text() == "• Rewritten")
+        qtbot.waitUntil(lambda: tool.step_view.notes.text() == "Rewritten")
 
     def test_reloads_the_route_when_its_file_appears(
         self, start_tool: StartTool, route_file: Path, qtbot: QtBot

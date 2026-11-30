@@ -2,11 +2,7 @@ from pathlib import Path
 
 import pytest
 from poetk_campaign_buddy.editing import Position
-from poetk_campaign_buddy.editor import (
-    RouteEditor,
-    ZonePicker,
-    notes_from_text,
-)
+from poetk_campaign_buddy.editor import RouteEditor, ZonePicker
 from poetk_campaign_buddy.route import (
     LevelNote,
     Route,
@@ -45,13 +41,13 @@ ROUTE = Route(
         Section(
             name="Act 1",
             steps=[
-                Step(zone="G1_2", notes=["Find Mud Burrow"]),
-                Step(zone="G1_3", title="The Burrow", notes=["Kill the Devourer"]),
+                Step(zone="G1_2", notes="Find Mud Burrow"),
+                Step(zone="G1_3", title="The Burrow", notes="Kill the **Devourer**"),
             ],
         ),
         Section(name="Act 4", steps=[]),
     ],
-    levels=[LevelNote(level=5, notes=["Second skill"]), LevelNote(level=12)],
+    levels=[LevelNote(level=5, notes="Second skill"), LevelNote(level=12)],
 )
 
 
@@ -111,10 +107,6 @@ def answer_dialogs(
         QMessageBox.StandardButton.Yes if discard else QMessageBox.StandardButton.No
     )
     monkeypatch.setattr(QMessageBox, "question", lambda *args: answer)
-
-
-def test_notes_are_the_non_empty_lines() -> None:
-    assert notes_from_text("  One \n\n Two\n") == ["One", "Two"]
 
 
 class TestZonePicker:
@@ -319,8 +311,9 @@ class TestSteps:
         assert opened.zone.zone() == "G1_3"
         assert opened.step_title.text() == "The Burrow"
         assert opened.step_title.placeholderText() == "Mud Burrow"
-        assert opened.step_notes.toPlainText() == "Kill the Devourer"
+        assert opened.step_notes.toPlainText() == "Kill the **Devourer**"
         assert opened.preview.breadcrumbs.text() == "Act 1 / The Burrow"
+        assert opened.preview.notes.text() == "Kill the Devourer"
 
     def test_renaming_a_section(self, opened: RouteEditor, qtbot: QtBot) -> None:
         qtbot.keyClicks(opened.section_name, " start")
@@ -333,14 +326,14 @@ class TestSteps:
     ) -> None:
         select(opened, Position(0, 0))
 
-        opened.step_notes.setPlainText("Find Mud Burrow\n\nSkip the altar")
+        opened.step_notes.setPlainText("- Find **Mud Burrow**\n- Skip the altar")
         qtbot.keyClicks(opened.step_title, "Clearfell first")
 
         step = opened.route.sections[0].steps[0]
-        assert step.notes == ["Find Mud Burrow", "Skip the altar"]
+        assert step.notes == "- Find **Mud Burrow**\n- Skip the altar"
         assert step.title == "Clearfell first"
         assert outline(opened)[1] == "    Clearfell first"
-        assert opened.preview.notes.text() == "• Find Mud Burrow\n• Skip the altar"
+        assert opened.preview.notes.text() == "Find Mud Burrow\nSkip the altar"
 
     def test_choosing_a_zone(self, opened: RouteEditor) -> None:
         select(opened, Position(0, 0))
@@ -405,7 +398,7 @@ class TestLevelNotes:
         opened.add_level_button.click()
         opened.level_notes.setPlainText("Respec")
 
-        assert opened.route.levels[-1] == LevelNote(level=13, notes=["Respec"])
+        assert opened.route.levels[-1] == LevelNote(level=13, notes="Respec")
 
     def test_changing_the_level_keeps_the_notes_sorted(
         self, opened: RouteEditor
@@ -413,9 +406,7 @@ class TestLevelNotes:
         opened.level.setValue(20)
 
         assert [note.level for note in opened.route.levels] == [12, 20]
-        assert opened.selected_level_note() == LevelNote(
-            level=20, notes=["Second skill"]
-        )
+        assert opened.selected_level_note() == LevelNote(level=20, notes="Second skill")
 
     def test_removing_a_level_note(self, opened: RouteEditor) -> None:
         opened.remove_level_button.click()

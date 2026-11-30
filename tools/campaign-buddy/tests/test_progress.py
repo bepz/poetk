@@ -21,7 +21,7 @@ def route(*zones: str, levels: tuple[int, ...] = ()) -> Route:
             Section(name="First", steps=steps[:2]),
             Section(name="Rest", steps=steps[2:]),
         ],
-        levels=[LevelNote(level=level, notes=[f"At {level}"]) for level in levels],
+        levels=[LevelNote(level=level, notes=f"At {level}") for level in levels],
     )
 
 
@@ -77,7 +77,7 @@ class TestActiveLevelNote:
     def test_highest_reached_note_applies(self) -> None:
         note = active_level_note(route(levels=(12, 5, 20)), 14, [])
 
-        assert note == LevelNote(level=12, notes=["At 12"])
+        assert note == LevelNote(level=12, notes="At 12")
 
     def test_dismissed_note_is_not_replaced_by_a_lower_one(self) -> None:
         assert active_level_note(route(levels=(5, 12)), 14, [12]) is None

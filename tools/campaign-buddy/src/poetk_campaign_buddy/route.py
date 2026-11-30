@@ -1,4 +1,4 @@
-"""The route through the campaign: steps with notes, and notes for levels.
+r"""The route through the campaign: steps with notes, and notes for levels.
 
 A route is a JSON file the user writes, by hand or with the editor::
 
@@ -8,20 +8,34 @@ A route is a JSON file the user writes, by hand or with the editor::
         {
           "name": "Act 1",
           "steps": [
-            {"zone": "G1_2", "notes": ["Find the Mud Burrow entrance"]},
-            {"zone": "G1_3", "notes": ["Kill the Devourer"]}
+            {"zone": "G1_2", "notes": "Find the **Mud Burrow** entrance"},
+            {"zone": "G1_3", "notes": "- Kill the Devourer\n- Take its gem"}
           ]
         }
       ],
-      "levels": [{"level": 12, "notes": ["Swap to Lightning Arrow"]}]
+      "levels": [{"level": 12, "notes": "Swap to *Lightning Arrow*"}]
     }
+
+Notes are Markdown.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
+
+
+def _bullets_from_list(notes: object) -> object:
+    # Routes written before notes were Markdown have a list of notes.
+    if isinstance(notes, list):
+        return "\n".join(f"- {note}" for note in notes)
+    return notes
+
+
+type Notes = Annotated[str, BeforeValidator(_bullets_from_list)]
+"""Markdown. A list of notes, as older routes have, becomes a bullet list."""
 
 
 class _Strict(BaseModel):
@@ -37,7 +51,7 @@ class Step(_Strict):
     title: str | None = Field(
         default=None, description="Shown instead of the zone's name."
     )
-    notes: list[str] = Field(default_factory=list)
+    notes: Notes = ""
 
 
 class Section(_Strict):
@@ -51,7 +65,7 @@ class LevelNote(_Strict):
     """Notes for when the character reaches ``level``."""
 
     level: int = Field(ge=1, le=100)
-    notes: list[str] = Field(default_factory=list)
+    notes: Notes = ""
 
 
 @dataclass(frozen=True)

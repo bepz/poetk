@@ -19,16 +19,16 @@ ROUTE = Route(
         Section(
             name="Act 1",
             steps=[
-                Step(zone="G1_2", notes=["Find the Mud Burrow entrance"]),
-                Step(zone="G1_3", notes=["Kill the Devourer"]),
+                Step(zone="G1_2", notes="Find the **Mud Burrow** entrance"),
+                Step(zone="G1_3", notes="- Kill the Devourer\n- Take its gem"),
             ],
         ),
         Section(
             name="Act 2",
-            steps=[Step(zone="G2_1", title="Outskirts", notes=[])],
+            steps=[Step(zone="G2_1", title="Outskirts")],
         ),
     ],
-    levels=[LevelNote(level=12, notes=["Swap to Lightning Arrow"])],
+    levels=[LevelNote(level=12, notes="Swap to *Lightning Arrow*")],
 )
 
 
@@ -53,7 +53,20 @@ def test_step_notes_and_title_are_optional() -> None:
     step = Step.model_validate({"zone": "G1_1"})
 
     assert step.title is None
-    assert step.notes == []
+    assert step.notes == ""
+
+
+def test_a_list_of_step_notes_becomes_a_bullet_list() -> None:
+    # Routes written before notes were Markdown keep working.
+    step = Step.model_validate({"zone": "G1_3", "notes": ["Kill it", "Take its gem"]})
+
+    assert step.notes == "- Kill it\n- Take its gem"
+
+
+def test_a_list_of_level_notes_becomes_a_bullet_list() -> None:
+    note = LevelNote.model_validate({"level": 12, "notes": ["Swap", "Respec"]})
+
+    assert note.notes == "- Swap\n- Respec"
 
 
 @pytest.mark.parametrize(

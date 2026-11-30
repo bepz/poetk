@@ -1,9 +1,9 @@
 import pytest
 from poetk_campaign_buddy.panel import (
     LevelNoteView,
+    MarkdownView,
     StepView,
     add_group_header,
-    bullet_list,
     step_title,
 )
 from poetk_campaign_buddy.route import LevelNote, Route, Section, Step
@@ -23,7 +23,7 @@ ROUTE = Route(
         Section(
             name="Act 1",
             steps=[
-                Step(zone="G1_2", notes=["Find Mud Burrow", "Skip the altar"]),
+                Step(zone="G1_2", notes="- Find **Mud Burrow**\n- Skip the altar"),
                 Step(zone="G1_3", title="The Burrow"),
                 Step(zone="G1_9"),
             ],
@@ -46,8 +46,29 @@ def test_step_title_prefers_own_title_then_zone_name_then_id(
     assert step_title(step, ZONES) == title
 
 
-def test_bullet_list_puts_each_note_on_a_line() -> None:
-    assert bullet_list(["One", "Two"]) == "• One\n• Two"
+class TestMarkdownView:
+    def test_renders_markdown(self, qapp: object) -> None:
+        view = MarkdownView()
+
+        view.show_markdown("**Beira**: +10% *cold* res")
+
+        assert view.text() == "Beira: +10% cold res"
+
+    def test_plain_text_keeps_markdown_characters(self, qapp: object) -> None:
+        view = MarkdownView()
+
+        view.show_text("Can't read my_route*.json")
+
+        assert view.text() == "Can't read my_route*.json"
+
+    def test_is_as_tall_as_its_text(self, qapp: object) -> None:
+        view = MarkdownView()
+        view.show_markdown("One line")
+        one_line = view.height()
+
+        view.show_markdown("- One\n- Two\n- Three")
+
+        assert view.height() > one_line
 
 
 def is_enabled(combo: QComboBox, row: int) -> bool:
@@ -72,7 +93,7 @@ class TestStepView:
         view.show_step(ROUTE, 0, 2, ZONES)
 
         assert view.breadcrumbs.text() == "Act 1 / Clearfell"
-        assert view.notes.text() == "• Find Mud Burrow\n• Skip the altar"
+        assert view.notes.text() == "Find Mud Burrow\nSkip the altar"
         assert view.upcoming.text() == "Then: The Burrow\nThen: G1_9"
 
     def test_lists_only_the_steps_that_follow(self, qapp: object) -> None:
@@ -109,11 +130,11 @@ class TestLevelNoteView:
     def test_shows_the_note(self, qapp: object) -> None:
         view = LevelNoteView()
 
-        view.show_note(LevelNote(level=12, notes=["Swap to Lightning Arrow"]))
+        view.show_note(LevelNote(level=12, notes="Swap to **Lightning Arrow**"))
 
         assert not view.isHidden()
         assert view.heading.text() == "Level 12"
-        assert view.notes.text() == "• Swap to Lightning Arrow"
+        assert view.notes.text() == "Swap to Lightning Arrow"
 
     def test_hides_when_the_note_goes_away(self, qapp: object) -> None:
         view = LevelNoteView()
