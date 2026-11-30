@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from poetk.client_log import AreaGenerated, ClientLog
 from poetk.config import ConfigSection, ConfigStore
 from poetk.overlay import Overlay, OverlayMode
-from poetk.tool import ToolContext, discover_tools
+from poetk.tool import HotkeyError, ToolContext, discover_tools
 
 
 class SampleConfig(BaseModel):
@@ -27,14 +27,37 @@ def data_dir(tool_data_root: Path) -> Path:
     return tool_data_root / "sample"
 
 
+class FakeHotkeys:
+    """Hotkeys that the test presses."""
+
+    def __init__(self) -> None:
+        self.handlers: dict[str, Callable[[], None]] = {}
+
+    def add(self, shortcut: str, handler: Callable[[], None]) -> Callable[[], None]:
+        self.handlers[shortcut] = handler
+
+        def remove() -> None:
+            self.handlers.pop(shortcut, None)
+
+        return remove
+
+
+@pytest.fixture
+def hotkeys() -> FakeHotkeys:
+    return FakeHotkeys()
+
+
 @pytest.fixture
 def context(
     config: ConfigSection[SampleConfig],
     client_log: ClientLog,
     overlay: Overlay,
     data_dir: Path,
+    hotkeys: FakeHotkeys,
 ) -> ToolContext[SampleConfig]:
-    return ToolContext("Sample", config, client_log, overlay, data_dir=data_dir)
+    return ToolContext(
+        "Sample", config, client_log, overlay, data_dir=data_dir, hotkeys=hotkeys
+    )
 
 
 def test_discover_tools_finds_builtin_tools() -> None:
@@ -115,6 +138,46 @@ class TestToolContext:
         assert areas == []
         assert modes == []
         assert configs == []
+
+    def test_add_hotkey_calls_handler_on_press(
+        self, context: ToolContext[SampleConfig], hotkeys: FakeHotkeys
+    ) -> None:
+        presses: list[None] = []
+
+        context.add_hotkey("Ctrl+F1", lambda: presses.append(None))
+        hotkeys.handlers["Ctrl+F1"]()
+
+        assert presses == [None]
+
+    def test_removed_hotkey_is_gone(
+        self, context: ToolContext[SampleConfig], hotkeys: FakeHotkeys
+    ) -> None:
+        remove = context.add_hotkey("Ctrl+F1", lambda: None)
+
+        remove()
+
+        assert hotkeys.handlers == {}
+
+    def test_close_removes_hotkeys(
+        self, context: ToolContext[SampleConfig], hotkeys: FakeHotkeys
+    ) -> None:
+        context.add_hotkey("Ctrl+F1", lambda: None)
+
+        context.close()
+
+        assert hotkeys.handlers == {}
+
+    def test_add_hotkey_fails_without_hotkeys(
+        self,
+        config: ConfigSection[SampleConfig],
+        client_log: ClientLog,
+        overlay: Overlay,
+        data_dir: Path,
+    ) -> None:
+        context = ToolContext("Sample", config, client_log, overlay, data_dir=data_dir)
+
+        with pytest.raises(HotkeyError, match="aren't available"):
+            context.add_hotkey("Ctrl+F1", lambda: None)
 
     def test_mode_is_the_overlays_current_mode(
         self, context: ToolContext[SampleConfig], overlay: Overlay

@@ -11,7 +11,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
 from poetk.app.game_focus import GameFocus
-from poetk.app.hotkey import GlobalHotkey
+from poetk.app.hotkey import GlobalHotkeys
 from poetk.app.options_panel import OptionsPanel
 from poetk.app.tool_manager import ToolManager
 from poetk.app.tray import TrayIcon
@@ -24,7 +24,7 @@ from poetk.config import (
     Resolution,
 )
 from poetk.overlay import Overlay, OverlayMode, OverlayPanel, Position
-from poetk.tool import Tool
+from poetk.tool import HotkeyError, Tool
 
 POLL_INTERVAL_MS = 250
 
@@ -69,22 +69,23 @@ class Application:
         self.layout = self.layout_store.register("overlay", OverlayLayout)
         self.client_log = ClientLog()
         self.overlay = Overlay()
+        self.hotkeys = GlobalHotkeys()
+        self._remove_toggle_hotkey: Callable[[], None] = lambda: None
         self.tools = ToolManager(
             self.store,
             self.client_log,
             self.overlay,
             tools,
             config_path.with_name(TOOL_DATA_DIR_NAME),
+            self.hotkeys,
         )
         self.options = OptionsPanel(self.global_config, self.tools, self.resolve)
-        self.hotkey = GlobalHotkey()
         self.game_focus = GameFocus()
         self.tray = TrayIcon(on_quit=self.quit)
         self.poll_timer = QTimer()
         self.poll_timer.setInterval(POLL_INTERVAL_MS)
 
         self.poll_timer.timeout.connect(self.client_log.poll)
-        self.hotkey.activated.connect(self.overlay.toggle_mode)
         self.overlay.set_game_focused(self.game_focus.focused)
         self.game_focus.changed.connect(self.overlay.set_game_focused)
         self.overlay.on_mode_changed(self._return_to_game_when_passive)
@@ -192,9 +193,19 @@ class Application:
             )
         )
 
+    def _set_toggle_shortcut(self, shortcut: str) -> None:
+        self._remove_toggle_hotkey()
+        try:
+            self._remove_toggle_hotkey = self.hotkeys.add(
+                shortcut, self.overlay.toggle_mode
+            )
+        except HotkeyError as error:
+            self._remove_toggle_hotkey = lambda: None
+            logger.warning("Could not set the mode toggle shortcut: %s", error)
+
     def _apply_global_config(self, config: GlobalConfig) -> None:
         self.overlay.set_opacity(config.overlay_opacity)
-        self.hotkey.register(config.toggle_shortcut)
+        self._set_toggle_shortcut(config.toggle_shortcut)
         log_path = config.client_log_path or find_client_log(self._log_candidates)
         if log_path != self.client_log.path:
             self.client_log.follow(log_path)

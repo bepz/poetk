@@ -11,6 +11,7 @@ from poetk import Tool
 from poetk.app.application import Application
 from poetk.config import GlobalConfig, Resolution
 from poetk.overlay import OverlayMode, _PanelMenu
+from tests.app.conftest import FakeHotkeyBackend
 
 
 @pytest.fixture
@@ -267,10 +268,45 @@ class TestPanelLayout:
 
 
 class TestWhileRunning:
-    def test_shortcut_toggles_overlay_mode(self, app: Application) -> None:
-        app.hotkey.activated.emit()
+    def test_shortcut_toggles_overlay_mode(
+        self, app: Application, hotkey_backends: list[FakeHotkeyBackend]
+    ) -> None:
+        hotkey_backends[0].press("Ctrl+Shift+Space")
 
         assert app.overlay.mode is OverlayMode.INTERACTIVE
+
+    def test_changed_shortcut_replaces_the_old_one(
+        self, app: Application, hotkey_backends: list[FakeHotkeyBackend]
+    ) -> None:
+        app.global_config.update(GlobalConfig(toggle_shortcut="Ctrl+F12"))
+
+        hotkey_backends[0].press("Ctrl+Shift+Space")
+        assert app.overlay.mode is OverlayMode.PASSIVE
+
+        hotkey_backends[0].press("Ctrl+F12")
+        assert app.overlay.mode is OverlayMode.INTERACTIVE
+
+    def test_unusable_shortcut_is_logged(
+        self, app: Application, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        app.global_config.update(GlobalConfig(toggle_shortcut="Ctrl+Home"))
+
+        assert "Could not set the mode toggle shortcut" in caplog.text
+
+    def test_tools_can_add_hotkeys(
+        self,
+        make_app: Any,
+        sample_tools: dict[str, type[Tool[Any]]],
+        hotkey_tool: type[Tool[Any]],
+        hotkey_backends: list[FakeHotkeyBackend],
+    ) -> None:
+        sample_tools["hotkey"] = hotkey_tool
+        app = make_app()
+        app.start()
+
+        hotkey_backends[0].press("Ctrl+F1")
+
+        assert "Pressed 1" in [panel.title for panel in app.overlay.panels]
 
     def test_options_icon_opens_options_on_the_overlay(
         self, app: Application, qtbot: QtBot

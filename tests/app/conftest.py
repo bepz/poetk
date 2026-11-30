@@ -1,18 +1,55 @@
-"""Sample tools for the application tests."""
+"""Sample tools and fakes for the application tests."""
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
 from pydantic import BaseModel, Field
 
 from poetk import NoConfig, Tool
-from poetk.app import game_focus
+from poetk.app import game_focus, hotkey
+from poetk.app.hotkey import Shortcut, parse_shortcut
 
 
 @pytest.fixture(autouse=True)
 def no_foreground_tracking(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the real foreground window, e.g. the terminal, out of the tests."""
     monkeypatch.setattr(game_focus, "_create_backend", lambda on_change: None)
+
+
+class FakeHotkeyBackend:
+    """Stands in for Windows: shortcuts are pressed by the test."""
+
+    def __init__(self, on_activated: Callable[[int], None]) -> None:
+        self.on_activated = on_activated
+        self.shortcuts: dict[int, Shortcut] = {}
+
+    def register(self, hotkey_id: int, shortcut: Shortcut) -> bool:
+        if shortcut in self.shortcuts.values():
+            return False
+        self.shortcuts[hotkey_id] = shortcut
+        return True
+
+    def unregister(self, hotkey_id: int) -> None:
+        del self.shortcuts[hotkey_id]
+
+    def press(self, text: str) -> None:
+        for hotkey_id, shortcut in list(self.shortcuts.items()):
+            if shortcut == parse_shortcut(text):
+                self.on_activated(hotkey_id)
+
+
+@pytest.fixture(autouse=True)
+def hotkey_backends(monkeypatch: pytest.MonkeyPatch) -> list[FakeHotkeyBackend]:
+    """Keep real global shortcuts out of the tests. Lists the backends made."""
+    backends: list[FakeHotkeyBackend] = []
+
+    def create_backend(on_activated: Callable[[int], None]) -> FakeHotkeyBackend:
+        backends.append(FakeHotkeyBackend(on_activated))
+        return backends[-1]
+
+    monkeypatch.setattr(hotkey, "_create_backend", create_backend)
+    return backends
 
 
 class CounterConfig(BaseModel):
@@ -35,6 +72,20 @@ class BrokenTool(Tool[NoConfig]):
     def start(self) -> None:
         self.context.panel.add_label("half set up")
         raise RuntimeError("broken on purpose")
+
+
+class HotkeyTool(Tool):
+    """Adds a hotkey that counts presses in its panel's title."""
+
+    name = "Hotkey"
+
+    def start(self) -> None:
+        self.presses = 0
+        self.context.add_hotkey("Ctrl+F1", self._count)
+
+    def _count(self) -> None:
+        self.presses += 1
+        self.context.panel.set_title(f"Pressed {self.presses}")
 
 
 class DataTool(Tool):
@@ -64,3 +115,8 @@ def data_tool() -> type[DataTool]:
 @pytest.fixture
 def broken_tool() -> type[BrokenTool]:
     return BrokenTool
+
+
+@pytest.fixture
+def hotkey_tool() -> type[HotkeyTool]:
+    return HotkeyTool

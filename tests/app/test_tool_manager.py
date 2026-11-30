@@ -6,10 +6,12 @@ import pytest
 from pydantic import BaseModel
 
 from poetk import NoConfig, Tool
+from poetk.app.hotkey import GlobalHotkeys
 from poetk.app.tool_manager import ToolManager
 from poetk.client_log import ClientLog
 from poetk.config import ConfigStore, GlobalConfig
 from poetk.overlay import Overlay
+from tests.app.conftest import FakeHotkeyBackend
 
 ALL_ENABLED = GlobalConfig()
 
@@ -117,6 +119,32 @@ def test_each_tool_gets_its_own_data_dir(
     manager.sync(ALL_ENABLED)
 
     assert (tool_data_root / "data" / "started").is_file()
+
+
+def test_tools_add_hotkeys_until_they_stop(
+    config_store: ConfigStore,
+    client_log: ClientLog,
+    overlay: Overlay,
+    hotkey_tool: type[Tool[Any]],
+    tool_data_root: Path,
+    hotkey_backends: list[FakeHotkeyBackend],
+) -> None:
+    manager = ToolManager(
+        config_store,
+        client_log,
+        overlay,
+        {"hotkey": hotkey_tool},
+        tool_data_root,
+        GlobalHotkeys(),
+    )
+    manager.sync(ALL_ENABLED)
+    [backend] = hotkey_backends
+
+    backend.press("Ctrl+F1")
+    assert overlay.panels[0].title == "Pressed 1"
+
+    manager.stop_all()
+    assert backend.shortcuts == {}
 
 
 class ToolWithoutOptions(Tool):

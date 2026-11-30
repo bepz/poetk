@@ -19,7 +19,7 @@ from poetk.client_log import (
 )
 from poetk.config import NoConfig
 from poetk.overlay import OverlayMode, OverlayPanel
-from poetk.tool import Tool, ToolContext
+from poetk.tool import HotkeyError, Tool, ToolContext
 
 __all__ = [
     "AfkModeChanged",
@@ -29,6 +29,7 @@ __all__ = [
     "ChatChannel",
     "ChatMessage",
     "GameFocusChanged",
+    "HotkeyError",
     "LevelUp",
     "LogEvent",
     "LogLine",

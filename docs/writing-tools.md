@@ -119,6 +119,7 @@ a `ToolContext`:
 | `mode`                   | Check whether the overlay is in passive or interactive mode.       |
 | `on_mode_changed`        | React when the overlay switches between passive and interactive mode. |
 | `data_dir`               | Keep the tool's own files, such as state that isn't an option.     |
+| `add_hotkey`             | React to a keyboard shortcut, even while the game has focus.       |
 
 The example tool adds three labels to its panel and keeps them up to date:
 
@@ -142,7 +143,7 @@ currently shows.
 
 !!! tip "No cleanup needed"
 
-    When a tool stops, poetk removes its panels and cancels every
+    When a tool stops, poetk removes its panels and hotkeys and cancels every
     subscription made through the context. Override `stop` only to release resources the
     tool created itself, like a thread or a network connection.
 
@@ -198,6 +199,28 @@ These events are available:
 
 Their fields are listed in the [client log reference](reference/client-log.md).
 Only lines the game writes while poetk runs become events.
+
+### Hotkeys
+
+`self.context.add_hotkey` calls a handler whenever a shortcut is pressed,
+also while the game has focus and the overlay is passive:
+
+```python
+from poetk import HotkeyError
+
+try:
+    self._remove_hotkey = self.context.add_hotkey("Ctrl+F1", self._start)
+except HotkeyError as error:
+    self._status.setText(str(error))
+```
+
+A shortcut is modifiers plus a letter, digit, `Space`, or `F1` to `F24`.
+Adding one fails with a `HotkeyError` if it is invalid or already in use,
+for example by another program or by the overlay's mode toggle, so let the
+user choose it in the tool's options and show the error. `add_hotkey`
+returns a function that removes the hotkey, for example before adding the
+newly chosen one when the options change. poetk removes the tool's hotkeys
+when it stops.
 
 ## 5. Keep files
 

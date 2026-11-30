@@ -1,8 +1,6 @@
 import sys
-from collections.abc import Callable
 
 import pytest
-from pytestqt.qtbot import QtBot
 
 from poetk.app import hotkey
 from poetk.app.hotkey import (
@@ -10,10 +8,13 @@ from poetk.app.hotkey import (
     MOD_CONTROL,
     MOD_SHIFT,
     MOD_WIN,
-    GlobalHotkey,
+    GlobalHotkeys,
     Shortcut,
     parse_shortcut,
 )
+from poetk.app.hotkey import _create_backend as create_backend
+from poetk.tool import HotkeyError
+from tests.app.conftest import FakeHotkeyBackend
 
 
 @pytest.mark.parametrize(
@@ -36,56 +37,66 @@ def test_parse_shortcut_rejects(text: str) -> None:
         parse_shortcut(text)
 
 
-def test_register_rejects_invalid_shortcut(
-    qtbot: QtBot, caplog: pytest.LogCaptureFixture
+@pytest.fixture
+def backend(hotkey_backends: list[FakeHotkeyBackend]) -> FakeHotkeyBackend:
+    return hotkey_backends[0]
+
+
+@pytest.fixture
+def hotkeys(hotkey_backends: list[FakeHotkeyBackend]) -> GlobalHotkeys:
+    return GlobalHotkeys()
+
+
+def test_pressed_shortcut_calls_its_handler(
+    hotkeys: GlobalHotkeys, backend: FakeHotkeyBackend
 ) -> None:
-    assert not GlobalHotkey().register("Ctrl+Home")
-    assert "Invalid toggle shortcut 'Ctrl+Home'." in caplog.text
+    presses: list[str] = []
+    hotkeys.add("Ctrl+F1", lambda: presses.append("F1"))
+    hotkeys.add("Ctrl+F2", lambda: presses.append("F2"))
+
+    backend.press("Ctrl+F2")
+    backend.press("Ctrl+F1")
+
+    assert presses == ["F2", "F1"]
+
+
+def test_removed_hotkey_is_unregistered(
+    hotkeys: GlobalHotkeys, backend: FakeHotkeyBackend
+) -> None:
+    presses: list[None] = []
+    remove = hotkeys.add("Ctrl+F1", lambda: presses.append(None))
+    hotkey_id = next(iter(backend.shortcuts))
+
+    remove()
+    remove()
+    backend.on_activated(hotkey_id)
+
+    assert backend.shortcuts == {}
+    assert presses == []
+
+
+def test_shortcut_in_use_is_rejected(
+    hotkeys: GlobalHotkeys, backend: FakeHotkeyBackend
+) -> None:
+    hotkeys.add("Ctrl+F1", lambda: None)
+
+    with pytest.raises(HotkeyError, match=r"'Ctrl\+F1' is already in use"):
+        hotkeys.add("Ctrl+F1", lambda: None)
+
+
+def test_invalid_shortcut_is_rejected(hotkeys: GlobalHotkeys) -> None:
+    with pytest.raises(HotkeyError, match=r"Invalid shortcut 'Ctrl\+Home'"):
+        hotkeys.add("Ctrl+Home", lambda: None)
 
 
 def test_no_backend_outside_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "platform", "linux")
 
-    assert hotkey._create_backend(lambda: None) is None
+    assert create_backend(lambda hotkey_id: None) is None
 
 
-def test_register_needs_windows(
-    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_hotkeys_need_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(hotkey, "_create_backend", lambda on_activated: None)
 
-    assert not GlobalHotkey().register("Ctrl+Shift+Space")
-    assert "only supported on Windows" in caplog.text
-
-
-class FakeBackend:
-    def __init__(self, on_activated: Callable[[], None]) -> None:
-        self.on_activated = on_activated
-        self.shortcuts: list[Shortcut] = []
-
-    def register(self, shortcut: Shortcut) -> bool:
-        self.shortcuts.append(shortcut)
-        return True
-
-
-def test_register_passes_shortcut_to_backend(
-    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    backend: FakeBackend | None = None
-
-    def create_backend(on_activated: Callable[[], None]) -> FakeBackend:
-        nonlocal backend
-        backend = FakeBackend(on_activated)
-        return backend
-
-    monkeypatch.setattr(hotkey, "_create_backend", create_backend)
-    global_hotkey = GlobalHotkey()
-    assert backend is not None
-    activations: list[None] = []
-    global_hotkey.activated.connect(lambda: activations.append(None))
-
-    assert global_hotkey.register("Ctrl+Shift+Space")
-    backend.on_activated()
-
-    assert backend.shortcuts == [Shortcut(MOD_CONTROL | MOD_SHIFT, 0x20)]
-    assert activations == [None]
+    with pytest.raises(HotkeyError, match="only supported on Windows"):
+        GlobalHotkeys().add("Ctrl+F1", lambda: None)

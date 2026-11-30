@@ -7,15 +7,15 @@ group. The entry point's name is the tool's id::
     example = "poetk_example:ExampleTool"
 
 poetk creates one `ToolContext` per tool, which gives the tool access to its
-configuration, the client log, its own overlay panel, and a folder for its
-files.
+configuration, the client log, its own overlay panel, a folder for its
+files, and global hotkeys.
 """
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from importlib.metadata import entry_points
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Protocol
 
 from pydantic import BaseModel
 
@@ -24,6 +24,30 @@ from poetk.config import ConfigSection, NoConfig
 from poetk.overlay import Overlay, OverlayMode, OverlayPanel
 
 TOOL_ENTRY_POINT_GROUP = "poetk.tools"
+
+
+class HotkeyError(Exception):
+    """A global hotkey couldn't be added. The message says why."""
+
+
+class Hotkeys(Protocol):
+    """Registers global hotkeys. poetk passes one to every `ToolContext`."""
+
+    def add(self, shortcut: str, handler: Callable[[], None]) -> Callable[[], None]:
+        """Call ``handler`` whenever ``shortcut`` is pressed.
+
+        Returns:
+            A function that removes the hotkey. Calling it again does nothing.
+
+        Raises:
+            HotkeyError: If the hotkey can't be added.
+        """
+        ...
+
+
+class _NoHotkeys:
+    def add(self, shortcut: str, handler: Callable[[], None]) -> Callable[[], None]:
+        raise HotkeyError("Global shortcuts aren't available.")
 
 
 class ToolContext[C: BaseModel]:
@@ -41,6 +65,7 @@ class ToolContext[C: BaseModel]:
         overlay: Overlay,
         *,
         data_dir: Path,
+        hotkeys: Hotkeys | None = None,
         panel_id: str | None = None,
     ) -> None:
         """Create a context. poetk does this for every tool it starts.
@@ -52,6 +77,8 @@ class ToolContext[C: BaseModel]:
             overlay: The overlay that holds the tool's panel.
             data_dir: The folder for the tool's own files. It is created when
                 the tool first accesses it.
+            hotkeys: Registers the tool's global hotkeys. Without it,
+                `add_hotkey` always fails.
             panel_id: Identifies the tool's panel, e.g. to remember where the
                 user moved it. Defaults to ``name``.
         """
@@ -60,6 +87,7 @@ class ToolContext[C: BaseModel]:
         self._client_log = client_log
         self._overlay = overlay
         self._data_dir = data_dir
+        self._hotkeys = hotkeys or _NoHotkeys()
         self._panel_id = panel_id
         self._panel: OverlayPanel | None = None
         self._extra_panels: list[OverlayPanel] = []
@@ -127,6 +155,28 @@ class ToolContext[C: BaseModel]:
         """Call ``handler`` for every new client log event of ``event_type``."""
         self._cancellations.append(self._client_log.subscribe(event_type, handler))
 
+    def add_hotkey(
+        self, shortcut: str, handler: Callable[[], None]
+    ) -> Callable[[], None]:
+        """Call ``handler`` whenever ``shortcut`` is pressed, even in the game.
+
+        Args:
+            shortcut: A key combination like ``"Ctrl+F1"``: modifiers plus a
+                letter, digit, Space, or F1 to F24.
+            handler: Called on every press.
+
+        Returns:
+            A function that removes the hotkey, e.g. to change its shortcut.
+            Hotkeys are also removed when the tool stops.
+
+        Raises:
+            HotkeyError: If ``shortcut`` is invalid or already in use, e.g. by
+                another program or the overlay's mode toggle.
+        """
+        remove = self._hotkeys.add(shortcut, handler)
+        self._cancellations.append(remove)
+        return remove
+
     @property
     def mode(self) -> OverlayMode:
         """The overlay's current mode. See `on_mode_changed` to follow changes."""
@@ -141,7 +191,7 @@ class ToolContext[C: BaseModel]:
         self._cancellations.append(self._config.on_change(handler))
 
     def close(self) -> None:
-        """Remove the panels and cancel all subscriptions made through this context."""
+        """Remove the panels, hotkeys and subscriptions made through this context."""
         for cancel in self._cancellations:
             cancel()
         self._cancellations.clear()

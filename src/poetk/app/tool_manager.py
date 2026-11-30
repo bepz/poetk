@@ -8,7 +8,7 @@ from typing import Any
 from poetk.client_log import ClientLog
 from poetk.config import ConfigSection, ConfigStore, GlobalConfig
 from poetk.overlay import Overlay, OverlayPanel
-from poetk.tool import Tool, ToolContext
+from poetk.tool import Hotkeys, Tool, ToolContext
 
 logger = logging.getLogger(__name__)
 
@@ -27,13 +27,16 @@ class ToolManager:
         overlay: Overlay,
         tools: Mapping[str, type[Tool[Any]]],
         data_root: Path,
+        hotkeys: Hotkeys | None = None,
     ) -> None:
         """Register a configuration section for each tool in ``tools``.
 
-        Each tool's data folder is ``data_root / <tool id>``.
+        Each tool's data folder is ``data_root / <tool id>``. Tools add their
+        global hotkeys to ``hotkeys``.
         """
         self._client_log = client_log
         self._data_root = data_root
+        self._hotkeys = hotkeys
         self._overlay = overlay
         self._tools = dict(tools)
         self.sections: Mapping[str, ConfigSection[Any]] = {
@@ -92,6 +95,7 @@ class ToolManager:
             self._client_log,
             self._overlay,
             data_dir=self._data_root / tool_id,
+            hotkeys=self._hotkeys,
             panel_id=tool_id,
         )
         tool = tool_class(context)

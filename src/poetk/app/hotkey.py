@@ -1,4 +1,4 @@
-"""A keyboard shortcut that works system-wide, even while the game has focus."""
+"""Keyboard shortcuts that work system-wide, even while the game has focus."""
 
 import logging
 import sys
@@ -6,8 +6,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
+
+from poetk.tool import HotkeyError
 
 logger = logging.getLogger(__name__)
 
@@ -65,42 +67,59 @@ def _virtual_key(key: Qt.Key, text: str) -> int:
 
 
 class _Backend(Protocol):
-    def register(self, shortcut: Shortcut) -> bool:
-        """Listen for ``shortcut`` instead of any previous one."""
+    def register(self, hotkey_id: int, shortcut: Shortcut) -> bool:
+        """Listen for ``shortcut`` and report it as ``hotkey_id``."""
+
+    def unregister(self, hotkey_id: int) -> None:
+        """Stop listening for the shortcut registered as ``hotkey_id``."""
 
 
-class GlobalHotkey(QObject):
-    """Emits `activated` when the registered shortcut is pressed anywhere.
+class GlobalHotkeys:
+    """Calls a handler when its shortcut is pressed anywhere.
 
-    Only Windows is supported. Elsewhere, `register` logs a warning and
-    returns `False`.
+    Only Windows is supported. Elsewhere, `add` raises `HotkeyError`.
     """
 
-    activated = Signal()
-
     def __init__(self) -> None:
-        """Create the hotkey. Call `register` to choose the shortcut."""
-        super().__init__()
-        self._backend = _create_backend(self.activated.emit)
+        """Create the hotkeys. Call `add` to listen for a shortcut."""
+        self._backend = _create_backend(self._activate)
+        self._handlers: dict[int, Callable[[], None]] = {}
+        self._next_id = 1
 
-    def register(self, text: str) -> bool:
-        """Listen for the shortcut ``text`` instead of any previous one.
+    def add(self, shortcut: str, handler: Callable[[], None]) -> Callable[[], None]:
+        """Call ``handler`` whenever ``shortcut``, e.g. ``"Ctrl+F1"``, is pressed.
 
         Returns:
-            Whether the shortcut is now active.
+            A function that removes the hotkey. Calling it again does nothing.
+
+        Raises:
+            HotkeyError: If ``shortcut`` is invalid, global shortcuts aren't
+                supported, or another program uses ``shortcut``.
         """
         try:
-            shortcut = parse_shortcut(text)
-        except ValueError:
-            logger.warning("Invalid toggle shortcut %r.", text)
-            return False
+            parsed = parse_shortcut(shortcut)
+        except ValueError as error:
+            raise HotkeyError(f"Invalid shortcut {shortcut!r}.") from error
         if self._backend is None:
-            logger.warning("Global shortcuts are only supported on Windows.")
-            return False
-        return self._backend.register(shortcut)
+            raise HotkeyError("Global shortcuts are only supported on Windows.")
+        hotkey_id = self._next_id
+        self._next_id += 1
+        if not self._backend.register(hotkey_id, parsed):
+            raise HotkeyError(f"The shortcut {shortcut!r} is already in use.")
+        self._handlers[hotkey_id] = handler
+        return lambda: self._remove(hotkey_id)
+
+    def _remove(self, hotkey_id: int) -> None:
+        if self._handlers.pop(hotkey_id, None) is not None:
+            assert self._backend is not None  # Only registered hotkeys have handlers.
+            self._backend.unregister(hotkey_id)
+
+    def _activate(self, hotkey_id: int) -> None:
+        if handler := self._handlers.get(hotkey_id):
+            handler()
 
 
-def _create_backend(on_activated: Callable[[], None]) -> _Backend | None:
+def _create_backend(on_activated: Callable[[int], None]) -> _Backend | None:
     if sys.platform == "win32":
         return _WindowsBackend(on_activated)  # pragma: no cover - Windows only
     return None
@@ -117,37 +136,34 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
     _MOD_NOREPEAT = 0x4000
 
     class _WindowsBackend(QAbstractNativeEventFilter):
-        """Registers the hotkey with Windows and listens for WM_HOTKEY."""
+        """Registers hotkeys with Windows and listens for WM_HOTKEY."""
 
-        _HOTKEY_ID = 1
-
-        def __init__(self, on_activated: Callable[[], None]) -> None:
+        def __init__(self, on_activated: Callable[[int], None]) -> None:
             super().__init__()
             self._on_activated = on_activated
             self._user32 = ctypes.WinDLL("user32", use_last_error=True)
-            self._registered = False
             app = QCoreApplication.instance()
             assert app is not None, "Create the QApplication first."
             app.installNativeEventFilter(self)
 
-        def register(self, shortcut: Shortcut) -> bool:
-            if self._registered:
-                self._user32.UnregisterHotKey(None, self._HOTKEY_ID)
-            self._registered = bool(
+        def register(self, hotkey_id: int, shortcut: Shortcut) -> bool:
+            registered = bool(
                 self._user32.RegisterHotKey(
                     None,
-                    self._HOTKEY_ID,
+                    hotkey_id,
                     shortcut.modifiers | _MOD_NOREPEAT,
                     shortcut.virtual_key,
                 )
             )
-            if not self._registered:
+            if not registered:
                 logger.warning(
-                    "Could not register the toggle shortcut (error %d). "
-                    "Another program may be using it.",
+                    "Could not register a global shortcut (error %d).",
                     ctypes.get_last_error(),
                 )
-            return self._registered
+            return registered
+
+        def unregister(self, hotkey_id: int) -> None:
+            self._user32.UnregisterHotKey(None, hotkey_id)
 
         @override
         def nativeEventFilter(
@@ -156,7 +172,7 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
             message: int,
         ) -> tuple[bool, int]:
             msg = wintypes.MSG.from_address(int(message))
-            if msg.message == _WM_HOTKEY and msg.wParam == self._HOTKEY_ID:
-                self._on_activated()
+            if msg.message == _WM_HOTKEY:
+                self._on_activated(msg.wParam)
                 return True, 0
             return False, 0
