@@ -37,6 +37,8 @@ whenever the game is in front.
   what to do when something doesn't work.
 - [Campaign Buddy](campaign-buddy.md): follow your own route through the
   campaign, with notes for each zone and level.
+- [Speedrun Timer](speedrun-timer.md): time your campaign runs, with the time
+  spent in each zone, your level-ups and deaths.
 - [Writing tools](writing-tools.md): build your own tool, step by step along
   the example tool that ships with poetk.
 - [API reference](reference/index.md): everything the framework offers to
