@@ -21,7 +21,7 @@ from pytestqt.qtbot import QtBot
 from poetk.client_log import ClientLog
 from poetk.config import ConfigSection, ConfigStore
 from poetk.overlay import Overlay, OverlayMode
-from poetk.tool import ToolContext
+from poetk.tool import HotkeyError, ToolContext
 
 NOW = datetime(2026, 12, 12, 18, 3, 12)
 LOGGED = datetime(2025, 1, 12, 18, 3, 44)
@@ -48,6 +48,32 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
     return clock
 
 
+class FakeHotkeys:
+    """Hotkeys that the test presses. Shortcuts in ``taken`` can't be added."""
+
+    def __init__(self) -> None:
+        self.handlers: dict[str, Callable[[], None]] = {}
+        self.taken = {"Ctrl+Shift+Space"}
+
+    def add(self, shortcut: str, handler: Callable[[], None]) -> Callable[[], None]:
+        if shortcut in self.taken:
+            raise HotkeyError(f"The shortcut {shortcut!r} is already in use.")
+        self.handlers[shortcut] = handler
+
+        def remove() -> None:
+            self.handlers.pop(shortcut, None)
+
+        return remove
+
+    def press(self, shortcut: str) -> None:
+        self.handlers[shortcut]()
+
+
+@pytest.fixture
+def hotkeys() -> FakeHotkeys:
+    return FakeHotkeys()
+
+
 @pytest.fixture
 def data_dir(tool_data_root: Path) -> Path:
     return tool_data_root / "speedrun-timer"
@@ -66,6 +92,7 @@ def start_tool(
     client_log: ClientLog,
     overlay: Overlay,
     data_dir: Path,
+    hotkeys: FakeHotkeys,
 ) -> Iterator[StartTool]:
     """Start the timer, as poetk does. Can start it again, like a restart."""
     started: list[tuple[SpeedrunTimer, ToolContext[SpeedrunTimerConfig]]] = []
@@ -79,7 +106,12 @@ def start_tool(
     def start() -> SpeedrunTimer:
         stop_all()
         context = ToolContext(
-            SpeedrunTimer.name, config, client_log, overlay, data_dir=data_dir
+            SpeedrunTimer.name,
+            config,
+            client_log,
+            overlay,
+            data_dir=data_dir,
+            hotkeys=hotkeys,
         )
         tool = SpeedrunTimer(context)
         tool.start()
@@ -574,3 +606,69 @@ class TestComparison:
         config.update(SpeedrunTimerConfig(compare_run=compared_file, visible_events=3))
 
         assert comparing.comparison.text() == "Compared with best"
+
+
+class TestHotkeys:
+    @pytest.fixture
+    def with_hotkeys(
+        self, config: ConfigSection[SpeedrunTimerConfig], tool: SpeedrunTimer
+    ) -> SpeedrunTimer:
+        config.update(
+            SpeedrunTimerConfig(start_pause_hotkey="Ctrl+F1", finish_hotkey="Ctrl+F2")
+        )
+        return tool
+
+    def test_hotkeys_start_pause_and_finish(
+        self, with_hotkeys: SpeedrunTimer, hotkeys: FakeHotkeys
+    ) -> None:
+        hotkeys.press("Ctrl+F1")
+        assert with_hotkeys.timer.state is TimerState.RUNNING
+
+        hotkeys.press("Ctrl+F1")
+        assert with_hotkeys.timer.state is TimerState.PAUSED
+
+        hotkeys.press("Ctrl+F2")
+        assert with_hotkeys.timer.state is TimerState.FINISHED
+
+    def test_no_hotkeys_by_default(
+        self, tool: SpeedrunTimer, hotkeys: FakeHotkeys
+    ) -> None:
+        assert hotkeys.handlers == {}
+
+    def test_changed_hotkey_replaces_the_old_one(
+        self,
+        config: ConfigSection[SpeedrunTimerConfig],
+        with_hotkeys: SpeedrunTimer,
+        hotkeys: FakeHotkeys,
+    ) -> None:
+        config.update(SpeedrunTimerConfig(start_pause_hotkey="Ctrl+F3"))
+
+        assert set(hotkeys.handlers) == {"Ctrl+F3"}
+
+    def test_unusable_hotkey_is_reported(
+        self,
+        config: ConfigSection[SpeedrunTimerConfig],
+        tool: SpeedrunTimer,
+        hotkeys: FakeHotkeys,
+    ) -> None:
+        config.update(
+            SpeedrunTimerConfig(
+                start_pause_hotkey="Ctrl+Shift+Space", finish_hotkey="Ctrl+F2"
+            )
+        )
+
+        assert set(hotkeys.handlers) == {"Ctrl+F2"}
+        assert tool.controls.status.text() == (
+            "Start/pause hotkey: The shortcut 'Ctrl+Shift+Space' is already in use."
+        )
+
+    def test_other_option_changes_keep_the_status(
+        self,
+        config: ConfigSection[SpeedrunTimerConfig],
+        tool: SpeedrunTimer,
+    ) -> None:
+        tool.controls.show_status("Saved as run.json")
+
+        config.update(SpeedrunTimerConfig(visible_events=3))
+
+        assert tool.controls.status.text() == "Saved as run.json"

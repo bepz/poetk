@@ -23,6 +23,17 @@ control the timer:
 The time shows tenths of a second, and hours once a run takes longer than an
 hour.
 
+### Hotkeys
+
+To control the timer without switching to interactive mode, set hotkeys in
+the options: *Start/pause hotkey* starts, pauses and resumes the run, and
+*Finish hotkey* finishes it. They work while you play, even though the game
+has focus. A hotkey is modifiers plus a letter, digit, `Space`, or `F1` to
+`F24`, such as `Ctrl+F1`.
+
+If a hotkey can't be set, for example because another program or poetk's
+mode toggle already uses it, the panel says so in interactive mode.
+
 ### Starting and finishing on their own
 
 By default, the run starts when you enter **The Riverbank**, the first zone
@@ -130,3 +141,5 @@ when you're back in the game.
 | **Finish zone**    | The zone that finishes the run.                                   |
 | **Runs folder**    | Where runs are saved. Empty: the `runs` folder in poetk's data.   |
 | **Compare with**   | A saved run to compare with, zone by zone.                        |
+| **Start/pause hotkey** | Starts, pauses and resumes the run from anywhere.             |
+| **Finish hotkey**  | Finishes the run from anywhere.                                   |

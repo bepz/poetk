@@ -1,6 +1,7 @@
 """The Speedrun Timer tool: times runs and lists their events."""
 
 import time
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from poetk import (
     AreaEntered,
     AreaGenerated,
     CharacterSlain,
+    HotkeyError,
     LevelUp,
     OverlayMode,
     Tool,
@@ -91,6 +93,18 @@ class SpeedrunTimerConfig(BaseModel):
         description="A saved run to compare with: how much sooner or later "
         "you entered each zone.",
     )
+    start_pause_hotkey: str | None = Field(
+        default=None,
+        title="Start/pause hotkey",
+        description="Starts, pauses and resumes the run from anywhere, "
+        "e.g. Ctrl+F1. Leave empty for none.",
+    )
+    finish_hotkey: str | None = Field(
+        default=None,
+        title="Finish hotkey",
+        description="Finishes the run from anywhere, e.g. Ctrl+F2. "
+        "Leave empty for none.",
+    )
 
 
 class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
@@ -132,6 +146,9 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
         self.context.subscribe(CharacterSlain, self._die)
         self.context.on_config_changed(self._apply_config)
         self._load_compared(self.context.config.compare_run)
+        self._remove_hotkeys: list[Callable[[], None]] = []
+        self._hotkeys: tuple[str | None, str | None] | None = None
+        self._set_hotkeys(self.context.config)
         self.context.on_mode_changed(self._show_controls)
         self._changed()
         self._show_controls(self.context.mode)
@@ -144,7 +161,29 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
     def _apply_config(self, config: SpeedrunTimerConfig) -> None:
         if config.compare_run != self._compare_file:
             self._load_compared(config.compare_run)
+        self._set_hotkeys(config)
         self._render()
+
+    def _set_hotkeys(self, config: SpeedrunTimerConfig) -> None:
+        hotkeys = (config.start_pause_hotkey, config.finish_hotkey)
+        if hotkeys == self._hotkeys:
+            return
+        self._hotkeys = hotkeys
+        for remove in self._remove_hotkeys:
+            remove()
+        self._remove_hotkeys.clear()
+        problems = []
+        for shortcut, action, name in (
+            (config.start_pause_hotkey, self._toggle, "Start/pause"),
+            (config.finish_hotkey, self._finish, "Finish"),
+        ):
+            if not shortcut:
+                continue
+            try:
+                self._remove_hotkeys.append(self.context.add_hotkey(shortcut, action))
+            except HotkeyError as error:
+                problems.append(f"{name} hotkey: {error}")
+        self.controls.show_status("\n".join(problems))
 
     def _load_compared(self, path: Path | None) -> None:
         self._compare_file = path
