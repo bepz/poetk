@@ -48,6 +48,29 @@ def test_counts_as_focused_without_backend(qtbot: QtBot) -> None:
     assert GameFocus().focused
 
 
+def test_returning_to_the_game_without_backend_does_nothing(qtbot: QtBot) -> None:
+    GameFocus().return_to_game()
+
+
+class FakeBackend:
+    def __init__(self) -> None:
+        self.returned_to_game = 0
+
+    def return_to_game(self) -> None:
+        self.returned_to_game += 1
+
+
+def test_returns_to_the_game_through_the_backend(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    backend = FakeBackend()
+    monkeypatch.setattr(game_focus, "_create_backend", lambda on_change: backend)
+
+    GameFocus().return_to_game()
+
+    assert backend.returned_to_game == 1
+
+
 class TestWithBackend:
     @pytest.fixture
     def report(self, monkeypatch: pytest.MonkeyPatch) -> Callable[[bool | None], None]:
@@ -56,7 +79,7 @@ class TestWithBackend:
 
         def create(on_change: Callable[[bool | None], None]) -> object:
             reporters.append(on_change)
-            return object()
+            return FakeBackend()
 
         monkeypatch.setattr(game_focus, "_create_backend", create)
         return lambda focused: reporters[-1](focused)

@@ -4,6 +4,7 @@ import os
 import sys
 from collections.abc import Callable
 from pathlib import PureWindowsPath
+from typing import Protocol
 
 from PySide6.QtCore import QObject, Signal
 
@@ -25,6 +26,10 @@ def overlay_visibility(process_id: int, executable: str) -> bool | None:
         return None
     name = PureWindowsPath(executable).name.lower()
     return name.startswith(GAME_EXECUTABLE_PREFIX)
+
+
+class _Backend(Protocol):
+    def return_to_game(self) -> None: ...
 
 
 class GameFocus(QObject):
@@ -49,13 +54,23 @@ class GameFocus(QObject):
         """Whether the game was the last foreground window other than poetk's."""
         return self._focused
 
+    def return_to_game(self) -> None:
+        """Bring the game back to the foreground if one of poetk's windows has it.
+
+        For example after a click on the overlay, which takes the foreground
+        from the game. If the user switched to another program, it stays in
+        the foreground.
+        """
+        if self._backend is not None:
+            self._backend.return_to_game()
+
     def _update(self, focused: bool | None) -> None:
         if focused is not None and focused != self._focused:
             self._focused = focused
             self.changed.emit(focused)
 
 
-def _create_backend(on_change: Callable[[bool | None], None]) -> object | None:
+def _create_backend(on_change: Callable[[bool | None], None]) -> _Backend | None:
     if sys.platform == "win32":
         return _WindowsBackend(on_change)  # pragma: no cover - Windows only
     return None
@@ -88,6 +103,8 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
             self._user32 = ctypes.WinDLL("user32", use_last_error=True)
             self._kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
             self._user32.GetForegroundWindow.restype = wintypes.HWND
+            self._user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+            self._game_window: int | None = None
             self._user32.SetWinEventHook.restype = wintypes.HANDLE
             # Keep a reference, or the callback is garbage collected.
             self._callback = _WinEventProc(self._on_foreground_changed)
@@ -102,7 +119,18 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
                 0,
                 _WINEVENT_OUTOFCONTEXT,
             )
-            on_change(self._overlay_visibility(self._user32.GetForegroundWindow()))
+            self._report(self._user32.GetForegroundWindow())
+
+        def return_to_game(self) -> None:
+            foreground = self._user32.GetForegroundWindow()
+            if self._game_window and self._process_id(foreground) == os.getpid():
+                self._user32.SetForegroundWindow(self._game_window)
+
+        def _report(self, window: int | None) -> None:
+            visibility = self._overlay_visibility(window)
+            if visibility:
+                self._game_window = window
+            self._on_change(visibility)
 
         def _on_foreground_changed(
             self,
@@ -114,16 +142,18 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
             thread_id: int,
             time: int,
         ) -> None:
-            self._on_change(self._overlay_visibility(window))
+            self._report(window)
 
         def _overlay_visibility(self, window: int | None) -> bool | None:
             if not window:
                 return False
+            process_id = self._process_id(window)
+            return overlay_visibility(process_id, self._executable(process_id))
+
+        def _process_id(self, window: int | None) -> int:
             process_id = wintypes.DWORD()
             self._user32.GetWindowThreadProcessId(window, ctypes.byref(process_id))
-            return overlay_visibility(
-                process_id.value, self._executable(process_id.value)
-            )
+            return process_id.value
 
         def _executable(self, process_id: int) -> str:
             process = self._kernel32.OpenProcess(

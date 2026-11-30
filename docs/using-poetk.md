@@ -16,7 +16,8 @@ Interactive mode
 :   Press ++ctrl+shift+space++ to switch. The game is darkened, and you can
     use the overlay: move panels, open their menus, and change options. Press
     the shortcut again, or click anywhere outside the panels, to return to
-    passive mode.
+    passive mode. The game then has the focus again, so your next click
+    goes to it.
 
 You can change the shortcut in the options. poetk also returns to passive
 mode when the game loses focus.

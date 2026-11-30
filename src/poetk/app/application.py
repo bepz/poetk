@@ -23,7 +23,7 @@ from poetk.config import (
     GlobalConfig,
     Resolution,
 )
-from poetk.overlay import Overlay, Position
+from poetk.overlay import Overlay, OverlayMode, Position
 from poetk.tool import Tool
 
 POLL_INTERVAL_MS = 250
@@ -87,6 +87,7 @@ class Application:
         self.hotkey.activated.connect(self.overlay.toggle_mode)
         self.overlay.set_game_focused(self.game_focus.focused)
         self.game_focus.changed.connect(self.overlay.set_game_focused)
+        self.overlay.on_mode_changed(self._return_to_game_when_passive)
         self.overlay.on_options_requested(self.open_options)
         self.options.closed.connect(self.overlay.hide_options)
         self.overlay.on_panels_moved(lambda positions: self._save_layout())
@@ -145,6 +146,12 @@ class Application:
         """Stop all tools and exit poetk."""
         self.tools.stop_all()
         QApplication.quit()
+
+    def _return_to_game_when_passive(self, mode: OverlayMode) -> None:
+        # A click on the overlay's background takes the foreground from the
+        # game, so the next click would only bring the game back.
+        if mode is OverlayMode.PASSIVE:
+            self.game_focus.return_to_game()
 
     def _restore_layout(self) -> None:
         # A broken layout isn't worth asking the user about: the panels just

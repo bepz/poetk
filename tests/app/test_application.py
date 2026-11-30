@@ -306,6 +306,20 @@ class TestWhileRunning:
 
         assert not app.overlay.options_visible
 
+    def test_passive_mode_returns_to_the_game(
+        self, app: Application, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        returned: list[bool] = []
+        monkeypatch.setattr(
+            app.game_focus, "return_to_game", lambda: returned.append(True)
+        )
+        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        assert returned == []
+
+        app.overlay.set_mode(OverlayMode.PASSIVE)
+
+        assert returned == [True]
+
     def test_overlay_follows_game_focus(self, app: Application) -> None:
         app.game_focus.changed.emit(False)
         assert not app.overlay.window.isVisible()
