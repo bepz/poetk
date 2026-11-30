@@ -304,7 +304,7 @@ class TestSteps:
         self, opened: RouteEditor
     ) -> None:
         assert opened.section_name.text() == "Act 1"
-        assert opened.preview.breadcrumbs.text() == "League start / Act 1 / Clearfell"
+        assert opened.preview.breadcrumbs.text() == "Act 1 / Clearfell"
 
     def test_empty_section_previews_a_message(self, opened: RouteEditor) -> None:
         select(opened, Position(1))
@@ -320,7 +320,7 @@ class TestSteps:
         assert opened.step_title.text() == "The Burrow"
         assert opened.step_title.placeholderText() == "Mud Burrow"
         assert opened.step_notes.toPlainText() == "Kill the Devourer"
-        assert opened.preview.breadcrumbs.text() == "League start / Act 1 / The Burrow"
+        assert opened.preview.breadcrumbs.text() == "Act 1 / The Burrow"
 
     def test_renaming_a_section(self, opened: RouteEditor, qtbot: QtBot) -> None:
         qtbot.keyClicks(opened.section_name, " start")

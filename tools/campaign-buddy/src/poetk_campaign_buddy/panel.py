@@ -70,9 +70,7 @@ class StepView(QWidget):
         current = steps[index]
         following = steps[index + 1 : index + 1 + upcoming_steps]
         self.breadcrumbs.setText(
-            " / ".join(
-                (route.name, current.section.name, step_title(current.step, zones))
-            )
+            f"{current.section.name} / {step_title(current.step, zones)}"
         )
         self.notes.setText(bullet_list(current.step.notes))
         self.upcoming.setText(

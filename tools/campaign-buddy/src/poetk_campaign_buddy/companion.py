@@ -263,6 +263,9 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
 
     def _render(self) -> None:
         route = self._route
+        self.context.panel.set_title(
+            self.name if route is None else f"{self.name} ({route.name})"
+        )
         if route is None:
             self.step_view.show_message(self._problem)
             self._level_note = None

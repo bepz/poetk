@@ -60,9 +60,9 @@ though, so you can also write and share them by hand.
 ## Following the route
 
 Choose your route file on the *Campaign Buddy* page of the options. The
-panel then shows:
+panel's title then names the route, and the panel shows:
 
-- where you are, as *route / section / step*,
+- where you are, as *section / step*,
 - the step's notes,
 - the next steps, as many as set in *Upcoming steps*,
 - the level note for the highest level your character has reached.

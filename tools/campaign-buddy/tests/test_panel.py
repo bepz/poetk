@@ -71,7 +71,7 @@ class TestStepView:
 
         view.show_step(ROUTE, 0, 2, ZONES)
 
-        assert view.breadcrumbs.text() == "Test / Act 1 / Clearfell"
+        assert view.breadcrumbs.text() == "Act 1 / Clearfell"
         assert view.notes.text() == "• Find Mud Burrow\n• Skip the altar"
         assert view.upcoming.text() == "Then: The Burrow\nThen: G1_9"
 
