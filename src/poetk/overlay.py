@@ -722,6 +722,10 @@ class Overlay:
         )
         self._panel_menu.watch(panel)
         if on_demand:
+            # Like the options, don't grow into the free space next to them.
+            panel.frame.setSizePolicy(
+                QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Maximum
+            )
             column = self._on_demand_column
         else:
             # Keep the space of a panel hidden in passive mode, so that the

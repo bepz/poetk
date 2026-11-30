@@ -2,7 +2,7 @@ from collections.abc import Mapping, Set
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, Qt
-from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 
 from poetk.overlay import (
@@ -857,6 +857,15 @@ class TestOnDemandPanels:
         interactive.close_panel(editor)
         assert not interactive.is_open(editor)
         assert editor.frame.isHidden()
+
+    def test_is_as_wide_as_its_content(
+        self, editor: OverlayPanel, interactive: Overlay, qtbot: QtBot
+    ) -> None:
+        editor.add_widget(QLineEdit())  # Grows into all space it is given.
+
+        interactive.open_panel(editor)
+
+        qtbot.waitUntil(lambda: editor.frame.width() == editor.frame.sizeHint().width())
 
     def test_passive_mode_closes_it(
         self, editor: OverlayPanel, interactive: Overlay
