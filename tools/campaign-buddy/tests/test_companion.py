@@ -131,8 +131,7 @@ def change_options(
 
 class TestRoute:
     def test_shows_the_first_step(self, tool: CampaignBuddy) -> None:
-        assert tool.step_view.section.text() == "Act 1"
-        assert tool.step_view.title.text() == "Clearfell"
+        assert tool.step_view.breadcrumbs.text() == "League start / Act 1 / Clearfell"
         assert tool.step_view.notes.text() == "• Find the Mud Burrow entrance"
         assert (
             tool.step_view.upcoming.text()
@@ -232,7 +231,11 @@ class TestRoute:
 
         save_route(ROUTE, route_file)
 
-        qtbot.waitUntil(lambda: tool.step_view.title.text() == "Clearfell")
+        qtbot.waitUntil(
+            lambda: (
+                tool.step_view.breadcrumbs.text() == "League start / Act 1 / Clearfell"
+            )
+        )
 
 
 class TestProgress:
@@ -241,7 +244,7 @@ class TestProgress:
     ) -> None:
         enter("G1_3")
 
-        assert tool.step_view.title.text() == "Mud Burrow"
+        assert tool.step_view.breadcrumbs.text() == "League start / Act 1 / Mud Burrow"
 
     def test_other_zones_keep_the_step(
         self, tool: CampaignBuddy, enter: Callable[[str], None]
@@ -249,7 +252,7 @@ class TestProgress:
         enter("G1_town")
         enter("G2_1")
 
-        assert tool.step_view.title.text() == "Clearfell"
+        assert tool.step_view.breadcrumbs.text() == "League start / Act 1 / Clearfell"
 
     def test_areas_are_ignored_without_a_route(
         self,
@@ -272,7 +275,7 @@ class TestProgress:
 
         tool = start_tool()
 
-        assert tool.step_view.title.text() == "Mud Burrow"
+        assert tool.step_view.breadcrumbs.text() == "League start / Act 1 / Mud Burrow"
 
     def test_another_route_starts_over(
         self,
@@ -288,7 +291,7 @@ class TestProgress:
 
         change_options(config, route_file=other)
 
-        assert tool.step_view.title.text() == "Clearfell"
+        assert tool.step_view.breadcrumbs.text() == "League start / Act 1 / Clearfell"
         assert load_progress(data_dir / PROGRESS_FILE_NAME).route_file == other
 
     def test_shorter_route_keeps_the_step_within_it(
@@ -305,7 +308,9 @@ class TestProgress:
 
         save_route(shorter, route_file)
 
-        qtbot.waitUntil(lambda: tool.step_view.title.text() == "Clearfell")
+        qtbot.waitUntil(
+            lambda: tool.step_view.breadcrumbs.text() == "Short / Act 1 / Clearfell"
+        )
 
 
 class TestControls:
@@ -333,12 +338,15 @@ class TestControls:
         tool.controls.next.click()
         tool.controls.next.click()
 
-        assert tool.step_view.title.text() == "Vastiri Outskirts"
+        assert (
+            tool.step_view.breadcrumbs.text()
+            == "League start / Act 2 / Vastiri Outskirts"
+        )
         assert not tool.controls.next.isEnabled()
 
         tool.controls.previous.click()
 
-        assert tool.step_view.title.text() == "Mud Burrow"
+        assert tool.step_view.breadcrumbs.text() == "League start / Act 1 / Mud Burrow"
 
     def test_step_list_groups_steps_by_section(self, tool: CampaignBuddy) -> None:
         steps = tool.controls.steps
@@ -355,7 +363,10 @@ class TestControls:
     def test_choosing_from_the_step_list_jumps_there(self, tool: CampaignBuddy) -> None:
         tool.controls.steps.activated.emit(4)
 
-        assert tool.step_view.title.text() == "Vastiri Outskirts"
+        assert (
+            tool.step_view.breadcrumbs.text()
+            == "League start / Act 2 / Vastiri Outskirts"
+        )
         assert tool.controls.steps.currentText() == "  Vastiri Outskirts"
 
 

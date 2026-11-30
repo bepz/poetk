@@ -20,6 +20,12 @@ def step_title(step: Step, zones: ZoneList) -> str:
     return step.title or zones.name(step.zone) or step.zone
 
 
+def step_title_with_zone(step: Step, zones: ZoneList) -> str:
+    """The step's title followed by its zone, which is left out if it's the title."""
+    zone = zones.name(step.zone) or step.zone
+    return f"{step.title} ({zone})" if step.title else zone
+
+
 def bullet_list(notes: Sequence[str]) -> str:
     """``notes`` as one line each, with a bullet."""
     return "\n".join(f"• {note}" for note in notes)
@@ -41,25 +47,23 @@ def _label(style: str = "") -> QLabel:
 
 
 class StepView(QWidget):
-    """Shows a step of the route: its section, title, notes and what follows."""
+    """Shows a step of the route: where it is, its notes and what follows."""
 
     def __init__(self) -> None:
         """Create an empty view."""
         super().__init__()
         self.setFixedWidth(PANEL_WIDTH)
-        self.section = _label(DIM_STYLE)
-        self.title = _label(HEADING_STYLE)
+        self.breadcrumbs = _label(HEADING_STYLE)
         self.notes = _label()
         self.upcoming = _label(DIM_STYLE)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        for label in (self.section, self.title, self.notes, self.upcoming):
+        for label in self._labels():
             layout.addWidget(label)
 
     def show_message(self, text: str) -> None:
         """Show only ``text``, e.g. because there is no route."""
-        self.section.setText("")
-        self.title.setText("")
+        self.breadcrumbs.setText("")
         self.notes.setText(text)
         self.upcoming.setText("")
         self._hide_empty()
@@ -71,16 +75,26 @@ class StepView(QWidget):
         steps = route.steps()
         current = steps[index]
         following = steps[index + 1 : index + 1 + upcoming_steps]
-        self.section.setText(current.section.name)
-        self.title.setText(step_title(current.step, zones))
+        self.breadcrumbs.setText(
+            " / ".join(
+                (
+                    route.name,
+                    current.section.name,
+                    step_title_with_zone(current.step, zones),
+                )
+            )
+        )
         self.notes.setText(bullet_list(current.step.notes))
         self.upcoming.setText(
-            "\n".join(f"Then: {step_title(s.step, zones)}" for s in following)
+            "\n".join(f"Then: {step_title_with_zone(s.step, zones)}" for s in following)
         )
         self._hide_empty()
 
+    def _labels(self) -> tuple[QLabel, ...]:
+        return (self.breadcrumbs, self.notes, self.upcoming)
+
     def _hide_empty(self) -> None:
-        for label in (self.section, self.title, self.notes, self.upcoming):
+        for label in self._labels():
             label.setVisible(bool(label.text()))
 
 
