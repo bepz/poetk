@@ -14,6 +14,7 @@ nav = [
     { "Overlay" = "reference/overlay.md" },
     { "Client log" = "reference/client-log.md" },
     { "Configuration" = "reference/config.md" },
+    { "Zones" = "reference/zones.md" },
   ] },
 ]
 

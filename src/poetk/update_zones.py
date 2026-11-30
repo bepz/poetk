@@ -2,7 +2,7 @@
 
 Run it after a game update adds or renames campaign zones::
 
-    uv run python -m poetk_campaign_buddy.update_zones
+    uv run python -m poetk.update_zones
 """
 
 import html
@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from poetk_campaign_buddy.zones import ZONES_FILE_NAME, Zone, ZoneGroup, ZoneList
+from poetk.zones import ZONES_FILE_NAME, Zone, ZoneGroup, ZoneList
 
 SOURCE = "https://www.poe2wiki.net/wiki/Path_of_Exile_2_Wiki"
 LICENSE = "CC BY-NC-SA 3.0"
@@ -95,9 +95,7 @@ def group_zones(areas: Iterable[Mapping[str, Any]]) -> list[ZoneGroup]:
 
 
 def _download() -> list[dict[str, Any]]:  # pragma: no cover - needs the network
-    request = urllib.request.Request(
-        EXPORT_URL, headers={"User-Agent": "poetk-campaign-buddy"}
-    )
+    request = urllib.request.Request(EXPORT_URL, headers={"User-Agent": "poetk"})
     with urllib.request.urlopen(request, timeout=30) as response:
         return json.load(response)
 

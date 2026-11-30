@@ -1,7 +1,7 @@
 from typing import Any
 
-from poetk_campaign_buddy.update_zones import group_zones
-from poetk_campaign_buddy.zones import Zone
+from poetk.update_zones import group_zones
+from poetk.zones import Zone
 
 
 def area(area_id: str, name: str, level: int = 1) -> dict[str, Any]:

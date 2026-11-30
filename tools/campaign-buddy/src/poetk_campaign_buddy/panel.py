@@ -14,8 +14,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from poetk import ZoneList
 from poetk_campaign_buddy.route import LevelNote, Route, Step
-from poetk_campaign_buddy.zones import ZoneList
 
 PANEL_WIDTH = 320
 """Notes wrap at this width, so long notes don't stretch the panel."""

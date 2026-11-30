@@ -7,9 +7,10 @@ from poetk_campaign_buddy.panel import (
     step_title,
 )
 from poetk_campaign_buddy.route import LevelNote, Route, Section, Step
-from poetk_campaign_buddy.zones import Zone, ZoneGroup, ZoneList
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox
+
+from poetk import Zone, ZoneGroup, ZoneList
 
 ZONES = ZoneList(
     source="test",

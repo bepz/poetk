@@ -8,7 +8,7 @@ from PySide6.QtCore import QFileSystemWatcher, QSize
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
-from poetk import AreaGenerated, LevelUp, OverlayMode, Tool
+from poetk import AreaGenerated, LevelUp, OverlayMode, Tool, ZoneList, bundled_zones
 from poetk_campaign_buddy.editor import RouteEditor
 from poetk_campaign_buddy.panel import (
     PANEL_WIDTH,
@@ -26,7 +26,6 @@ from poetk_campaign_buddy.progress import (
     save_progress,
 )
 from poetk_campaign_buddy.route import LevelNote, Route, load_route
-from poetk_campaign_buddy.zones import ZoneList, bundled_zones
 
 PROGRESS_FILE_NAME = "progress.json"
 """Kept in the tool's data folder."""

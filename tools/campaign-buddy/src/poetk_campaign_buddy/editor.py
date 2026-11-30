@@ -1,13 +1,11 @@
 """The route editor, which the Campaign Buddy opens on demand."""
 
-from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import ValidationError
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QComboBox,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
@@ -25,6 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from poetk import ZoneList, ZonePicker
 from poetk_campaign_buddy.editing import (
     Position,
     add_level_note,
@@ -35,9 +34,8 @@ from poetk_campaign_buddy.editing import (
     remove_level_note,
     sort_level_notes,
 )
-from poetk_campaign_buddy.panel import DIM_STYLE, StepView, add_group_header, step_title
+from poetk_campaign_buddy.panel import DIM_STYLE, StepView, step_title
 from poetk_campaign_buddy.route import LevelNote, Route, load_route, save_route
-from poetk_campaign_buddy.zones import ZoneList
 
 FILE_FILTER = "Routes (*.json)"
 PREVIEW_UPCOMING_STEPS = 3
@@ -49,32 +47,6 @@ def _notes_edit() -> QPlainTextEdit:
     edit.setPlaceholderText("Markdown, e.g.\n- Kill the **Devourer**\n- Take its gem")
     edit.setFixedHeight(NOTES_HEIGHT)
     return edit
-
-
-class ZonePicker(QComboBox):
-    """Chooses a zone by name, grouped by act. Typing jumps to a zone."""
-
-    def __init__(self, zones: ZoneList) -> None:
-        """List the zones of ``zones``, showing ids for names used twice."""
-        super().__init__()
-        names = Counter(zone.name for group in zones.groups for zone in group.zones)
-        for group in zones.groups:
-            add_group_header(self, group.name)
-            for zone in group.zones:
-                text = (
-                    zone.name if names[zone.name] == 1 else f"{zone.name} ({zone.id})"
-                )
-                self.addItem(f"  {text}", zone.id)
-
-    def zone(self) -> str:
-        """The id of the chosen zone."""
-        return self.currentData()
-
-    def set_zone(self, zone_id: str) -> None:
-        """Choose ``zone_id``, adding it first if the zone list doesn't know it."""
-        if self.findData(zone_id) < 0:
-            self.insertItem(0, f"{zone_id} (unknown zone)", zone_id)
-        self.setCurrentIndex(self.findData(zone_id))
 
 
 class RouteEditor(QWidget):

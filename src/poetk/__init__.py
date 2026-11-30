@@ -20,6 +20,7 @@ from poetk.client_log import (
 from poetk.config import NoConfig
 from poetk.overlay import OverlayMode, OverlayPanel
 from poetk.tool import HotkeyError, Tool, ToolContext
+from poetk.zones import Zone, ZoneGroup, ZoneList, ZonePicker, bundled_zones
 
 __all__ = [
     "AfkModeChanged",
@@ -40,4 +41,9 @@ __all__ = [
     "PlayerLeftArea",
     "Tool",
     "ToolContext",
+    "Zone",
+    "ZoneGroup",
+    "ZoneList",
+    "ZonePicker",
+    "bundled_zones",
 ]

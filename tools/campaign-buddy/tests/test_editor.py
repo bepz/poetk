@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 from poetk_campaign_buddy.editing import Position
-from poetk_campaign_buddy.editor import RouteEditor, ZonePicker
+from poetk_campaign_buddy.editor import RouteEditor
 from poetk_campaign_buddy.route import (
     LevelNote,
     Route,
@@ -11,10 +11,11 @@ from poetk_campaign_buddy.route import (
     load_route,
     save_route,
 )
-from poetk_campaign_buddy.zones import Zone, ZoneGroup, ZoneList
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 from pytestqt.qtbot import QtBot
+
+from poetk import Zone, ZoneGroup, ZoneList
 
 ZONES = ZoneList(
     source="test",
@@ -107,29 +108,6 @@ def answer_dialogs(
         QMessageBox.StandardButton.Yes if discard else QMessageBox.StandardButton.No
     )
     monkeypatch.setattr(QMessageBox, "question", lambda *args: answer)
-
-
-class TestZonePicker:
-    def test_groups_zones_and_tells_apart_names_used_twice(self, qapp: object) -> None:
-        picker = ZonePicker(ZONES)
-
-        assert [picker.itemText(row) for row in range(picker.count())] == [
-            "Act 1",
-            "  The Riverbank",
-            "  Clearfell",
-            "  Mud Burrow",
-            "Act 4",
-            "  Arastas (G4_8a)",
-            "  Arastas (G4_8b)",
-        ]
-
-    def test_keeps_unknown_zones(self, qapp: object) -> None:
-        picker = ZonePicker(ZONES)
-
-        picker.set_zone("G9_1")
-
-        assert picker.currentText() == "G9_1 (unknown zone)"
-        assert picker.zone() == "G9_1"
 
 
 class TestFiles:

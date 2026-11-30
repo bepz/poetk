@@ -13,3 +13,4 @@ from poetk import AreaEntered, Tool
 | [Overlay](overlay.md)             | Overlay panels and modes.                                       |
 | [Client log](client-log.md)       | The events poetk reads from the game's client log.              |
 | [Configuration](config.md)        | How options are stored and validated.                           |
+| [Zones](zones.md)                 | The campaign's zones by act, and a picker to choose one.        |
