@@ -380,6 +380,8 @@ _PANEL_MENU_BUTTON_SIZE = 30
 
 _ICONS = Path(__file__).with_name("icons")
 
+_ICON_SIZE = QSize(18, 18)
+
 _HIDDEN_PANEL_OPACITY = 0.45
 """How panels that are hidden in passive mode look in interactive mode."""
 
@@ -395,18 +397,20 @@ class _PanelMenu(QFrame):
         self._panel: OverlayPanel | None = None
         self._hovered: set[QObject] = set()
 
-        self.reset_button = QPushButton("\N{ANTICLOCKWISE OPEN CIRCLE ARROW}")
+        self.reset_button = QPushButton(QIcon(str(_ICONS / "reset.svg")), "")
+        self.reset_button.setIconSize(_ICON_SIZE)
         self.reset_button.setToolTip("Reset position")
         self.reset_button.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
         self.reset_button.clicked.connect(self._reset_position)
 
         self.hide_button = QPushButton()
         self.hide_button.setCheckable(True)
-        self.hide_button.setIconSize(QSize(18, 18))
+        self.hide_button.setIconSize(_ICON_SIZE)
         self.hide_button.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
         self.hide_button.toggled.connect(self._set_hidden_when_passive)
 
-        self.options_button = QPushButton("⚙")
+        self.options_button = QPushButton(QIcon(str(_ICONS / "gear.svg")), "")
+        self.options_button.setIconSize(_ICON_SIZE)
         self.options_button.setToolTip("Options")
         self.options_button.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
         self.options_button.clicked.connect(self._open_options)
@@ -414,7 +418,7 @@ class _PanelMenu(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(_PANEL_MENU_GAP)
-        for button in (self.hide_button, self.options_button, self.reset_button):
+        for button in (self.options_button, self.hide_button, self.reset_button):
             button.setFixedSize(_PANEL_MENU_BUTTON_SIZE, _PANEL_MENU_BUTTON_SIZE)
             layout.addWidget(button)
 
@@ -547,7 +551,11 @@ class Overlay:
             | Qt.WindowType.Tool
         )
 
-        self._options_button = QPushButton("\N{GEAR}")
+        self._options_button = QPushButton(QIcon(str(_ICONS / "gear.svg")), "")
+        self._options_button.setIconSize(_ICON_SIZE)
+        self._options_button.setFixedSize(
+            _PANEL_MENU_BUTTON_SIZE, _PANEL_MENU_BUTTON_SIZE
+        )
         self._options_button.setToolTip("Options")
         self._options_button.setStyleSheet(_OPTIONS_BUTTON_STYLE)
         # Keep its space while hidden, or the panels below move with the mode.

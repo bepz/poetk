@@ -286,6 +286,12 @@ class TestOptionsIcon:
         overlay.set_mode(OverlayMode.INTERACTIVE)
         assert button.isVisible()
 
+    def test_shows_the_gear_icon(self, overlay: Overlay) -> None:
+        button = options_button(overlay)
+
+        assert not button.icon().isNull()
+        assert button.text() == ""
+
     def test_click_requests_options(self, overlay: Overlay, qtbot: QtBot) -> None:
         requests: list[None] = []
         overlay.on_options_requested(lambda: requests.append(None))
@@ -550,14 +556,25 @@ class TestPanelMenu:
 
         assert opened == [panel]
 
-    def test_options_button_sits_between_hide_and_reset(
+    def test_options_button_is_the_topmost(
         self, interactive: Overlay, panel: OverlayPanel, menu: _PanelMenu
     ) -> None:
         interactive.set_panel_options(lambda shown: lambda: None)
 
         hover(panel.frame)
 
-        assert menu.hide_button.y() < menu.options_button.y() < menu.reset_button.y()
+        assert menu.options_button.y() < menu.hide_button.y() < menu.reset_button.y()
+
+    def test_buttons_show_icons(
+        self, interactive: Overlay, panel: OverlayPanel, menu: _PanelMenu
+    ) -> None:
+        interactive.set_panel_options(lambda shown: lambda: None)
+
+        hover(panel.frame)
+
+        for button in (menu.options_button, menu.hide_button, menu.reset_button):
+            assert not button.icon().isNull()
+            assert button.text() == ""
 
     def test_menu_is_left_of_a_panel_at_the_right_edge(
         self, interactive: Overlay, menu: _PanelMenu, qtbot: QtBot
