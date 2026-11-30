@@ -17,3 +17,6 @@ htmlcov/
 
 # Docs build output
 site/
+
+# Personal Campaign Buddy routes
+tools/campaign-buddy/routes/
