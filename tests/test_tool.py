@@ -145,6 +145,15 @@ class TestToolContext:
         assert editor.id == "Sample.editor"
         assert not editor.on_demand
 
+    def test_panels_lists_the_main_panel_first(
+        self, context: ToolContext[SampleConfig]
+    ) -> None:
+        assert context.panels == []
+        editor = context.add_panel("editor", "Sample editor")
+        main = context.panel
+
+        assert context.panels == [main, editor]
+
     def test_on_demand_panel_opens_and_closes(
         self, context: ToolContext[SampleConfig], overlay: Overlay
     ) -> None:

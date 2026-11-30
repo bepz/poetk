@@ -523,6 +523,33 @@ class TestPanelMenu:
         assert menu.x() > panel.frame.geometry().right()
         assert menu.y() == panel.frame.y()
 
+    def test_options_button_is_hidden_for_panels_without_options(
+        self, panel: OverlayPanel, menu: _PanelMenu
+    ) -> None:
+        hover(panel.frame)
+
+        assert menu.options_button.isHidden()
+
+    def test_options_button_opens_the_panels_options(
+        self, interactive: Overlay, panel: OverlayPanel, menu: _PanelMenu
+    ) -> None:
+        opened: list[OverlayPanel] = []
+        interactive.set_panel_options(lambda shown: lambda: opened.append(shown))
+        hover(panel.frame)
+
+        menu.options_button.click()
+
+        assert opened == [panel]
+
+    def test_options_button_sits_between_hide_and_reset(
+        self, interactive: Overlay, panel: OverlayPanel, menu: _PanelMenu
+    ) -> None:
+        interactive.set_panel_options(lambda shown: lambda: None)
+
+        hover(panel.frame)
+
+        assert menu.hide_button.y() < menu.options_button.y() < menu.reset_button.y()
+
     def test_menu_is_left_of_a_panel_at_the_right_edge(
         self, interactive: Overlay, menu: _PanelMenu, qtbot: QtBot
     ) -> None:

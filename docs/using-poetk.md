@@ -34,6 +34,8 @@ In interactive mode:
       Panels that only open on demand, like the options, are hidden in
       passive mode anyway and have no eye button. They come back when you
       return to interactive mode, until you close them.
+    - The gear button opens the options on the page of the panel's tool.
+      Tools without options have no gear button.
     - The arrow button moves the panel back to its automatic place.
 - **Reset all panels** with *Reset panel positions* on the *General* page of
   the options.

@@ -7,7 +7,7 @@ from typing import Any
 
 from poetk.client_log import ClientLog
 from poetk.config import ConfigSection, ConfigStore, GlobalConfig
-from poetk.overlay import Overlay
+from poetk.overlay import Overlay, OverlayPanel
 from poetk.tool import Tool, ToolContext
 
 logger = logging.getLogger(__name__)
@@ -55,6 +55,17 @@ class ToolManager:
         """The id of the tool that owns ``section``."""
         return next(
             tool_id for tool_id, owned in self.sections.items() if owned is section
+        )
+
+    def tool_of_panel(self, panel: OverlayPanel) -> str | None:
+        """The id of the running tool that made ``panel``, if a tool made it."""
+        return next(
+            (
+                tool_id
+                for tool_id, (_tool, context) in self._running.items()
+                if panel in context.panels
+            ),
+            None,
         )
 
     def sync(self, config: GlobalConfig) -> None:

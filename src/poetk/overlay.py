@@ -401,10 +401,15 @@ class _PanelMenu(QFrame):
         self.hide_button.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
         self.hide_button.toggled.connect(self._set_hidden_when_passive)
 
+        self.options_button = QPushButton("⚙")
+        self.options_button.setToolTip("Options")
+        self.options_button.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
+        self.options_button.clicked.connect(self._open_options)
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(_PANEL_MENU_GAP)
-        for button in (self.hide_button, self.reset_button):
+        for button in (self.hide_button, self.options_button, self.reset_button):
             button.setFixedSize(_PANEL_MENU_BUTTON_SIZE, _PANEL_MENU_BUTTON_SIZE)
             layout.addWidget(button)
 
@@ -467,6 +472,7 @@ class _PanelMenu(QFrame):
         self._panel = panel
         self.reset_button.setEnabled(self._overlay.is_moved(panel))
         self.hide_button.setVisible(self._overlay.can_hide(panel))
+        self.options_button.setVisible(self._overlay.options_for(panel) is not None)
         with QSignalBlocker(self.hide_button):  # Showing the state changes nothing.
             self.hide_button.setChecked(self._overlay.is_hidden_when_passive(panel))
         self._update_hide_button()
@@ -493,6 +499,11 @@ class _PanelMenu(QFrame):
         self.close_menu()  # The panel moves away from the menu.
         self._overlay.reset_panel_position(panel)
 
+    def _open_options(self) -> None:
+        open_options = self._overlay.options_for(self._current_panel())
+        assert open_options is not None, "The button is only visible with options."
+        open_options()
+
     def _set_hidden_when_passive(self, hidden: bool) -> None:
         self._overlay.set_hidden_when_passive(self._current_panel(), hidden)
         self._update_hide_button()
@@ -504,6 +515,10 @@ class _PanelMenu(QFrame):
         else:
             self.hide_button.setIcon(QIcon(str(_ICONS / "eye.svg")))
             self.hide_button.setToolTip("Shown in passive mode. Click to hide it.")
+
+
+type PanelOptions = Callable[[OverlayPanel], Callable[[], None] | None]
+"""Finds the function that opens a panel's options, see `Overlay.set_panel_options`."""
 
 
 class Overlay:
@@ -573,6 +588,7 @@ class Overlay:
         self._panels: list[OverlayPanel] = []
         self._open_panels: set[OverlayPanel] = set()
         self._options_open = False
+        self._panel_options: PanelOptions = lambda panel: None
         self._positions: dict[str, QPoint] = {}
         self._position_handlers: list[Callable[[Mapping[str, Position]], None]] = []
         self._hidden_when_passive: set[str] = set()
@@ -822,6 +838,19 @@ class Overlay:
     def is_open(self, panel: OverlayPanel) -> bool:
         """Whether ``panel``, added with ``on_demand=True``, is open."""
         return panel in self._open_panels
+
+    def set_panel_options(self, options_for: PanelOptions) -> None:
+        """Offer an options button in the menu of panels that have options.
+
+        Args:
+            options_for: Returns a function that opens the options of a
+                panel, or `None` if the panel has none.
+        """
+        self._panel_options = options_for
+
+    def options_for(self, panel: OverlayPanel) -> Callable[[], None] | None:
+        """The function that opens the options of ``panel``, if it has options."""
+        return self._panel_options(panel)
 
     def is_hidden_when_passive(self, panel: OverlayPanel) -> bool:
         """Whether ``panel`` is hidden in passive mode."""

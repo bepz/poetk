@@ -2,7 +2,7 @@
 
 import json
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +23,7 @@ from poetk.config import (
     GlobalConfig,
     Resolution,
 )
-from poetk.overlay import Overlay, OverlayMode, Position
+from poetk.overlay import Overlay, OverlayMode, OverlayPanel, Position
 from poetk.tool import Tool
 
 POLL_INTERVAL_MS = 250
@@ -89,6 +89,7 @@ class Application:
         self.game_focus.changed.connect(self.overlay.set_game_focused)
         self.overlay.on_mode_changed(self._return_to_game_when_passive)
         self.overlay.on_options_requested(self.open_options)
+        self.overlay.set_panel_options(self._panel_options)
         self.options.closed.connect(self.overlay.hide_options)
         self.overlay.on_panels_moved(lambda positions: self._save_layout())
         self.overlay.on_panels_hidden(lambda hidden: self._save_layout())
@@ -137,15 +138,28 @@ class Application:
             return "poetk"
         return self.tools.name(self.tools.tool_id_of(section))
 
-    def open_options(self) -> None:
-        """Show the options on the overlay with the current values."""
+    def open_options(self, page: str | None = None) -> None:
+        """Show the options on the overlay with the current values.
+
+        Args:
+            page: The title of the page to show, e.g. a tool's name. Defaults
+                to the first page.
+        """
         self.options.refresh()
+        if page is not None:
+            self.options.show_page(page)
         self.overlay.show_options(self.options)
 
     def quit(self) -> None:
         """Stop all tools and exit poetk."""
         self.tools.stop_all()
         QApplication.quit()
+
+    def _panel_options(self, panel: OverlayPanel) -> Callable[[], None] | None:
+        tool_id = self.tools.tool_of_panel(panel)
+        if tool_id is None or not self.tools.sections[tool_id].model.model_fields:
+            return None
+        return lambda: self.open_options(self.tools.name(tool_id))
 
     def _return_to_game_when_passive(self, mode: OverlayMode) -> None:
         # A click on the overlay's background takes the foreground from the

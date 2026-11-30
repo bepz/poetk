@@ -12,7 +12,7 @@ files.
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any, ClassVar
@@ -85,6 +85,12 @@ class ToolContext[C: BaseModel]:
         if self._panel is None:
             self._panel = self._overlay.add_panel(self.name, self._panel_id)
         return self._panel
+
+    @property
+    def panels(self) -> Sequence[OverlayPanel]:
+        """The panels the tool made so far: `panel` first, then those of `add_panel`."""
+        main = [] if self._panel is None else [self._panel]
+        return [*main, *self._extra_panels]
 
     def add_panel(
         self, key: str, title: str, *, on_demand: bool = False

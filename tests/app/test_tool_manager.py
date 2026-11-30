@@ -43,6 +43,18 @@ def test_sync_starts_enabled_tools(manager: ToolManager, overlay: Overlay) -> No
     assert [panel.title for panel in overlay.panels] == ["Counter"]
 
 
+def test_finds_the_tool_of_a_panel(manager: ToolManager, overlay: Overlay) -> None:
+    manager.sync(ALL_ENABLED)
+
+    assert manager.tool_of_panel(overlay.panels[0]) == "counter"
+
+
+def test_panels_of_no_tool_have_no_tool(manager: ToolManager, overlay: Overlay) -> None:
+    manager.sync(ALL_ENABLED)
+
+    assert manager.tool_of_panel(overlay.add_panel("Other")) is None
+
+
 def test_sync_stops_disabled_tools(manager: ToolManager, overlay: Overlay) -> None:
     manager.sync(ALL_ENABLED)
 

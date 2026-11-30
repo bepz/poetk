@@ -3,14 +3,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtWidgets import QApplication, QLabel, QPushButton
+from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 
 from poetk import Tool
 from poetk.app.application import Application
 from poetk.config import GlobalConfig, Resolution
-from poetk.overlay import OverlayMode
+from poetk.overlay import OverlayMode, _PanelMenu
 
 
 @pytest.fixture
@@ -351,3 +351,54 @@ class TestWhileRunning:
 
         assert app.tools.running == set()
         assert exits == [None]
+
+
+class PlainTool(Tool):
+    """A tool without options."""
+
+    name = "Plain"
+
+    def start(self) -> None:
+        self.context.panel.add_label("running")
+
+
+def panel_menu(app: Application) -> _PanelMenu:
+    menu = app.overlay.window.findChild(_PanelMenu)
+    assert menu is not None
+    return menu
+
+
+def hover(frame: QWidget | None) -> None:
+    assert frame is not None
+    QApplication.sendEvent(frame, QEvent(QEvent.Type.Enter))
+
+
+class TestPanelOptions:
+    @pytest.fixture
+    def interactive(self, app: Application, qtbot: QtBot) -> Application:
+        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(app.overlay.window)
+        return app
+
+    def test_opens_the_options_of_the_panels_tool(
+        self, interactive: Application
+    ) -> None:
+        hover(interactive.overlay.panels[0].frame)
+
+        panel_menu(interactive).options_button.click()
+
+        assert interactive.overlay.options_visible
+        assert interactive.options.navigation.currentItem().text() == "Counter"
+
+    @pytest.mark.parametrize("sample_tools", [{"plain": PlainTool}])
+    def test_tool_without_options_has_no_button(self, interactive: Application) -> None:
+        hover(interactive.overlay.panels[0].frame)
+
+        assert panel_menu(interactive).options_button.isHidden()
+
+    def test_options_panel_has_no_button(self, interactive: Application) -> None:
+        interactive.open_options()
+
+        hover(interactive.options.parentWidget())
+
+        assert panel_menu(interactive).options_button.isHidden()
