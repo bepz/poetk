@@ -25,17 +25,15 @@ hour.
 
 By default, the run starts when you enter **The Riverbank**, the first zone
 of the campaign, so you can start a new character without touching the
-overlay. Choose another zone in *Start zone*, or leave it empty to start by
-hand.
+overlay. Choose another zone in *Start zone*, or *None* to start by hand.
 
-In the same way, entering the zone set in *Finish zone* finishes the run,
-for example `G_Endgame_Town` for the end of the campaign. It's empty by
+In the same way, entering the zone chosen in *Finish zone* finishes the run,
+for example the endgame town at the end of the campaign. It's *None* by
 default.
 
-Both options take the zone's area id rather than its name, because names
-aren't unique. The [Campaign Buddy](campaign-buddy.md#zone-names) lists the
-zones by name; its route editor shows a zone's id next to its name where two
-zones share one.
+Both options list the zones by name, grouped by act. A few zones share a
+name, like Arastas, which the story brings you to twice; those show their
+area id as well, such as *Arastas (G4_8a)*.
 
 ## Events
 
@@ -70,5 +68,5 @@ when you're back in the game.
 | ------------------ | ----------------------------------------------------------------- |
 | **Visible events** | How many of the latest events to list, up to 50.                  |
 | **Character**      | Only this character's level-ups and deaths count.                 |
-| **Start zone**     | Area id of the zone that starts the run. Default: `G1_1`.         |
-| **Finish zone**    | Area id of the zone that finishes the run.                        |
+| **Start zone**     | The zone that starts the run. Default: The Riverbank.             |
+| **Finish zone**    | The zone that finishes the run.                                   |

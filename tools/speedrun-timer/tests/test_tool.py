@@ -121,7 +121,7 @@ def test_is_registered_as_poetk_tool() -> None:
 class TestPanel:
     def test_ready_timer_says_how_to_start(self, tool: SpeedrunTimer) -> None:
         assert tool.time_label.text() == "0:00.0"
-        assert tool.events.message.text() == "Enter G1_1 or press Start."
+        assert tool.events.message.text() == "Enter The Riverbank or press Start."
 
     def test_without_start_zone_it_says_press_start(
         self, config: ConfigSection[SpeedrunTimerConfig], tool: SpeedrunTimer

@@ -12,7 +12,15 @@ from poetk_speedrun_timer.timer import TimerState
 from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
+from poetk import Zone, ZoneGroup, ZoneList
+
 STARTED = datetime(2026, 12, 12, 18, 3, 12)
+
+ZONES = ZoneList(
+    source="test",
+    license="test",
+    groups=[ZoneGroup(name="Act 1", zones=[Zone(id="G1_4", name="The Grelwood")])],
+)
 
 
 @pytest.mark.parametrize(
@@ -35,36 +43,49 @@ class TestEventRow:
             time=754, logged_at=STARTED, area_id="G1_4", name="The Grelwood"
         )
 
-        assert event_row(visit, 125, Run(started_at=STARTED)) == (
+        assert event_row(visit, 125, Run(started_at=STARTED), ZONES) == (
             "12:34",
             "The Grelwood",
             "2:05",
         )
 
-    def test_unnamed_visit_without_duration_shows_its_id(self) -> None:
+    def test_unnamed_visit_is_named_by_the_zone_list(self) -> None:
         visit = AreaVisit(time=0, logged_at=STARTED, area_id="G1_4")
 
-        assert event_row(visit, None, Run(started_at=STARTED)) == ("0:00", "G1_4", "")
+        assert event_row(visit, None, Run(started_at=STARTED), ZONES) == (
+            "0:00",
+            "The Grelwood",
+            "",
+        )
+
+    def test_unknown_unnamed_visit_shows_its_id(self) -> None:
+        visit = AreaVisit(time=0, logged_at=STARTED, area_id="G9_4")
+
+        assert event_row(visit, None, Run(started_at=STARTED), ZONES) == (
+            "0:00",
+            "G9_4",
+            "",
+        )
 
     def test_single_characters_events_dont_name_them(self) -> None:
         run = Run(started_at=STARTED, characters=["Exile"])
         level = LevelReached(time=790, logged_at=STARTED, character="Exile", level=8)
         death = Death(time=842, logged_at=STARTED, character="Exile")
 
-        assert event_row(level, None, run) == ("13:10", "Level 8", "")
-        assert event_row(death, None, run) == ("14:02", "Death", "")
+        assert event_row(level, None, run, ZONES) == ("13:10", "Level 8", "")
+        assert event_row(death, None, run, ZONES) == ("14:02", "Death", "")
 
     def test_events_of_several_characters_name_them(self) -> None:
         run = Run(started_at=STARTED, characters=["Exile", "Friend"])
         level = LevelReached(time=790, logged_at=STARTED, character="Friend", level=8)
 
-        assert event_row(level, None, run) == ("13:10", "Level 8 (Friend)", "")
+        assert event_row(level, None, run, ZONES) == ("13:10", "Level 8 (Friend)", "")
 
     def test_death_of_another_character_names_them(self) -> None:
         run = Run(started_at=STARTED, characters=["Exile"])
         death = Death(time=842, logged_at=STARTED, character="Stranger")
 
-        assert event_row(death, None, run) == ("14:02", "Death (Stranger)", "")
+        assert event_row(death, None, run, ZONES) == ("14:02", "Death (Stranger)", "")
 
 
 class TestEventList:

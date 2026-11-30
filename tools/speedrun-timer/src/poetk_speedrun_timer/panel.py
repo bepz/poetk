@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from poetk import ZoneList
 from poetk_speedrun_timer.run import AreaVisit, LevelReached, Run, RunEvent
 from poetk_speedrun_timer.timer import TimerState
 
@@ -50,16 +51,20 @@ def format_time(seconds: float, *, tenths: bool = False) -> str:
     return text
 
 
-def event_row(event: RunEvent, duration: float | None, run: Run) -> EventRow:
+def event_row(
+    event: RunEvent, duration: float | None, run: Run, zones: ZoneList
+) -> EventRow:
     """How ``event`` of ``run`` is shown, with how long it took if it is a visit.
 
-    Level-ups and deaths name the character, unless the run's only character
-    is theirs.
+    Areas are named as the game reported them, else as ``zones`` names them,
+    else by their id. Level-ups and deaths name the character, unless the
+    run's only character is theirs.
     """
     when = format_time(event.time)
     if isinstance(event, AreaVisit):
+        name = event.name or zones.name(event.area_id) or event.area_id
         took = "" if duration is None else format_time(duration)
-        return when, event.name or event.area_id, took
+        return when, name, took
     what = f"Level {event.level}" if isinstance(event, LevelReached) else "Death"
     if run.characters != [event.character]:
         what += f" ({event.character})"

@@ -60,8 +60,8 @@ Entry point `speedrun-timer`, name *Speedrun Timer*.
 | ----- | ---- | ------- | ------- |
 | `visible_events` | int, 0–50 | 10 | How many of the latest events the panel shows. |
 | `character` | `str \| None` | `None` | Only level-ups and deaths of this character count. Empty: everyone's count. |
-| `start_zone` | `str \| None` | `"G1_1"` | Area id that starts the run when the timer is Ready. Empty: start by hand only. |
-| `finish_zone` | `str \| None` | `None` | Area id that finishes a running run. Empty: finish by hand only. |
+| `start_zone` | `ZoneId \| None` | `"G1_1"` | Zone that starts the run when the timer is Ready, chosen by name. None: start by hand only. |
+| `finish_zone` | `ZoneId \| None` | `None` | Zone that finishes a running run, chosen by name. None: finish by hand only. |
 | `runs_folder` | `Path \| None` | `None` | Where runs are saved. Empty: `runs/` in the data folder. |
 | `compare_run` | `Path \| None` | `None` | A saved run to compare with. |
 | `start_pause_hotkey` | `str \| None` | `None` | Global shortcut for start/pause/resume, e.g. `Ctrl+F1`. |
@@ -117,8 +117,8 @@ From top to bottom:
    buttons like the Campaign Buddy's controls.
 
 Before the first event the list says how the run starts: "Enter <zone> or
-press Start." (with the configured zone's id, as there's no zone list in
-this tool), or just "Press Start.".
+press Start." (with the zone's name from `poetk.zones`), or just "Press
+Start.". Areas the game hasn't named are named from the zone list too.
 
 ### Saving runs
 

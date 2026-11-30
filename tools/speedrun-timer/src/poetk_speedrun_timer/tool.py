@@ -14,6 +14,8 @@ from poetk import (
     LevelUp,
     OverlayMode,
     Tool,
+    ZoneId,
+    bundled_zones,
 )
 from poetk_speedrun_timer.panel import (
     PANEL_WIDTH,
@@ -54,17 +56,16 @@ class SpeedrunTimerConfig(BaseModel):
         description="Only this character's level-ups and deaths count. "
         "Leave empty to count everyone's, including party members'.",
     )
-    start_zone: str | None = Field(
+    start_zone: ZoneId | None = Field(
         default="G1_1",
         title="Start zone",
-        description="Area id of the zone that starts the run, e.g. G1_1 for "
-        "The Riverbank. Leave empty to start by hand.",
+        description="Entering this zone starts the run. Choose None to start by hand.",
     )
-    finish_zone: str | None = Field(
+    finish_zone: ZoneId | None = Field(
         default=None,
         title="Finish zone",
-        description="Area id of the zone that finishes the run. "
-        "Leave empty to finish by hand.",
+        description="Entering this zone finishes the run. "
+        "Choose None to finish by hand.",
     )
 
 
@@ -76,6 +77,7 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
 
     def start(self) -> None:
         """Continue the saved run, and follow the player."""
+        self._zones = bundled_zones()
         self._state_file = self.context.data_dir / STATE_FILE_NAME
         self.timer = load_timer(self._state_file)
 
@@ -168,12 +170,17 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
         count = self.context.config.visible_events
         latest = run.events[-count:] if count else []
         self.events.show_events(
-            [event_row(event, self.timer.duration(event, now), run) for event in latest]
+            [
+                event_row(event, self.timer.duration(event, now), run, self._zones)
+                for event in latest
+            ]
         )
 
     def _ready_message(self) -> str:
         start_zone = self.context.config.start_zone
-        return f"Enter {start_zone} or press Start." if start_zone else "Press Start."
+        if start_zone is None:
+            return "Press Start."
+        return f"Enter {self._zones.name(start_zone) or start_zone} or press Start."
 
     def _show_controls(self, mode: OverlayMode) -> None:
         self.controls.setVisible(mode is OverlayMode.INTERACTIVE)
