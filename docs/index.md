@@ -35,12 +35,12 @@ whenever the game is in front.
 
 - [Using poetk](using-poetk.md): the overlay, its modes, the options, and
   what to do when something doesn't work.
+- [Writing tools](writing-tools.md): build your own tool, step by step along
+  the example tool that ships with poetk.
 - [Built-in tools](tools/index.md): the tools that come with poetk:
   - [Campaign Buddy](tools/campaign-buddy.md): follow your own route through
     the campaign, with notes for each zone and level.
   - [Speedrun Timer](tools/speedrun-timer.md): time your campaign runs, with
     the time spent in each zone, your level-ups and deaths.
-- [Writing tools](writing-tools.md): build your own tool, step by step along
-  the example tool that ships with poetk.
 - [API reference](reference/index.md): everything the framework offers to
   tools.
