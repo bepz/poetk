@@ -5,7 +5,6 @@ from poetk_campaign_buddy.panel import (
     add_group_header,
     bullet_list,
     step_title,
-    step_title_with_zone,
 )
 from poetk_campaign_buddy.route import LevelNote, Route, Section, Step
 from poetk_campaign_buddy.zones import Zone, ZoneGroup, ZoneList
@@ -47,21 +46,6 @@ def test_step_title_prefers_own_title_then_zone_name_then_id(
     assert step_title(step, ZONES) == title
 
 
-@pytest.mark.parametrize(
-    ("step", "text"),
-    [
-        (Step(zone="G1_2", title="Clearfell, again"), "Clearfell, again (Clearfell)"),
-        (Step(zone="G9_9", title="Somewhere"), "Somewhere (G9_9)"),
-        (Step(zone="G1_2"), "Clearfell"),
-        (Step(zone="G9_9"), "G9_9"),
-    ],
-)
-def test_step_title_with_zone_adds_the_zone_to_an_own_title(
-    step: Step, text: str
-) -> None:
-    assert step_title_with_zone(step, ZONES) == text
-
-
 def test_bullet_list_puts_each_note_on_a_line() -> None:
     assert bullet_list(["One", "Two"]) == "• One\n• Two"
 
@@ -89,7 +73,7 @@ class TestStepView:
 
         assert view.breadcrumbs.text() == "Test / Act 1 / Clearfell"
         assert view.notes.text() == "• Find Mud Burrow\n• Skip the altar"
-        assert view.upcoming.text() == "Then: The Burrow (G1_3)\nThen: G1_9"
+        assert view.upcoming.text() == "Then: The Burrow\nThen: G1_9"
 
     def test_lists_only_the_steps_that_follow(self, qapp: object) -> None:
         view = StepView()

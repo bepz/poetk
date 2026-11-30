@@ -44,7 +44,7 @@ step belongs to a zone and holds your notes for it. A route can also have
 | `name`             | The route's name.                                              |
 | `sections`         | Groups of steps, in order. Name them as you like.              |
 | `steps[].zone`     | The zone's area id, such as `G1_2` for Clearfell.              |
-| `steps[].title`    | Optional. Shown with the zone's name after it, in brackets.    |
+| `steps[].title`    | Optional. Shown instead of the zone's name.                    |
 | `steps[].notes`    | Your notes for the step, one entry per line on the panel.      |
 | `levels[].level`   | The character level, from 1 to 100. Each level once.           |
 | `levels[].notes`   | Your notes for that level.                                     |

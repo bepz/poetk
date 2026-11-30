@@ -20,12 +20,6 @@ def step_title(step: Step, zones: ZoneList) -> str:
     return step.title or zones.name(step.zone) or step.zone
 
 
-def step_title_with_zone(step: Step, zones: ZoneList) -> str:
-    """The step's title followed by its zone, which is left out if it's the title."""
-    zone = zones.name(step.zone) or step.zone
-    return f"{step.title} ({zone})" if step.title else zone
-
-
 def bullet_list(notes: Sequence[str]) -> str:
     """``notes`` as one line each, with a bullet."""
     return "\n".join(f"• {note}" for note in notes)
@@ -77,16 +71,12 @@ class StepView(QWidget):
         following = steps[index + 1 : index + 1 + upcoming_steps]
         self.breadcrumbs.setText(
             " / ".join(
-                (
-                    route.name,
-                    current.section.name,
-                    step_title_with_zone(current.step, zones),
-                )
+                (route.name, current.section.name, step_title(current.step, zones))
             )
         )
         self.notes.setText(bullet_list(current.step.notes))
         self.upcoming.setText(
-            "\n".join(f"Then: {step_title_with_zone(s.step, zones)}" for s in following)
+            "\n".join(f"Then: {step_title(s.step, zones)}" for s in following)
         )
         self._hide_empty()
 

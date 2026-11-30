@@ -294,10 +294,7 @@ class TestSteps:
         assert opened.step_title.text() == "The Burrow"
         assert opened.step_title.placeholderText() == "Mud Burrow"
         assert opened.step_notes.toPlainText() == "Kill the Devourer"
-        assert (
-            opened.preview.breadcrumbs.text()
-            == "League start / Act 1 / The Burrow (Mud Burrow)"
-        )
+        assert opened.preview.breadcrumbs.text() == "League start / Act 1 / The Burrow"
 
     def test_renaming_a_section(self, opened: RouteEditor, qtbot: QtBot) -> None:
         qtbot.keyClicks(opened.section_name, " start")
