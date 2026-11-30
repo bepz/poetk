@@ -74,6 +74,11 @@ QPushButton {
     padding: 4px 12px;
 }
 QPushButton:hover { background-color: rgba(200, 170, 110, 80); }
+QPushButton:disabled {
+    background-color: rgba(200, 170, 110, 15);
+    color: rgba(200, 170, 110, 70);
+    border-color: rgba(200, 170, 110, 60);
+}
 QTabWidget::pane {
     border: 1px solid rgba(200, 170, 110, 100);
     border-radius: 3px;

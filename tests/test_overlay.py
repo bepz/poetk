@@ -148,6 +148,15 @@ class TestPanels:
 
         assert panel.widgets == []
 
+    def test_disabled_buttons_look_disabled(self, overlay: Overlay) -> None:
+        button = QPushButton("Save")
+        overlay.add_panel("Editor").add_widget(button)
+        enabled = button.grab().toImage()
+
+        button.setEnabled(False)
+
+        assert button.grab().toImage() != enabled
+
 
 class TestWindow:
     def test_show_covers_the_primary_screen(self, overlay: Overlay) -> None:
