@@ -2,7 +2,8 @@
 
 The game identifies zones by area id, such as ``G1_1`` for The Riverbank,
 because names aren't unique. Use `bundled_zones` to look up a zone's name,
-and `ZonePicker` to let the user choose a zone by name.
+`ZonePicker` to let the user choose a zone by name, and `ZoneId` for options
+that hold a zone: the options show a `ZonePicker` for them.
 
 The list is generated from the poe2wiki by `poetk.update_zones` and shipped
 as ``zones.json`` next to this module.
@@ -11,6 +12,7 @@ as ``zones.json`` next to this module.
 from collections import Counter
 from functools import cache
 from importlib.resources import files
+from typing import Annotated
 
 from pydantic import BaseModel
 from PySide6.QtGui import QStandardItemModel
@@ -58,6 +60,19 @@ def bundled_zones() -> ZoneList:
     """The zone list shipped with poetk."""
     text = files(__package__).joinpath(ZONES_FILE_NAME).read_text(encoding="utf-8")
     return ZoneList.model_validate_json(text)
+
+
+class ZoneIdMarker:
+    """Marks `ZoneId` fields, so the options show a `ZonePicker` for them."""
+
+
+ZoneId = Annotated[str, ZoneIdMarker()]
+"""The area id of a zone, as an option the user chooses by the zone's name::
+
+    class MyConfig(BaseModel):
+        start_zone: ZoneId = "G1_1"
+        finish_zone: ZoneId | None = None
+"""
 
 
 class ZonePicker(QComboBox):

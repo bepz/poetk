@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 from pytestqt.qtbot import QtBot
 
 from poetk.app.model_form import ModelForm, create_editor
+from poetk.zones import ZoneId, ZonePicker
 
 
 class Color(Enum):
@@ -34,6 +35,8 @@ class Options(BaseModel):
     log_path: Path | None = None
     required_path: Path = Path("Client.txt")
     color: Color = Color.GOLD
+    start_zone: ZoneId = "G1_1"
+    finish_zone: ZoneId | None = None
     tags: list[str] = Field(default_factory=lambda: ["a", "b"])
     size: int | str = 1
 
@@ -158,6 +161,27 @@ class TestEditors:
 
         assert items == ["Dark red", "Gold"]
         assert combobox.currentData() is Color.GOLD
+
+    def test_zone_is_chosen_by_name(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["start_zone"], "G1_1")
+        picker = editor.widget
+        assert isinstance(picker, ZonePicker)
+        assert picker.currentText() == "  The Riverbank"
+
+        picker.set_zone("G1_2")
+
+        assert editor.value() == "G1_2"
+
+    def test_optional_zone_can_be_none(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["finish_zone"], None)
+        picker = editor.widget
+        assert isinstance(picker, ZonePicker)
+        assert picker.currentText() == "None"
+        assert editor.value() is None
+
+        picker.set_zone("G_Endgame_Town")
+
+        assert editor.value() == "G_Endgame_Town"
 
     def test_unsupported_type_is_read_only(self, qtbot: QtBot) -> None:
         editor = create_editor(Options.model_fields["tags"], ["a", "b"])

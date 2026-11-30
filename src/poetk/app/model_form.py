@@ -2,7 +2,8 @@
 
 Each field gets an editor that matches its type. The field's ``title`` is the
 label, its ``description`` the tooltip, and ``ge``/``le`` constraints limit
-number inputs. Fields of unsupported types are shown read-only.
+number inputs. `ZoneId` fields get a `ZonePicker`. Fields of unsupported
+types are shown read-only.
 """
 
 from collections.abc import Callable, Set
@@ -10,7 +11,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from types import NoneType, UnionType
-from typing import Any, Union, get_args, get_origin
+from typing import Annotated, Any, Union, get_args, get_origin
 
 from pydantic import BaseModel
 from pydantic.fields import FieldInfo
@@ -27,6 +28,8 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QWidget,
 )
+
+from poetk.zones import ZoneIdMarker, ZonePicker, bundled_zones
 
 _INT_LIMIT = 2**31 - 1
 _FLOAT_LIMIT = 1e9
@@ -71,6 +74,8 @@ class ModelForm(QWidget):
 def create_editor(field: FieldInfo, current: Any) -> Editor:
     """Create an editor for ``field``, showing the ``current`` value."""
     annotation, optional = _unwrap_optional(field.annotation)
+    if _is_zone_id(field, annotation):
+        return _zone_picker(current, optional)
     if annotation is bool:
         return _checkbox(current)
     if annotation is int:
@@ -93,6 +98,15 @@ def _unwrap_optional(annotation: Any) -> tuple[Any, bool]:
         if len(args) == 1:
             return args[0], True
     return annotation, False
+
+
+def _is_zone_id(field: FieldInfo, annotation: Any) -> bool:
+    # Pydantic moves the marker of `ZoneId` into the field's metadata, but
+    # keeps it in the annotation of `ZoneId | None`.
+    markers = [*field.metadata]
+    if get_origin(annotation) is Annotated:
+        markers += annotation.__metadata__
+    return any(isinstance(marker, ZoneIdMarker) for marker in markers)
 
 
 def _bounds(field: FieldInfo) -> tuple[float | None, float | None]:
@@ -173,6 +187,19 @@ def _combobox(enum: type[Enum], current: Enum) -> Editor:
         combobox.addItem(member.name.replace("_", " ").capitalize(), member)
     combobox.setCurrentIndex(list(enum).index(current))
     return Editor(combobox, combobox.currentData)
+
+
+def _zone_picker(current: str | None, optional: bool) -> Editor:
+    picker = ZonePicker(bundled_zones())
+    if optional:
+        picker.insertItem(0, "None", "")
+    picker.set_zone(current or "")
+
+    def value() -> str | None:
+        zone = picker.zone()
+        return None if optional and not zone else zone
+
+    return Editor(picker, value)
 
 
 def _read_only(current: Any) -> Editor:

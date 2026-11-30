@@ -75,9 +75,22 @@ The options show these field types as editors:
 | `str`                      | Text field                |
 | `Path`                     | Text field with *Browse…* |
 | `Enum`                     | Drop-down list            |
+| `ZoneId`                   | Zones by name, grouped by act |
 
 Fields can also be optional, like `str | None`: an empty text field then
-means `None`. Fields of other types are shown read-only.
+means `None`, and a `ZoneId | None` offers *None* as a choice. Fields of
+other types are shown read-only.
+
+A `ZoneId` is the area id of a zone, such as `G1_1`, which the user picks by
+the zone's name:
+
+```python
+from poetk import ZoneId
+
+
+class TimerConfig(BaseModel):
+    start_zone: ZoneId = "G1_1"
+```
 
 Options are optional: a tool that needs none skips this step.
 
@@ -199,6 +212,10 @@ These events are available:
 
 Their fields are listed in the [client log reference](reference/client-log.md).
 Only lines the game writes while poetk runs become events.
+
+`AreaGenerated` names the area by its id, because zone names aren't unique.
+`bundled_zones().name(area_id)` looks up the zone's name, and `ZonePicker`
+lets the user choose a zone by name. See the [zones reference](reference/zones.md).
 
 ### Hotkeys
 
