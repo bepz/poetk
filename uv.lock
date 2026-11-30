@@ -7,6 +7,7 @@ members = [
     "poetk",
     "poetk-campaign-buddy",
     "poetk-example",
+    "poetk-speedrun-timer",
 ]
 
 [[package]]
@@ -389,6 +390,7 @@ dev = [
     { name = "mkdocstrings", extra = ["python"] },
     { name = "poetk-campaign-buddy" },
     { name = "poetk-example" },
+    { name = "poetk-speedrun-timer" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-qt" },
@@ -408,6 +410,7 @@ dev = [
     { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0.8" },
     { name = "poetk-campaign-buddy", editable = "tools/campaign-buddy" },
     { name = "poetk-example", editable = "tools/example" },
+    { name = "poetk-speedrun-timer", editable = "tools/speedrun-timer" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-qt", specifier = ">=4.5.0" },
@@ -435,6 +438,21 @@ requires-dist = [
 name = "poetk-example"
 version = "0.1.0"
 source = { editable = "tools/example" }
+dependencies = [
+    { name = "poetk" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "poetk", editable = "." },
+    { name = "pydantic", specifier = ">=2.14.4" },
+]
+
+[[package]]
+name = "poetk-speedrun-timer"
+version = "0.1.0"
+source = { editable = "tools/speedrun-timer" }
 dependencies = [
     { name = "poetk" },
     { name = "pydantic" },

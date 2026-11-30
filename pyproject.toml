@@ -24,6 +24,7 @@ dev = [
     "mkdocstrings[python]>=1.0.8",
     "poetk-campaign-buddy",
     "poetk-example",
+    "poetk-speedrun-timer",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "pytest-qt>=4.5.0",
@@ -81,3 +82,4 @@ members = ["tools/*"]
 [tool.uv.sources]
 poetk-example = { workspace = true }
 poetk-campaign-buddy = { workspace = true }
+poetk-speedrun-timer = { workspace = true }
