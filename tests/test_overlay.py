@@ -292,6 +292,22 @@ class TestOptionsIcon:
         assert not button.icon().isNull()
         assert button.text() == ""
 
+    def test_click_passes_nothing_to_the_handler(
+        self, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        received: list[object] = []
+
+        def handler(argument: object = "nothing") -> None:
+            received.append(argument)
+
+        overlay.on_options_requested(handler)
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+
+        qtbot.mouseClick(options_button(overlay), Qt.MouseButton.LeftButton)
+
+        assert received == ["nothing"]
+
     def test_click_requests_options(self, overlay: Overlay, qtbot: QtBot) -> None:
         requests: list[None] = []
         overlay.on_options_requested(lambda: requests.append(None))

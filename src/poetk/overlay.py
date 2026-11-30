@@ -648,7 +648,9 @@ class Overlay:
 
     def on_options_requested(self, handler: Callable[[], None]) -> None:
         """Call ``handler`` when the user clicks the options icon."""
-        self._options_button.clicked.connect(handler)
+        # Qt would pass the button's checked state to a handler with a default
+        # argument, such as `Application.open_options`.
+        self._options_button.clicked.connect(lambda: handler())
 
     @property
     def options_visible(self) -> bool:

@@ -272,10 +272,17 @@ class TestWhileRunning:
 
         assert app.overlay.mode is OverlayMode.INTERACTIVE
 
-    def test_options_icon_opens_options_on_the_overlay(self, app: Application) -> None:
+    def test_options_icon_opens_options_on_the_overlay(
+        self, app: Application, qtbot: QtBot
+    ) -> None:
         app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        icon = next(
+            button
+            for button in app.overlay.window.findChildren(QPushButton)
+            if button.parentWidget() is app.overlay.window
+        )
 
-        app.open_options()
+        qtbot.mouseClick(icon, Qt.MouseButton.LeftButton)
 
         assert app.overlay.options_visible
         assert app.options.window() is app.overlay.window
