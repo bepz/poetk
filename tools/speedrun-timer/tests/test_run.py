@@ -1,7 +1,16 @@
 from datetime import datetime
+from pathlib import Path
 
 import pytest
-from poetk_speedrun_timer.run import AreaVisit, Death, LevelReached, Run
+from poetk_speedrun_timer.run import (
+    AreaVisit,
+    Death,
+    LevelReached,
+    Run,
+    file_name,
+    load_run,
+    save_run,
+)
 from pydantic import ValidationError
 
 STARTED = datetime(2026, 12, 12, 18, 3, 12)
@@ -87,3 +96,27 @@ def test_current_visit_is_the_last_one_still_going_on() -> None:
 )
 def test_no_current_visit(run: Run) -> None:
     assert run.current_visit() is None
+
+
+@pytest.mark.parametrize(
+    ("characters", "name"),
+    [
+        (["Exile"], "Exile_2026-12-12_18-03-12.json"),
+        ([], None),
+        (["Exile", "Friend"], None),
+    ],
+    ids=["one character", "no character", "party"],
+)
+def test_file_name_is_the_character_and_start(
+    characters: list[str], name: str | None
+) -> None:
+    assert file_name(Run(started_at=STARTED, characters=characters)) == name
+
+
+def test_round_trip_through_a_file(tmp_path: Path) -> None:
+    run = Run(started_at=STARTED, time=95, events=[visit("G1_1", 95)])
+    path = tmp_path / "runs" / "run.json"
+
+    save_run(run, path)
+
+    assert load_run(path) == run

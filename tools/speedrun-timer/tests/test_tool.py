@@ -5,14 +5,16 @@ from pathlib import Path
 
 import pytest
 from poetk_speedrun_timer import tool as tool_module
+from poetk_speedrun_timer.run import load_run
 from poetk_speedrun_timer.timer import TimerState, load_timer
 from poetk_speedrun_timer.tool import (
+    RUNS_FOLDER_NAME,
     STATE_FILE_NAME,
     SpeedrunTimer,
     SpeedrunTimerConfig,
 )
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QFileDialog, QPushButton
 from pytestqt.qtbot import QtBot
 
 from poetk.client_log import ClientLog
@@ -21,6 +23,8 @@ from poetk.overlay import Overlay, OverlayMode
 from poetk.tool import ToolContext
 
 NOW = datetime(2026, 12, 12, 18, 3, 12)
+LOGGED = datetime(2025, 1, 12, 18, 3, 44)
+"""The time of every line the tests write to the client log."""
 
 type StartTool = Callable[[], SpeedrunTimer]
 
@@ -299,3 +303,180 @@ class TestPersistence:
         assert restarted.timer.state is TimerState.PAUSED
         assert restarted.time_label.text() == "0:42.0"
         assert restarted.events.rows() == [("0:00", "The Riverbank", "0:42")]
+
+
+class TestSaving:
+    @pytest.fixture
+    def runs(self, data_dir: Path) -> Path:
+        return data_dir / RUNS_FOLDER_NAME
+
+    @pytest.fixture
+    def dialog(self, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+        """Answers the save dialog with no file; set ``answer`` to choose one."""
+        suggestions: list[str] = []
+
+        def get_save_file_name(
+            parent: object, caption: str, suggestion: str, file_filter: str
+        ) -> tuple[str, str]:
+            suggestions.append(suggestion)
+            return (self.answer, file_filter)
+
+        self.answer = ""
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", get_save_file_name)
+        return suggestions
+
+    def play(self, log: Callable[[str], None], *characters: str) -> None:
+        enter(log, "G1_1", "The Riverbank")
+        for character in characters:
+            log(f": {character} (Witch) is now level 2")
+
+    def test_run_of_one_character_is_named_after_them(
+        self,
+        tool: SpeedrunTimer,
+        log: Callable[[str], None],
+        runs: Path,
+        dialog: list[str],
+        qtbot: QtBot,
+    ) -> None:
+        self.play(log, "Exile")
+
+        click(qtbot, tool.controls.save)
+
+        path = runs / "Exile_2025-01-12_18-03-44.json"
+        run = load_run(path)
+        assert [event.type for event in run.events] == ["area", "level"]
+        assert dialog == []
+        assert tool.controls.status.text() == f"Saved as {path.name}"
+
+    def test_runs_folder_option_chooses_the_folder(
+        self,
+        config: ConfigSection[SpeedrunTimerConfig],
+        tool: SpeedrunTimer,
+        log: Callable[[str], None],
+        tmp_path: Path,
+        qtbot: QtBot,
+    ) -> None:
+        config.update(SpeedrunTimerConfig(runs_folder=tmp_path / "my runs"))
+        self.play(log, "Exile")
+
+        click(qtbot, tool.controls.save)
+
+        assert (tmp_path / "my runs" / "Exile_2025-01-12_18-03-44.json").is_file()
+
+    @pytest.mark.parametrize("characters", [(), ("Exile", "Friend")])
+    def test_without_one_character_the_user_chooses_the_file(
+        self,
+        tool: SpeedrunTimer,
+        log: Callable[[str], None],
+        runs: Path,
+        dialog: list[str],
+        tmp_path: Path,
+        qtbot: QtBot,
+        characters: tuple[str, ...],
+    ) -> None:
+        self.play(log, *characters)
+        self.answer = str(tmp_path / "party.json")
+
+        click(qtbot, tool.controls.save)
+
+        assert dialog == [str(runs / "2025-01-12_18-03-44.json")]
+        assert load_run(tmp_path / "party.json").started_at == LOGGED
+
+    def test_cancelled_dialog_saves_nothing(
+        self,
+        tool: SpeedrunTimer,
+        log: Callable[[str], None],
+        dialog: list[str],
+        qtbot: QtBot,
+    ) -> None:
+        self.play(log)
+
+        click(qtbot, tool.controls.save)
+
+        assert tool.timer.saved_to is None
+        assert tool.controls.status.isHidden()
+
+    def test_saving_again_overwrites_the_file(
+        self,
+        tool: SpeedrunTimer,
+        log: Callable[[str], None],
+        dialog: list[str],
+        tmp_path: Path,
+        clock: FakeClock,
+        qtbot: QtBot,
+    ) -> None:
+        self.play(log)
+        self.answer = str(tmp_path / "run.json")
+        click(qtbot, tool.controls.save)
+        clock.now += 60
+
+        click(qtbot, tool.controls.save)
+
+        assert len(dialog) == 1
+        assert load_run(tmp_path / "run.json").time == 60
+
+    def test_failure_is_shown(
+        self,
+        config: ConfigSection[SpeedrunTimerConfig],
+        tool: SpeedrunTimer,
+        log: Callable[[str], None],
+        tmp_path: Path,
+        qtbot: QtBot,
+    ) -> None:
+        not_a_folder = tmp_path / "file"
+        not_a_folder.touch()
+        config.update(SpeedrunTimerConfig(runs_folder=not_a_folder))
+        self.play(log, "Exile")
+
+        click(qtbot, tool.controls.save)
+
+        assert tool.timer.saved_to is None
+        assert tool.controls.status.text().startswith(
+            "Can't save Exile_2025-01-12_18-03-44.json:"
+        )
+
+    def test_reset_of_a_saved_run_doesnt_ask(
+        self,
+        tool: SpeedrunTimer,
+        log: Callable[[str], None],
+        qtbot: QtBot,
+    ) -> None:
+        self.play(log, "Exile")
+        click(qtbot, tool.controls.finish)
+        click(qtbot, tool.controls.save)
+
+        click(qtbot, tool.controls.reset)
+
+        assert tool.timer.state is TimerState.READY
+        assert tool.controls.status.isHidden()
+
+    def test_reset_asks_after_changes_since_saving(
+        self,
+        tool: SpeedrunTimer,
+        log: Callable[[str], None],
+        clock: FakeClock,
+        qtbot: QtBot,
+    ) -> None:
+        self.play(log, "Exile")
+        click(qtbot, tool.controls.save)
+        clock.now += 1
+
+        click(qtbot, tool.controls.reset)
+
+        assert tool.controls.asking
+
+    def test_reset_asks_if_the_saved_file_is_gone(
+        self,
+        tool: SpeedrunTimer,
+        log: Callable[[str], None],
+        runs: Path,
+        qtbot: QtBot,
+    ) -> None:
+        self.play(log, "Exile")
+        click(qtbot, tool.controls.finish)
+        click(qtbot, tool.controls.save)
+        (runs / "Exile_2025-01-12_18-03-44.json").unlink()
+
+        click(qtbot, tool.controls.reset)
+
+        assert tool.controls.asking

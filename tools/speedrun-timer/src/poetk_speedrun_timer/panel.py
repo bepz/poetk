@@ -123,25 +123,38 @@ class EventList(QWidget):
 
 
 class TimerControls(QWidget):
-    """Buttons to start, pause, finish and reset the timer."""
+    """Buttons to start, pause, finish, reset and save the run."""
 
     def __init__(
         self,
         on_toggle: Callable[[], None],
         on_finish: Callable[[], None],
         on_reset: Callable[[], None],
+        on_save: Callable[[], None],
+        has_unsaved_changes: Callable[[], bool],
     ) -> None:
-        """Create the controls. Reset asks first, then calls ``on_reset``."""
+        """Create the controls.
+
+        Reset calls ``on_reset`` right away if the run is saved, else it asks
+        first.
+        """
         super().__init__()
         _fix_width(self)
+        self._on_reset = on_reset
+        self._has_unsaved_changes = has_unsaved_changes
         self.toggle = _icon_button("start.svg", "Start")
         self.finish = _icon_button("finish.svg", "Finish")
         self.reset = _icon_button("reset.svg", "Reset")
+        self.save = _icon_button("save.svg", "Save run")
         self.confirm_reset = QPushButton("Discard run")
         self.cancel_reset = QPushButton("Keep it")
+        self.status = QLabel()
+        self.status.setStyleSheet(DIM_STYLE)
+        self.status.setWordWrap(True)
+        self.status.setVisible(False)
 
         buttons = QHBoxLayout()
-        for button in (self.toggle, self.finish, self.reset):
+        for button in (self.toggle, self.finish, self.reset, self.save):
             buttons.addWidget(button)
         buttons.addStretch()
         self._confirmation = QWidget()
@@ -153,12 +166,14 @@ class TimerControls(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(buttons)
         layout.addWidget(self._confirmation)
+        layout.addWidget(self.status)
         self._confirmation.setVisible(False)
 
         self.toggle.clicked.connect(lambda: on_toggle())
         self.finish.clicked.connect(lambda: on_finish())
-        self.reset.clicked.connect(lambda: self._confirmation.setVisible(True))
-        self.confirm_reset.clicked.connect(lambda: self._reset(on_reset))
+        self.reset.clicked.connect(self._ask_to_reset)
+        self.save.clicked.connect(lambda: on_save())
+        self.confirm_reset.clicked.connect(self._reset)
         self.cancel_reset.clicked.connect(lambda: self._confirmation.setVisible(False))
 
     @property
@@ -177,10 +192,22 @@ class TimerControls(QWidget):
         self.toggle.setEnabled(state is not TimerState.FINISHED)
         self.finish.setEnabled(state in (TimerState.RUNNING, TimerState.PAUSED))
         self.reset.setEnabled(state is not TimerState.READY)
+        self.save.setEnabled(state is not TimerState.READY)
 
-    def _reset(self, on_reset: Callable[[], None]) -> None:
+    def show_status(self, text: str) -> None:
+        """Tell the user how saving went, or hide the message if ``text`` is empty."""
+        self.status.setText(text)
+        self.status.setVisible(bool(text))
+
+    def _ask_to_reset(self) -> None:
+        if self._has_unsaved_changes():
+            self._confirmation.setVisible(True)
+        else:
+            self._reset()
+
+    def _reset(self) -> None:
         self._confirmation.setVisible(False)
-        on_reset()
+        self._on_reset()
 
 
 def _fix_width(widget: QWidget) -> None:

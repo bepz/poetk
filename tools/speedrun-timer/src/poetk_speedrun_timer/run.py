@@ -1,6 +1,6 @@
 """A run: when it started, how long it took, and what happened on the way.
 
-Times are seconds of run time, so pauses don't count. As JSON::
+Times are seconds of run time, so pauses don't count. Run files are JSON::
 
     {
       "started_at": "2026-12-12T18:03:12",
@@ -17,6 +17,7 @@ Times are seconds of run time, so pauses don't count. As JSON::
 """
 
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -79,3 +80,29 @@ class Run(BaseModel):
         if visits and visits[-1].duration is None and not self.finished:
             return visits[-1]
         return None
+
+
+def file_name(run: Run) -> str | None:
+    """The file name for ``run``: its character and start time.
+
+    `None` if the run has no character or several, e.g. played in a party.
+    """
+    if len(run.characters) != 1:
+        return None
+    return f"{run.characters[0]}_{run.started_at:%Y-%m-%d_%H-%M-%S}.json"
+
+
+def load_run(path: Path) -> Run:
+    """Read the run saved at ``path``.
+
+    Raises:
+        OSError: If the file can't be read.
+        pydantic.ValidationError: If it isn't a valid run.
+    """
+    return Run.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def save_run(run: Run, path: Path) -> None:
+    """Write ``run`` to ``path`` as pretty-printed JSON, creating its folder."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(run.model_dump_json(indent=2) + "\n", encoding="utf-8")

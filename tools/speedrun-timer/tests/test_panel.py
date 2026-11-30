@@ -126,11 +126,20 @@ class TestTimerControls:
         return []
 
     @pytest.fixture
-    def controls(self, qtbot: QtBot, calls: list[str]) -> TimerControls:
+    def unsaved(self) -> list[bool]:
+        """Whether the run has unsaved changes, as the controls are told."""
+        return [True]
+
+    @pytest.fixture
+    def controls(
+        self, qtbot: QtBot, calls: list[str], unsaved: list[bool]
+    ) -> TimerControls:
         controls = TimerControls(
             lambda: calls.append("toggle"),
             lambda: calls.append("finish"),
             lambda: calls.append("reset"),
+            lambda: calls.append("save"),
+            lambda: unsaved[0],
         )
         qtbot.addWidget(controls)
         return controls
@@ -138,10 +147,10 @@ class TestTimerControls:
     @pytest.mark.parametrize(
         ("state", "tooltip", "enabled"),
         [
-            (TimerState.READY, "Start", (True, False, False)),
-            (TimerState.RUNNING, "Pause", (True, True, True)),
-            (TimerState.PAUSED, "Resume", (True, True, True)),
-            (TimerState.FINISHED, "Start", (False, False, True)),
+            (TimerState.READY, "Start", (True, False, False, False)),
+            (TimerState.RUNNING, "Pause", (True, True, True, True)),
+            (TimerState.PAUSED, "Resume", (True, True, True, True)),
+            (TimerState.FINISHED, "Start", (False, False, True, True)),
         ],
     )
     def test_buttons_follow_the_state(
@@ -149,12 +158,12 @@ class TestTimerControls:
         controls: TimerControls,
         state: TimerState,
         tooltip: str,
-        enabled: tuple[bool, bool, bool],
+        enabled: tuple[bool, bool, bool, bool],
     ) -> None:
         controls.show_state(state)
 
         assert controls.toggle.toolTip() == tooltip
-        buttons = (controls.toggle, controls.finish, controls.reset)
+        buttons = (controls.toggle, controls.finish, controls.reset, controls.save)
         assert tuple(button.isEnabled() for button in buttons) == enabled
 
     def test_toggle_and_finish_call_back(
@@ -190,3 +199,35 @@ class TestTimerControls:
 
         assert not controls.asking
         assert calls == []
+
+    def test_save_calls_back(
+        self, controls: TimerControls, calls: list[str], qtbot: QtBot
+    ) -> None:
+        controls.show_state(TimerState.FINISHED)
+
+        qtbot.mouseClick(controls.save, Qt.MouseButton.LeftButton)
+
+        assert calls == ["save"]
+
+    def test_reset_of_a_saved_run_doesnt_ask(
+        self,
+        controls: TimerControls,
+        calls: list[str],
+        unsaved: list[bool],
+        qtbot: QtBot,
+    ) -> None:
+        controls.show_state(TimerState.FINISHED)
+        unsaved[0] = False
+
+        qtbot.mouseClick(controls.reset, Qt.MouseButton.LeftButton)
+
+        assert not controls.asking
+        assert calls == ["reset"]
+
+    def test_status_shows_until_cleared(self, controls: TimerControls) -> None:
+        controls.show_status("Saved as Exile.json")
+        assert not controls.status.isHidden()
+        assert controls.status.text() == "Saved as Exile.json"
+
+        controls.show_status("")
+        assert controls.status.isHidden()

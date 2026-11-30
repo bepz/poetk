@@ -281,6 +281,25 @@ class TestSaving:
         assert timer.run.time == 0
         assert timer.elapsed(140) == 40
 
+    def test_saved_file_is_remembered_until_reset(self, tmp_path: Path) -> None:
+        timer = running_timer()
+        timer.saved_to = tmp_path / "run.json"
+
+        restored = Timer(timer.save(now=130))
+        assert restored.saved_to == tmp_path / "run.json"
+
+        restored.reset()
+        assert restored.saved_to is None
+
+    def test_snapshot_has_the_current_time(self) -> None:
+        timer = running_timer(now=100)
+
+        snapshot = timer.snapshot(now=130)
+
+        assert snapshot is not None
+        assert snapshot.time == 30
+        assert Timer().snapshot(now=130) is None
+
     def test_state_without_a_run_is_ready(self) -> None:
         timer = Timer(SavedTimer(state=TimerState.RUNNING))
 

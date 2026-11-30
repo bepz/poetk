@@ -2,10 +2,11 @@
 
 import time
 from datetime import datetime
+from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QFileDialog, QLabel
 
 from poetk import (
     AreaEntered,
@@ -25,10 +26,16 @@ from poetk_speedrun_timer.panel import (
     event_row,
     format_time,
 )
+from poetk_speedrun_timer.run import Run, file_name, load_run, save_run
 from poetk_speedrun_timer.timer import TimerState, load_timer, save_timer
 
 STATE_FILE_NAME = "state.json"
 """Kept in the tool's data folder."""
+
+RUNS_FOLDER_NAME = "runs"
+"""Where runs are saved unless the options say otherwise, in the data folder."""
+
+FILE_FILTER = "Runs (*.json)"
 
 TICK_MS = 100
 """How often the shown time is updated while the run is running."""
@@ -67,6 +74,12 @@ class SpeedrunTimerConfig(BaseModel):
         description="Entering this zone finishes the run. "
         "Choose None to finish by hand.",
     )
+    runs_folder: Path | None = Field(
+        default=None,
+        title="Runs folder",
+        description="Where runs are saved. "
+        "Leave empty for the runs folder in poetk's data.",
+    )
 
 
 class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
@@ -85,7 +98,13 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
         self.time_label.setStyleSheet(TIME_STYLE)
         self.time_label.setFixedWidth(PANEL_WIDTH)
         self.events = EventList()
-        self.controls = TimerControls(self._toggle, self._finish, self._reset)
+        self.controls = TimerControls(
+            self._toggle,
+            self._finish,
+            self._reset,
+            self._save_run,
+            self._has_unsaved_changes,
+        )
         for widget in (self.time_label, self.events, self.controls):
             self.context.panel.add_widget(widget)
 
@@ -117,7 +136,47 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
 
     def _reset(self) -> None:
         self.timer.reset()
+        self.controls.show_status("")
         self._changed()
+
+    def _save_run(self) -> None:
+        run = self.timer.snapshot(clock())
+        assert run is not None  # Save is only available with a run.
+        path = self.timer.saved_to or self._choose_file(run)
+        if path is None:
+            return
+        try:
+            save_run(run, path)
+        except OSError as error:
+            self.controls.show_status(f"Can't save {path.name}: {error.strerror}")
+            return
+        self.timer.saved_to = path
+        self._save()
+        self.controls.show_status(f"Saved as {path.name}")
+
+    def _choose_file(self, run: Run) -> Path | None:
+        """Name the file after the run's character, else ask the user."""
+        folder = self.context.config.runs_folder or (
+            self.context.data_dir / RUNS_FOLDER_NAME
+        )
+        name = file_name(run)
+        if name is not None:
+            return folder / name
+        folder.mkdir(parents=True, exist_ok=True)
+        suggestion = folder / f"{run.started_at:%Y-%m-%d_%H-%M-%S}.json"
+        path, _ = QFileDialog.getSaveFileName(
+            self.controls, "Save run", str(suggestion), FILE_FILTER
+        )
+        return Path(path) if path else None
+
+    def _has_unsaved_changes(self) -> bool:
+        saved_to = self.timer.saved_to
+        if saved_to is None:
+            return True
+        try:
+            return load_run(saved_to) != self.timer.snapshot(clock())
+        except OSError, ValidationError:
+            return True
 
     def _enter_area(self, event: AreaGenerated) -> None:
         config = self.context.config

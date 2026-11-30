@@ -2,7 +2,8 @@
 
 The Speedrun Timer times your campaign runs and lists what happened on the
 way: the zones you went through and how long you spent in each, your
-level-ups, and your deaths.
+level-ups, and your deaths. It saves runs to files, to keep them or to share
+them.
 
 Enable it on the *Tools* page of the options.
 
@@ -16,7 +17,8 @@ control the timer:
 | ----------------------------- | --------------------------------------------------------------- |
 | **Start** / **Pause** / **Resume** | Starts a run, pauses it, and resumes it. Pauses don't count as run time. |
 | **Finish** (flag)             | Ends the run. Its time and events no longer change.             |
-| **Reset** (arrow)             | Discards the run, after asking, and gets ready for the next.    |
+| **Reset** (arrow)             | Discards the run and gets ready for the next. Asks first if the run changed since you saved it. |
+| **Save** (disk)               | Saves the run to a file. See [Saving runs](#saving-runs).       |
 
 The time shows tenths of a second, and hours once a run takes longer than an
 hour.
@@ -55,6 +57,46 @@ members included. Enter your character's name in the *Character* option to
 only count yours. Otherwise, level-ups and deaths name the character as
 soon as more than one character is part of the run.
 
+## Saving runs
+
+**Save** writes the run to a file, also while it's still running. If exactly
+one character leveled up during the run, the file is named after them and
+the start of the run, like `Exile_2026-12-12_18-03-12.json`, and saved
+without asking. If no character leveled up yet, or several did because you
+played in a party, poetk asks where to save the run.
+
+Runs go into the *Runs folder* chosen in the options, or else into
+`%APPDATA%\poetk\tools\speedrun-timer\runs`. Saving the same run again replaces its
+file. The panel says where it saved the run, or why it couldn't.
+
+Run files are JSON:
+
+```json
+{
+  "started_at": "2026-12-12T18:03:12",
+  "time": 5025.4,
+  "finished": true,
+  "characters": ["Exile"],
+  "events": [
+    { "type": "area", "time": 0.0, "logged_at": "2026-12-12T18:03:12", "area_id": "G1_1", "name": "The Riverbank", "duration": 95.2 },
+    { "type": "level", "time": 40.1, "logged_at": "2026-12-12T18:03:52", "character": "Exile", "level": 2 },
+    { "type": "death", "time": 61.8, "logged_at": "2026-12-12T18:04:14", "character": "Exile" }
+  ]
+}
+```
+
+| Field          | Meaning                                                                 |
+| -------------- | ----------------------------------------------------------------------- |
+| `started_at`   | When the run started.                                                   |
+| `time`         | The run time in seconds, without pauses.                                |
+| `finished`     | Whether the run was finished.                                           |
+| `characters`   | The characters who leveled up during the run.                           |
+| `events[].type` | `area` for a zone, `level` for a level-up, `death` for a death.        |
+| `events[].time` | The run time in seconds when it happened.                              |
+| `events[].logged_at` | When the game logged it.                                          |
+| `area_id`, `name`, `duration` | The zone's area id and name, and the seconds you stayed. `duration` is `null` for the zone you're in, and for the zone that finished the run. |
+| `character`, `level` | Who leveled up or died, and the level reached.                    |
+
 ## Closing poetk
 
 poetk only sees what happens while it runs. The Speedrun Timer remembers the
@@ -70,3 +112,4 @@ when you're back in the game.
 | **Character**      | Only this character's level-ups and deaths count.                 |
 | **Start zone**     | The zone that starts the run. Default: The Riverbank.             |
 | **Finish zone**    | The zone that finishes the run.                                   |
+| **Runs folder**    | Where runs are saved. Empty: the `runs` folder in poetk's data.   |

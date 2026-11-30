@@ -28,6 +28,7 @@ class SavedTimer(BaseModel):
 
     state: TimerState = TimerState.READY
     run: Run | None = None
+    saved_to: Path | None = None
 
 
 class Timer:
@@ -44,6 +45,8 @@ class Timer:
         """
         saved = saved or SavedTimer()
         self.run = saved.run
+        self.saved_to = saved.saved_to
+        """The file the run was last saved to, if any."""
         self.state = saved.state
         if self.run is None:
             self.state = TimerState.READY
@@ -54,10 +57,15 @@ class Timer:
 
     def save(self, now: float) -> SavedTimer:
         """The timer's state as of ``now``, to continue it later."""
-        run = self.run
-        if run is not None:
-            run = run.model_copy(update={"time": self.elapsed(now)}, deep=True)
-        return SavedTimer(state=self.state, run=run)
+        return SavedTimer(
+            state=self.state, run=self.snapshot(now), saved_to=self.saved_to
+        )
+
+    def snapshot(self, now: float) -> Run | None:
+        """A copy of the run as of ``now``, e.g. to save it."""
+        if self.run is None:
+            return None
+        return self.run.model_copy(update={"time": self.elapsed(now)}, deep=True)
 
     def elapsed(self, now: float) -> float:
         """The run time at ``now``: the time spent running."""
@@ -96,6 +104,7 @@ class Timer:
     def reset(self) -> None:
         """Discard the run and get ready for the next."""
         self.run = None
+        self.saved_to = None
         self.state = TimerState.READY
         self._resumed_at = None
         self._unnamed_visit = None
