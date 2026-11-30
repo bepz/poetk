@@ -104,9 +104,10 @@ new one if you haven't chosen a route yet. It closes with **Close**; unsaved
 changes are kept until you open it again. In passive mode it is hidden, and
 it comes back when you return to interactive mode.
 
-- **New**, **Open…**, **Save** and **Save as…** work on route files. The
-  file name shows a `*` while there are unsaved changes. To follow a route
-  saved under a new name, choose it in the options.
+- **New**, **Open…**, **Save** and **Save as…** work on route files. While
+  the route differs from its file, the file name shows a `*` and **Save** is
+  available; undoing a change removes them again. To follow a route saved
+  under a new name, choose it in the options.
 - The **Steps** tab lists sections and their steps. Add, remove and move
   them with the buttons above the list; a step moved past the start or end
   of its section moves into the neighbouring section.

@@ -178,24 +178,50 @@ class TestFiles:
     def test_changes_are_marked_until_saved(
         self, opened: RouteEditor, route_file: Path, qtbot: QtBot
     ) -> None:
+        assert not opened.save_button.isEnabled()
+
         qtbot.keyClicks(opened.name, "!")
 
         assert opened.file_label.text() == "route.json *"
+        assert opened.save_button.isEnabled()
         assert opened.save()
 
         assert opened.file_label.text() == "route.json"
+        assert not opened.save_button.isEnabled()
         assert opened.status.text() == "Saved route.json."
         assert load_route(route_file).name == "League start!"
+
+    def test_undoing_a_change_removes_the_mark(
+        self, opened: RouteEditor, qtbot: QtBot
+    ) -> None:
+        qtbot.keyClicks(opened.name, "!")
+
+        qtbot.keyClick(opened.name, Qt.Key.Key_Backspace)
+
+        assert opened.file_label.text() == "route.json"
+        assert not opened.save_button.isEnabled()
+
+    def test_clearing_a_new_step_title_again_removes_the_mark(
+        self, opened: RouteEditor, qtbot: QtBot
+    ) -> None:
+        select(opened, Position(0, 0))
+        qtbot.keyClicks(opened.step_title, "a")
+        assert opened.file_label.text() == "route.json *"
+
+        qtbot.keyClick(opened.step_title, Qt.Key.Key_Backspace)
+
+        assert opened.file_label.text() == "route.json"
 
     def test_saving_a_new_route_asks_for_a_file(
         self, editor: RouteEditor, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         answer_dialogs(monkeypatch, save=tmp_path / "new.json")
+        editor.add_section_button.click()
 
         editor.save_button.click()
 
         assert editor.path == tmp_path / "new.json"
-        assert load_route(tmp_path / "new.json").name == "New route"
+        assert load_route(tmp_path / "new.json").sections[0].name == "Section 1"
 
     def test_cancelling_save_as_saves_nothing(
         self, opened: RouteEditor, monkeypatch: pytest.MonkeyPatch, route_file: Path

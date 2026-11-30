@@ -97,7 +97,7 @@ class RouteEditor(QWidget):
         self._on_close = on_close
         self.route = Route(name="New route")
         self.path: Path | None = None
-        self.dirty = False
+        self._saved = self.route.model_copy(deep=True)
         self._loading = False
 
         self.file_label = QLabel()
@@ -120,6 +120,11 @@ class RouteEditor(QWidget):
 
         self.name.textEdited.connect(self._rename_route)
         self._show_route()
+
+    @property
+    def dirty(self) -> bool:
+        """Whether the route differs from when it was last opened or saved."""
+        return self.route != self._saved
 
     def _build_file_row(self) -> QHBoxLayout:
         self.new_button = QPushButton("New")
@@ -305,7 +310,7 @@ class RouteEditor(QWidget):
             self.status.setText(f"Can't save {path.name}: {error.strerror}")
             return False
         self.path = path
-        self.dirty = False
+        self._saved = self.route.model_copy(deep=True)
         self.status.setText(f"Saved {path.name}.")
         self._show_file()
         return True
@@ -313,12 +318,11 @@ class RouteEditor(QWidget):
     def _replace(self, route: Route, path: Path | None) -> None:
         self.route = route
         self.path = path
-        self.dirty = False
+        self._saved = route.model_copy(deep=True)
         self.status.setText("")
         self._show_route()
 
     def _changed(self) -> None:
-        self.dirty = True
         self._show_file()
 
     def _show_route(self) -> None:
@@ -330,6 +334,7 @@ class RouteEditor(QWidget):
     def _show_file(self) -> None:
         name = self.path.name if self.path else "Unsaved route"
         self.file_label.setText(f"{name} *" if self.dirty else name)
+        self.save_button.setEnabled(self.dirty)
 
     def _fill_outline(self, select: Position | None) -> None:
         self._loading = True
