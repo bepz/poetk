@@ -85,7 +85,7 @@ class StepControls(QWidget):
 
         route_row = QHBoxLayout()
         route_row.addWidget(self.previous)
-        route_row.addWidget(self.steps, stretch=1)
+        route_row.addWidget(self.steps)
         route_row.addWidget(self.next)
         route_row.addWidget(self.edit)
         layout = QVBoxLayout(self)

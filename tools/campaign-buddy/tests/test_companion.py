@@ -332,6 +332,17 @@ class TestControls:
 
         assert not tool.controls.isHidden()
 
+    def test_keep_the_panel_as_narrow_as_its_content(
+        self, tool: CampaignBuddy, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        overlay.show()
+        qtbot.waitExposed(overlay.window)
+
+        overlay.toggle_mode()
+
+        frame = overlay.panels[0].frame
+        qtbot.waitUntil(lambda: frame.width() == frame.sizeHint().width())
+
     def test_icon_buttons_explain_themselves(self, tool: CampaignBuddy) -> None:
         assert tool.controls.previous.toolTip() == "Previous step"
         assert tool.controls.next.toolTip() == "Next step"
