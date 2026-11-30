@@ -332,6 +332,15 @@ class TestControls:
 
         assert not tool.controls.isHidden()
 
+    def test_icon_buttons_explain_themselves(self, tool: CampaignBuddy) -> None:
+        assert tool.controls.previous.toolTip() == "Previous step"
+        assert tool.controls.next.toolTip() == "Next step"
+        assert tool.controls.edit.toolTip() == "Edit route"
+
+    def test_icon_buttons_have_their_icons(self, tool: CampaignBuddy) -> None:
+        for button in (tool.controls.previous, tool.controls.next, tool.controls.edit):
+            assert not button.icon().isNull()
+
     def test_next_and_previous_move_one_step(self, tool: CampaignBuddy) -> None:
         assert not tool.controls.previous.isEnabled()
 

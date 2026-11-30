@@ -4,7 +4,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
-from PySide6.QtCore import QFileSystemWatcher
+from PySide6.QtCore import QFileSystemWatcher, QSize
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from poetk import AreaGenerated, LevelUp, OverlayMode, Tool
@@ -31,6 +32,12 @@ PROGRESS_FILE_NAME = "progress.json"
 """Kept in the tool's data folder."""
 
 NO_ROUTE_MESSAGE = "Choose a route file in the options."
+
+ICON_BUTTON_WIDTH = 30
+ICON_SIZE = QSize(18, 18)
+"""As large as the icons of the overlay's own buttons."""
+
+_ICONS = Path(__file__).with_name("icons")
 
 
 class CampaignBuddyConfig(BaseModel):
@@ -70,21 +77,19 @@ class StepControls(QWidget):
         self.setFixedWidth(PANEL_WIDTH)
         self._on_step_chosen = on_step_chosen
         self._step = 0
-        self.previous = QPushButton("Previous")
-        self.next = QPushButton("Next")
+        self.previous = _icon_button("previous.svg", "Previous step")
+        self.next = _icon_button("next.svg", "Next step")
         self.steps = QComboBox()
-        self.edit = QPushButton("Edit route")
+        self.edit = _icon_button("edit.svg", "Edit route")
         self.dismiss = QPushButton("Dismiss level note")
 
-        buttons = QHBoxLayout()
-        buttons.addWidget(self.previous)
-        buttons.addWidget(self.next)
         route_row = QHBoxLayout()
+        route_row.addWidget(self.previous)
         route_row.addWidget(self.steps, stretch=1)
+        route_row.addWidget(self.next)
         route_row.addWidget(self.edit)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addLayout(buttons)
         layout.addLayout(route_row)
         layout.addWidget(self.dismiss)
 
@@ -283,6 +288,14 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
 
     def _show_controls(self, mode: OverlayMode) -> None:
         self.controls.setVisible(mode is OverlayMode.INTERACTIVE)
+
+
+def _icon_button(icon_file: str, tooltip: str) -> QPushButton:
+    button = QPushButton(QIcon(str(_ICONS / icon_file)), "")
+    button.setIconSize(ICON_SIZE)
+    button.setToolTip(tooltip)
+    button.setFixedWidth(ICON_BUTTON_WIDTH)
+    return button
 
 
 def _first(error: ValidationError) -> str:

@@ -82,10 +82,10 @@ poetk only sees what happens while it runs. If you changed zones while poetk
 wasn't running, or skipped a step, the route waits at the old step. In
 interactive mode, the panel has controls to fix that:
 
-- **Previous** and **Next** move one step.
+- The **arrows** on either side of the list of steps move one step.
 - The **list of steps**, grouped by section, jumps to any step.
 
-Next to the list of steps, **Edit route** opens the editor.
+Next to them, the **pencil** (*Edit route*) opens the editor.
 
 ### Level notes
 
@@ -98,7 +98,7 @@ Enter your character's name in the *Character* option to only count yours.
 
 ## The editor
 
-Click **Edit route** on the Campaign Buddy's panel in interactive mode. The
+Click the **pencil** (*Edit route*) on the Campaign Buddy's panel in interactive mode. The
 editor opens next to it with the route you follow, or a new one if you
 haven't chosen a route yet. It closes with **Close**, or when you return to
 passive mode; unsaved changes are kept until you open it again.
