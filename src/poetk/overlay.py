@@ -226,15 +226,19 @@ class OverlayPanel:
         self._fade.setEnabled(False)
         self.frame.setGraphicsEffect(self._fade)
         self._layout = QVBoxLayout(self.frame)
-        self._layout.addWidget(
-            _TitleBar(
-                title,
-                self.frame,
-                on_drag_started=lambda: on_drag_started(self),
-                on_drag_finished=lambda over: on_drag_finished(self, over),
-            )
+        self._title_bar = _TitleBar(
+            title,
+            self.frame,
+            on_drag_started=lambda: on_drag_started(self),
+            on_drag_finished=lambda over: on_drag_finished(self, over),
         )
+        self._layout.addWidget(self._title_bar)
         self._widgets: list[QWidget] = []
+
+    def set_title(self, title: str) -> None:
+        """Show ``title`` at the top of the panel. The panel's `id` stays the same."""
+        self.title = title
+        self._title_bar.setText(title)
 
     def _size_to_content(self) -> None:
         # Outside the overlay's layout, nothing resizes the panel when its

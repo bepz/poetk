@@ -148,6 +148,16 @@ class TestPanels:
 
         assert panel.widgets == []
 
+    def test_title_can_be_changed(self, overlay: Overlay) -> None:
+        panel = overlay.add_panel("Area")
+
+        panel.set_title("Area (Clearfell)")
+
+        title = panel.frame.findChild(QLabel, "title")
+        assert title is not None
+        assert title.text() == "Area (Clearfell)"
+        assert panel.title == "Area (Clearfell)"
+
     def test_disabled_buttons_look_disabled(self, overlay: Overlay) -> None:
         button = QPushButton("Save")
         overlay.add_panel("Editor").add_widget(button)
