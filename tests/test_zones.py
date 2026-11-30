@@ -1,4 +1,6 @@
-from PySide6.QtCore import Qt
+import pytest
+from PySide6.QtCore import QModelIndex, Qt
+from pytestqt.qtbot import QtBot
 
 from poetk.zones import Zone, ZoneGroup, ZoneList, ZonePicker, bundled_zones
 
@@ -56,3 +58,43 @@ def test_picker_keeps_unknown_zones(qapp: object) -> None:
 
     assert picker.currentText() == "G9_1 (unknown zone)"
     assert picker.zone() == "G9_1"
+
+
+class TestPickerGroupHeaders:
+    @pytest.fixture
+    def picker(self, qtbot: QtBot) -> ZonePicker:
+        picker = ZonePicker(ZONES)
+        qtbot.addWidget(picker)
+        picker.set_zone("G2_3a")
+        picker.show()
+        picker.showPopup()
+        return picker
+
+    def header(self, picker: ZonePicker, text: str) -> QModelIndex:
+        return picker.model().index(picker.findText(text), 0)
+
+    def test_headers_cant_be_selected(self, picker: ZonePicker) -> None:
+        flags = self.header(picker, "Act 1").flags()
+
+        assert not flags & Qt.ItemFlag.ItemIsEnabled
+        assert not flags & Qt.ItemFlag.ItemIsSelectable
+
+    def test_clicking_a_header_keeps_the_list_open(
+        self, picker: ZonePicker, qtbot: QtBot
+    ) -> None:
+        view = picker.view()
+        header = view.visualRect(self.header(picker, "Act 1")).center()
+
+        qtbot.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=header)
+
+        assert view.isVisible()
+        assert picker.zone() == "G2_3a"
+
+    def test_clicking_a_zone_chooses_it(self, picker: ZonePicker, qtbot: QtBot) -> None:
+        view = picker.view()
+        zone = view.visualRect(self.header(picker, "  The Riverbank")).center()
+
+        qtbot.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=zone)
+
+        assert not view.isVisible()
+        assert picker.zone() == "G1_1"
