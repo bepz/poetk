@@ -2,8 +2,11 @@ from datetime import datetime
 
 import pytest
 from poetk_speedrun_timer.panel import (
+    AHEAD_STYLE,
+    BEHIND_STYLE,
     EventList,
     TimerControls,
+    difference_style,
     event_row,
     format_time,
 )
@@ -43,49 +46,59 @@ class TestEventRow:
             time=754, logged_at=STARTED, area_id="G1_4", name="The Grelwood"
         )
 
-        assert event_row(visit, 125, Run(started_at=STARTED), ZONES) == (
+        assert event_row(visit, Run(started_at=STARTED), ZONES, duration=125) == (
             "12:34",
             "The Grelwood",
             "2:05",
+            "",
         )
 
     def test_unnamed_visit_is_named_by_the_zone_list(self) -> None:
         visit = AreaVisit(time=0, logged_at=STARTED, area_id="G1_4")
 
-        assert event_row(visit, None, Run(started_at=STARTED), ZONES) == (
-            "0:00",
-            "The Grelwood",
-            "",
-        )
+        assert event_row(visit, Run(started_at=STARTED), ZONES)[1] == "The Grelwood"
 
     def test_unknown_unnamed_visit_shows_its_id(self) -> None:
         visit = AreaVisit(time=0, logged_at=STARTED, area_id="G9_4")
 
-        assert event_row(visit, None, Run(started_at=STARTED), ZONES) == (
-            "0:00",
-            "G9_4",
-            "",
-        )
+        assert event_row(visit, Run(started_at=STARTED), ZONES)[1] == "G9_4"
+
+    @pytest.mark.parametrize(
+        ("difference", "text"), [(-12.4, "-0:12"), (65, "+1:05"), (0, "+0:00")]
+    )
+    def test_difference_to_the_compared_run(self, difference: float, text: str) -> None:
+        visit = AreaVisit(time=754, logged_at=STARTED, area_id="G1_4")
+
+        row = event_row(visit, Run(started_at=STARTED), ZONES, difference=difference)
+
+        assert row[3] == text
 
     def test_single_characters_events_dont_name_them(self) -> None:
         run = Run(started_at=STARTED, characters=["Exile"])
         level = LevelReached(time=790, logged_at=STARTED, character="Exile", level=8)
         death = Death(time=842, logged_at=STARTED, character="Exile")
 
-        assert event_row(level, None, run, ZONES) == ("13:10", "Level 8", "")
-        assert event_row(death, None, run, ZONES) == ("14:02", "Death", "")
+        assert event_row(level, run, ZONES) == ("13:10", "Level 8", "", "")
+        assert event_row(death, run, ZONES) == ("14:02", "Death", "", "")
 
     def test_events_of_several_characters_name_them(self) -> None:
         run = Run(started_at=STARTED, characters=["Exile", "Friend"])
         level = LevelReached(time=790, logged_at=STARTED, character="Friend", level=8)
 
-        assert event_row(level, None, run, ZONES) == ("13:10", "Level 8 (Friend)", "")
+        assert event_row(level, run, ZONES)[1] == "Level 8 (Friend)"
 
     def test_death_of_another_character_names_them(self) -> None:
         run = Run(started_at=STARTED, characters=["Exile"])
         death = Death(time=842, logged_at=STARTED, character="Stranger")
 
-        assert event_row(death, None, run, ZONES) == ("14:02", "Death (Stranger)", "")
+        assert event_row(death, run, ZONES)[1] == "Death (Stranger)"
+
+
+@pytest.mark.parametrize(
+    ("text", "style"), [("-0:12", AHEAD_STYLE), ("+0:12", BEHIND_STYLE)]
+)
+def test_difference_is_green_ahead_and_red_behind(text: str, style: str) -> None:
+    assert difference_style(text) == style
 
 
 class TestEventList:
@@ -96,7 +109,10 @@ class TestEventList:
         return events
 
     def test_shows_rows(self, events: EventList) -> None:
-        rows = [("0:00", "The Riverbank", "1:35"), ("1:35", "Level 2", "")]
+        rows = [
+            ("0:00", "The Riverbank", "1:35", "-0:03"),
+            ("1:35", "Level 2", "", ""),
+        ]
 
         events.show_events(rows)
 
@@ -104,14 +120,14 @@ class TestEventList:
         assert events.message.isHidden()
 
     def test_fewer_rows_hide_the_rest(self, events: EventList) -> None:
-        events.show_events([("0:00", "A", ""), ("0:01", "B", "")])
+        events.show_events([("0:00", "A", "", ""), ("0:01", "B", "", "")])
 
-        events.show_events([("0:02", "C", "")])
+        events.show_events([("0:02", "C", "", "")])
 
-        assert events.rows() == [("0:02", "C", "")]
+        assert events.rows() == [("0:02", "C", "", "")]
 
     def test_message_shows_without_rows(self, events: EventList) -> None:
-        events.show_events([("0:00", "A", "")])
+        events.show_events([("0:00", "A", "", "")])
 
         events.show_events([], "Press Start.")
 

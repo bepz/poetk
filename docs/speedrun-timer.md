@@ -3,7 +3,7 @@
 The Speedrun Timer times your campaign runs and lists what happened on the
 way: the zones you went through and how long you spent in each, your
 level-ups, and your deaths. It saves runs to files, to keep them or to share
-them.
+them, and compares your run with a saved one zone by zone.
 
 Enable it on the *Tools* page of the options.
 
@@ -97,6 +97,22 @@ Run files are JSON:
 | `area_id`, `name`, `duration` | The zone's area id and name, and the seconds you stayed. `duration` is `null` for the zone you're in, and for the zone that finished the run. |
 | `character`, `level` | Who leveled up or died, and the level reached.                    |
 
+## Comparing with a saved run
+
+Choose a saved run in *Compare with*, such as your best one, and the timer
+compares your run with it zone by zone: how much sooner or later you entered
+each zone for the first time.
+
+- Under the run time, the panel shows the difference at the latest zone both
+  runs entered, like **-0:12 at Mud Burrow**: green when you're ahead, red
+  when you're behind.
+- In the list, the first visit to each zone shows its difference on the
+  right.
+
+Zones only one of the runs entered have no difference. Before the run
+reaches a zone the saved run entered, the panel names the run you compare
+with. If the file can't be read, it says why instead.
+
 ## Closing poetk
 
 poetk only sees what happens while it runs. The Speedrun Timer remembers the
@@ -113,3 +129,4 @@ when you're back in the game.
 | **Start zone**     | The zone that starts the run. Default: The Riverbank.             |
 | **Finish zone**    | The zone that finishes the run.                                   |
 | **Runs folder**    | Where runs are saved. Empty: the `runs` folder in poetk's data.   |
+| **Compare with**   | A saved run to compare with, zone by zone.                        |
