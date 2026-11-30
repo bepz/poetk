@@ -116,7 +116,7 @@ each zone for the first time.
 
 - Under the run time, the panel shows the difference at the latest zone both
   runs entered, like **-0:12 at Mud Burrow**: green when you're ahead, red
-  when you're behind.
+  when you're behind, and grey `0:00` when you're within a second.
 - In the list, the first visit to each zone shows its difference on the
   right.
 

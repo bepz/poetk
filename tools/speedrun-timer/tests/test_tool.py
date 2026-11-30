@@ -561,7 +561,7 @@ class TestComparison:
 
         assert comparing.comparison.text() == "-0:10 at Clearfell Encampment"
         assert comparing.comparison.styleSheet() == AHEAD_STYLE
-        assert [row[3] for row in comparing.events.rows()] == ["+0:00", "-0:10", ""]
+        assert [row[3] for row in comparing.events.rows()] == ["0:00", "-0:10", ""]
 
     def test_without_compare_run_nothing_is_compared(
         self, tool: SpeedrunTimer, log: Callable[[str], None]

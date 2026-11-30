@@ -4,6 +4,7 @@ import pytest
 from poetk_speedrun_timer.panel import (
     AHEAD_STYLE,
     BEHIND_STYLE,
+    DIM_STYLE,
     EventList,
     TimerControls,
     difference_style,
@@ -64,7 +65,8 @@ class TestEventRow:
         assert event_row(visit, Run(started_at=STARTED), ZONES)[1] == "G9_4"
 
     @pytest.mark.parametrize(
-        ("difference", "text"), [(-12.4, "-0:12"), (65, "+1:05"), (0, "+0:00")]
+        ("difference", "text"),
+        [(-12.4, "-0:12"), (65, "+1:05"), (0, "0:00"), (-0.4, "0:00"), (0.9, "0:00")],
     )
     def test_difference_to_the_compared_run(self, difference: float, text: str) -> None:
         visit = AreaVisit(time=754, logged_at=STARTED, area_id="G1_4")
@@ -95,9 +97,12 @@ class TestEventRow:
 
 
 @pytest.mark.parametrize(
-    ("text", "style"), [("-0:12", AHEAD_STYLE), ("+0:12", BEHIND_STYLE)]
+    ("text", "style"),
+    [("-0:12", AHEAD_STYLE), ("+0:12", BEHIND_STYLE), ("0:00", DIM_STYLE)],
 )
-def test_difference_is_green_ahead_and_red_behind(text: str, style: str) -> None:
+def test_difference_is_green_ahead_red_behind_and_dim_even(
+    text: str, style: str
+) -> None:
     assert difference_style(text) == style
 
 

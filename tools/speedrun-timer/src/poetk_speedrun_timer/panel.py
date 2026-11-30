@@ -55,14 +55,23 @@ def format_time(seconds: float, *, tenths: bool = False) -> str:
 
 
 def format_difference(seconds: float) -> str:
-    """Format a difference to the compared run, e.g. ``-0:12`` when ahead."""
-    sign = "-" if seconds < 0 else "+"
-    return sign + format_time(abs(seconds))
+    """Format a difference to the compared run, e.g. ``-0:12`` when ahead.
+
+    Less than a second shows as ``0:00``, without a sign: even.
+    """
+    text = format_time(abs(seconds))
+    if int(abs(seconds)) == 0:
+        return text
+    return ("-" if seconds < 0 else "+") + text
 
 
 def difference_style(text: str) -> str:
-    """Green when ahead of the compared run, red when behind."""
-    return AHEAD_STYLE if text.startswith("-") else BEHIND_STYLE
+    """Green when ahead of the compared run, red when behind, else dim."""
+    if text.startswith("-"):
+        return AHEAD_STYLE
+    if text.startswith("+"):
+        return BEHIND_STYLE
+    return DIM_STYLE
 
 
 def area_name(visit: AreaVisit, zones: ZoneList) -> str:
