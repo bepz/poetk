@@ -28,9 +28,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-_QWIDGETSIZE_MAX = (1 << 24) - 1
-"""Qt's largest widget size, which PySide6 doesn't export."""
-
 type Position = tuple[int, int]
 """A point on the overlay, as ``(x, y)`` in pixels from its top left corner."""
 
@@ -295,26 +292,22 @@ class OverlayPanel:
         """The smallest size that still fits the panel's content."""
         return self._layout.totalMinimumSize()
 
-    def _size_to_content(self) -> None:
+    def _fit_size(self) -> None:
+        """Make the panel as large as its content, or as the user made it.
+
+        Widgets that may grow, like a text view, fill a panel the user made
+        larger, but don't stretch a panel that keeps its own size.
+        """
         if self._size is not None:
             self._use_chosen_size()
             return
-        # Outside the overlay's layout, nothing resizes the panel when its
-        # content changes, so let its own layout do that.
+        # Nothing else resizes the panel when its content changes, so let its
+        # own layout do that.
         self._layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         self.frame.adjustSize()
 
     def _set_faded(self, faded: bool) -> None:
         self._fade.setEnabled(faded)
-
-    def _size_to_layout(self) -> None:
-        """Undo `_size_to_content`, so the overlay's layout sizes the panel again."""
-        self._layout.setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
-        if self._size is not None:
-            self._use_chosen_size()
-            return
-        self.frame.setMinimumSize(0, 0)
-        self.frame.setMaximumSize(_QWIDGETSIZE_MAX, _QWIDGETSIZE_MAX)
 
     def _use_chosen_size(self) -> None:
         assert self._size is not None
@@ -1098,7 +1091,7 @@ class Overlay:
         self._panel_column.removeWidget(panel.frame)
         self._on_demand_column.removeWidget(panel.frame)
         self._content.removeWidget(panel.frame)
-        panel._size_to_content()
+        panel._fit_size()
 
     def _start_drag(self, panel: OverlayPanel) -> None:
         self._panel_menu.close_menu()
@@ -1120,7 +1113,7 @@ class Overlay:
                 if other.on_demand == panel.on_demand and not self.is_moved(other)
             )
             column.insertWidget(index, panel.frame)
-        panel._size_to_layout()
+        panel._fit_size()
 
     def _finish_drag(self, panel: OverlayPanel, mouse_over_panel: bool) -> None:
         self._positions[panel.id] = panel.frame.pos()
@@ -1136,10 +1129,7 @@ class Overlay:
     def _apply_size(self, panel: OverlayPanel) -> None:
         """Give ``panel`` the size the user chose for it, if they did."""
         panel._size = self._sizes.get(panel.id)
-        if self.is_moved(panel):
-            panel._size_to_content()
-        else:
-            panel._size_to_layout()
+        panel._fit_size()
 
     def _start_resize(self, panel: OverlayPanel) -> None:
         self._resize_start = panel.frame.size()
