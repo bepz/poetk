@@ -6,7 +6,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field, ValidationError
 from PySide6.QtCore import QFileSystemWatcher, QTimer
 
-from poetk import HotkeyError, OverlayMode, Tool
+from poetk import Hotkey, HotkeyError, OverlayMode, Tool
 from poetk_notes.checklist import toggle_task
 from poetk_notes.notes import NotesFolder, TitleError, in_order, matches
 from poetk_notes.panel import NoteControls, NoteView
@@ -39,22 +39,20 @@ class NotesConfig(BaseModel):
         title="Max height",
         description="Notes grow up to this height in pixels, then scroll.",
     )
-    toggle_hotkey: str | None = Field(
+    toggle_hotkey: Hotkey | None = Field(
         default=None,
-        title="Show/hide hotkey",
-        description="Shows or hides the notes while you play, e.g. Ctrl+F5. "
-        "Leave empty for none.",
+        title="Show/hide",
+        description="Shows or hides the notes while you play.",
     )
-    next_hotkey: str | None = Field(
+    next_hotkey: Hotkey | None = Field(
         default=None,
-        title="Next note hotkey",
-        description="Switches to the next note, e.g. Ctrl+F6. Leave empty for none.",
+        title="Next note",
+        description="Switches to the next note.",
     )
-    previous_hotkey: str | None = Field(
+    previous_hotkey: Hotkey | None = Field(
         default=None,
-        title="Previous note hotkey",
-        description="Switches to the previous note, e.g. Ctrl+F7. "
-        "Leave empty for none.",
+        title="Previous note",
+        description="Switches to the previous note.",
     )
 
 

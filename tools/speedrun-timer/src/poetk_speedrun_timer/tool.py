@@ -13,6 +13,7 @@ from poetk import (
     AreaEntered,
     AreaGenerated,
     CharacterSlain,
+    Hotkey,
     HotkeyError,
     LevelUp,
     OverlayMode,
@@ -82,17 +83,15 @@ class SpeedrunTimerConfig(BaseModel):
         description="Where runs are saved. "
         "Leave empty for the runs folder in poetk's data.",
     )
-    start_pause_hotkey: str | None = Field(
+    start_pause_hotkey: Hotkey | None = Field(
         default=None,
-        title="Start/pause hotkey",
-        description="Starts, pauses and resumes the run from anywhere, "
-        "e.g. Ctrl+F1. Leave empty for none.",
+        title="Start/pause",
+        description="Starts, pauses and resumes the run, even while you play.",
     )
-    finish_hotkey: str | None = Field(
+    finish_hotkey: Hotkey | None = Field(
         default=None,
-        title="Finish hotkey",
-        description="Finishes the run from anywhere, e.g. Ctrl+F2. "
-        "Leave empty for none.",
+        title="Finish",
+        description="Finishes the run, even while you play.",
     )
 
 

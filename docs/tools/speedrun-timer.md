@@ -25,11 +25,16 @@ hour.
 
 ### Hotkeys
 
-To control the timer without switching to interactive mode, set hotkeys in
-the options: *Start/pause hotkey* starts, pauses and resumes the run, and
-*Finish hotkey* finishes it. They work while you play, even though the game
-has focus. A hotkey is modifiers plus a letter, digit, `Space`, or `F1` to
-`F24`, such as `Ctrl+F1`.
+To control the timer without switching to interactive mode, set hotkeys
+under *Hotkeys* in the options: *Start/pause* starts, pauses and resumes the
+run, and *Finish* finishes it. They work while you play, even though the
+game has focus.
+
+To set a hotkey, click its field and press the keys, such as
+++ctrl+f5++: a letter, digit, ++space++ or one of ++f1++ to ++f24++, with
+modifiers. Letters, digits and ++space++ need a modifier, so the game still
+gets them. Keys that can't be a hotkey leave the field as it was. The ×
+clears it.
 
 If a hotkey can't be set, for example because another program or poetk's
 mode toggle already uses it, the panel says so in interactive mode.
@@ -124,5 +129,10 @@ when you're back in the game.
 | **Start zone**     | The zone that starts the run. Default: The Riverbank.             |
 | **Finish zone**    | The zone that finishes the run.                                   |
 | **Runs folder**    | Where runs are saved. Empty: the `runs` folder in poetk's data.   |
-| **Start/pause hotkey** | Starts, pauses and resumes the run from anywhere.             |
-| **Finish hotkey**  | Finishes the run from anywhere.                                   |
+
+Under *Hotkeys*:
+
+| Hotkey          | Meaning                                         |
+| --------------- | ----------------------------------------------- |
+| **Start/pause** | Starts, pauses and resumes the run.             |
+| **Finish**      | Finishes the run.                               |

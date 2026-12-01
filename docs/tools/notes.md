@@ -56,16 +56,21 @@ can't be saved, the panel says why, and your text stays in the editor.
 
 ## Hotkeys
 
-Hotkeys work while you play, even though the game has focus. Set them in
-the options:
+Hotkeys work while you play, even though the game has focus. Set them under
+*Hotkeys* in the options:
 
-- *Show/hide hotkey* hides the notes while you play, and shows them again.
-  It's the same as the eye button in the panel's menu.
-- *Next note hotkey* and *Previous note hotkey* switch notes in the order of
-  the list, from the last note back to the first and the other way round.
+- *Show/hide* hides the notes while you play, and shows them again. It's the
+  same as the eye button in the panel's menu.
+- *Next note* and *Previous note* switch notes in the order of the list,
+  from the last note back to the first and the other way round.
 
-A hotkey is modifiers plus a letter, digit, `Space`, or `F1` to `F24`, such
-as `Ctrl+F5`. If a hotkey can't be set, for example because another program
+To set a hotkey, click its field and press the keys, such as
+++ctrl+f5++: a letter, digit, ++space++ or one of ++f1++ to ++f24++, with
+modifiers. Letters, digits and ++space++ need a modifier, so the game still
+gets them. Keys that can't be a hotkey leave the field as it was. The ×
+clears it.
+
+If a hotkey can't be set, for example because another program
 or poetk's mode toggle already uses it, the panel says so in interactive
 mode.
 
@@ -90,6 +95,11 @@ across restarts.
 | ---------------- | ------------------------------------------------------------------- |
 | **Notes folder** | Where notes are kept. Empty: the `notes` folder in poetk's data.    |
 | **Max height**   | How tall a note grows, in pixels, before it scrolls. Default: 400.  |
-| **Show/hide hotkey** | Hides or shows the notes while you play.                        |
-| **Next note hotkey** | Switches to the next note.                                      |
-| **Previous note hotkey** | Switches to the previous note.                              |
+
+Under *Hotkeys*:
+
+| Hotkey            | Meaning                                       |
+| ----------------- | --------------------------------------------- |
+| **Show/hide**     | Hides or shows the notes while you play.      |
+| **Next note**     | Switches to the next note.                    |
+| **Previous note** | Switches to the previous note.                |
