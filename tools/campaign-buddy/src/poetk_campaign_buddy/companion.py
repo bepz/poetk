@@ -12,7 +12,6 @@ from poetk import (
     AreaGenerated,
     GroupedComboBox,
     LevelUp,
-    OverlayMode,
     Tool,
     ZoneList,
     bundled_zones,
@@ -159,6 +158,7 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
         )
         for widget in (self.step_view, self.level_view, self.controls):
             panel.add_widget(widget)
+        panel.set_interactive_only(self.controls)
         self.editor = RouteEditor(self._zones, self._close_editor)
         self._editor_panel = self.context.add_panel(
             "editor", "Route editor", on_demand=True
@@ -172,9 +172,7 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
         self.context.subscribe(AreaGenerated, self._enter_area)
         self.context.subscribe(LevelUp, self._level_up)
         self.context.on_config_changed(self._apply_config)
-        self.context.on_mode_changed(self._show_controls)
         self._open_route(self.context.config.route_file)
-        self._show_controls(self.context.mode)
 
     def stop(self) -> None:
         """Stop watching the route file."""
@@ -294,9 +292,6 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
         self.controls.show_route(
             route, self._progress.step, self._zones, self._level_note is not None
         )
-
-    def _show_controls(self, mode: OverlayMode) -> None:
-        self.controls.setVisible(mode is OverlayMode.INTERACTIVE)
 
 
 def _first(error: ValidationError) -> str:

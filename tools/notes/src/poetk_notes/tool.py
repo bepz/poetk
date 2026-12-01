@@ -79,6 +79,7 @@ class Notes(Tool[NotesConfig]):
         layout.addWidget(self.controls)
         layout.addWidget(self.view, stretch=1)
         self.context.panel.add_widget(columns)
+        self.context.panel.set_interactive_only(self.controls)
 
         self._autosave = QTimer()
         self._autosave.setSingleShot(True)
@@ -175,7 +176,6 @@ class Notes(Tool[NotesConfig]):
             self.controls.edit.setChecked(False)
             self.controls.finish_renaming()
             self.controls.finish_deleting()
-        self.controls.setVisible(interactive)
         self.view.set_interactive(interactive)
 
     def _open(self, title: str) -> None:

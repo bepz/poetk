@@ -224,6 +224,29 @@ class TestShowing:
         tool.controls.edit.setChecked(True)
         qtbot.waitUntil(lambda: view.editor.height() > NOTE_HEIGHT)
 
+    def test_resized_panel_is_as_wide_as_the_note_in_passive_mode(
+        self,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+        overlay: Overlay,
+        qtbot: QtBot,
+    ) -> None:
+        add_notes(Act_1="Kill the boss")
+        tool = start_tool()
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(overlay.window)
+        overlay.restore_panel_sizes({"notes": (900, 700)})
+        qtbot.waitUntil(lambda: tool.view.width() > NOTE_WIDTH)
+        note_width = tool.view.width()
+
+        overlay.set_mode(OverlayMode.PASSIVE)
+
+        qtbot.waitUntil(lambda: overlay.panels[0].frame.width() < 900)
+        qtbot.wait(10)  # Let the layout place the note in the smaller panel.
+        assert tool.view.width() == note_width
+        assert not tool.controls.isVisible()
+
     def test_notes_folder_option_chooses_the_folder(
         self,
         config: ConfigSection[NotesConfig],

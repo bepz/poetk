@@ -16,7 +16,6 @@ from poetk import (
     Hotkey,
     HotkeyError,
     LevelUp,
-    OverlayMode,
     Tool,
     ZoneId,
     bundled_zones,
@@ -115,6 +114,7 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
         )
         for widget in (self.time_label, self.events, self.controls):
             self.context.panel.add_widget(widget)
+        self.context.panel.set_interactive_only(self.controls)
 
         self._ticker = QTimer()
         self._ticker.setInterval(TICK_MS)
@@ -128,9 +128,7 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
         self._remove_hotkeys: list[Callable[[], None]] = []
         self._hotkeys: tuple[str | None, str | None] | None = None
         self._set_hotkeys(self.context.config)
-        self.context.on_mode_changed(self._show_controls)
         self._changed()
-        self._show_controls(self.context.mode)
 
     def stop(self) -> None:
         """Stop updating the time, and remember where the run is."""
@@ -276,6 +274,3 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
         if start_zone is None:
             return "Press Start."
         return f"Enter {self._zones.name(start_zone) or start_zone} or press Start."
-
-    def _show_controls(self, mode: OverlayMode) -> None:
-        self.controls.setVisible(mode is OverlayMode.INTERACTIVE)
