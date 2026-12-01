@@ -11,11 +11,17 @@ its metadata, like `ZoneId` and `Hotkey` do::
 
 
     Color = Annotated[str, ColorEditor()]
+
+An empty text or path field shows in gray what it stands for: the field's
+default, or for an optional field, what its `Placeholder` says::
+
+    notes_folder: Annotated[Path | None, Placeholder(in_data_dir="notes")] = None
 """
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from types import NoneType, UnionType
 from typing import Annotated, Any, Union, get_args, get_origin
 
@@ -39,6 +45,31 @@ class EditorContext:
     on_recording: Callable[[bool], None] = lambda recording: None
     """Call with `True` while the editor records keys, e.g. for a hotkey, so
     poetk's hotkeys don't react to them, and with `False` afterwards."""
+
+    data_dir: Path | None = None
+    """The data folder of the tool whose options these are, if any."""
+
+
+@dataclass(frozen=True)
+class Placeholder:
+    """Says what an empty option stands for, shown in gray in its field.
+
+    Put it in the metadata of an optional text or path option that falls
+    back to something, e.g. ``Annotated[str | None, Placeholder("Everyone")]``.
+    """
+
+    text: str = ""
+    """Shown in the empty field."""
+
+    in_data_dir: str | None = None
+    """A path in the tool's data folder, shown in full instead of ``text``,
+    e.g. ``"notes"`` for a folder of notes the tool uses by default."""
+
+    def text_for(self, data_dir: Path | None) -> str:
+        """The text to show, for a tool with the data folder ``data_dir``."""
+        if self.in_data_dir is not None and data_dir is not None:
+            return str(data_dir / self.in_data_dir)
+        return self.text
 
 
 class OptionEditor(ABC):
@@ -71,10 +102,20 @@ def unwrap_optional(annotation: Any) -> tuple[Any, bool]:
 
 def option_editor(field: FieldInfo) -> OptionEditor | None:
     """The editor the type of ``field`` brings, if any."""
+    return _find(field, OptionEditor)
+
+
+def placeholder(field: FieldInfo) -> Placeholder | None:
+    """What an empty ``field`` stands for, if its type or the field says so."""
+    return _find(field, Placeholder)
+
+
+def _find[T](field: FieldInfo, kind: type[T]) -> T | None:
+    """The first item of ``kind`` in the metadata of ``field``."""
     # Pydantic moves the metadata of e.g. `ZoneId` into the field's, but
     # keeps it in the annotation of `ZoneId | None`.
     annotation, _optional = unwrap_optional(field.annotation)
     metadata = [*field.metadata]
     if get_origin(annotation) is Annotated:
         metadata += annotation.__metadata__
-    return next((item for item in metadata if isinstance(item, OptionEditor)), None)
+    return next((item for item in metadata if isinstance(item, kind)), None)

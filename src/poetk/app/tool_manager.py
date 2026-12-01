@@ -55,6 +55,10 @@ class ToolManager:
         """The human-readable name of the tool with ``tool_id``."""
         return self._tools[tool_id].name
 
+    def data_dir(self, tool_id: str) -> Path:
+        """The data folder of the tool with ``tool_id``."""
+        return self._data_root / tool_id
+
     def tool_id_of(self, section: ConfigSection[Any]) -> str:
         """The id of the tool that owns ``section``."""
         return next(
@@ -96,7 +100,7 @@ class ToolManager:
             self._client_log,
             self._overlay,
             tool_id=tool_id,
-            data_dir=self._data_root / tool_id,
+            data_dir=self.data_dir(tool_id),
             hotkeys=self._hotkeys,
         )
         tool = tool_class(context)

@@ -5,6 +5,10 @@ label, its ``description`` the tooltip, and ``ge``/``le`` constraints limit
 number inputs. Option types can bring their own editor, see
 `poetk.options`; those with a group, like hotkeys, are listed last, under
 the group's heading. Fields of unsupported types are shown read-only.
+
+An empty text or path field shows in gray what it stands for, and means
+that: the field's default, or `None` for an optional field, whose
+`Placeholder` can say what `None` means.
 """
 
 from collections.abc import Callable, Set
@@ -29,7 +33,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from poetk.options import Editor, EditorContext, option_editor, unwrap_optional
+from poetk.options import (
+    Editor,
+    EditorContext,
+    option_editor,
+    placeholder,
+    unwrap_optional,
+)
 from poetk.theme import HEADING_STYLE
 
 _INT_LIMIT = 2**31 - 1
@@ -45,15 +55,17 @@ class ModelForm(QWidget):
         value: BaseModel,
         exclude: Set[str] = frozenset(),
         on_recording: Callable[[bool], None] = lambda recording: None,
+        data_dir: Path | None = None,
     ) -> None:
         """Create editors for the fields of ``model``, filled from ``value``.
 
         Fields whose editor has a group come last, under the group's name.
         ``on_recording`` is called with `True` when a field starts recording
-        keys, like a hotkey's, and with `False` when it stops.
+        keys, like a hotkey's, and with `False` when it stops. ``data_dir``
+        is the data folder of the tool whose options these are.
         """
         super().__init__()
-        self._context = EditorContext(on_recording=on_recording)
+        self._context = EditorContext(on_recording=on_recording, data_dir=data_dir)
         self._layout = QFormLayout(self)
         self._editors: dict[str, Editor] = {}
         groups: dict[str | None, list[str]] = {None: []}
@@ -99,22 +111,36 @@ def create_editor(
     Types that bring their own editor get it, see `poetk.options`.
     """
     annotation, optional = unwrap_optional(field.annotation)
+    context = context or EditorContext()
     custom = option_editor(field)
     if custom is not None:
-        return custom.create(current, optional, context or EditorContext())
+        return custom.create(current, optional, context)
     if annotation is bool:
         return _checkbox(current)
     if annotation is int:
         return _int_spinbox(field, current)
     if annotation is float:
         return _float_spinbox(field, current)
+    default = (
+        None if field.is_required() else field.get_default(call_default_factory=True)
+    )
+    empty = None if optional else default
+    gray = _placeholder_text(field, empty, context)
     if annotation is str:
-        return _line_edit(current, optional)
+        return _line_edit(current, empty or "", optional, gray)
     if annotation is Path:
-        return _path_edit(current, optional)
+        return _path_edit(current, empty or Path(), optional, gray)
     if isinstance(annotation, type) and issubclass(annotation, Enum):
         return _combobox(annotation, current)
     return _read_only(current)
+
+
+def _placeholder_text(field: FieldInfo, empty: Any, context: EditorContext) -> str:
+    """What an empty field shows in gray: what it stands for."""
+    given = placeholder(field)
+    if given is not None:
+        return given.text_for(context.data_dir)
+    return "" if empty is None else str(empty)
 
 
 def _bounds(field: FieldInfo) -> tuple[float | None, float | None]:
@@ -155,22 +181,29 @@ def _float_spinbox(field: FieldInfo, current: float) -> Editor:
     return Editor(spinbox, spinbox.value)
 
 
-def _line_edit(current: str | None, optional: bool) -> Editor:
+def _line_edit(current: str | None, default: str, optional: bool, gray: str) -> Editor:
     line_edit = QLineEdit(current or "")
+    line_edit.setPlaceholderText(gray)
 
     def value() -> str | None:
         text = line_edit.text()
-        return None if optional and not text else text
+        if text:
+            return text
+        return None if optional else default
 
     return Editor(line_edit, value)
 
 
-def _path_edit(current: Path | None, optional: bool) -> Editor:
+def _path_edit(
+    current: Path | None, default: Path, optional: bool, gray: str
+) -> Editor:
     line_edit = QLineEdit(str(current) if current else "")
+    line_edit.setPlaceholderText(gray)
     browse = QPushButton("Browse...")
 
     def choose_file() -> None:
-        path, _ = QFileDialog.getOpenFileName(browse, "Choose file", line_edit.text())
+        start = line_edit.text() or line_edit.placeholderText()
+        path, _ = QFileDialog.getOpenFileName(browse, "Choose file", start)
         if path:
             line_edit.setText(path)
 
@@ -184,7 +217,9 @@ def _path_edit(current: Path | None, optional: bool) -> Editor:
 
     def value() -> Path | None:
         text = line_edit.text()
-        return None if optional and not text else Path(text)
+        if text:
+            return Path(text)
+        return None if optional else default
 
     return Editor(widget, value)
 

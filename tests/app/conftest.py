@@ -1,12 +1,13 @@
 """Sample tools and fakes for the application tests."""
 
 from collections.abc import Callable
-from typing import Any
+from pathlib import Path
+from typing import Annotated, Any
 
 import pytest
 from pydantic import BaseModel, Field
 
-from poetk import NoConfig, Tool
+from poetk import NoConfig, Placeholder, Tool
 from poetk.app import game_focus, hotkey
 from poetk.hotkeys import Shortcut, parse_shortcut
 
@@ -53,8 +54,11 @@ def hotkey_backends(monkeypatch: pytest.MonkeyPatch) -> list[FakeHotkeyBackend]:
 
 
 class CounterConfig(BaseModel):
-    label: str = Field(default="Kills", min_length=1, description="Shown in the panel.")
+    label: str = Field(
+        default="Kills", min_length=1, max_length=12, description="Shown in the panel."
+    )
     step: int = Field(default=1, ge=1, le=10)
+    log_folder: Annotated[Path | None, Placeholder(in_data_dir="logs")] = None
 
 
 class CounterTool(Tool[CounterConfig]):

@@ -82,6 +82,22 @@ Fields can also be optional, like `str | None`: an empty text field then
 means `None`, a `ZoneId | None` offers *None* as a choice, and a
 `Hotkey | None` can be cleared. Fields of other types are shown read-only.
 
+An empty text or path field shows in gray what it stands for. For a field
+with a default, that's the default, and leaving the field empty keeps it.
+For an optional field, say what empty means with a `Placeholder`, either as
+text or as a path in the tool's data folder, which the options show in full:
+
+```python
+from typing import Annotated
+
+from poetk import Placeholder
+
+
+class NotesConfig(BaseModel):
+    notes_folder: Annotated[Path | None, Placeholder(in_data_dir="notes")] = None
+    character: Annotated[str | None, Placeholder("Every character")] = None
+```
+
 A `ZoneId` is the area id of a zone, such as `G1_1`, which the user picks by
 the zone's name:
 

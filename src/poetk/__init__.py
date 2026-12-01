@@ -23,7 +23,7 @@ from poetk.client_log import (
 )
 from poetk.config import NoConfig
 from poetk.hotkeys import Hotkey, HotkeyError
-from poetk.options import Editor, EditorContext, OptionEditor
+from poetk.options import Editor, EditorContext, OptionEditor, Placeholder
 from poetk.overlay import OverlayMode
 from poetk.panel import Panel
 from poetk.radial_menu import RadialItem, RadialMenu
@@ -53,6 +53,7 @@ __all__ = [
     "OptionEditor",
     "OverlayMode",
     "Panel",
+    "Placeholder",
     "PlayerJoinedArea",
     "PlayerLeftArea",
     "RadialItem",

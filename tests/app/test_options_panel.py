@@ -247,11 +247,11 @@ def test_invalid_values_are_shown_and_nothing_is_saved(
     panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
 ) -> None:
     find(panel.show_page("General"), QDoubleSpinBox).setValue(0.5)
-    find(panel.show_page("Counter"), QLineEdit).setText("")
+    find(panel.show_page("Counter"), QLineEdit).setText("Monsters slain")
 
     assert not panel.apply()
 
-    assert "Counter > label: String should have at least 1 character" in (
+    assert "Counter > label: String should have at most 12 characters" in (
         panel.error_label.text()
     )
     assert global_config.value.overlay_opacity == 0.9
@@ -288,11 +288,21 @@ def test_ok_saves_and_closes(
 def test_ok_with_invalid_values_stays_open(
     panel: OptionsPanel, closes: list[None]
 ) -> None:
-    find(panel.show_page("Counter"), QLineEdit).setText("")
+    find(panel.show_page("Counter"), QLineEdit).setText("Monsters slain")
 
     click(panel, QDialogButtonBox.StandardButton.Ok)
 
     assert closes == []
+
+
+def test_empty_fields_show_what_they_stand_for(
+    panel: OptionsPanel, tool_data_root: Path
+) -> None:
+    fields = panel.show_page("Counter").findChildren(QLineEdit)
+
+    placeholders = {field.placeholderText() for field in fields}
+
+    assert {"Kills", str(tool_data_root / "counter" / "logs")} <= placeholders
 
 
 def test_cancel_closes_without_saving(

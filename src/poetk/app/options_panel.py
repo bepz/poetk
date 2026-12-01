@@ -389,7 +389,10 @@ class OptionsPanel(QWidget):
             layout.addWidget(QLabel(NO_OPTIONS))
         elif section.is_valid:
             form = ModelForm(
-                section.model, section.value, on_recording=self._on_recording
+                section.model,
+                section.value,
+                on_recording=self._on_recording,
+                data_dir=self._tools.data_dir(tool_id),
             )
             self._tool_forms[tool_id] = form
             layout.addWidget(form)

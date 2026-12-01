@@ -1,5 +1,6 @@
 from enum import Enum
 from pathlib import Path
+from typing import Annotated
 
 import pytest
 from pydantic import BaseModel, Field
@@ -21,7 +22,7 @@ from pytestqt.qtbot import QtBot
 
 from poetk.app.model_form import ModelForm, create_editor
 from poetk.hotkeys import Hotkey
-from poetk.options import Editor
+from poetk.options import Editor, EditorContext, Placeholder
 from poetk.zones import ZoneId, ZonePicker
 
 
@@ -40,6 +41,8 @@ class Options(BaseModel):
     optional_note: str | None = None
     log_path: Path | None = None
     required_path: Path = Path("Client.txt")
+    runs_folder: Annotated[Path | None, Placeholder(in_data_dir="runs")] = None
+    character: Annotated[str | None, Placeholder("Every character")] = None
     color: Color = Color.GOLD
     toggle_hotkey: Hotkey = "Ctrl+F1"
     start_zone: ZoneId = "G1_1"
@@ -167,15 +170,72 @@ class TestEditors:
 
         assert create_editor(field, None).value() is None
 
-    def test_empty_required_text_stays_empty(self, qtbot: QtBot) -> None:
+    def test_empty_text_shows_and_means_the_default(self, qtbot: QtBot) -> None:
         field = Options.model_fields["nickname"]
-        editor = create_editor(field, "exile")
+        editor = create_editor(field, "Monk")
         editor_line_edit = editor.widget
         assert isinstance(editor_line_edit, QLineEdit)
 
         editor_line_edit.clear()
 
-        assert editor.value() == ""
+        assert editor_line_edit.placeholderText() == "exile"
+        assert editor.value() == "exile"
+
+    def test_empty_optional_text_shows_nothing(self, qtbot: QtBot) -> None:
+        line_edit = create_editor(Options.model_fields["optional_note"], None).widget
+        assert isinstance(line_edit, QLineEdit)
+
+        assert line_edit.placeholderText() == ""
+
+    def test_placeholder_says_what_empty_means(self, qtbot: QtBot) -> None:
+        line_edit = create_editor(Options.model_fields["character"], None).widget
+        assert isinstance(line_edit, QLineEdit)
+
+        assert line_edit.placeholderText() == "Every character"
+
+    @pytest.mark.parametrize(
+        ("data_dir", "shown"),
+        [(Path("C:/data/sample"), str(Path("C:/data/sample/runs"))), (None, "")],
+    )
+    def test_placeholder_in_the_data_folder_shows_the_path(
+        self, qtbot: QtBot, data_dir: Path | None, shown: str
+    ) -> None:
+        field = Options.model_fields["runs_folder"]
+        editor = create_editor(field, None, EditorContext(data_dir=data_dir))
+        line_edit = editor.widget.findChild(QLineEdit)
+        assert line_edit is not None
+
+        assert line_edit.placeholderText() == shown
+        assert editor.value() is None
+
+    def test_empty_required_path_shows_and_means_the_default(
+        self, qtbot: QtBot
+    ) -> None:
+        editor = create_editor(Options.model_fields["required_path"], None)
+        line_edit = editor.widget.findChild(QLineEdit)
+        assert line_edit is not None
+
+        assert line_edit.placeholderText() == "Client.txt"
+        assert editor.value() == Path("Client.txt")
+
+    def test_browse_starts_at_what_an_empty_field_stands_for(
+        self, qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        starts: list[str] = []
+
+        def choose(parent: object, caption: str, start: str) -> tuple[str, str]:
+            starts.append(start)
+            return "", ""
+
+        monkeypatch.setattr(QFileDialog, "getOpenFileName", choose)
+        context = EditorContext(data_dir=Path("C:/data/sample"))
+        editor = create_editor(Options.model_fields["runs_folder"], None, context)
+        browse = editor.widget.findChild(QPushButton)
+        assert browse is not None
+
+        browse.click()
+
+        assert starts == [str(Path("C:/data/sample/runs"))]
 
     def test_path_is_text_with_browse_button(self, qtbot: QtBot) -> None:
         field = Options.model_fields["required_path"]
