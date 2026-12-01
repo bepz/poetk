@@ -4,7 +4,7 @@ Notes shows a Markdown note on the overlay while you play: a build plan, a
 leveling checklist, a crafting recipe. In interactive mode you switch
 between notes, write them, and add, rename or delete them.
 
-Enable it on the *Tools* page of the options.
+Enable it by ticking its box in the list of pages in the options.
 
 ## Reading notes
 

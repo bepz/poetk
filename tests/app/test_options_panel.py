@@ -4,9 +4,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import (
-    QCheckBox,
     QDialogButtonBox,
     QDoubleSpinBox,
     QLabel,
@@ -17,7 +16,14 @@ from PySide6.QtWidgets import (
 from pytestqt.qtbot import QtBot
 
 from poetk import Tool
-from poetk.app.options_panel import SEPARATOR_ROLE, TOOL_PAGE_ROLE, OptionsPanel
+from poetk.app.options_panel import (
+    ENABLE_HINT,
+    LOCKED_HINT,
+    NO_OPTIONS,
+    SEPARATOR_ROLE,
+    TOOL_PAGE_ROLE,
+    OptionsPanel,
+)
 from poetk.app.tool_manager import ToolManager
 from poetk.client_log import ClientLog
 from poetk.config import (
@@ -91,17 +97,27 @@ def button(page: QWidget, text: str) -> QPushButton:
     return next(b for b in page.findChildren(QPushButton) if b.text() == text)
 
 
-def tool_switch(panel: OptionsPanel, name: str) -> QCheckBox:
-    switches = panel.show_page("Tools").findChildren(QCheckBox)
-    return next(switch for switch in switches if switch.text() == name)
+def set_enabled(panel: OptionsPanel, tool_id: str, enabled: bool) -> None:
+    """Tick or untick the tool's checkbox in the page list."""
+    panel.tool_item(tool_id).setCheckState(
+        Qt.CheckState.Checked if enabled else Qt.CheckState.Unchecked
+    )
+
+
+def click_entry(panel: OptionsPanel, tool_id: str, qtbot: QtBot, x: int) -> None:
+    """Click the tool's entry in the page list, ``x`` pixels from its left."""
+    navigation = panel.navigation
+    rect = navigation.visualItemRect(panel.tool_item(tool_id))
+    position = QPoint(rect.left() + x, rect.center().y())
+    qtbot.mouseClick(navigation.viewport(), Qt.MouseButton.LeftButton, pos=position)
 
 
 def texts(page: QWidget) -> str:
     return "\n".join(label.text() for label in page.findChildren(QLabel))
 
 
-def test_has_general_tools_tool_and_about_pages(panel: OptionsPanel) -> None:
-    assert panel.page_titles() == ["General", "Tools", "Counter", "About"]
+def test_has_general_tool_and_about_pages(panel: OptionsPanel) -> None:
+    assert panel.page_titles() == ["General", "Counter", "About"]
 
 
 def test_only_tool_pages_are_marked_as_such(panel: OptionsPanel) -> None:
@@ -121,14 +137,18 @@ def test_lines_set_the_tools_apart(panel: OptionsPanel) -> None:
 
     entries = ["---" if row.data(SEPARATOR_ROLE) else row.text() for row in rows]
 
-    assert entries == ["General", "---", "Tools", "Counter", "---", "About"]
+    assert entries == ["General", "---", "Counter", "---", "About"]
     separators = [row for row in rows if row.data(SEPARATOR_ROLE)]
     assert all(row.flags() == Qt.ItemFlag.NoItemFlags for row in separators)
 
 
 @pytest.mark.parametrize("selected", ["General", "Counter"])
-def test_page_list_draws_tool_pages(panel: OptionsPanel, selected: str) -> None:
+@pytest.mark.parametrize("enabled", [True, False])
+def test_page_list_draws_tool_pages(
+    panel: OptionsPanel, selected: str, enabled: bool
+) -> None:
     panel.show_page(selected)
+    set_enabled(panel, "counter", enabled)
 
     assert not panel.navigation.grab().isNull()
 
@@ -158,26 +178,62 @@ def test_tool_options_are_saved(panel: OptionsPanel, tools: ToolManager) -> None
     assert tools.sections["counter"].value.label == "Deaths"
 
 
-def test_disabling_a_tool_hides_its_page_and_is_saved(
+def test_tools_are_ticked_when_enabled(
     panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
 ) -> None:
-    tool_switch(panel, "Counter").setChecked(False)
+    assert panel.tool_item("counter").checkState() is Qt.CheckState.Checked
 
-    assert "Counter" not in panel.page_titles()
+    global_config.update(GlobalConfig(enabled_tools={"counter": False}))
+    panel.refresh()
+
+    assert panel.tool_item("counter").checkState() is Qt.CheckState.Unchecked
+    assert panel.tool_item("counter").toolTip() == ENABLE_HINT
+
+
+def test_disabling_a_tool_keeps_its_page_and_is_saved(
+    panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
+) -> None:
+    set_enabled(panel, "counter", False)
+
+    assert "Counter" in panel.page_titles()
     panel.apply()
     assert global_config.value.enabled_tools == {"counter": False}
 
 
-def test_enabling_a_tool_shows_its_page(
+def test_enabling_a_tool_is_saved(
     panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
 ) -> None:
     global_config.update(GlobalConfig(enabled_tools={"counter": False}))
     panel.refresh()
-    assert "Counter" not in panel.page_titles()
 
-    tool_switch(panel, "Counter").setChecked(True)
+    set_enabled(panel, "counter", True)
+    panel.apply()
 
-    assert "Counter" in panel.page_titles()
+    assert global_config.value.enabled_tools == {"counter": True}
+
+
+def test_clicking_the_checkbox_toggles_the_tool(
+    panel: OptionsPanel, qtbot: QtBot
+) -> None:
+    panel.show()
+    qtbot.waitExposed(panel)
+    panel.show_page("General")
+
+    click_entry(panel, "counter", qtbot, x=16)
+
+    assert panel.tool_item("counter").checkState() is Qt.CheckState.Unchecked
+    assert panel.navigation.currentItem().text() == "General"
+
+
+def test_clicking_the_name_shows_the_page(panel: OptionsPanel, qtbot: QtBot) -> None:
+    panel.show()
+    qtbot.waitExposed(panel)
+    panel.show_page("General")
+
+    click_entry(panel, "counter", qtbot, x=80)
+
+    assert panel.tool_item("counter").checkState() is Qt.CheckState.Checked
+    assert panel.navigation.currentItem().text() == "Counter"
 
 
 def test_unchanged_options_are_not_saved_again(
@@ -270,7 +326,7 @@ class ToolWithoutOptions(Tool):
         pass
 
 
-def test_tool_without_options_has_only_its_switch(
+def test_tool_without_options_says_so(
     make_panel: Any,
     config_store: ConfigStore,
     client_log: ClientLog,
@@ -282,9 +338,10 @@ def test_tool_without_options_has_only_its_switch(
     )
     panel = make_panel(tools)
 
-    tool_switch(panel, "Without options").setChecked(False)
+    set_enabled(panel, "plain", False)
 
-    assert panel.page_titles() == ["General", "Tools", "About"]
+    assert panel.page_titles() == ["General", "Without options", "About"]
+    assert NO_OPTIONS in texts(panel.show_page("Without options"))
     assert panel.apply()
 
 
@@ -372,9 +429,18 @@ class TestInvalidGlobalOptions:
         assert page.findChild(QDoubleSpinBox) is None
         assert "overlay_opacity" in texts(page)
 
-    def test_tools_cannot_be_switched_until_resolved(self, panel: OptionsPanel) -> None:
-        assert not tool_switch(panel, "Counter").isEnabled()
-        assert "Fix poetk's options" in texts(panel.show_page("Tools"))
+    def test_tools_cannot_be_switched_until_resolved(
+        self, panel: OptionsPanel, qtbot: QtBot
+    ) -> None:
+        item = panel.tool_item("counter")
+        panel.show()
+        qtbot.waitExposed(panel)
+
+        click_entry(panel, "counter", qtbot, x=16)
+
+        assert not item.flags() & Qt.ItemFlag.ItemIsUserCheckable
+        assert item.checkState() is Qt.CheckState.Checked
+        assert item.toolTip() == LOCKED_HINT
 
     def test_tool_options_can_still_be_saved(
         self,
@@ -396,4 +462,4 @@ class TestInvalidGlobalOptions:
 
         assert global_config.value == GlobalConfig()
         assert find(current_page(panel), QDoubleSpinBox).value() == 0.9
-        assert tool_switch(panel, "Counter").isEnabled()
+        assert panel.tool_item("counter").flags() & Qt.ItemFlag.ItemIsUserCheckable

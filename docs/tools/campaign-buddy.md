@@ -4,8 +4,8 @@ The Campaign Buddy follows you through the campaign along a route you wrote,
 and shows the notes for where you are: what to do in this zone, which zones
 come next, and what to do when your character reaches a level.
 
-Enable it on the *Tools* page of the options. It comes with an editor for
-routes, right on the overlay.
+Enable it by ticking its box in the list of pages in the options. It comes
+with an editor for routes, right on the overlay.
 
 The Campaign Buddy doesn't come with notes. Routes are yours: write the one
 that fits how you play.

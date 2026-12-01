@@ -328,7 +328,7 @@ class TestWhileRunning:
 
         assert app.overlay.options_visible
         assert app.options.window() is app.overlay.window
-        assert app.options.page_titles() == ["General", "Tools", "Counter", "About"]
+        assert app.options.page_titles() == ["General", "Counter", "About"]
 
     def test_recording_a_hotkey_pauses_the_hotkeys(
         self,

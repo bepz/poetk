@@ -59,11 +59,10 @@ General
     all of poetk's hotkeys are paused, so you can also press one that is
     already set.
 
-Tools
-:   A switch for every installed tool, to enable or disable it.
-
 One page per tool
-:   The options of each enabled tool that has any.
+:   The options of each installed tool. The box in front of a tool's name
+    enables or disables it: tick it to run the tool, untick it to stop it.
+    Names of disabled tools are dimmed, but you can still set their options.
 
 About
 :   The version of poetk.

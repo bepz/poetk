@@ -6,17 +6,19 @@ from typing import Any, override
 
 from pydantic import BaseModel, ValidationError
 from PySide6.QtCore import (
+    QAbstractItemModel,
+    QEvent,
     QModelIndex,
     QPersistentModelIndex,
+    QRect,
     QRectF,
     QSize,
     Qt,
     Signal,
 )
-from PySide6.QtGui import QColor, QPainter, QPalette
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette
 from PySide6.QtWidgets import (
     QApplication,
-    QCheckBox,
     QDialogButtonBox,
     QHBoxLayout,
     QLabel,
@@ -49,16 +51,25 @@ SEPARATOR_ROLE = Qt.ItemDataRole.UserRole + 1
 _PAGE_INDEX_ROLE = Qt.ItemDataRole.UserRole + 2
 
 _ITEM_PADDING = 10  # Matches the padding of the list's items in the panel style.
-_BAR_WIDTH = 3
-_BAR_HEIGHT = 16
-_BAR_GAP = 9
-_UNSELECTED_BAR_ALPHA = 90
+_CHECK_SIZE = 12
+_CHECK_GAP = 8
+_CHECK_MARGIN = 4
+"""Clicks this close to the checkbox count as clicks on it."""
+_DISABLED_TOOL_ALPHA = 120
 _SEPARATOR_HEIGHT = 13
 _SEPARATOR_ALPHA = 100
 
+ENABLE_HINT = "Tick to enable the tool, untick to disable it."
+LOCKED_HINT = "Fix poetk's options on the General page to enable or disable tools."
+NO_OPTIONS = "This tool has no options."
+
 
 class _PageListDelegate(QStyledItemDelegate):
-    """Draws the separator lines, and tool pages with a small bar in front."""
+    """Draws the separator lines, and tool pages with a checkbox in front.
+
+    The checkbox enables or disables the tool; the rest of the entry chooses
+    its page.
+    """
 
     @override
     def paint(
@@ -95,43 +106,69 @@ class _PageListDelegate(QStyledItemDelegate):
         item = QStyleOptionViewItem(option)
         self.initStyleOption(item, index)
         text, item.text = item.text, ""
-        # The style draws the background, e.g. of the selected page, without text.
+        # Only the background, e.g. of the selected page: the checkbox and the
+        # text are drawn below.
+        item.features &= ~QStyleOptionViewItem.ViewItemFeature.HasCheckIndicator
         style = item.widget.style() if item.widget else QApplication.style()
         style.drawControl(
             QStyle.ControlElement.CE_ItemViewItem, item, painter, item.widget
         )
 
         selected = bool(item.state & QStyle.StateFlag.State_Selected)
+        enabled = _is_checked(index)
         gold = item.palette.color(QPalette.ColorRole.HighlightedText)
-        bar = QColor(gold)
-        if not selected:
-            bar.setAlpha(_UNSELECTED_BAR_ALPHA)
-        rect = item.rect
-        bar_x = rect.left() + _ITEM_PADDING
+        text_color = gold if selected else item.palette.color(QPalette.ColorRole.Text)
+        if not enabled:
+            text_color.setAlpha(_DISABLED_TOOL_ALPHA)
+        check = _check_rect(item.rect)
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(bar)
-        painter.drawRoundedRect(
-            QRectF(bar_x, rect.center().y() - _BAR_HEIGHT / 2, _BAR_WIDTH, _BAR_HEIGHT),
-            _BAR_WIDTH / 2,
-            _BAR_WIDTH / 2,
-        )
-        painter.setPen(
-            gold if selected else item.palette.color(QPalette.ColorRole.Text)
-        )
+        painter.setPen(gold)
+        painter.setBrush(gold if enabled else Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(check.adjusted(0.5, 0.5, -0.5, -0.5), 3, 3)
+        painter.setPen(text_color)
         painter.setFont(item.font)
-        text_rect = rect.adjusted(bar_x + _BAR_WIDTH + _BAR_GAP - rect.left(), 0, 0, 0)
+        text_left = check.right() + _CHECK_GAP
+        text_rect = item.rect.adjusted(int(text_left) - item.rect.left(), 0, 0, 0)
         painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter, text)
         painter.restore()
+
+    @override
+    def editorEvent(
+        self,
+        event: QEvent,
+        model: QAbstractItemModel,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> bool:
+        """Toggle a tool when its checkbox is clicked."""
+        checkable = bool(index.flags() & Qt.ItemFlag.ItemIsUserCheckable)
+        if (
+            checkable
+            and isinstance(event, QMouseEvent)
+            and event.button() is Qt.MouseButton.LeftButton
+            and _check_rect(option.rect)
+            .adjusted(-_CHECK_MARGIN, -_CHECK_MARGIN, _CHECK_MARGIN, _CHECK_MARGIN)
+            .contains(event.position())
+        ):
+            if event.type() is QEvent.Type.MouseButtonRelease:
+                state = (
+                    Qt.CheckState.Unchecked
+                    if _is_checked(index)
+                    else Qt.CheckState.Checked
+                )
+                model.setData(index, state, Qt.ItemDataRole.CheckStateRole)
+            # Clicks on the checkbox don't choose the page.
+            return True
+        return super().editorEvent(event, model, option, index)
 
 
 class OptionsPanel(QWidget):
     """Options on pages that the user picks from a list on the left.
 
-    The pages are *General* for poetk itself, *Tools* to enable or disable
-    each tool, one page for each enabled tool that has options, and *About*.
+    The pages are *General* for poetk itself, one page for each tool, and
+    *About*. A checkbox in front of each tool's entry enables or disables it.
     Changes are validated and saved on OK or Apply. A page whose saved options
     are invalid shows the problems and offers to resolve them.
     """
@@ -195,7 +232,6 @@ class OptionsPanel(QWidget):
 
         self._general_form: ModelForm | None = None
         self._tool_forms: dict[str, ModelForm] = {}
-        self._enabled_checkboxes: dict[str, QCheckBox] = {}
         self._tool_items: dict[str, QListWidgetItem] = {}
 
     def refresh(self) -> None:
@@ -206,27 +242,39 @@ class OptionsPanel(QWidget):
             page.deleteLater()
         self._general_form = None
         self._tool_forms.clear()
-        self._enabled_checkboxes.clear()
         self._tool_items.clear()
         self.error_label.hide()
 
         self._add_page("General", self._general_page())
         self._add_separator()
-        self._add_page("Tools", self._tools_page())
+        enabled = self._global_config.value_with_defaults
         for tool_id, section in self._tools.sections.items():
-            if section.model.model_fields:
-                name = self._tools.name(tool_id)
-                item = self._add_page(name, self._tool_page(name, tool_id, section))
-                item.setData(TOOL_PAGE_ROLE, True)
-                self._tool_items[tool_id] = item
-                item.setHidden(not self._enabled_checkboxes[tool_id].isChecked())
+            name = self._tools.name(tool_id)
+            item = self._add_page(name, self._tool_page(name, tool_id, section))
+            item.setData(TOOL_PAGE_ROLE, True)
+            item.setCheckState(
+                Qt.CheckState.Checked
+                if enabled.is_tool_enabled(tool_id)
+                else Qt.CheckState.Unchecked
+            )
+            if not self._global_config.is_valid:
+                # Enabled tools are saved with poetk's own options.
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
+            item.setToolTip(
+                ENABLE_HINT if self._global_config.is_valid else LOCKED_HINT
+            )
+            self._tool_items[tool_id] = item
         self._add_separator()
         self._add_page("About", self._about_page())
         self.navigation.setCurrentRow(0)
 
     def page_titles(self) -> list[str]:
         """The titles of the pages the user can choose, in order."""
-        return [item.text() for item in self._page_items() if not item.isHidden()]
+        return [item.text() for item in self._page_items()]
+
+    def tool_item(self, tool_id: str) -> QListWidgetItem:
+        """The entry of the tool ``tool_id`` in the page list."""
+        return self._tool_items[tool_id]
 
     def show_page(self, title: str) -> QWidget:
         """Show the page called ``title`` and return it."""
@@ -303,11 +351,10 @@ class OptionsPanel(QWidget):
 
     def _global_values(self, form: ModelForm) -> dict[str, Any]:
         enabled_tools = dict(self._global_config.value.enabled_tools)
-        for tool_id, checkbox in self._enabled_checkboxes.items():
-            if checkbox.isChecked() != self._global_config.value.is_tool_enabled(
-                tool_id
-            ):
-                enabled_tools[tool_id] = checkbox.isChecked()
+        for tool_id, item in self._tool_items.items():
+            checked = item.checkState() is Qt.CheckState.Checked
+            if checked != self._global_config.value.is_tool_enabled(tool_id):
+                enabled_tools[tool_id] = checked
         return {**form.values(), "enabled_tools": enabled_tools}
 
     def _general_page(self) -> QWidget:
@@ -331,36 +378,13 @@ class OptionsPanel(QWidget):
         layout.addStretch()
         return page
 
-    def _tools_page(self) -> QWidget:
-        page, layout = _page("Tools")
-        enabled = self._global_config.value_with_defaults
-        for tool_id in self._tools.sections:
-            checkbox = QCheckBox(self._tools.name(tool_id))
-            checkbox.setChecked(enabled.is_tool_enabled(tool_id))
-            # Enabled tools are saved with poetk's own options.
-            checkbox.setEnabled(self._global_config.is_valid)
-            checkbox.toggled.connect(
-                lambda checked, tool_id=tool_id: self._show_tool_page(tool_id, checked)
-            )
-            self._enabled_checkboxes[tool_id] = checkbox
-            layout.addWidget(checkbox)
-        if not self._global_config.is_valid:
-            note = QLabel("Fix poetk's options on the General page to change these.")
-            note.setWordWrap(True)
-            layout.addWidget(note)
-        layout.addStretch()
-        return page
-
-    def _show_tool_page(self, tool_id: str, visible: bool) -> None:
-        item = self._tool_items.get(tool_id)
-        if item is not None:
-            item.setHidden(not visible)
-
     def _tool_page(
         self, name: str, tool_id: str, section: ConfigSection[Any]
     ) -> QWidget:
         page, layout = _page(name)
-        if section.is_valid:
+        if not section.model.model_fields:
+            layout.addWidget(QLabel(NO_OPTIONS))
+        elif section.is_valid:
             form = ModelForm(
                 section.model, section.value, on_recording=self._on_recording
             )
@@ -421,6 +445,22 @@ class OptionsPanel(QWidget):
         current = self.navigation.currentItem().text()
         self.refresh()
         self.show_page(current)
+
+
+def _check_rect(rect: QRect) -> QRectF:
+    """Where the checkbox of a tool's entry in the page list is."""
+    return QRectF(
+        rect.left() + _ITEM_PADDING,
+        rect.center().y() - _CHECK_SIZE / 2 + 1,
+        _CHECK_SIZE,
+        _CHECK_SIZE,
+    )
+
+
+def _is_checked(index: QModelIndex | QPersistentModelIndex) -> bool:
+    """Whether a tool's entry in the page list is ticked."""
+    state = index.data(Qt.ItemDataRole.CheckStateRole)
+    return Qt.CheckState(state) is Qt.CheckState.Checked
 
 
 def _page(title: str) -> tuple[QWidget, QVBoxLayout]:

@@ -116,8 +116,8 @@ class ClockTool(Tool):
     name = "Clock"
 ```
 
-It gets no page in the options, but a switch on the *Tools* page to enable or
-disable it, like every tool.
+Its page in the options only says that it has no options, and has the box to
+enable or disable it, like every tool.
 
 poetk calls `start` when the tool is enabled, and `stop` when it's disabled
 or poetk closes. Everything the tool may use comes through `self.context`,
