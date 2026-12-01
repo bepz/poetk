@@ -188,6 +188,7 @@ class Notes(Tool[NotesConfig]):
             self.controls.finish_renaming()
             self.controls.finish_deleting()
         self.controls.setVisible(interactive)
+        self.view.set_interactive(interactive)
 
     def _open(self, title: str) -> None:
         self._save_note()

@@ -283,6 +283,27 @@ class TestEditing:
         tool.controls.edit.setChecked(True)
         return tool
 
+    def test_edit_keeps_the_size_of_the_panel(
+        self, editing: Notes, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        overlay.show()
+        qtbot.waitExposed(overlay.window)
+        frame = overlay.panels[0].frame
+        qtbot.waitUntil(lambda: frame.size() == frame.sizeHint())
+        editing_size = frame.size()
+
+        editing.controls.edit.setChecked(False)
+
+        qtbot.waitUntil(lambda: frame.size() == frame.sizeHint())
+        assert frame.size() == editing_size
+
+    def test_passive_note_is_as_tall_as_its_text(
+        self, editing: Notes, overlay: Overlay
+    ) -> None:
+        overlay.set_mode(OverlayMode.PASSIVE)
+
+        assert editing.view.sizeHint().height() < editing.view.editor.height()
+
     def test_edit_shows_the_markdown(self, editing: Notes) -> None:
         assert editing.view.editing
         assert editing.view.editor.toPlainText() == "One"

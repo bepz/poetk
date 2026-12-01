@@ -10,7 +10,9 @@ Enable it by ticking its box in the list of pages in the options.
 
 The panel shows the current note, rendered, and its title in the panel's
 title. A note grows up to the *Max height* set in the options; longer notes
-scroll in interactive mode.
+scroll in interactive mode. In interactive mode the note always takes the
+full *Max height*, so the panel keeps its size when you switch to *Edit* and
+back.
 
 Notes are [Markdown](https://commonmark.org/help/): `# ` for a heading,
 `**bold**`, `*italic*`, `- ` for a bullet, `1. ` for a numbered list, and so

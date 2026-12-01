@@ -26,6 +26,9 @@ PANEL_WIDTH = 320
 CONTROLS_WIDTH = 180
 """The note list and its buttons, left of the note."""
 
+NO_MAXIMUM = 16_777_215
+"""Qt's largest widget size (QWIDGETSIZE_MAX), which PySide6 doesn't export."""
+
 LIST_HEIGHT = 170
 """About five notes; more scroll."""
 
@@ -54,6 +57,8 @@ class NoteView(QWidget):
         """Create an empty view that grows up to ``max_height`` before scrolling."""
         super().__init__()
         _fix_width(self, PANEL_WIDTH)
+        self._max_height = max_height
+        self._interactive = False
         self.rendered = MarkdownView(PANEL_WIDTH, max_height)
         self.rendered.viewport().installEventFilter(self)
         self.editor = QPlainTextEdit()
@@ -65,6 +70,7 @@ class NoteView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.rendered)
         layout.addWidget(self.editor)
+        layout.addStretch()  # A short note stays at the top.
 
     @property
     def editing(self) -> bool:
@@ -91,8 +97,25 @@ class NoteView(QWidget):
 
     def set_max_height(self, max_height: int) -> None:
         """Let notes grow up to ``max_height`` before they scroll."""
+        self._max_height = max_height
         self.rendered.set_max_height(max_height)
         self.editor.setFixedHeight(max_height)
+        self._fit_height()
+
+    def set_interactive(self, interactive: bool) -> None:
+        """Take the editor's height in interactive mode, so Edit keeps the size.
+
+        In passive mode, the view is only as tall as the note.
+        """
+        self._interactive = interactive
+        self._fit_height()
+
+    def _fit_height(self) -> None:
+        if self._interactive:
+            self.setFixedHeight(self._max_height)
+        else:
+            self.setMinimumHeight(0)
+            self.setMaximumHeight(NO_MAXIMUM)
 
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
