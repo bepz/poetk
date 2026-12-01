@@ -14,6 +14,7 @@ from poetk_notes.tool import (
     NotesConfig,
 )
 from PySide6.QtCore import QModelIndex, QPoint, Qt, QUrl
+from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import QListWidget, QPushButton
 from pytestqt.qtbot import QtBot
 
@@ -640,13 +641,16 @@ class TestChecklists:
         return tool
 
     def click_line(self, tool: Notes, qtbot: QtBot, text: str) -> None:
-        """Click the rendered line that starts with ``text``."""
+        """Click the rendered line that starts with ``text``, on its text."""
         rendered = tool.view.rendered
         block = rendered.document().begin()
         while not block.text().startswith(text):
             block = block.next()
-        line = rendered.document().documentLayout().blockBoundingRect(block)
-        position = QPoint(int(line.left()) + 30, int(line.center().y()))
+        # Just before the third character, wherever the fonts put it.
+        cursor = QTextCursor(block)
+        cursor.setPosition(block.position() + 2)
+        caret = rendered.cursorRect(cursor).center()
+        position = QPoint(caret.x() - 2, caret.y())
         qtbot.mouseClick(rendered.viewport(), Qt.MouseButton.LeftButton, pos=position)
 
     @pytest.mark.parametrize(
