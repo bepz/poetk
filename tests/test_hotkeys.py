@@ -33,8 +33,6 @@ def test_parse_shortcut(text: str, shortcut: Shortcut) -> None:
         ("", "Invalid shortcut"),
         ("Ctrl+A, B", "Invalid shortcut"),
         ("Ctrl+Home", "use a letter, digit, Space or F1 to F24"),
-        ("K", "needs a modifier"),
-        ("Space", "needs a modifier"),
     ],
 )
 def test_parse_shortcut_rejects(text: str, problem: str) -> None:
@@ -50,5 +48,13 @@ def test_hotkey_options_are_checked() -> None:
     assert Options(hotkey="Ctrl+F1").hotkey == "Ctrl+F1"
     assert Options().hotkey is None
 
-    with pytest.raises(ValidationError, match="needs a modifier"):
-        Options(hotkey="K")
+    with pytest.raises(ValidationError, match="Invalid shortcut"):
+        Options(hotkey="Ctrl+Home")
+
+
+@pytest.mark.parametrize(
+    ("text", "blocks"),
+    [("K", True), ("Space", True), ("5", True), ("Ctrl+K", False), ("F8", False)],
+)
+def test_plain_keys_block_typing(text: str, blocks: bool) -> None:
+    assert parse_shortcut(text).blocks_typing is blocks

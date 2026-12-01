@@ -21,6 +21,7 @@ from pytestqt.qtbot import QtBot
 
 from poetk.app.model_form import ModelForm, create_editor
 from poetk.hotkeys import Hotkey
+from poetk.options import Editor
 from poetk.zones import ZoneId, ZonePicker
 
 
@@ -58,6 +59,20 @@ def press(
     """Press ``key`` with ``modifiers`` in ``widget``, like recording a hotkey."""
     widget.setFocus()
     qtbot.keyClick(widget, key, modifiers)
+
+
+def recorder(editor: Editor) -> QKeySequenceEdit:
+    """The key recorder of a hotkey editor."""
+    edit = editor.widget.findChild(QKeySequenceEdit)
+    assert edit is not None
+    return edit
+
+
+def warning(editor: Editor) -> QLabel:
+    """The label of a hotkey editor that warns about blocked keys."""
+    label = editor.widget.findChild(QLabel, "hotkeyWarning")
+    assert label is not None
+    return label
 
 
 def editor_widget[W](name: str, widget_type: type[W], value: object = None) -> W:
@@ -230,36 +245,53 @@ class TestEditors:
 
     def test_hotkey_is_recorded_from_the_keyboard(self, qtbot: QtBot) -> None:
         editor = create_editor(Options.model_fields["toggle_hotkey"], "Ctrl+F1")
-        assert isinstance(editor.widget, QKeySequenceEdit)
 
-        press(qtbot, editor.widget, Qt.Key.Key_K, SHIFT | ALT)
+        press(qtbot, recorder(editor), Qt.Key.Key_K, SHIFT | ALT)
 
         assert editor.value() == "Alt+Shift+K"
+        assert warning(editor).isHidden()
+
+    def test_unsupported_key_keeps_the_one_before(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["toggle_hotkey"], "Ctrl+F1")
+
+        press(
+            qtbot,
+            recorder(editor),
+            Qt.Key.Key_Home,
+            Qt.KeyboardModifier.ControlModifier,
+        )
+
+        assert editor.value() == "Ctrl+F1"
 
     @pytest.mark.parametrize(
-        ("key", "modifiers"),
-        [
-            (Qt.Key.Key_K, Qt.KeyboardModifier.NoModifier),
-            (Qt.Key.Key_Space, Qt.KeyboardModifier.NoModifier),
-            (Qt.Key.Key_Home, Qt.KeyboardModifier.ControlModifier),
-        ],
-        ids=["letter alone", "space alone", "unsupported key"],
+        ("key", "text"),
+        [(Qt.Key.Key_S, "S"), (Qt.Key.Key_Space, "Space")],
     )
-    def test_unusable_hotkey_keeps_the_one_before(
-        self, qtbot: QtBot, key: Qt.Key, modifiers: Qt.KeyboardModifier
+    def test_plain_key_is_a_hotkey_with_a_warning(
+        self, qtbot: QtBot, key: Qt.Key, text: str
     ) -> None:
         editor = create_editor(Options.model_fields["toggle_hotkey"], "Ctrl+F1")
 
-        press(qtbot, editor.widget, key, modifiers)
+        press(qtbot, recorder(editor), key, Qt.KeyboardModifier.NoModifier)
 
-        assert editor.value() == "Ctrl+F1"
+        assert editor.value() == text
+        assert not warning(editor).isHidden()
+        assert warning(editor).text() == (
+            f"{text} alone won't reach the game while poetk runs."
+        )
+
+    def test_saved_plain_key_warns_right_away(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["finish_hotkey"], "S")
+
+        assert not warning(editor).isHidden()
 
     def test_function_key_alone_is_a_hotkey(self, qtbot: QtBot) -> None:
         editor = create_editor(Options.model_fields["toggle_hotkey"], "Ctrl+F1")
 
-        press(qtbot, editor.widget, Qt.Key.Key_F8, Qt.KeyboardModifier.NoModifier)
+        press(qtbot, recorder(editor), Qt.Key.Key_F8, Qt.KeyboardModifier.NoModifier)
 
         assert editor.value() == "F8"
+        assert warning(editor).isHidden()
 
     def test_hotkey_says_while_it_records(self, qtbot: QtBot) -> None:
         recording: list[bool] = []
@@ -279,8 +311,7 @@ class TestEditors:
 
     def test_optional_hotkey_can_be_cleared(self, qtbot: QtBot) -> None:
         editor = create_editor(Options.model_fields["finish_hotkey"], "Ctrl+F2")
-        widget = editor.widget
-        assert isinstance(widget, QKeySequenceEdit)
+        widget = recorder(editor)
         assert widget.isClearButtonEnabled()
 
         widget.clear()
@@ -290,8 +321,7 @@ class TestEditors:
 
     def test_required_hotkey_cant_be_cleared(self, qtbot: QtBot) -> None:
         editor = create_editor(Options.model_fields["toggle_hotkey"], "Ctrl+F1")
-        widget = editor.widget
-        assert isinstance(widget, QKeySequenceEdit)
+        widget = recorder(editor)
         assert not widget.isClearButtonEnabled()
 
         widget.clear()

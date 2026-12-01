@@ -260,7 +260,7 @@ except HotkeyError as error:
 A shortcut is modifiers plus a letter, digit, `Space`, or `F1` to `F24`.
 Let the user choose it with a `Hotkey` option: the options list hotkeys
 under their own heading and record them as the user presses the keys,
-leaving out letters, digits and `Space` without a modifier.
+and warn when a hotkey would take a key from the game, like a plain `S`.
 
 ```python
 from poetk import Hotkey

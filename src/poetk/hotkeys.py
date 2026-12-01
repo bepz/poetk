@@ -1,8 +1,9 @@
 """Keyboard shortcuts for global hotkeys, and the `Hotkey` option type.
 
-A shortcut is written like ``"Ctrl+Shift+Space"``: modifiers plus a letter,
-digit, Space, or F1 to F24. Letters, digits and Space need a modifier, or
-the hotkey would take the key away from the game.
+A shortcut is written like ``"Ctrl+Shift+Space"``: optional modifiers plus
+a letter, digit, Space, or F1 to F24. A global hotkey takes its keys away
+from every other program, so a plain letter, digit or Space no longer
+reaches the game while poetk runs; see `Shortcut.blocks_typing`.
 """
 
 from collections.abc import Callable
@@ -12,9 +13,10 @@ from typing import Annotated, Any, override
 from pydantic import AfterValidator
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFocusEvent, QKeySequence
-from PySide6.QtWidgets import QKeySequenceEdit
+from PySide6.QtWidgets import QKeySequenceEdit, QLabel, QVBoxLayout, QWidget
 
 from poetk.options import Editor, EditorContext, OptionEditor
+from poetk.theme import DIM_STYLE
 
 # Modifier flags of the Win32 RegisterHotKey function.
 MOD_ALT = 0x1
@@ -49,13 +51,21 @@ class Shortcut:
         """Whether the key is one of F1 to F24."""
         return _VK_F1 <= self.virtual_key < _VK_F1 + 24
 
+    @property
+    def blocks_typing(self) -> bool:
+        """Whether the hotkey takes a key the game needs, like a plain S.
+
+        Without a modifier, a letter, digit or Space no longer reaches the
+        game, not even in chat, while the hotkey is registered.
+        """
+        return not self.modifiers and not self.is_function_key
+
 
 def parse_shortcut(text: str) -> Shortcut:
     """Parse a shortcut like ``"Ctrl+Shift+Space"`` for a global hotkey.
 
     Raises:
-        HotkeyError: If ``text`` isn't a single supported key combination, or
-            is a letter, digit or Space without a modifier.
+        HotkeyError: If ``text`` isn't a single supported key combination.
     """
     sequence = QKeySequence(text)
     if sequence.count() != 1:
@@ -66,13 +76,7 @@ def parse_shortcut(text: str) -> Shortcut:
     for qt_modifier, win_modifier in _MODIFIERS.items():
         if combination.keyboardModifiers() & qt_modifier:
             modifiers |= win_modifier
-    shortcut = Shortcut(modifiers, _virtual_key(combination.key(), text))
-    if not shortcut.modifiers and not shortcut.is_function_key:
-        raise HotkeyError(
-            f"The shortcut {text!r} needs a modifier like Ctrl, "
-            "so the game still gets the key."
-        )
-    return shortcut
+    return Shortcut(modifiers, _virtual_key(combination.key(), text))
 
 
 def _virtual_key(key: Qt.Key, text: str) -> int:
@@ -117,11 +121,27 @@ class HotkeyEditor(OptionEditor):
     group = "Hotkeys"
 
     def create(self, current: Any, optional: bool, context: EditorContext) -> Editor:
-        """A key recorder that rejects keys that can't be a hotkey."""
+        """A key recorder that rejects keys that can't be a hotkey.
+
+        Below it, a warning shows while the hotkey blocks a key the game
+        needs, like a plain S.
+        """
         edit = _HotkeyEdit(current or "", context.on_recording)
         edit.setMaximumSequenceLength(1)
         edit.setClearButtonEnabled(optional)
+        warning = QLabel()
+        warning.setObjectName("hotkeyWarning")
+        warning.setWordWrap(True)
+        warning.setStyleSheet(DIM_STYLE)
         accepted = current or ""
+
+        def warn() -> None:
+            text = _text(edit)
+            blocks = bool(text) and parse_shortcut(text).blocks_typing
+            warning.setText(
+                f"{text} alone won't reach the game while poetk runs." if blocks else ""
+            )
+            warning.setVisible(blocks)
 
         def check() -> None:
             # Keys that can't be a hotkey bring back the hotkey from before.
@@ -131,14 +151,22 @@ class HotkeyEditor(OptionEditor):
                 edit.setKeySequence(QKeySequence(accepted))
             else:
                 accepted = text
+            warn()
 
         edit.editingFinished.connect(check)
+        warn()
+
+        widget = QWidget()
+        layout = QVBoxLayout(widget)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(edit)
+        layout.addWidget(warning)
 
         def value() -> str | None:
             text = _text(edit)
             return None if optional and not text else text
 
-        return Editor(edit, value)
+        return Editor(widget, value)
 
 
 def is_usable(text: str) -> bool:

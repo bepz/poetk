@@ -70,10 +70,11 @@ Hotkeys work while you play, even though the game has focus. Set them under
   from the last note back to the first and the other way round.
 
 To set a hotkey, click its field and press the keys, such as
-++ctrl+f5++: a letter, digit, ++space++ or one of ++f1++ to ++f24++, with
-modifiers. Letters, digits and ++space++ need a modifier, so the game still
-gets them. Keys that can't be a hotkey leave the field as it was. The ×
-clears it.
+++ctrl+f5++: a letter, digit, ++space++ or one of ++f1++ to ++f24++, usually
+with modifiers. A letter, digit or ++space++ without a modifier works too,
+but then the game no longer gets that key while poetk runs, not even in
+chat; the field warns about that. Keys that can't be a hotkey leave the
+field as it was. The × clears it.
 
 If a hotkey can't be set, for example because another program
 or poetk's mode toggle already uses it, the panel says so in interactive
