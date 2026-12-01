@@ -23,7 +23,7 @@ from poetk.config import (
     GlobalConfig,
     Resolution,
 )
-from poetk.overlay import Overlay, OverlayMode, OverlayPanel, Position
+from poetk.overlay import Overlay, OverlayMode, OverlayPanel, Position, Size
 from poetk.tool import HotkeyError, Tool
 
 POLL_INTERVAL_MS = 250
@@ -45,6 +45,9 @@ class OverlayLayout(BaseModel):
     """
 
     panel_positions: dict[str, Position] = Field(default_factory=dict)
+    panel_sizes: dict[str, Size] = Field(
+        default_factory=dict, description="Panels the user resized, by panel id."
+    )
     hidden_panels: list[str] = Field(
         default_factory=list, description="Panels hidden in passive mode."
     )
@@ -98,6 +101,7 @@ class Application:
         self.overlay.set_panel_options(self._panel_options)
         self.options.closed.connect(self.overlay.hide_options)
         self.overlay.on_panels_moved(lambda positions: self._save_layout())
+        self.overlay.on_panels_resized(lambda sizes: self._save_layout())
         self.overlay.on_panels_hidden(lambda hidden: self._save_layout())
         self.options.reset_positions_requested.connect(
             self.overlay.reset_panel_positions
@@ -188,12 +192,14 @@ class Application:
         if self.layout.is_valid:
             layout = self.layout.value
             self.overlay.restore_panel_positions(layout.panel_positions)
+            self.overlay.restore_panel_sizes(layout.panel_sizes)
             self.overlay.restore_hidden_panels(layout.hidden_panels)
 
     def _save_layout(self) -> None:
         self.layout.update(
             OverlayLayout(
                 panel_positions=dict(self.overlay.panel_positions),
+                panel_sizes=dict(self.overlay.panel_sizes),
                 hidden_panels=sorted(self.overlay.hidden_panels),
             )
         )

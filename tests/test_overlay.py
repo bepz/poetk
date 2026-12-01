@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Set
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt
 from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 
@@ -10,6 +10,7 @@ from poetk.overlay import (
     OverlayMode,
     OverlayPanel,
     Position,
+    Size,
     _PanelMenu,
 )
 
@@ -1068,3 +1069,192 @@ class TestOnDemandPanels:
         qtbot.wait(10)
 
         assert second.frame.geometry() == default
+
+
+def resize_with(qtbot: QtBot, menu: _PanelMenu, offset: QPoint) -> None:
+    """Drag the menu's resize grip by ``offset``."""
+    grip = menu.resize_grip
+    start = QPoint(5, 5)
+    qtbot.mousePress(grip, Qt.MouseButton.LeftButton, pos=start)
+    qtbot.mouseMove(grip, start + offset)
+    qtbot.mouseRelease(grip, Qt.MouseButton.LeftButton, pos=start + offset)
+
+
+class TestResizing:
+    @pytest.fixture
+    def interactive(self, overlay: Overlay, qtbot: QtBot) -> Overlay:
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(overlay.window)
+        return overlay
+
+    @pytest.fixture
+    def menu(self, overlay: Overlay) -> _PanelMenu:
+        menu = overlay.window.findChild(_PanelMenu)
+        assert menu is not None
+        return menu
+
+    @pytest.fixture
+    def panel(self, interactive: Overlay, qtbot: QtBot) -> OverlayPanel:
+        panel = interactive.add_panel("Area")
+        panel.add_label("Clearfell")
+        qtbot.wait(10)
+        return panel
+
+    def test_grip_is_at_the_panels_bottom(
+        self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        tall = QWidget()
+        tall.setFixedHeight(300)
+        panel.add_widget(tall)
+        qtbot.wait(10)
+
+        hover(panel.frame)
+
+        grip = menu.resize_grip.geometry().translated(menu.pos())
+        assert grip.bottom() == panel.frame.geometry().bottom()
+        assert grip.y() > menu.reset_button.geometry().translated(menu.pos()).y()
+
+    def test_dragging_the_grip_resizes_the_panel(
+        self,
+        interactive: Overlay,
+        panel: OverlayPanel,
+        menu: _PanelMenu,
+        qtbot: QtBot,
+    ) -> None:
+        reports: list[Mapping[str, Size]] = []
+        interactive.on_panels_resized(reports.append)
+        before = panel.frame.size()
+        hover(panel.frame)
+
+        resize_with(qtbot, menu, QPoint(120, 80))
+        qtbot.wait(10)
+
+        expected = QSize(before.width() + 120, before.height() + 80)
+        assert panel.frame.size() == expected
+        assert interactive.is_resized(panel)
+        assert reports == [{"Area": (expected.width(), expected.height())}]
+        grip = menu.resize_grip.geometry().translated(menu.pos())
+        assert grip.bottom() == panel.frame.geometry().bottom()
+
+    def test_panel_cant_get_smaller_than_its_content(
+        self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        hover(panel.frame)
+
+        resize_with(qtbot, menu, QPoint(-5000, -5000))
+        qtbot.wait(10)
+
+        assert panel.frame.size() == panel.minimum_size()
+
+    def test_panel_stays_on_the_overlay(
+        self,
+        interactive: Overlay,
+        panel: OverlayPanel,
+        menu: _PanelMenu,
+        qtbot: QtBot,
+    ) -> None:
+        hover(panel.frame)
+
+        resize_with(qtbot, menu, QPoint(100_000, 100_000))
+        qtbot.wait(10)
+
+        assert panel.frame.geometry().right() < interactive.window.width()
+        assert panel.frame.geometry().bottom() < interactive.window.height()
+
+    def test_moved_panel_keeps_its_size(
+        self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        hover(panel.frame)
+        resize_with(qtbot, menu, QPoint(120, 80))
+        qtbot.wait(10)
+        size = panel.frame.size()
+
+        drag(qtbot, panel.frame, QPoint(200, 100))
+        qtbot.wait(10)
+
+        assert panel.frame.size() == size
+
+    def test_reset_restores_position_and_size(
+        self,
+        interactive: Overlay,
+        panel: OverlayPanel,
+        menu: _PanelMenu,
+        qtbot: QtBot,
+    ) -> None:
+        default = panel.frame.size()
+        hover(panel.frame)
+        resize_with(qtbot, menu, QPoint(120, 80))
+        reports: list[Mapping[str, Size]] = []
+        interactive.on_panels_resized(reports.append)
+        hover(panel.frame)
+        assert menu.reset_button.isEnabled()
+
+        menu.reset_button.click()
+        qtbot.waitUntil(lambda: panel.frame.size() == default)
+
+        assert not interactive.is_resized(panel)
+        assert reports == [{}]
+
+    def test_reset_all_restores_sizes(
+        self,
+        interactive: Overlay,
+        panel: OverlayPanel,
+        menu: _PanelMenu,
+        qtbot: QtBot,
+    ) -> None:
+        default = panel.frame.size()
+        hover(panel.frame)
+        resize_with(qtbot, menu, QPoint(120, 80))
+
+        interactive.reset_panel_positions()
+
+        qtbot.waitUntil(lambda: panel.frame.size() == default)
+        assert interactive.panel_sizes == {}
+
+    def test_restores_sizes_also_of_later_panels(
+        self, interactive: Overlay, panel: OverlayPanel, qtbot: QtBot
+    ) -> None:
+        interactive.restore_panel_sizes({"Area": (400, 300), "Later": (350, 250)})
+        later = interactive.add_panel("Later")
+        qtbot.wait(10)
+
+        assert panel.frame.size() == QSize(400, 300)
+        assert later.frame.size() == QSize(350, 250)
+
+    def test_restored_size_too_small_for_the_content_grows(
+        self, interactive: Overlay, panel: OverlayPanel, qtbot: QtBot
+    ) -> None:
+        interactive.restore_panel_sizes({"Area": (1, 1)})
+        qtbot.wait(10)
+
+        assert panel.frame.size() == panel.minimum_size()
+
+    def test_other_buttons_dont_resize(
+        self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        before = panel.frame.size()
+        hover(panel.frame)
+        grip = menu.resize_grip
+
+        qtbot.mousePress(grip, Qt.MouseButton.RightButton, pos=QPoint(5, 5))
+        qtbot.mouseMove(grip, QPoint(200, 200))
+        qtbot.mouseRelease(grip, Qt.MouseButton.RightButton, pos=QPoint(200, 200))
+
+        assert not grip.dragging
+        assert panel.frame.size() == before
+
+    def test_menu_stays_while_resizing(
+        self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot
+    ) -> None:
+        hover(panel.frame)
+        grip = menu.resize_grip
+        qtbot.mousePress(grip, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+        assert grip.dragging
+
+        unhover(panel.frame)
+        unhover(menu)
+        qtbot.wait(400)  # Longer than the menu waits before it hides.
+
+        assert menu.panel is panel
+        qtbot.mouseRelease(grip, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))

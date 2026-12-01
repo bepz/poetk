@@ -372,7 +372,9 @@ class OptionsPanel(QWidget):
 
         # Takes effect right away: panel positions aren't an option to apply.
         reset = QPushButton("Reset panel positions")
-        reset.setToolTip("Move all panels back to where poetk places them.")
+        reset.setToolTip(
+            "Move all panels back to where poetk places them, at their own size."
+        )
         reset.clicked.connect(self.reset_positions_requested)
         layout.addWidget(reset, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addStretch()

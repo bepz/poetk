@@ -36,9 +36,13 @@ In interactive mode:
       return to interactive mode, until you close them.
     - The gear button opens the options on the page of the panel's tool.
       Tools without options have no gear button.
-    - The arrow button moves the panel back to its automatic place.
+    - The arrow button moves the panel back to its automatic place, at its
+      automatic size.
+    - The diagonal arrow at the bottom, next to the panel's bottom corner,
+      resizes the panel while you drag it. A panel can't get smaller than
+      its content needs. poetk remembers the size, also across restarts.
 - **Reset all panels** with *Reset panel positions* on the *General* page of
-  the options.
+  the options. This also gives them their automatic size again.
 
 ## Options
 

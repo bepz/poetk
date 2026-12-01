@@ -168,6 +168,14 @@ currently shows.
 If `start` or `stop` raises an exception, poetk logs it and skips the tool,
 so a broken tool can't take poetk down.
 
+### Panel sizes
+
+A panel is as large as its content, until the user resizes it. Then it keeps
+the size the user chose, and the widgets on it share that space like in any
+Qt layout: widgets that may grow, like a text view, fill it. A panel can't
+get smaller than the minimum sizes of its widgets, so give widgets that can
+shrink a small minimum, and avoid fixed sizes where the content can adapt.
+
 ### More panels
 
 Most tools need one panel. A tool can add more with

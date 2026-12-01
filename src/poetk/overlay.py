@@ -34,6 +34,9 @@ _QWIDGETSIZE_MAX = (1 << 24) - 1
 type Position = tuple[int, int]
 """A point on the overlay, as ``(x, y)`` in pixels from its top left corner."""
 
+type Size = tuple[int, int]
+"""A panel's size, as ``(width, height)`` in pixels."""
+
 _PANEL_STYLE = """
 QFrame#panel {
     background-color: rgba(20, 20, 20, 200);
@@ -179,6 +182,52 @@ class _TitleBar(QLabel):
             self._on_drag_finished(self._frame.rect().contains(released_at))
 
 
+class _ResizeGrip(QPushButton):
+    """Resizes the panel the menu is shown for while dragged with the left button.
+
+    It looks like the menu's other buttons, but is dragged rather than clicked.
+    """
+
+    def __init__(
+        self,
+        on_started: Callable[[], None],
+        on_moved: Callable[[QPoint], None],
+        on_finished: Callable[[], None],
+    ) -> None:
+        super().__init__(QIcon(str(_ICONS / "resize.svg")), "")
+        self.setIconSize(_ICON_SIZE)
+        self.setToolTip("Drag to resize")
+        self.setCursor(Qt.CursorShape.SizeFDiagCursor)
+        self.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
+        self._on_started = on_started
+        self._on_moved = on_moved
+        self._on_finished = on_finished
+        self._start: QPoint | None = None
+        """Where the drag started, on the screen, while dragging."""
+
+    @override
+    def mousePressEvent(self, ev: QMouseEvent) -> None:
+        if ev.button() == Qt.MouseButton.LeftButton:
+            self._start = ev.globalPosition().toPoint()
+            self._on_started()
+
+    @override
+    def mouseMoveEvent(self, ev: QMouseEvent) -> None:
+        if self._start is not None:
+            self._on_moved(ev.globalPosition().toPoint() - self._start)
+
+    @override
+    def mouseReleaseEvent(self, ev: QMouseEvent) -> None:
+        if ev.button() == Qt.MouseButton.LeftButton and self._start is not None:
+            self._start = None
+            self._on_finished()
+
+    @property
+    def dragging(self) -> bool:
+        """Whether the user is dragging the grip."""
+        return self._start is not None
+
+
 def _keep_inside(position: QPoint, widget: QWidget, area: QWidget) -> QPoint:
     """Limit ``position`` so that ``widget`` stays fully inside ``area``."""
     x = min(max(position.x(), 0), area.width() - widget.width())
@@ -234,13 +283,22 @@ class OverlayPanel:
         )
         self._layout.addWidget(self._title_bar)
         self._widgets: list[QWidget] = []
+        self._size: QSize | None = None
+        """The size the user gave the panel, if they resized it."""
 
     def set_title(self, title: str) -> None:
         """Show ``title`` at the top of the panel. The panel's `id` stays the same."""
         self.title = title
         self._title_bar.setText(title)
 
+    def minimum_size(self) -> QSize:
+        """The smallest size that still fits the panel's content."""
+        return self._layout.totalMinimumSize()
+
     def _size_to_content(self) -> None:
+        if self._size is not None:
+            self._use_chosen_size()
+            return
         # Outside the overlay's layout, nothing resizes the panel when its
         # content changes, so let its own layout do that.
         self._layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
@@ -252,8 +310,16 @@ class OverlayPanel:
     def _size_to_layout(self) -> None:
         """Undo `_size_to_content`, so the overlay's layout sizes the panel again."""
         self._layout.setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
+        if self._size is not None:
+            self._use_chosen_size()
+            return
         self.frame.setMinimumSize(0, 0)
         self.frame.setMaximumSize(_QWIDGETSIZE_MAX, _QWIDGETSIZE_MAX)
+
+    def _use_chosen_size(self) -> None:
+        assert self._size is not None
+        self._layout.setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
+        self.frame.setFixedSize(self._size.expandedTo(self.minimum_size()))
 
     @property
     def widgets(self) -> Sequence[QWidget]:
@@ -403,7 +469,7 @@ class _PanelMenu(QFrame):
 
         self.reset_button = QPushButton(QIcon(str(_ICONS / "reset.svg")), "")
         self.reset_button.setIconSize(_ICON_SIZE)
-        self.reset_button.setToolTip("Reset position")
+        self.reset_button.setToolTip("Reset position and size")
         self.reset_button.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
         self.reset_button.clicked.connect(self._reset_position)
 
@@ -419,12 +485,21 @@ class _PanelMenu(QFrame):
         self.options_button.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
         self.options_button.clicked.connect(self._open_options)
 
+        self._resizing: OverlayPanel | None = None
+        """The panel being resized, while the user drags the grip."""
+        self.resize_grip = _ResizeGrip(
+            self._start_resize, self._resize, self._finish_resize
+        )
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(_PANEL_MENU_GAP)
         for button in (self.options_button, self.hide_button, self.reset_button):
             button.setFixedSize(_PANEL_MENU_BUTTON_SIZE, _PANEL_MENU_BUTTON_SIZE)
             layout.addWidget(button)
+        layout.addStretch()
+        self.resize_grip.setFixedSize(_PANEL_MENU_BUTTON_SIZE, _PANEL_MENU_BUTTON_SIZE)
+        layout.addWidget(self.resize_grip)
 
         self._hide_timer = QTimer(self)
         self._hide_timer.setSingleShot(True)
@@ -483,25 +558,47 @@ class _PanelMenu(QFrame):
 
     def _show_for(self, panel: OverlayPanel) -> None:
         self._panel = panel
-        self.reset_button.setEnabled(self._overlay.is_moved(panel))
+        self.reset_button.setEnabled(
+            self._overlay.is_moved(panel) or self._overlay.is_resized(panel)
+        )
         self.hide_button.setVisible(self._overlay.can_hide(panel))
         self.options_button.setVisible(self._overlay.options_for(panel) is not None)
         with QSignalBlocker(self.hide_button):  # Showing the state changes nothing.
             self.hide_button.setChecked(self._overlay.is_hidden_when_passive(panel))
         self._update_hide_button()
-        self.adjustSize()
+        self._place_next_to(panel)
+        self.show()
+        self.raise_()
+
+    def _place_next_to(self, panel: OverlayPanel) -> None:
+        """As tall as the panel, so the resize grip is at its bottom corner."""
         frame = panel.frame.geometry()
+        self.setFixedHeight(max(frame.height(), self.minimumSizeHint().height()))
+        self.adjustSize()
         x = frame.right() + 1 + _PANEL_MENU_GAP
         overlay = self.parentWidget()
         if overlay is not None and x + self.width() > overlay.width():
             x = frame.left() - _PANEL_MENU_GAP - self.width()
         self.move(x, frame.top())
-        self.show()
-        self.raise_()
 
     def _hide_unless_hovered(self) -> None:
-        if not self._hovered:
+        if not self._hovered and self._resizing is None:
             self.close_menu()
+
+    def _start_resize(self) -> None:
+        self._resizing = self._current_panel()
+        self._overlay._start_resize(self._resizing)
+
+    def _resize(self, moved: QPoint) -> None:
+        assert self._resizing is not None, "Resizing starts with a press."
+        self._overlay._resize(self._resizing, moved)
+        self._place_next_to(self._resizing)
+
+    def _finish_resize(self) -> None:
+        assert self._resizing is not None, "Resizing starts with a press."
+        panel, self._resizing = self._resizing, None
+        self._overlay._finish_resize(panel)
+        self._place_next_to(panel)
 
     def _current_panel(self) -> OverlayPanel:
         assert self._panel is not None, "The buttons are only visible with a panel."
@@ -608,6 +705,9 @@ class Overlay:
         self._panel_options: PanelOptions = lambda panel: None
         self._positions: dict[str, QPoint] = {}
         self._position_handlers: list[Callable[[Mapping[str, Position]], None]] = []
+        self._sizes: dict[str, QSize] = {}
+        self._size_handlers: list[Callable[[Mapping[str, Size]], None]] = []
+        self._resize_start: QSize | None = None
         self._hidden_when_passive: set[str] = set()
         self._visibility_handlers: list[Callable[[Set[str]], None]] = []
         self._panel_menu = _PanelMenu(self)
@@ -778,6 +878,7 @@ class Overlay:
         column.insertWidget(column.count() - 1, panel.frame)
         self._panels.append(panel)
         self._place(panel)
+        self._apply_size(panel)
         self._update_panel_visibility(panel)
         return panel
 
@@ -811,15 +912,62 @@ class Overlay:
             self._place(panel)
 
     def reset_panel_positions(self) -> None:
-        """Put all moved panels back where the overlay places them automatically."""
+        """Put all panels back where, and as large as, the overlay makes them."""
+        self._sizes.clear()
         for panel in self._all_panels():
+            panel._size = None
             self._return_to_layout(panel)
         self._report_positions()
+        self._report_sizes()
 
     def reset_panel_position(self, panel: OverlayPanel) -> None:
-        """Put ``panel`` back where the overlay places it automatically."""
+        """Put ``panel`` back where, and as large as, the overlay makes it."""
+        self._sizes.pop(panel.id, None)
+        panel._size = None
         self._return_to_layout(panel)
         self._report_positions()
+        self._report_sizes()
+
+    @property
+    def panel_sizes(self) -> Mapping[str, Size]:
+        """The sizes the user gave panels, by panel id.
+
+        Panels that aren't listed are as large as their content.
+        """
+        return {
+            panel_id: (size.width(), size.height())
+            for panel_id, size in self._sizes.items()
+        }
+
+    def restore_panel_sizes(self, sizes: Mapping[str, Size]) -> None:
+        """Resize panels like the user did before, e.g. in an earlier session.
+
+        This also applies to panels that are added later.
+        """
+        self._sizes = {
+            panel_id: QSize(width, height)
+            for panel_id, (width, height) in sizes.items()
+        }
+        for panel in self._all_panels():
+            self._apply_size(panel)
+
+    def is_resized(self, panel: OverlayPanel) -> bool:
+        """Whether the user gave ``panel`` a size of their own."""
+        return panel.id in self._sizes
+
+    def on_panels_resized(
+        self, handler: Callable[[Mapping[str, Size]], None]
+    ) -> Callable[[], None]:
+        """Call ``handler`` with `panel_sizes` whenever they change.
+
+        That is when the user finishes resizing a panel, and when the sizes
+        are reset.
+
+        Returns:
+            A function that removes the handler again.
+        """
+        self._size_handlers.append(handler)
+        return lambda: self._size_handlers.remove(handler)
 
     def is_moved(self, panel: OverlayPanel) -> bool:
         """Whether the user moved ``panel`` away from its automatic place."""
@@ -984,3 +1132,41 @@ class Overlay:
         positions = self.panel_positions
         for handler in list(self._position_handlers):
             handler(positions)
+
+    def _apply_size(self, panel: OverlayPanel) -> None:
+        """Give ``panel`` the size the user chose for it, if they did."""
+        panel._size = self._sizes.get(panel.id)
+        if self.is_moved(panel):
+            panel._size_to_content()
+        else:
+            panel._size_to_layout()
+
+    def _start_resize(self, panel: OverlayPanel) -> None:
+        self._resize_start = panel.frame.size()
+
+    def _resize(self, panel: OverlayPanel, moved: QPoint) -> None:
+        """Resize ``panel`` by ``moved``, keeping it on the overlay."""
+        assert self._resize_start is not None, "Resizing starts with a press."
+        corner = panel.frame.geometry().topLeft()
+        largest = QSize(
+            self.window.width() - corner.x(), self.window.height() - corner.y()
+        )
+        size = (
+            QSize(
+                self._resize_start.width() + moved.x(),
+                self._resize_start.height() + moved.y(),
+            )
+            .boundedTo(largest)
+            .expandedTo(panel.minimum_size())
+        )
+        self._sizes[panel.id] = size
+        self._apply_size(panel)
+
+    def _finish_resize(self, panel: OverlayPanel) -> None:
+        self._resize_start = None
+        self._report_sizes()
+
+    def _report_sizes(self) -> None:
+        sizes = self.panel_sizes
+        for handler in list(self._size_handlers):
+            handler(sizes)

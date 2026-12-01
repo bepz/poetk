@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt
 from PySide6.QtWidgets import (
     QApplication,
     QKeySequenceEdit,
@@ -217,6 +217,37 @@ class TestPanelLayout:
         app.start()
 
         assert app.overlay.panels[0].frame.pos() == QPoint(300, 200)
+
+    def test_resized_panel_is_saved(
+        self, app: Application, layout_path: Path, qtbot: QtBot
+    ) -> None:
+        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(app.overlay.window)
+        panel = app.overlay.panels[0]
+        QApplication.sendEvent(panel.frame, QEvent(QEvent.Type.Enter))
+        menu = app.overlay.window.findChild(_PanelMenu)
+        assert menu is not None
+        grip = menu.resize_grip
+
+        qtbot.mousePress(grip, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+        qtbot.mouseMove(grip, QPoint(105, 85))
+        qtbot.mouseRelease(grip, Qt.MouseButton.LeftButton, pos=QPoint(105, 85))
+
+        saved = json.loads(layout_path.read_text())
+        size = panel.frame.size()
+        assert saved["overlay"]["panel_sizes"] == {
+            "counter": [size.width(), size.height()]
+        }
+
+    def test_saved_size_is_restored(self, make_app: Any, layout_path: Path) -> None:
+        layout_path.write_text(
+            json.dumps({"overlay": {"panel_sizes": {"counter": [400, 300]}}})
+        )
+        app = make_app()
+
+        app.start()
+
+        assert app.overlay.panels[0].frame.size() == QSize(400, 300)
 
     def test_hidden_panel_is_saved(self, app: Application, layout_path: Path) -> None:
         app.overlay.set_hidden_when_passive(app.overlay.panels[0], True)
