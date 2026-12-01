@@ -5,8 +5,7 @@ from pathlib import Path
 
 import pytest
 from poetk_speedrun_timer import tool as tool_module
-from poetk_speedrun_timer.panel import AHEAD_STYLE
-from poetk_speedrun_timer.run import AreaVisit, Run, load_run, save_run
+from poetk_speedrun_timer.run import load_run
 from poetk_speedrun_timer.timer import TimerState, load_timer
 from poetk_speedrun_timer.tool import (
     RUNS_FOLDER_NAME,
@@ -190,8 +189,8 @@ class TestPanel:
         log(": Exile (Witch) is now level 2")
 
         assert tool.events.rows() == [
-            ("1:35", "Clearfell Encampment", "0:10", ""),
-            ("1:45", "Level 2", "", ""),
+            ("1:35", "Clearfell Encampment", "0:10"),
+            ("1:45", "Level 2", ""),
         ]
 
     def test_no_visible_events_hides_the_list(
@@ -241,7 +240,7 @@ class TestRun:
         enter(log, "G1_1", "The Riverbank")
 
         assert tool.timer.state is TimerState.RUNNING
-        assert tool.events.rows() == [("0:00", "The Riverbank", "0:00", "")]
+        assert tool.events.rows() == [("0:00", "The Riverbank", "0:00")]
 
     def test_finish_zone_finishes_it(
         self,
@@ -257,7 +256,7 @@ class TestRun:
         enter(log, "G1_2", "Clearfell")
 
         assert tool.timer.state is TimerState.FINISHED
-        assert tool.events.rows()[-1] == ("0:30", "Clearfell", "", "")
+        assert tool.events.rows()[-1] == ("0:30", "Clearfell", "")
 
     def test_buttons_pause_finish_and_reset(
         self, tool: SpeedrunTimer, clock: FakeClock, qtbot: QtBot
@@ -335,7 +334,7 @@ class TestPersistence:
 
         assert restarted.timer.state is TimerState.PAUSED
         assert restarted.time_label.text() == "0:42.0"
-        assert restarted.events.rows() == [("0:00", "The Riverbank", "0:42", "")]
+        assert restarted.events.rows() == [("0:00", "The Riverbank", "0:42")]
 
 
 class TestSaving:
@@ -513,99 +512,6 @@ class TestSaving:
         click(qtbot, tool.controls.reset)
 
         assert tool.controls.asking
-
-
-class TestComparison:
-    @pytest.fixture
-    def compared_file(self, tmp_path: Path) -> Path:
-        path = tmp_path / "best.json"
-        save_run(
-            Run(
-                started_at=NOW,
-                events=[
-                    AreaVisit(time=0, logged_at=NOW, area_id="G1_1"),
-                    AreaVisit(time=100, logged_at=NOW, area_id="G1_town"),
-                    AreaVisit(time=150, logged_at=NOW, area_id="G1_2"),
-                ],
-            ),
-            path,
-        )
-        return path
-
-    @pytest.fixture
-    def comparing(
-        self,
-        config: ConfigSection[SpeedrunTimerConfig],
-        tool: SpeedrunTimer,
-        compared_file: Path,
-    ) -> SpeedrunTimer:
-        config.update(SpeedrunTimerConfig(compare_run=compared_file))
-        return tool
-
-    def test_names_the_compared_run_before_the_first_zone(
-        self, comparing: SpeedrunTimer
-    ) -> None:
-        assert comparing.comparison.text() == "Compared with best"
-
-    def test_shows_the_difference_at_the_latest_shared_zone(
-        self,
-        comparing: SpeedrunTimer,
-        log: Callable[[str], None],
-        clock: FakeClock,
-    ) -> None:
-        enter(log, "G1_1", "The Riverbank")
-        clock.now += 90
-        enter(log, "G1_town", "Clearfell Encampment")
-        clock.now += 30
-        enter(log, "G1_3", "Mud Burrow")
-
-        assert comparing.comparison.text() == "-0:10 at Clearfell Encampment"
-        assert comparing.comparison.styleSheet() == AHEAD_STYLE
-        assert [row[3] for row in comparing.events.rows()] == ["0:00", "-0:10", ""]
-
-    def test_without_compare_run_nothing_is_compared(
-        self, tool: SpeedrunTimer, log: Callable[[str], None]
-    ) -> None:
-        enter(log, "G1_1", "The Riverbank")
-
-        assert tool.comparison.isHidden()
-        assert tool.events.rows()[0][3] == ""
-
-    @pytest.mark.parametrize(
-        ("content", "problem"),
-        [(None, "Can't compare with best.json: "), ("{}", "best.json: not a run")],
-        ids=["missing", "invalid"],
-    )
-    def test_unusable_compare_run_says_why(
-        self,
-        config: ConfigSection[SpeedrunTimerConfig],
-        tool: SpeedrunTimer,
-        log: Callable[[str], None],
-        tmp_path: Path,
-        content: str | None,
-        problem: str,
-    ) -> None:
-        path = tmp_path / "best.json"
-        if content is not None:
-            path.write_text(content)
-        config.update(SpeedrunTimerConfig(compare_run=path))
-
-        enter(log, "G1_1", "The Riverbank")
-
-        assert problem in tool.comparison.text()
-        assert tool.events.rows() == [("0:00", "The Riverbank", "0:00", "")]
-
-    def test_other_option_changes_keep_the_compared_run(
-        self,
-        config: ConfigSection[SpeedrunTimerConfig],
-        comparing: SpeedrunTimer,
-        compared_file: Path,
-    ) -> None:
-        compared_file.unlink()
-
-        config.update(SpeedrunTimerConfig(compare_run=compared_file, visible_events=3))
-
-        assert comparing.comparison.text() == "Compared with best"
 
 
 class TestHotkeys:

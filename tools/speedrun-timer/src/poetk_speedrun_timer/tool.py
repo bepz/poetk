@@ -20,20 +20,15 @@ from poetk import (
     ZoneId,
     bundled_zones,
 )
-from poetk_speedrun_timer.compare import differences
 from poetk_speedrun_timer.panel import (
-    DIM_STYLE,
     PANEL_WIDTH,
     TIME_STYLE,
     EventList,
     TimerControls,
-    area_name,
-    difference_style,
     event_row,
-    format_difference,
     format_time,
 )
-from poetk_speedrun_timer.run import AreaVisit, Run, file_name, load_run, save_run
+from poetk_speedrun_timer.run import Run, file_name, load_run, save_run
 from poetk_speedrun_timer.timer import TimerState, load_timer, save_timer
 
 STATE_FILE_NAME = "state.json"
@@ -87,12 +82,6 @@ class SpeedrunTimerConfig(BaseModel):
         description="Where runs are saved. "
         "Leave empty for the runs folder in poetk's data.",
     )
-    compare_run: Path | None = Field(
-        default=None,
-        title="Compare with",
-        description="A saved run to compare with: how much sooner or later "
-        "you entered each zone.",
-    )
     start_pause_hotkey: str | None = Field(
         default=None,
         title="Start/pause hotkey",
@@ -122,9 +111,6 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
         self.time_label = QLabel()
         self.time_label.setStyleSheet(TIME_STYLE)
         self.time_label.setFixedWidth(PANEL_WIDTH)
-        self.comparison = QLabel()
-        self.comparison.setFixedWidth(PANEL_WIDTH)
-        self.comparison.setWordWrap(True)
         self.events = EventList()
         self.controls = TimerControls(
             self._toggle,
@@ -133,7 +119,7 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
             self._save_run,
             self._has_unsaved_changes,
         )
-        for widget in (self.time_label, self.comparison, self.events, self.controls):
+        for widget in (self.time_label, self.events, self.controls):
             self.context.panel.add_widget(widget)
 
         self._ticker = QTimer()
@@ -145,7 +131,6 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
         self.context.subscribe(LevelUp, self._level_up)
         self.context.subscribe(CharacterSlain, self._die)
         self.context.on_config_changed(self._apply_config)
-        self._load_compared(self.context.config.compare_run)
         self._remove_hotkeys: list[Callable[[], None]] = []
         self._hotkeys: tuple[str | None, str | None] | None = None
         self._set_hotkeys(self.context.config)
@@ -159,8 +144,6 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
         self._save()
 
     def _apply_config(self, config: SpeedrunTimerConfig) -> None:
-        if config.compare_run != self._compare_file:
-            self._load_compared(config.compare_run)
         self._set_hotkeys(config)
         self._render()
 
@@ -184,19 +167,6 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
             except HotkeyError as error:
                 problems.append(f"{name} hotkey: {error}")
         self.controls.show_status("\n".join(problems))
-
-    def _load_compared(self, path: Path | None) -> None:
-        self._compare_file = path
-        self._compared: Run | None = None
-        self._compare_problem = ""
-        if path is None:
-            return
-        try:
-            self._compared = load_run(path)
-        except OSError as error:
-            self._compare_problem = f"Can't compare with {path.name}: {error.strerror}"
-        except ValidationError:
-            self._compare_problem = f"Can't compare with {path.name}: not a run"
 
     def _toggle(self) -> None:
         self.timer.toggle(clock(), wall_clock())
@@ -295,44 +265,17 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
         now = clock()
         self.time_label.setText(format_time(self.timer.elapsed(now), tenths=True))
         run = self.timer.run
-        compared = {} if run is None else self._differences(run)
-        self._show_comparison(run, compared)
         if run is None:
             self.events.show_events([], self._ready_message())
             return
         count = self.context.config.visible_events
-        first = len(run.events) - count if count else len(run.events)
+        latest = run.events[-count:] if count else []
         self.events.show_events(
             [
-                event_row(
-                    run.events[index],
-                    run,
-                    self._zones,
-                    duration=self.timer.duration(run.events[index], now),
-                    difference=compared.get(index),
-                )
-                for index in range(max(first, 0), len(run.events))
+                event_row(event, self.timer.duration(event, now), run, self._zones)
+                for event in latest
             ]
         )
-
-    def _differences(self, run: Run) -> dict[int, float]:
-        return {} if self._compared is None else differences(run, self._compared)
-
-    def _show_comparison(self, run: Run | None, compared: dict[int, float]) -> None:
-        """Show the difference at the zone both runs entered last."""
-        text, style = self._compare_problem, DIM_STYLE
-        if self._compare_file is not None and not text:
-            text = f"Compared with {self._compare_file.stem}"
-        if run is not None and compared:
-            index = list(compared)[-1]
-            visit = run.events[index]
-            assert isinstance(visit, AreaVisit)  # Only visits have differences.
-            difference = format_difference(compared[index])
-            text = f"{difference} at {area_name(visit, self._zones)}"
-            style = difference_style(difference)
-        self.comparison.setText(text)
-        self.comparison.setStyleSheet(style)
-        self.comparison.setVisible(bool(text))
 
     def _ready_message(self) -> str:
         start_zone = self.context.config.start_zone

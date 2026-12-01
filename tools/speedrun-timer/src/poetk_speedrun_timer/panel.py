@@ -24,8 +24,6 @@ PANEL_WIDTH = 280
 
 TIME_STYLE = "color: #e6e1d6; font-size: 26px; font-weight: bold;"
 DIM_STYLE = "color: #a09a8c;"
-AHEAD_STYLE = "color: #7fc97f;"
-BEHIND_STYLE = "color: #e0736b;"
 
 ICON_BUTTON_WIDTH = 30
 ICON_SIZE = QSize(18, 18)
@@ -33,9 +31,8 @@ ICON_SIZE = QSize(18, 18)
 
 _ICONS = Path(__file__).with_name("icons")
 
-type EventRow = tuple[str, str, str, str]
-"""An event as shown: when, what, how long it took, and the difference to the
-compared run. The last two are empty where they don't apply."""
+type EventRow = tuple[str, str, str]
+"""An event as shown: when, what, and how long, if it took time."""
 
 
 def format_time(seconds: float, *, tenths: bool = False) -> str:
@@ -54,60 +51,24 @@ def format_time(seconds: float, *, tenths: bool = False) -> str:
     return text
 
 
-def format_difference(seconds: float) -> str:
-    """Format a difference to the compared run, e.g. ``-0:12`` when ahead.
-
-    Less than a second shows as ``0:00``, without a sign: even.
-    """
-    text = format_time(abs(seconds))
-    if int(abs(seconds)) == 0:
-        return text
-    return ("-" if seconds < 0 else "+") + text
-
-
-def difference_style(text: str) -> str:
-    """Green when ahead of the compared run, red when behind, else dim."""
-    if text.startswith("-"):
-        return AHEAD_STYLE
-    if text.startswith("+"):
-        return BEHIND_STYLE
-    return DIM_STYLE
-
-
-def area_name(visit: AreaVisit, zones: ZoneList) -> str:
-    """The area's name as the game reported it, else from ``zones``, else its id."""
-    return visit.name or zones.name(visit.area_id) or visit.area_id
-
-
 def event_row(
-    event: RunEvent,
-    run: Run,
-    zones: ZoneList,
-    *,
-    duration: float | None = None,
-    difference: float | None = None,
+    event: RunEvent, duration: float | None, run: Run, zones: ZoneList
 ) -> EventRow:
-    """How ``event`` of ``run`` is shown.
+    """How ``event`` of ``run`` is shown, with how long it took if it is a visit.
 
-    Args:
-        event: The event to show.
-        run: The run it belongs to.
-        zones: Names areas the game didn't name.
-        duration: How long the area visit took, if it is one.
-        difference: How much later than the compared run it is, if compared.
-
-    Level-ups and deaths name the character, unless the run's only character
-    is theirs.
+    Areas are named as the game reported them, else as ``zones`` names them,
+    else by their id. Level-ups and deaths name the character, unless the
+    run's only character is theirs.
     """
     when = format_time(event.time)
-    behind = "" if difference is None else format_difference(difference)
     if isinstance(event, AreaVisit):
+        name = event.name or zones.name(event.area_id) or event.area_id
         took = "" if duration is None else format_time(duration)
-        return when, area_name(event, zones), took, behind
+        return when, name, took
     what = f"Level {event.level}" if isinstance(event, LevelReached) else "Death"
     if run.characters != [event.character]:
         what += f" ({event.character})"
-    return when, what, "", behind
+    return when, what, ""
 
 
 class EventList(QWidget):
@@ -120,7 +81,7 @@ class EventList(QWidget):
         self._grid = QGridLayout()
         self._grid.setContentsMargins(0, 0, 0, 0)
         self._grid.setColumnStretch(1, 1)
-        self._rows: list[tuple[QLabel, QLabel, QLabel, QLabel]] = []
+        self._rows: list[tuple[QLabel, QLabel, QLabel]] = []
         self.message = QLabel()
         self.message.setStyleSheet(DIM_STYLE)
         self.message.setWordWrap(True)
@@ -137,7 +98,6 @@ class EventList(QWidget):
             for label, text in zip(labels, row, strict=True):
                 label.setText(text)
                 label.setVisible(True)
-            labels[3].setStyleSheet(difference_style(row[3]))
         for labels in self._rows[len(rows) :]:
             for label in labels:
                 label.setVisible(False)
@@ -147,21 +107,19 @@ class EventList(QWidget):
     def rows(self) -> list[EventRow]:
         """The rows shown."""
         return [
-            (when.text(), what.text(), took.text(), behind.text())
-            for when, what, took, behind in self._rows
+            (when.text(), what.text(), took.text())
+            for when, what, took in self._rows
             if not when.isHidden()
         ]
 
     def _add_row(self) -> None:
-        labels = (QLabel(), QLabel(), QLabel(), QLabel())
-        when, _what, took, behind = labels
+        when, what, took = QLabel(), QLabel(), QLabel()
         when.setStyleSheet(DIM_STYLE)
         took.setAlignment(Qt.AlignmentFlag.AlignRight)
-        behind.setAlignment(Qt.AlignmentFlag.AlignRight)
         row = len(self._rows)
-        for column, label in enumerate(labels):
+        for column, label in enumerate((when, what, took)):
             self._grid.addWidget(label, row, column)
-        self._rows.append(labels)
+        self._rows.append((when, what, took))
 
 
 class TimerControls(QWidget):
