@@ -95,7 +95,9 @@ class TestToolContext:
         panel = context.panel
 
         assert context.panel is panel
-        assert overlay.panels == [panel]
+        [shown] = overlay.panels
+        assert context.owns(shown)
+        assert shown.id == "Sample"
         assert panel.title == "Sample"
 
     def test_subscribe_forwards_client_log_events(
@@ -138,19 +140,6 @@ class TestToolContext:
         assert areas == []
         assert modes == []
         assert configs == []
-
-    def test_panel_can_be_hidden_in_passive_mode(
-        self, context: ToolContext[SampleConfig], overlay: Overlay
-    ) -> None:
-        panel = context.panel
-
-        context.set_hidden_when_passive(panel, True)
-        assert context.is_hidden_when_passive(panel)
-        assert overlay.hidden_panels == {panel.id}
-
-        context.set_hidden_when_passive(panel, False)
-        assert not context.is_hidden_when_passive(panel)
-        assert overlay.hidden_panels == set()
 
     def test_add_hotkey_calls_handler_on_press(
         self, context: ToolContext[SampleConfig], hotkeys: FakeHotkeys
@@ -216,10 +205,10 @@ class TestToolContext:
     ) -> None:
         editor = context.add_panel("editor", "Sample editor")
 
-        assert overlay.panels == [editor]
+        [shown] = overlay.panels
         assert editor.title == "Sample editor"
-        assert editor.id == "Sample.editor"
-        assert not editor.on_demand
+        assert shown.id == "Sample.editor"
+        assert not shown.on_demand
 
     def test_panels_lists_the_main_panel_first(
         self, context: ToolContext[SampleConfig]
@@ -230,17 +219,14 @@ class TestToolContext:
 
         assert context.panels == [main, editor]
 
-    def test_on_demand_panel_opens_and_closes(
+    def test_owns_only_its_panels(
         self, context: ToolContext[SampleConfig], overlay: Overlay
     ) -> None:
-        editor = context.add_panel("editor", "Sample editor", on_demand=True)
-        assert not overlay.is_open(editor)
+        other = overlay.add_panel("Other tool")
+        _ = context.panel
 
-        context.open_panel(editor)
-        assert overlay.is_open(editor)
-
-        context.close_panel(editor)
-        assert not overlay.is_open(editor)
+        assert [context.owns(panel) for panel in overlay.panels] == [False, True]
+        assert not context.owns(other)
 
     def test_close_removes_extra_panels(
         self, context: ToolContext[SampleConfig], overlay: Overlay

@@ -22,6 +22,7 @@ from pydantic import BaseModel
 from poetk.client_log import ClientLog, LogEvent
 from poetk.config import ConfigSection, NoConfig
 from poetk.overlay import Overlay, OverlayMode, OverlayPanel
+from poetk.panel import Panel
 
 TOOL_ENTRY_POINT_GROUP = "poetk.tools"
 
@@ -89,8 +90,9 @@ class ToolContext[C: BaseModel]:
         self._data_dir = data_dir
         self._hotkeys = hotkeys or _NoHotkeys()
         self._panel_id = panel_id
-        self._panel: OverlayPanel | None = None
-        self._extra_panels: list[OverlayPanel] = []
+        self._panel: Panel | None = None
+        self._extra_panels: list[Panel] = []
+        self._overlay_panels: list[OverlayPanel] = []
         self._cancellations: list[Callable[[], None]] = []
 
     @property
@@ -108,21 +110,19 @@ class ToolContext[C: BaseModel]:
         return self._data_dir
 
     @property
-    def panel(self) -> OverlayPanel:
+    def panel(self) -> Panel:
         """The tool's overlay panel, created on first access."""
         if self._panel is None:
-            self._panel = self._overlay.add_panel(self.name, self._panel_id)
+            self._panel = self._wrap(self._overlay.add_panel(self.name, self._panel_id))
         return self._panel
 
     @property
-    def panels(self) -> Sequence[OverlayPanel]:
+    def panels(self) -> Sequence[Panel]:
         """The panels the tool made so far: `panel` first, then those of `add_panel`."""
         main = [] if self._panel is None else [self._panel]
         return [*main, *self._extra_panels]
 
-    def add_panel(
-        self, key: str, title: str, *, on_demand: bool = False
-    ) -> OverlayPanel:
+    def add_panel(self, key: str, title: str, *, on_demand: bool = False) -> Panel:
         """Add another panel besides `panel`, e.g. for an editor.
 
         Args:
@@ -130,37 +130,22 @@ class ToolContext[C: BaseModel]:
                 the panel, e.g. to remember where the user moved it.
             title: Shown at the top of the panel.
             on_demand: Show the panel only while it is opened with
-                `open_panel` and the overlay is interactive, like the options.
+                `Panel.open` and the overlay is interactive, like the options.
         """
         panel_id = f"{self._panel_id or self.name}.{key}"
-        panel = self._overlay.add_panel(title, panel_id, on_demand=on_demand)
+        panel = self._wrap(
+            self._overlay.add_panel(title, panel_id, on_demand=on_demand)
+        )
         self._extra_panels.append(panel)
         return panel
 
-    def open_panel(self, panel: OverlayPanel) -> None:
-        """Show ``panel``, which was added with ``on_demand=True``.
+    def owns(self, panel: OverlayPanel) -> bool:
+        """Whether the overlay's ``panel`` is one of this tool's panels."""
+        return panel in self._overlay_panels
 
-        It stays open until `close_panel`, but is hidden while the overlay is
-        passive.
-        """
-        self._overlay.open_panel(panel)
-
-    def close_panel(self, panel: OverlayPanel) -> None:
-        """Hide ``panel``, which was opened with `open_panel`."""
-        self._overlay.close_panel(panel)
-
-    def is_hidden_when_passive(self, panel: OverlayPanel) -> bool:
-        """Whether ``panel`` is hidden while the overlay is passive."""
-        return self._overlay.is_hidden_when_passive(panel)
-
-    def set_hidden_when_passive(self, panel: OverlayPanel, hidden: bool) -> None:
-        """Hide ``panel`` while the overlay is passive, or show it again.
-
-        This is the setting the user changes with the eye button in the
-        panel's menu, and poetk remembers it the same way. In interactive mode,
-        hidden panels are shown faded.
-        """
-        self._overlay.set_hidden_when_passive(panel, hidden)
+    def _wrap(self, panel: OverlayPanel) -> Panel:
+        self._overlay_panels.append(panel)
+        return Panel(panel, self._overlay)
 
     def subscribe[E: LogEvent](
         self, event_type: type[E], handler: Callable[[E], None]
@@ -208,11 +193,10 @@ class ToolContext[C: BaseModel]:
         for cancel in self._cancellations:
             cancel()
         self._cancellations.clear()
-        if self._panel is not None:
-            self._overlay.remove_panel(self._panel)
-            self._panel = None
-        for panel in self._extra_panels:
+        for panel in self._overlay_panels:
             self._overlay.remove_panel(panel)
+        self._overlay_panels.clear()
+        self._panel = None
         self._extra_panels.clear()
 
 

@@ -18,7 +18,8 @@ from poetk.client_log import (
     PlayerLeftArea,
 )
 from poetk.config import Hotkey, NoConfig
-from poetk.overlay import OverlayMode, OverlayPanel
+from poetk.overlay import OverlayMode
+from poetk.panel import Panel
 from poetk.tool import HotkeyError, Tool, ToolContext
 from poetk.widgets import GroupedComboBox, MarkdownView
 from poetk.zones import Zone, ZoneGroup, ZoneId, ZoneList, ZonePicker, bundled_zones
@@ -40,7 +41,7 @@ __all__ = [
     "MarkdownView",
     "NoConfig",
     "OverlayMode",
-    "OverlayPanel",
+    "Panel",
     "PlayerJoinedArea",
     "PlayerLeftArea",
     "Tool",

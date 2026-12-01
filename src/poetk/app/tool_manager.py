@@ -66,7 +66,7 @@ class ToolManager:
             (
                 tool_id
                 for tool_id, (_tool, context) in self._running.items()
-                if panel in context.panels
+                if context.owns(panel)
             ),
             None,
         )

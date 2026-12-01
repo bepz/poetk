@@ -1,0 +1,78 @@
+"""The panels tools show their widgets on."""
+
+from collections.abc import Sequence
+
+from PySide6.QtWidgets import QLabel, QWidget
+
+from poetk.overlay import Overlay, OverlayPanel
+
+
+class Panel:
+    """A region of the overlay where a tool shows its widgets.
+
+    Get one from `ToolContext.panel` or `ToolContext.add_panel`. The user
+    can move, resize and hide it; the widgets on it share its space like in
+    any Qt layout.
+    """
+
+    def __init__(self, panel: OverlayPanel, overlay: Overlay) -> None:
+        """Wrap ``panel`` of ``overlay``. poetk does this for the tool."""
+        self._panel = panel
+        self._overlay = overlay
+
+    @property
+    def title(self) -> str:
+        """Shown at the top of the panel."""
+        return self._panel.title
+
+    def set_title(self, title: str) -> None:
+        """Show ``title`` at the top of the panel, e.g. to name what it shows."""
+        self._panel.set_title(title)
+
+    @property
+    def widgets(self) -> Sequence[QWidget]:
+        """The widgets on the panel, in the order they were added."""
+        return self._panel.widgets
+
+    def add_widget(self, widget: QWidget) -> None:
+        """Add any Qt widget below the others."""
+        self._panel.add_widget(widget)
+
+    def add_label(self, text: str = "") -> QLabel:
+        """Add a text label and return it for later updates."""
+        return self._panel.add_label(text)
+
+    def clear(self) -> None:
+        """Remove all widgets from the panel."""
+        self._panel.clear()
+
+    @property
+    def is_open(self) -> bool:
+        """Whether a panel added with ``on_demand=True`` is open."""
+        return self._overlay.is_open(self._panel)
+
+    def open(self) -> None:
+        """Show a panel that was added with ``on_demand=True``.
+
+        It stays open until `close`, but is hidden while the overlay is
+        passive.
+        """
+        self._overlay.open_panel(self._panel)
+
+    def close(self) -> None:
+        """Hide a panel that was opened with `open`."""
+        self._overlay.close_panel(self._panel)
+
+    @property
+    def hidden_when_passive(self) -> bool:
+        """Whether the panel is hidden while the overlay is passive.
+
+        This is the setting the user changes with the eye button in the
+        panel's menu, and poetk remembers it the same way. In interactive
+        mode, hidden panels are shown faded.
+        """
+        return self._overlay.is_hidden_when_passive(self._panel)
+
+    @hidden_when_passive.setter
+    def hidden_when_passive(self, hidden: bool) -> None:
+        self._overlay.set_hidden_when_passive(self._panel, hidden)

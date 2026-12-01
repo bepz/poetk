@@ -264,10 +264,10 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
                 self.editor.new_route()
             else:
                 self.editor.open_route(self._route_file)
-        self.context.open_panel(self._editor_panel)
+        self._editor_panel.open()
 
     def _close_editor(self) -> None:
-        self.context.close_panel(self._editor_panel)
+        self._editor_panel.close()
 
     def _save(self) -> None:
         save_progress(self._progress, self._progress_file)

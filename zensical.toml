@@ -15,6 +15,7 @@ nav = [
   { "API reference" = [
     "reference/index.md",
     { "Tools" = "reference/tool.md" },
+    { "Panels" = "reference/panel.md" },
     { "Overlay" = "reference/overlay.md" },
     { "Client log" = "reference/client-log.md" },
     { "Configuration" = "reference/config.md" },

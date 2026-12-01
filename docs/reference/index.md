@@ -10,7 +10,8 @@ from poetk import AreaEntered, Tool
 | Page                              | Contents                                                        |
 | --------------------------------- | --------------------------------------------------------------- |
 | [Tools](tool.md)                  | `Tool`, the base class of every tool, and its `ToolContext`.    |
-| [Overlay](overlay.md)             | Overlay panels and modes.                                       |
+| [Panels](panel.md)                | `Panel`, where a tool shows its widgets.                        |
+| [Overlay](overlay.md)             | The overlay and its modes.                                      |
 | [Client log](client-log.md)       | The events poetk reads from the game's client log.              |
 | [Configuration](config.md)        | How options are stored and validated.                           |
 | [Zones](zones.md)                 | The campaign's zones by act, and a picker to choose one.        |

@@ -134,7 +134,6 @@ a `ToolContext`:
 | `on_mode_changed`        | React when the overlay switches between passive and interactive mode. |
 | `data_dir`               | Keep the tool's own files, such as state that isn't an option.     |
 | `add_hotkey`             | React to a keyboard shortcut, even while the game has focus.       |
-| `set_hidden_when_passive` | Hide a panel while the overlay is passive, or show it again.      |
 
 The example tool adds three labels to its panel and keeps them up to date:
 
@@ -191,9 +190,8 @@ The first argument tells the tool's panels apart, and identifies the panel
 when poetk remembers where the user moved it, so keep it stable.
 
 With `on_demand=True`, the panel works like the options: it is closed until
-the tool calls `self.context.open_panel(self.editor)`, for example from a
-button on its main panel, and it stays open until the tool calls
-`close_panel`. While the overlay is passive, it is hidden, and it comes back
+the tool calls `self.editor.open()`, for example from a button on its main
+panel, and it stays open until the tool calls `self.editor.close()`. While the overlay is passive, it is hidden, and it comes back
 in interactive mode. Panels shown on demand appear next to the options, as
 wide as their content, and the user can't hide them in passive mode, as they
 only show in interactive mode anyway.
@@ -201,10 +199,9 @@ only show in interactive mode anyway.
 ### Hiding panels
 
 The user can hide a panel in passive mode with the eye button in its menu.
-A tool can do the same with `self.context.set_hidden_when_passive(panel,
-True)`, for example from a hotkey, and check it with `is_hidden_when_passive`.
-poetk remembers the setting either way, and shows hidden panels faded in
-interactive mode.
+A tool can do the same with `panel.hidden_when_passive = True`, for
+example from a hotkey, and read it the same way. poetk remembers the
+setting either way, and shows hidden panels faded in interactive mode.
 
 ## 4. React to the game
 

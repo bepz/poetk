@@ -907,10 +907,11 @@ class TestHotkeys:
         panel = with_hotkeys.context.panel
 
         hotkeys.press("Ctrl+F5")
-        assert overlay.is_hidden_when_passive(panel)
+        assert panel.hidden_when_passive
+        assert overlay.hidden_panels == {"Notes"}
 
         hotkeys.press("Ctrl+F5")
-        assert not overlay.is_hidden_when_passive(panel)
+        assert not panel.hidden_when_passive
 
     def test_next_and_previous_wrap_around(
         self, with_hotkeys: Notes, hotkeys: FakeHotkeys

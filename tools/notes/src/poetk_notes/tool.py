@@ -162,8 +162,7 @@ class Notes(Tool[NotesConfig]):
 
     def _toggle_panel(self) -> None:
         panel = self.context.panel
-        hidden = self.context.is_hidden_when_passive(panel)
-        self.context.set_hidden_when_passive(panel, not hidden)
+        panel.hidden_when_passive = not panel.hidden_when_passive
 
     def _step(self, steps: int) -> None:
         """Show the note ``steps`` after the current one, wrapping around."""
