@@ -2,6 +2,7 @@ import time
 from collections.abc import Callable, Iterator
 from importlib.metadata import entry_points
 from pathlib import Path
+from typing import Any
 
 import pytest
 from poetk_notes.notes import NotesFolder
@@ -16,43 +17,33 @@ from PySide6.QtCore import QModelIndex, QPoint, Qt, QUrl
 from PySide6.QtWidgets import QListWidget, QPushButton
 from pytestqt.qtbot import QtBot
 
-from poetk.client_log import ClientLog
-from poetk.config import ConfigSection, ConfigStore
+from poetk.config import ConfigSection
 from poetk.overlay import Overlay, OverlayMode
-from poetk.tool import HotkeyError, ToolContext
+from poetk.testing import FakeHotkeys, ToolTester
 
 type StartTool = Callable[[], Notes]
 
 
-class FakeHotkeys:
-    """Hotkeys that the test presses. Shortcuts in ``taken`` can't be added."""
-
-    def __init__(self) -> None:
-        self.handlers: dict[str, Callable[[], None]] = {}
-        self.taken = {"Ctrl+Shift+Space"}
-
-    def add(self, shortcut: str, handler: Callable[[], None]) -> Callable[[], None]:
-        if shortcut in self.taken:
-            raise HotkeyError(f"The shortcut {shortcut!r} is already in use.")
-        self.handlers[shortcut] = handler
-
-        def remove() -> None:
-            self.handlers.pop(shortcut, None)
-
-        return remove
-
-    def press(self, shortcut: str) -> None:
-        self.handlers[shortcut]()
+@pytest.fixture
+def tester(qapp: object, tmp_path: Path) -> Iterator[ToolTester[Notes]]:
+    tester = ToolTester(Notes, tmp_path, tool_id="notes")
+    yield tester
+    tester.stop()
 
 
 @pytest.fixture
-def hotkeys() -> FakeHotkeys:
-    return FakeHotkeys()
+def hotkeys(tester: ToolTester[Notes]) -> FakeHotkeys:
+    return tester.hotkeys
 
 
 @pytest.fixture
-def data_dir(tool_data_root: Path) -> Path:
-    return tool_data_root / "notes"
+def data_dir(tester: ToolTester[Notes]) -> Path:
+    return tester.data_dir
+
+
+@pytest.fixture
+def overlay(tester: ToolTester[Notes]) -> Overlay:
+    return tester.overlay
 
 
 @pytest.fixture
@@ -73,46 +64,14 @@ def add_notes(folder: NotesFolder) -> Callable[..., None]:
 
 
 @pytest.fixture
-def config(config_store: ConfigStore) -> ConfigSection[NotesConfig]:
-    section = config_store.register("tools.notes", NotesConfig)
-    config_store.load()
-    return section
+def config(tester: ToolTester[Notes]) -> ConfigSection[Any]:
+    return tester.config
 
 
 @pytest.fixture
-def start_tool(
-    config: ConfigSection[NotesConfig],
-    client_log: ClientLog,
-    overlay: Overlay,
-    data_dir: Path,
-    hotkeys: FakeHotkeys,
-) -> Iterator[StartTool]:
+def start_tool(tester: ToolTester[Notes]) -> StartTool:
     """Start the tool, as poetk does. Can start it again, like a restart."""
-    started: list[tuple[Notes, ToolContext[NotesConfig]]] = []
-
-    def stop_all() -> None:
-        for tool, context in started:
-            tool.stop()
-            context.close()
-        started.clear()
-
-    def start() -> Notes:
-        stop_all()
-        context = ToolContext(
-            Notes.name,
-            config,
-            client_log,
-            overlay,
-            data_dir=data_dir,
-            hotkeys=hotkeys,
-        )
-        tool = Notes(context)
-        tool.start()
-        started.append((tool, context))
-        return tool
-
-    yield start
-    stop_all()
+    return tester.start
 
 
 @pytest.fixture
@@ -256,7 +215,7 @@ class TestShowing:
         overlay.set_mode(OverlayMode.INTERACTIVE)
         qtbot.waitExposed(overlay.window)
 
-        overlay.restore_panel_sizes({"Notes": (900, 700)})
+        overlay.restore_panel_sizes({"notes": (900, 700)})
 
         view = tool.view
         qtbot.waitUntil(lambda: view.height() > NOTE_HEIGHT)
@@ -908,7 +867,7 @@ class TestHotkeys:
 
         hotkeys.press("Ctrl+F5")
         assert panel.hidden_when_passive
-        assert overlay.hidden_panels == {"Notes"}
+        assert overlay.hidden_panels == {"notes"}
 
         hotkeys.press("Ctrl+F5")
         assert not panel.hidden_when_passive

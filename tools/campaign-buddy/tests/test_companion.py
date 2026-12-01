@@ -1,5 +1,6 @@
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from poetk_campaign_buddy.companion import (
@@ -14,10 +15,9 @@ from poetk_campaign_buddy.route import LevelNote, Route, Section, Step, save_rou
 from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
-from poetk.client_log import ClientLog
-from poetk.config import ConfigSection, ConfigStore
+from poetk.config import ConfigSection
 from poetk.overlay import Overlay, OverlayPanel
-from poetk.tool import ToolContext
+from poetk.testing import ToolTester
 
 ROUTE = Route(
     name="League start",
@@ -51,47 +51,34 @@ def route_file(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def data_dir(tool_data_root: Path) -> Path:
-    return tool_data_root / "campaign-buddy"
+def tester(
+    qapp: object, tmp_path: Path, route_file: Path
+) -> Iterator[ToolTester[CampaignBuddy]]:
+    tester = ToolTester(CampaignBuddy, tmp_path, tool_id="campaign-buddy")
+    tester.config.update(CampaignBuddyConfig(route_file=route_file))
+    yield tester
+    tester.stop()
 
 
 @pytest.fixture
-def config(
-    config_store: ConfigStore, route_file: Path
-) -> ConfigSection[CampaignBuddyConfig]:
-    section = config_store.register("tools.campaign-buddy", CampaignBuddyConfig)
-    config_store.load()
-    section.update(CampaignBuddyConfig(route_file=route_file))
-    return section
+def data_dir(tester: ToolTester[CampaignBuddy]) -> Path:
+    return tester.data_dir
 
 
 @pytest.fixture
-def start_tool(
-    config: ConfigSection[CampaignBuddyConfig],
-    client_log: ClientLog,
-    overlay: Overlay,
-    data_dir: Path,
-) -> Iterator[StartTool]:
+def config(tester: ToolTester[CampaignBuddy]) -> ConfigSection[Any]:
+    return tester.config
+
+
+@pytest.fixture
+def overlay(tester: ToolTester[CampaignBuddy]) -> Overlay:
+    return tester.overlay
+
+
+@pytest.fixture
+def start_tool(tester: ToolTester[CampaignBuddy]) -> StartTool:
     """Start the companion, as poetk does. Can start it again, like a restart."""
-    started: list[tuple[CampaignBuddy, ToolContext[CampaignBuddyConfig]]] = []
-
-    def start() -> CampaignBuddy:
-        for tool, context in started:
-            tool.stop()
-            context.close()
-        started.clear()
-        context = ToolContext(
-            CampaignBuddy.name, config, client_log, overlay, data_dir=data_dir
-        )
-        tool = CampaignBuddy(context)
-        tool.start()
-        started.append((tool, context))
-        return tool
-
-    yield start
-    for tool, context in started:
-        tool.stop()
-        context.close()
+    return tester.start
 
 
 @pytest.fixture
@@ -100,29 +87,19 @@ def tool(start_tool: StartTool) -> CampaignBuddy:
 
 
 @pytest.fixture
-def enter(
-    client_log: ClientLog, write_log: Callable[[str], None]
-) -> Callable[[str], None]:
+def enter(tester: ToolTester[CampaignBuddy]) -> Callable[[str], None]:
     """Let the player enter the area with the given id."""
-
-    def enter_area(area_id: str) -> None:
-        write_log(f'Generating level 2 area "{area_id}" with seed 1')
-        client_log.poll()
-
-    return enter_area
+    return lambda area_id: tester.log(
+        f'Generating level 2 area "{area_id}" with seed 1'
+    )
 
 
 @pytest.fixture
-def level_up(
-    client_log: ClientLog, write_log: Callable[[str], None]
-) -> Callable[[str, int], None]:
+def level_up(tester: ToolTester[CampaignBuddy]) -> Callable[[str, int], None]:
     """Let the named character reach the given level."""
-
-    def reach(character: str, level: int) -> None:
-        write_log(f": {character} (Ranger) is now level {level}")
-        client_log.poll()
-
-    return reach
+    return lambda character, level: tester.log(
+        f": {character} (Ranger) is now level {level}"
+    )
 
 
 def change_options(
@@ -359,7 +336,7 @@ class TestControls:
         notes = tool.step_view.notes
         default_height = notes.height()
 
-        overlay.restore_panel_sizes({"Campaign Buddy": (600, 600)})
+        overlay.restore_panel_sizes({"campaign-buddy": (600, 600)})
 
         qtbot.waitUntil(lambda: notes.width() > PANEL_WIDTH)
         assert notes.height() > default_height

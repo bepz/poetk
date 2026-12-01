@@ -305,22 +305,19 @@ the overlay, and its tab in the options.
 
 ## 7. Test the tool
 
-A tool is easy to test without the game: create a `ToolContext` with a
-temporary options file, a temporary client log, an overlay, and a temporary
-data folder, then write log lines and check the panel. The example tool's
-tests use fixtures for these from poetk's `conftest.py`:
+A tool is easy to test without the game. `poetk.testing.ToolTester` runs
+it like poetk does, with its own options, client log, overlay and data folder
+in a folder of the test. `tester.log` writes a line to the client log like
+the game does, `tester.config.update` changes the options, `tester.hotkeys`
+presses the tool's hotkeys, and `tester.start()` again restarts the tool.
+The example tool's tests:
 
 ```python
---8<-- "tools/example/tests/test_example_tool.py:1:74"
+--8<-- "tools/example/tests/test_example_tool.py:1:61"
 ```
 
 The tests need [pytest-qt](https://pytest-qt.readthedocs.io/) for the Qt
-application behind the overlay. To write a log line, append it to the file in
-the game's format and call `client_log.poll()`:
-
-```text
-2025/01/12 18:03:44 1234567 cff945b9 [DEBUG Client 1844] [SCENE] Set Source [Dreadnought Vanguard]
-```
+application behind the overlay: its ``qapp`` fixture provides it.
 
 See the [API reference](reference/index.md) for everything the framework
 offers.

@@ -2,6 +2,7 @@ from collections.abc import Callable, Iterator
 from datetime import datetime
 from importlib.metadata import entry_points
 from pathlib import Path
+from typing import Any
 
 import pytest
 from poetk_speedrun_timer import tool as tool_module
@@ -18,10 +19,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QPushButton
 from pytestqt.qtbot import QtBot
 
-from poetk.client_log import ClientLog
-from poetk.config import ConfigSection, ConfigStore
+from poetk.config import ConfigSection
 from poetk.overlay import Overlay, OverlayMode
-from poetk.tool import HotkeyError, ToolContext
+from poetk.testing import FakeHotkeys, ToolTester
 
 NOW = datetime(2026, 12, 12, 18, 3, 12)
 LOGGED = datetime(2025, 1, 12, 18, 3, 44)
@@ -48,78 +48,37 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
     return clock
 
 
-class FakeHotkeys:
-    """Hotkeys that the test presses. Shortcuts in ``taken`` can't be added."""
-
-    def __init__(self) -> None:
-        self.handlers: dict[str, Callable[[], None]] = {}
-        self.taken = {"Ctrl+Shift+Space"}
-
-    def add(self, shortcut: str, handler: Callable[[], None]) -> Callable[[], None]:
-        if shortcut in self.taken:
-            raise HotkeyError(f"The shortcut {shortcut!r} is already in use.")
-        self.handlers[shortcut] = handler
-
-        def remove() -> None:
-            self.handlers.pop(shortcut, None)
-
-        return remove
-
-    def press(self, shortcut: str) -> None:
-        self.handlers[shortcut]()
+@pytest.fixture
+def tester(qapp: object, tmp_path: Path) -> Iterator[ToolTester[SpeedrunTimer]]:
+    tester = ToolTester(SpeedrunTimer, tmp_path, tool_id="speedrun-timer")
+    yield tester
+    tester.stop()
 
 
 @pytest.fixture
-def hotkeys() -> FakeHotkeys:
-    return FakeHotkeys()
+def hotkeys(tester: ToolTester[SpeedrunTimer]) -> FakeHotkeys:
+    return tester.hotkeys
 
 
 @pytest.fixture
-def data_dir(tool_data_root: Path) -> Path:
-    return tool_data_root / "speedrun-timer"
+def data_dir(tester: ToolTester[SpeedrunTimer]) -> Path:
+    return tester.data_dir
 
 
 @pytest.fixture
-def config(config_store: ConfigStore) -> ConfigSection[SpeedrunTimerConfig]:
-    section = config_store.register("tools.speedrun-timer", SpeedrunTimerConfig)
-    config_store.load()
-    return section
+def config(tester: ToolTester[SpeedrunTimer]) -> ConfigSection[Any]:
+    return tester.config
 
 
 @pytest.fixture
-def start_tool(
-    config: ConfigSection[SpeedrunTimerConfig],
-    client_log: ClientLog,
-    overlay: Overlay,
-    data_dir: Path,
-    hotkeys: FakeHotkeys,
-) -> Iterator[StartTool]:
-    """Start the timer, as poetk does. Can start it again, like a restart."""
-    started: list[tuple[SpeedrunTimer, ToolContext[SpeedrunTimerConfig]]] = []
+def overlay(tester: ToolTester[SpeedrunTimer]) -> Overlay:
+    return tester.overlay
 
-    def stop_all() -> None:
-        for tool, context in started:
-            tool.stop()
-            context.close()
-        started.clear()
 
-    def start() -> SpeedrunTimer:
-        stop_all()
-        context = ToolContext(
-            SpeedrunTimer.name,
-            config,
-            client_log,
-            overlay,
-            data_dir=data_dir,
-            hotkeys=hotkeys,
-        )
-        tool = SpeedrunTimer(context)
-        tool.start()
-        started.append((tool, context))
-        return tool
-
-    yield start
-    stop_all()
+@pytest.fixture
+def start_tool(tester: ToolTester[SpeedrunTimer]) -> StartTool:
+    """Start the tool, as poetk does. Can start it again, like a restart."""
+    return tester.start
 
 
 @pytest.fixture
@@ -128,16 +87,9 @@ def tool(start_tool: StartTool) -> SpeedrunTimer:
 
 
 @pytest.fixture
-def log(
-    write_log: Callable[[str], None], client_log: ClientLog
-) -> Callable[[str], None]:
+def log(tester: ToolTester[SpeedrunTimer]) -> Callable[[str], None]:
     """Write a message to the client log and let poetk read it."""
-
-    def log(message: str) -> None:
-        write_log(message)
-        client_log.poll()
-
-    return log
+    return tester.log
 
 
 def enter(log: Callable[[str], None], area_id: str, name: str) -> None:
@@ -246,7 +198,7 @@ class TestPanel:
         qtbot.waitExposed(overlay.window)
         default_controls = tool.controls.y()
 
-        overlay.restore_panel_sizes({"Speedrun Timer": (600, 500)})
+        overlay.restore_panel_sizes({"speedrun-timer": (600, 500)})
 
         qtbot.waitUntil(lambda: tool.events.width() > PANEL_WIDTH)
         assert tool.controls.y() > default_controls

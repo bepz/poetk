@@ -16,3 +16,4 @@ from poetk import AreaEntered, Tool
 | [Configuration](config.md)        | How options are stored and validated.                           |
 | [Zones](zones.md)                 | The campaign's zones by act, and a picker to choose one.        |
 | [Widgets](widgets.md)             | Widgets for tools' panels: Markdown text, lists with headers.   |
+| [Testing](testing.md)             | Running a tool in tests, like poetk does.                       |
