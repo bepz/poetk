@@ -51,8 +51,11 @@ General
     | Option                   | Meaning                                                                    |
     | ------------------------ | -------------------------------------------------------------------------- |
     | **Client log path**      | Where the game's `Client.txt` is. Leave it empty to detect it automatically. |
-    | **Mode toggle shortcut** | The shortcut that switches between passive and interactive mode.          |
     | **Overlay opacity**      | How opaque the overlay is, from 0.1 to 1.                                  |
+
+    Under *Hotkeys*, **Mode toggle** is the shortcut that switches between
+    passive and interactive mode. Click the field and press the keys you
+    want, such as ++ctrl+shift+space++.
 
 Tools
 :   A switch for every installed tool, to enable or disable it.
@@ -102,4 +105,4 @@ fullscreen mode. Exclusive fullscreen hides every other window.
 
 **The shortcut does nothing.**
 Another program may already use ++ctrl+shift+space++. Choose a different
-shortcut in the options.
+*Mode toggle* hotkey in the options.

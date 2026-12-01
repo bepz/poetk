@@ -76,10 +76,11 @@ The options show these field types as editors:
 | `Path`                     | Text field with *Browse…* |
 | `Enum`                     | Drop-down list            |
 | `ZoneId`                   | Zones by name, grouped by act |
+| `Hotkey`                   | Records the keys the user presses |
 
 Fields can also be optional, like `str | None`: an empty text field then
-means `None`, and a `ZoneId | None` offers *None* as a choice. Fields of
-other types are shown read-only.
+means `None`, a `ZoneId | None` offers *None* as a choice, and a
+`Hotkey | None` can be cleared. Fields of other types are shown read-only.
 
 A `ZoneId` is the area id of a zone, such as `G1_1`, which the user picks by
 the zone's name:
@@ -244,9 +245,21 @@ except HotkeyError as error:
 ```
 
 A shortcut is modifiers plus a letter, digit, `Space`, or `F1` to `F24`.
+Let the user choose it with a `Hotkey` option: the options list hotkeys
+under their own heading and record them as the user presses the keys,
+leaving out letters, digits and `Space` without a modifier.
+
+```python
+from poetk import Hotkey
+
+
+class TimerConfig(BaseModel):
+    start_hotkey: Hotkey | None = None
+```
+
 Adding one fails with a `HotkeyError` if it is invalid or already in use,
-for example by another program or by the overlay's mode toggle, so let the
-user choose it in the tool's options and show the error. `add_hotkey`
+for example by another program or by the overlay's mode toggle, so show the
+error to the user. `add_hotkey`
 returns a function that removes the hotkey, for example before adding the
 newly chosen one when the options change. poetk removes the tool's hotkeys
 when it stops.

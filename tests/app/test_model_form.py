@@ -3,19 +3,24 @@ from pathlib import Path
 
 import pytest
 from pydantic import BaseModel, Field
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
+    QFormLayout,
+    QKeySequenceEdit,
     QLabel,
     QLineEdit,
     QPushButton,
     QSpinBox,
+    QWidget,
 )
 from pytestqt.qtbot import QtBot
 
 from poetk.app.model_form import ModelForm, create_editor
+from poetk.config import Hotkey
 from poetk.zones import ZoneId, ZonePicker
 
 
@@ -35,10 +40,24 @@ class Options(BaseModel):
     log_path: Path | None = None
     required_path: Path = Path("Client.txt")
     color: Color = Color.GOLD
+    toggle_hotkey: Hotkey = "Ctrl+F1"
     start_zone: ZoneId = "G1_1"
     finish_zone: ZoneId | None = None
     tags: list[str] = Field(default_factory=lambda: ["a", "b"])
     size: int | str = 1
+    finish_hotkey: Hotkey | None = None
+
+
+SHIFT = Qt.KeyboardModifier.ShiftModifier
+ALT = Qt.KeyboardModifier.AltModifier
+
+
+def press(
+    qtbot: QtBot, widget: QWidget, key: Qt.Key, modifiers: Qt.KeyboardModifier
+) -> None:
+    """Press ``key`` with ``modifiers`` in ``widget``, like recording a hotkey."""
+    widget.setFocus()
+    qtbot.keyClick(widget, key, modifiers)
 
 
 def editor_widget[W](name: str, widget_type: type[W], value: object = None) -> W:
@@ -67,6 +86,32 @@ def test_labels_use_title_or_field_name(qtbot: QtBot) -> None:
 
     assert "How many" in labels
     assert "Optional note" in labels
+
+
+def row_labels(form: ModelForm) -> list[str]:
+    """The texts of the form's labels, top to bottom."""
+    layout = form.layout()
+    assert isinstance(layout, QFormLayout)
+    texts = []
+    for row in range(layout.rowCount()):
+        for role in (QFormLayout.ItemRole.LabelRole, QFormLayout.ItemRole.SpanningRole):
+            item = layout.itemAt(row, role)
+            label = None if item is None else item.widget()
+            if isinstance(label, QLabel):
+                texts.append(label.text())
+    return texts
+
+
+def test_hotkeys_come_last_under_their_own_heading(qtbot: QtBot) -> None:
+    form = ModelForm(Options, Options())
+
+    assert row_labels(form)[-3:] == ["Hotkeys", "Toggle hotkey", "Finish hotkey"]
+
+
+def test_form_without_hotkeys_has_no_heading(qtbot: QtBot) -> None:
+    form = ModelForm(Options, Options(), exclude={"toggle_hotkey", "finish_hotkey"})
+
+    assert "Hotkeys" not in row_labels(form)
 
 
 def test_description_becomes_tooltip(qtbot: QtBot) -> None:
@@ -182,6 +227,61 @@ class TestEditors:
         picker.set_zone("G_Endgame_Town")
 
         assert editor.value() == "G_Endgame_Town"
+
+    def test_hotkey_is_recorded_from_the_keyboard(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["toggle_hotkey"], "Ctrl+F1")
+        assert isinstance(editor.widget, QKeySequenceEdit)
+
+        press(qtbot, editor.widget, Qt.Key.Key_K, SHIFT | ALT)
+
+        assert editor.value() == "Alt+Shift+K"
+
+    @pytest.mark.parametrize(
+        ("key", "modifiers"),
+        [
+            (Qt.Key.Key_K, Qt.KeyboardModifier.NoModifier),
+            (Qt.Key.Key_Space, Qt.KeyboardModifier.NoModifier),
+            (Qt.Key.Key_Home, Qt.KeyboardModifier.ControlModifier),
+        ],
+        ids=["letter alone", "space alone", "unsupported key"],
+    )
+    def test_unusable_hotkey_keeps_the_one_before(
+        self, qtbot: QtBot, key: Qt.Key, modifiers: Qt.KeyboardModifier
+    ) -> None:
+        editor = create_editor(Options.model_fields["toggle_hotkey"], "Ctrl+F1")
+
+        press(qtbot, editor.widget, key, modifiers)
+
+        assert editor.value() == "Ctrl+F1"
+
+    def test_function_key_alone_is_a_hotkey(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["toggle_hotkey"], "Ctrl+F1")
+
+        press(qtbot, editor.widget, Qt.Key.Key_F8, Qt.KeyboardModifier.NoModifier)
+
+        assert editor.value() == "F8"
+
+    def test_optional_hotkey_can_be_cleared(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["finish_hotkey"], "Ctrl+F2")
+        widget = editor.widget
+        assert isinstance(widget, QKeySequenceEdit)
+        assert widget.isClearButtonEnabled()
+
+        widget.clear()
+        widget.editingFinished.emit()
+
+        assert editor.value() is None
+
+    def test_required_hotkey_cant_be_cleared(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["toggle_hotkey"], "Ctrl+F1")
+        widget = editor.widget
+        assert isinstance(widget, QKeySequenceEdit)
+        assert not widget.isClearButtonEnabled()
+
+        widget.clear()
+        widget.editingFinished.emit()
+
+        assert editor.value() == "Ctrl+F1"
 
     def test_unsupported_type_is_read_only(self, qtbot: QtBot) -> None:
         editor = create_editor(Options.model_fields["tags"], ["a", "b"])

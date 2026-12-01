@@ -28,13 +28,28 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum, auto
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from pydantic import BaseModel, Field, ValidationError
 
 GLOBAL_SECTION = "poetk"
 
 type Table = dict[str, Any]
+
+
+class HotkeyMarker:
+    """Marks `Hotkey` fields, so the options record them from the keyboard."""
+
+
+Hotkey = Annotated[str, HotkeyMarker()]
+"""A keyboard shortcut like ``"Ctrl+F1"``, as an option.
+
+The options list hotkeys apart from the other options, under *Hotkeys*, and
+record them as the user presses the keys::
+
+    class MyConfig(BaseModel):
+        start_hotkey: Hotkey | None = None
+"""
 
 
 class GlobalConfig(BaseModel):
@@ -45,9 +60,9 @@ class GlobalConfig(BaseModel):
         title="Client log path",
         description="Path to the game's Client.txt. Leave empty to auto-detect.",
     )
-    toggle_shortcut: str = Field(
+    toggle_shortcut: Hotkey = Field(
         default="Ctrl+Shift+Space",
-        title="Mode toggle shortcut",
+        title="Mode toggle",
         description="Switches the overlay between passive and interactive mode.",
     )
     overlay_opacity: float = Field(

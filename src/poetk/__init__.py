@@ -17,7 +17,7 @@ from poetk.client_log import (
     PlayerJoinedArea,
     PlayerLeftArea,
 )
-from poetk.config import NoConfig
+from poetk.config import Hotkey, NoConfig
 from poetk.overlay import OverlayMode, OverlayPanel
 from poetk.tool import HotkeyError, Tool, ToolContext
 from poetk.widgets import GroupedComboBox, MarkdownView
@@ -32,6 +32,7 @@ __all__ = [
     "ChatMessage",
     "GameFocusChanged",
     "GroupedComboBox",
+    "Hotkey",
     "HotkeyError",
     "LevelUp",
     "LogEvent",
