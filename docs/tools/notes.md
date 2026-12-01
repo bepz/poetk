@@ -54,6 +54,21 @@ Notes save themselves: a second after you stop typing, and right away when
 you switch notes, turn off *Edit*, or return to passive mode. If a note
 can't be saved, the panel says why, and your text stays in the editor.
 
+## Hotkeys
+
+Hotkeys work while you play, even though the game has focus. Set them in
+the options:
+
+- *Show/hide hotkey* hides the notes while you play, and shows them again.
+  It's the same as the eye button in the panel's menu.
+- *Next note hotkey* and *Previous note hotkey* switch notes in the order of
+  the list, from the last note back to the first and the other way round.
+
+A hotkey is modifiers plus a letter, digit, `Space`, or `F1` to `F24`, such
+as `Ctrl+F5`. If a hotkey can't be set, for example because another program
+or poetk's mode toggle already uses it, the panel says so in interactive
+mode.
+
 ## Where notes are kept
 
 Each note is a Markdown file named after its title, such as `Act 1.md`, in
@@ -75,3 +90,6 @@ across restarts.
 | ---------------- | ------------------------------------------------------------------- |
 | **Notes folder** | Where notes are kept. Empty: the `notes` folder in poetk's data.    |
 | **Max height**   | How tall a note grows, in pixels, before it scrolls. Default: 400.  |
+| **Show/hide hotkey** | Hides or shows the notes while you play.                        |
+| **Next note hotkey** | Switches to the next note.                                      |
+| **Previous note hotkey** | Switches to the previous note.                              |

@@ -18,9 +18,35 @@ from pytestqt.qtbot import QtBot
 from poetk.client_log import ClientLog
 from poetk.config import ConfigSection, ConfigStore
 from poetk.overlay import Overlay, OverlayMode
-from poetk.tool import ToolContext
+from poetk.tool import HotkeyError, ToolContext
 
 type StartTool = Callable[[], Notes]
+
+
+class FakeHotkeys:
+    """Hotkeys that the test presses. Shortcuts in ``taken`` can't be added."""
+
+    def __init__(self) -> None:
+        self.handlers: dict[str, Callable[[], None]] = {}
+        self.taken = {"Ctrl+Shift+Space"}
+
+    def add(self, shortcut: str, handler: Callable[[], None]) -> Callable[[], None]:
+        if shortcut in self.taken:
+            raise HotkeyError(f"The shortcut {shortcut!r} is already in use.")
+        self.handlers[shortcut] = handler
+
+        def remove() -> None:
+            self.handlers.pop(shortcut, None)
+
+        return remove
+
+    def press(self, shortcut: str) -> None:
+        self.handlers[shortcut]()
+
+
+@pytest.fixture
+def hotkeys() -> FakeHotkeys:
+    return FakeHotkeys()
 
 
 @pytest.fixture
@@ -58,6 +84,7 @@ def start_tool(
     client_log: ClientLog,
     overlay: Overlay,
     data_dir: Path,
+    hotkeys: FakeHotkeys,
 ) -> Iterator[StartTool]:
     """Start the tool, as poetk does. Can start it again, like a restart."""
     started: list[tuple[Notes, ToolContext[NotesConfig]]] = []
@@ -71,7 +98,12 @@ def start_tool(
     def start() -> Notes:
         stop_all()
         context = ToolContext(
-            Notes.name, config, client_log, overlay, data_dir=data_dir
+            Notes.name,
+            config,
+            client_log,
+            overlay,
+            data_dir=data_dir,
+            hotkeys=hotkeys,
         )
         tool = Notes(context)
         tool.start()
@@ -777,3 +809,116 @@ class TestChangesOutside:
 
         qtbot.waitUntil(lambda: "Bosses" in listed(watching))
         assert watching.view.rendered.text() == "One"
+
+
+class TestHotkeys:
+    @pytest.fixture
+    def with_hotkeys(
+        self,
+        config: ConfigSection[NotesConfig],
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+    ) -> Notes:
+        add_notes(Act_1="One", Act_2="Two", Act_3="Three")
+        tool = start_tool()
+        config.update(
+            NotesConfig(
+                toggle_hotkey="Ctrl+F5",
+                next_hotkey="Ctrl+F6",
+                previous_hotkey="Ctrl+F7",
+            )
+        )
+        return tool
+
+    def test_toggle_hides_and_shows_the_panel(
+        self, with_hotkeys: Notes, hotkeys: FakeHotkeys, overlay: Overlay
+    ) -> None:
+        panel = with_hotkeys.context.panel
+
+        hotkeys.press("Ctrl+F5")
+        assert overlay.is_hidden_when_passive(panel)
+
+        hotkeys.press("Ctrl+F5")
+        assert not overlay.is_hidden_when_passive(panel)
+
+    def test_next_and_previous_wrap_around(
+        self, with_hotkeys: Notes, hotkeys: FakeHotkeys
+    ) -> None:
+        hotkeys.press("Ctrl+F7")
+        assert with_hotkeys.current == "Act 3"
+
+        hotkeys.press("Ctrl+F6")
+        hotkeys.press("Ctrl+F6")
+        assert with_hotkeys.current == "Act 2"
+
+    def test_next_ignores_the_search(
+        self, with_hotkeys: Notes, hotkeys: FakeHotkeys
+    ) -> None:
+        with_hotkeys.controls.search.setText("three")
+
+        hotkeys.press("Ctrl+F6")
+
+        assert with_hotkeys.current == "Act 2"
+
+    def test_next_saves_edits_first(
+        self, with_hotkeys: Notes, hotkeys: FakeHotkeys, folder: NotesFolder
+    ) -> None:
+        type_text(with_hotkeys, "One, edited")
+
+        hotkeys.press("Ctrl+F6")
+
+        assert folder.read("Act 1") == "One, edited"
+
+    def test_next_without_notes_does_nothing(
+        self, config: ConfigSection[NotesConfig], tool: Notes, hotkeys: FakeHotkeys
+    ) -> None:
+        config.update(NotesConfig(next_hotkey="Ctrl+F6"))
+
+        hotkeys.press("Ctrl+F6")
+
+        assert tool.current is None
+
+    def test_no_hotkeys_by_default(self, tool: Notes, hotkeys: FakeHotkeys) -> None:
+        assert hotkeys.handlers == {}
+
+    def test_changed_hotkey_replaces_the_old_one(
+        self,
+        config: ConfigSection[NotesConfig],
+        with_hotkeys: Notes,
+        hotkeys: FakeHotkeys,
+    ) -> None:
+        config.update(NotesConfig(next_hotkey="Ctrl+F8"))
+
+        assert set(hotkeys.handlers) == {"Ctrl+F8"}
+
+    def test_unusable_hotkey_is_reported(
+        self,
+        config: ConfigSection[NotesConfig],
+        tool: Notes,
+        hotkeys: FakeHotkeys,
+    ) -> None:
+        config.update(
+            NotesConfig(toggle_hotkey="Ctrl+Shift+Space", next_hotkey="Ctrl+F6")
+        )
+
+        assert set(hotkeys.handlers) == {"Ctrl+F6"}
+        assert tool.controls.hotkey_problems.text() == (
+            "Show/hide hotkey: The shortcut 'Ctrl+Shift+Space' is already in use."
+        )
+
+    def test_other_option_changes_keep_the_hotkeys(
+        self,
+        config: ConfigSection[NotesConfig],
+        with_hotkeys: Notes,
+        hotkeys: FakeHotkeys,
+    ) -> None:
+        config.update(
+            NotesConfig(
+                toggle_hotkey="Ctrl+F5",
+                next_hotkey="Ctrl+F6",
+                previous_hotkey="Ctrl+F7",
+                max_height=200,
+            )
+        )
+
+        assert set(hotkeys.handlers) == {"Ctrl+F5", "Ctrl+F6", "Ctrl+F7"}

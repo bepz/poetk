@@ -1,11 +1,12 @@
 """The Notes tool: Markdown notes on the overlay."""
 
+from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
 from PySide6.QtCore import QFileSystemWatcher, QTimer
 
-from poetk import OverlayMode, Tool
+from poetk import HotkeyError, OverlayMode, Tool
 from poetk_notes.checklist import toggle_task
 from poetk_notes.notes import NotesFolder, TitleError, in_order, matches
 from poetk_notes.panel import NoteControls, NoteView
@@ -37,6 +38,23 @@ class NotesConfig(BaseModel):
         le=1500,
         title="Max height",
         description="Notes grow up to this height in pixels, then scroll.",
+    )
+    toggle_hotkey: str | None = Field(
+        default=None,
+        title="Show/hide hotkey",
+        description="Shows or hides the notes while you play, e.g. Ctrl+F5. "
+        "Leave empty for none.",
+    )
+    next_hotkey: str | None = Field(
+        default=None,
+        title="Next note hotkey",
+        description="Switches to the next note, e.g. Ctrl+F6. Leave empty for none.",
+    )
+    previous_hotkey: str | None = Field(
+        default=None,
+        title="Previous note hotkey",
+        description="Switches to the previous note, e.g. Ctrl+F7. "
+        "Leave empty for none.",
     )
 
 
@@ -94,6 +112,9 @@ class Notes(Tool[NotesConfig]):
         self.view.task_clicked.connect(self._toggle_task)
 
         self.context.on_config_changed(self._apply_config)
+        self._remove_hotkeys: list[Callable[[], None]] = []
+        self._hotkeys: tuple[str | None, ...] | None = None
+        self._set_hotkeys(self.context.config)
         self.context.on_mode_changed(self._apply_mode)
         self._show(self._state.current)
         self._apply_mode(self.context.mode)
@@ -113,12 +134,48 @@ class Notes(Tool[NotesConfig]):
         return config.notes_folder or self.context.data_dir / NOTES_FOLDER_NAME
 
     def _apply_config(self, config: NotesConfig) -> None:
+        self._set_hotkeys(config)
         self.view.set_max_height(config.max_height)
         path = self._notes_path(config)
         if path != self.folder.path:
             self._save_note()
             self.folder = NotesFolder(path)
             self._show(None)
+
+    def _set_hotkeys(self, config: NotesConfig) -> None:
+        hotkeys = (config.toggle_hotkey, config.next_hotkey, config.previous_hotkey)
+        if hotkeys == self._hotkeys:
+            return
+        self._hotkeys = hotkeys
+        for remove in self._remove_hotkeys:
+            remove()
+        self._remove_hotkeys.clear()
+        problems = []
+        for shortcut, action, name in (
+            (config.toggle_hotkey, self._toggle_panel, "Show/hide"),
+            (config.next_hotkey, lambda: self._step(1), "Next note"),
+            (config.previous_hotkey, lambda: self._step(-1), "Previous note"),
+        ):
+            if not shortcut:
+                continue
+            try:
+                self._remove_hotkeys.append(self.context.add_hotkey(shortcut, action))
+            except HotkeyError as error:
+                problems.append(f"{name} hotkey: {error}")
+        self.controls.show_hotkey_problems("\n".join(problems))
+
+    def _toggle_panel(self) -> None:
+        panel = self.context.panel
+        hidden = self.context.is_hidden_when_passive(panel)
+        self.context.set_hidden_when_passive(panel, not hidden)
+
+    def _step(self, steps: int) -> None:
+        """Show the note ``steps`` after the current one, wrapping around."""
+        titles = self._titles()
+        if self.current is None:
+            return
+        self._save_note()
+        self._show(titles[(titles.index(self.current) + steps) % len(titles)])
 
     def _apply_mode(self, mode: OverlayMode) -> None:
         interactive = mode is OverlayMode.INTERACTIVE
