@@ -57,7 +57,13 @@ def context(
     hotkeys: FakeHotkeys,
 ) -> ToolContext[SampleConfig]:
     return ToolContext(
-        "Sample", config, client_log, overlay, data_dir=data_dir, hotkeys=hotkeys
+        "Sample",
+        config,
+        client_log,
+        overlay,
+        tool_id="sample",
+        data_dir=data_dir,
+        hotkeys=hotkeys,
     )
 
 
@@ -108,7 +114,7 @@ class TestToolContext:
         assert context.panel is panel
         [shown] = overlay.panels
         assert context.owns(shown)
-        assert shown.id == "Sample"
+        assert shown.id == "sample"
         assert panel.title == "Sample"
 
     def test_subscribe_forwards_client_log_events(
@@ -187,10 +193,40 @@ class TestToolContext:
         overlay: Overlay,
         data_dir: Path,
     ) -> None:
-        context = ToolContext("Sample", config, client_log, overlay, data_dir=data_dir)
+        context = ToolContext(
+            "Sample", config, client_log, overlay, tool_id="sample", data_dir=data_dir
+        )
 
         with pytest.raises(HotkeyError, match="aren't available"):
             context.add_hotkey("Ctrl+F1", lambda: None)
+
+    def test_subscriptions_can_be_cancelled_early(
+        self,
+        context: ToolContext[SampleConfig],
+        config: ConfigSection[SampleConfig],
+        client_log: ClientLog,
+        overlay: Overlay,
+        write_log: Callable[[str], None],
+    ) -> None:
+        areas: list[AreaGenerated] = []
+        modes: list[OverlayMode] = []
+        configs: list[SampleConfig] = []
+        cancels = [
+            context.subscribe(AreaGenerated, areas.append),
+            context.on_mode_changed(modes.append),
+            context.on_config_changed(configs.append),
+        ]
+
+        for cancel in cancels:
+            cancel()
+            cancel()
+        write_log('Generating level 32 area "G2_12_2" with seed 348206764')
+        client_log.poll()
+        overlay.toggle_mode()
+        config.update(SampleConfig(greeting="Too late"))
+        context.close()
+
+        assert (areas, modes, configs) == ([], [], [])
 
     def test_mode_is_the_overlays_current_mode(
         self, context: ToolContext[SampleConfig], overlay: Overlay
@@ -218,7 +254,7 @@ class TestToolContext:
 
         [shown] = overlay.panels
         assert editor.title == "Sample editor"
-        assert shown.id == "Sample.editor"
+        assert shown.id == "sample.editor"
         assert not shown.on_demand
 
     def test_panels_lists_the_main_panel_first(

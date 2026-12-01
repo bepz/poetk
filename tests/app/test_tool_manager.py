@@ -6,10 +6,11 @@ import pytest
 from pydantic import BaseModel
 
 from poetk import NoConfig, Tool
+from poetk.app.global_config import GlobalConfig
 from poetk.app.hotkey import GlobalHotkeys
 from poetk.app.tool_manager import ToolManager
 from poetk.client_log import ClientLog
-from poetk.config import ConfigStore, GlobalConfig
+from poetk.config import ConfigStore
 from poetk.overlay import Overlay
 from tests.app.conftest import FakeHotkeyBackend
 

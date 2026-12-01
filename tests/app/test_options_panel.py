@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 from pytestqt.qtbot import QtBot
 
 from poetk import Tool
+from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.app.options_panel import (
     ENABLE_HINT,
     LOCKED_HINT,
@@ -27,10 +28,8 @@ from poetk.app.options_panel import (
 from poetk.app.tool_manager import ToolManager
 from poetk.client_log import ClientLog
 from poetk.config import (
-    GLOBAL_SECTION,
     ConfigSection,
     ConfigStore,
-    GlobalConfig,
     Resolution,
 )
 from poetk.overlay import Overlay

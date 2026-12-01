@@ -33,9 +33,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from poetk.app.global_config import GlobalConfig
 from poetk.app.model_form import ModelForm
 from poetk.app.tool_manager import ToolManager
-from poetk.config import ConfigSection, GlobalConfig, Resolution
+from poetk.config import ConfigSection, Resolution
 
 type Resolve = Callable[[ConfigSection[Any], Resolution], None]
 

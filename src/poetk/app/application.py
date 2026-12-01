@@ -11,16 +11,15 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
 from poetk.app.game_focus import GameFocus
+from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.app.hotkey import GlobalHotkeys
 from poetk.app.options_panel import OptionsPanel
 from poetk.app.tool_manager import ToolManager
 from poetk.app.tray import TrayIcon
 from poetk.client_log import CLIENT_LOG_CANDIDATES, ClientLog, find_client_log
 from poetk.config import (
-    GLOBAL_SECTION,
     ConfigSection,
     ConfigStore,
-    GlobalConfig,
     Resolution,
 )
 from poetk.hotkeys import HotkeyError

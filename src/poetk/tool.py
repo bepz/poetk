@@ -63,9 +63,9 @@ class ToolContext[C: BaseModel]:
         client_log: ClientLog,
         overlay: Overlay,
         *,
+        tool_id: str,
         data_dir: Path,
         hotkeys: Hotkeys | None = None,
-        panel_id: str | None = None,
     ) -> None:
         """Create a context. poetk does this for every tool it starts.
 
@@ -74,12 +74,12 @@ class ToolContext[C: BaseModel]:
             config: The tool's configuration section.
             client_log: The game's client log.
             overlay: The overlay that holds the tool's panel.
+            tool_id: The tool's id, as in its entry point. It identifies the
+                tool's panels, e.g. to remember where the user moved them.
             data_dir: The folder for the tool's own files. It is created when
                 the tool first accesses it.
             hotkeys: Registers the tool's global hotkeys. Without it,
                 `add_hotkey` always fails.
-            panel_id: Identifies the tool's panel, e.g. to remember where the
-                user moved it. Defaults to ``name``.
         """
         self.name = name
         self._config = config
@@ -87,7 +87,7 @@ class ToolContext[C: BaseModel]:
         self._overlay = overlay
         self._data_dir = data_dir
         self._hotkeys = hotkeys or _NoHotkeys()
-        self._panel_id = panel_id
+        self._tool_id = tool_id
         self._panel: Panel | None = None
         self._extra_panels: list[Panel] = []
         self._overlay_panels: list[OverlayPanel] = []
@@ -122,7 +122,7 @@ class ToolContext[C: BaseModel]:
     def panel(self) -> Panel:
         """The tool's overlay panel, created on first access."""
         if self._panel is None:
-            self._panel = self._wrap(self._overlay.add_panel(self.name, self._panel_id))
+            self._panel = self._wrap(self._overlay.add_panel(self.name, self._tool_id))
         return self._panel
 
     @property
@@ -141,7 +141,7 @@ class ToolContext[C: BaseModel]:
             on_demand: Show the panel only while it is opened with
                 `Panel.open` and the overlay is interactive, like the options.
         """
-        panel_id = f"{self._panel_id or self.name}.{key}"
+        panel_id = f"{self._tool_id}.{key}"
         panel = self._wrap(
             self._overlay.add_panel(title, panel_id, on_demand=on_demand)
         )
@@ -158,9 +158,14 @@ class ToolContext[C: BaseModel]:
 
     def subscribe[E: LogEvent](
         self, event_type: type[E], handler: Callable[[E], None]
-    ) -> None:
-        """Call ``handler`` for every new client log event of ``event_type``."""
-        self._cancellations.append(self._client_log.subscribe(event_type, handler))
+    ) -> Callable[[], None]:
+        """Call ``handler`` for every new client log event of ``event_type``.
+
+        Returns:
+            A function that cancels the subscription. Subscriptions are also
+            cancelled when the tool stops.
+        """
+        return self._keep(self._client_log.subscribe(event_type, handler))
 
     def add_hotkey(
         self, shortcut: str, handler: Callable[[], None]
@@ -180,22 +185,43 @@ class ToolContext[C: BaseModel]:
             HotkeyError: If ``shortcut`` is invalid or already in use, e.g. by
                 another program or the overlay's mode toggle.
         """
-        remove = self._hotkeys.add(shortcut, handler)
-        self._cancellations.append(remove)
-        return remove
+        return self._keep(self._hotkeys.add(shortcut, handler))
 
     @property
     def mode(self) -> OverlayMode:
         """The overlay's current mode. See `on_mode_changed` to follow changes."""
         return self._overlay.mode
 
-    def on_mode_changed(self, handler: Callable[[OverlayMode], None]) -> None:
-        """Call ``handler`` whenever the overlay switches mode."""
-        self._cancellations.append(self._overlay.on_mode_changed(handler))
+    def on_mode_changed(
+        self, handler: Callable[[OverlayMode], None]
+    ) -> Callable[[], None]:
+        """Call ``handler`` whenever the overlay switches mode.
 
-    def on_config_changed(self, handler: Callable[[C], None]) -> None:
-        """Call ``handler`` with the new values whenever the tool's options change."""
-        self._cancellations.append(self._config.on_change(handler))
+        Returns:
+            A function that cancels it, like `subscribe`.
+        """
+        return self._keep(self._overlay.on_mode_changed(handler))
+
+    def on_config_changed(self, handler: Callable[[C], None]) -> Callable[[], None]:
+        """Call ``handler`` with the new values whenever the tool's options change.
+
+        Returns:
+            A function that cancels it, like `subscribe`.
+        """
+        return self._keep(self._config.on_change(handler))
+
+    def _keep(self, cancel: Callable[[], None]) -> Callable[[], None]:
+        """Cancel ``cancel`` when the tool stops; calling it earlier is fine too."""
+        cancelled = False
+
+        def cancel_once() -> None:
+            nonlocal cancelled
+            if not cancelled:
+                cancelled = True
+                cancel()
+
+        self._cancellations.append(cancel_once)
+        return cancel_once
 
     def close(self) -> None:
         """Remove the panels, hotkeys and subscriptions made through this context."""

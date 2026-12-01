@@ -104,9 +104,9 @@ class ToolTester[T: Tool[Any]]:
             self.config,
             self.client_log,
             self.overlay,
+            tool_id=self.tool_id,
             data_dir=self.data_dir,
             hotkeys=self.hotkeys,
-            panel_id=self.tool_id,
         )
         self.tool = self.tool_class(self._context)
         self.tool.start()

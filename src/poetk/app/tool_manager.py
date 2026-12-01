@@ -5,8 +5,9 @@ from collections.abc import Mapping, Set
 from pathlib import Path
 from typing import Any
 
+from poetk.app.global_config import GlobalConfig
 from poetk.client_log import ClientLog
-from poetk.config import ConfigSection, ConfigStore, GlobalConfig
+from poetk.config import ConfigSection, ConfigStore
 from poetk.overlay import Overlay, OverlayPanel
 from poetk.tool import Hotkeys, Tool, ToolContext
 
@@ -94,9 +95,9 @@ class ToolManager:
             self.sections[tool_id],
             self._client_log,
             self._overlay,
+            tool_id=tool_id,
             data_dir=self._data_root / tool_id,
             hotkeys=self._hotkeys,
-            panel_id=tool_id,
         )
         tool = tool_class(context)
         try:

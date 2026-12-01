@@ -4,11 +4,10 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel, Field
 
+from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.config import (
-    GLOBAL_SECTION,
     ConfigStore,
     FieldError,
-    GlobalConfig,
     InvalidConfigError,
     Resolution,
     default_config_path,

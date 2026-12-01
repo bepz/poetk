@@ -15,7 +15,8 @@ from pytestqt.qtbot import QtBot
 
 from poetk import Tool
 from poetk.app.application import Application
-from poetk.config import GlobalConfig, Resolution
+from poetk.app.global_config import GlobalConfig
+from poetk.config import Resolution
 from poetk.hotkeys import parse_shortcut
 from poetk.overlay import OverlayMode, _PanelMenu
 from tests.app.conftest import FakeHotkeyBackend

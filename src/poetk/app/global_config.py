@@ -1,0 +1,39 @@
+"""poetk's own options, stored in the ``poetk`` section of the options file."""
+
+from pathlib import Path
+
+from pydantic import BaseModel, Field
+
+from poetk.hotkeys import Hotkey
+
+GLOBAL_SECTION = "poetk"
+
+
+class GlobalConfig(BaseModel):
+    """Options that configure poetk itself."""
+
+    client_log_path: Path | None = Field(
+        default=None,
+        title="Client log path",
+        description="Path to the game's Client.txt. Leave empty to auto-detect.",
+    )
+    toggle_shortcut: Hotkey = Field(
+        default="Ctrl+Shift+Space",
+        title="Mode toggle",
+        description="Switches the overlay between passive and interactive mode.",
+    )
+    overlay_opacity: float = Field(
+        default=0.9,
+        ge=0.1,
+        le=1.0,
+        title="Overlay opacity",
+    )
+    enabled_tools: dict[str, bool] = Field(
+        default_factory=dict,
+        title="Enabled tools",
+        description="Tools that are not listed are enabled.",
+    )
+
+    def is_tool_enabled(self, tool_id: str) -> bool:
+        """Whether the tool with ``tool_id`` should run."""
+        return self.enabled_tools.get(tool_id, True)
