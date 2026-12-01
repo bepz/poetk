@@ -3,38 +3,10 @@ import sys
 import pytest
 
 from poetk.app import hotkey
-from poetk.app.hotkey import (
-    MOD_ALT,
-    MOD_CONTROL,
-    MOD_SHIFT,
-    MOD_WIN,
-    GlobalHotkeys,
-    Shortcut,
-    parse_shortcut,
-)
+from poetk.app.hotkey import GlobalHotkeys
 from poetk.app.hotkey import _create_backend as create_backend
-from poetk.tool import HotkeyError
+from poetk.hotkeys import HotkeyError, parse_shortcut
 from tests.app.conftest import FakeHotkeyBackend
-
-
-@pytest.mark.parametrize(
-    ("text", "shortcut"),
-    [
-        ("Ctrl+Shift+Space", Shortcut(MOD_CONTROL | MOD_SHIFT, 0x20)),
-        ("Alt+A", Shortcut(MOD_ALT, ord("A"))),
-        ("Meta+5", Shortcut(MOD_WIN, ord("5"))),
-        ("F1", Shortcut(0, 0x70)),
-        ("Ctrl+F12", Shortcut(MOD_CONTROL, 0x7B)),
-    ],
-)
-def test_parse_shortcut(text: str, shortcut: Shortcut) -> None:
-    assert parse_shortcut(text) == shortcut
-
-
-@pytest.mark.parametrize("text", ["", "Ctrl+A, B", "Ctrl+Home", "not a shortcut"])
-def test_parse_shortcut_rejects(text: str) -> None:
-    with pytest.raises(ValueError):
-        parse_shortcut(text)
 
 
 @pytest.fixture

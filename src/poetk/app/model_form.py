@@ -33,16 +33,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from poetk.app.hotkey import parse_shortcut
-from poetk.config import HotkeyMarker
+from poetk.hotkeys import HotkeyError, HotkeyMarker, parse_shortcut
 from poetk.zones import ZoneIdMarker, ZonePicker, bundled_zones
 
 _INT_LIMIT = 2**31 - 1
 _FLOAT_LIMIT = 1e9
-
-_F1 = 0x70
-_F24 = 0x87
-"""The Win32 virtual keys of the function keys."""
 
 HOTKEYS_HEADING = "Hotkeys"
 HEADING_STYLE = "color: #c8aa6e; font-weight: bold;"
@@ -157,17 +152,12 @@ def is_hotkey(field: FieldInfo) -> bool:
 
 
 def is_usable_hotkey(text: str) -> bool:
-    """Whether ``text`` is a shortcut that works as a global hotkey.
-
-    Letters, digits and Space need a modifier, or the hotkey would take the
-    key away from the game.
-    """
+    """Whether ``text`` is a shortcut that works as a global hotkey."""
     try:
-        shortcut = parse_shortcut(text)
-    except ValueError:
+        parse_shortcut(text)
+    except HotkeyError:
         return False
-    is_function_key = _F1 <= shortcut.virtual_key <= _F24
-    return bool(shortcut.modifiers) or is_function_key
+    return True
 
 
 def _has_marker(field: FieldInfo, annotation: Any, marker_type: type) -> bool:

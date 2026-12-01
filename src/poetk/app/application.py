@@ -23,8 +23,9 @@ from poetk.config import (
     GlobalConfig,
     Resolution,
 )
+from poetk.hotkeys import HotkeyError
 from poetk.overlay import Overlay, OverlayMode, OverlayPanel, Position, Size
-from poetk.tool import HotkeyError, Tool
+from poetk.tool import Tool
 
 POLL_INTERVAL_MS = 250
 

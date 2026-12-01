@@ -16,6 +16,7 @@ from pytestqt.qtbot import QtBot
 from poetk import Tool
 from poetk.app.application import Application
 from poetk.config import GlobalConfig, Resolution
+from poetk.hotkeys import parse_shortcut
 from poetk.overlay import OverlayMode, _PanelMenu
 from tests.app.conftest import FakeHotkeyBackend
 
@@ -323,10 +324,15 @@ class TestWhileRunning:
         hotkey_backends[0].press("Ctrl+F12")
         assert app.overlay.mode is OverlayMode.INTERACTIVE
 
-    def test_unusable_shortcut_is_logged(
-        self, app: Application, caplog: pytest.LogCaptureFixture
+    def test_shortcut_in_use_is_logged(
+        self,
+        app: Application,
+        caplog: pytest.LogCaptureFixture,
+        hotkey_backends: list[FakeHotkeyBackend],
     ) -> None:
-        app.global_config.update(GlobalConfig(toggle_shortcut="Ctrl+Home"))
+        hotkey_backends[0].register(999, parse_shortcut("Ctrl+F12"))  # Elsewhere.
+
+        app.global_config.update(GlobalConfig(toggle_shortcut="Ctrl+F12"))
 
         assert "Could not set the mode toggle shortcut" in caplog.text
 

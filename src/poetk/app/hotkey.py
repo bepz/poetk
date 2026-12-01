@@ -3,67 +3,11 @@
 import logging
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Protocol
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence
-
-from poetk.tool import HotkeyError
+from poetk.hotkeys import HotkeyError, Shortcut, parse_shortcut
 
 logger = logging.getLogger(__name__)
-
-# Modifier flags of the Win32 RegisterHotKey function.
-MOD_ALT = 0x1
-MOD_CONTROL = 0x2
-MOD_SHIFT = 0x4
-MOD_WIN = 0x8
-
-_MODIFIERS = {
-    Qt.KeyboardModifier.AltModifier: MOD_ALT,
-    Qt.KeyboardModifier.ControlModifier: MOD_CONTROL,
-    Qt.KeyboardModifier.ShiftModifier: MOD_SHIFT,
-    Qt.KeyboardModifier.MetaModifier: MOD_WIN,
-}
-
-
-@dataclass(frozen=True)
-class Shortcut:
-    """A key combination in Win32 terms."""
-
-    modifiers: int
-    virtual_key: int
-
-
-def parse_shortcut(text: str) -> Shortcut:
-    """Parse a shortcut like ``"Ctrl+Shift+Space"``.
-
-    Supported keys are letters, digits, Space, and F1 to F24.
-
-    Raises:
-        ValueError: If ``text`` is not a single supported key combination.
-    """
-    sequence = QKeySequence(text)
-    if sequence.count() != 1:
-        raise ValueError(f"Not a single key combination: {text!r}")
-
-    combination = sequence[0]  # ty: ignore[not-subscriptable] - missing in PySide6 stubs
-    modifiers = 0
-    for qt_modifier, win_modifier in _MODIFIERS.items():
-        if combination.keyboardModifiers() & qt_modifier:
-            modifiers |= win_modifier
-    return Shortcut(modifiers, _virtual_key(combination.key(), text))
-
-
-def _virtual_key(key: Qt.Key, text: str) -> int:
-    code = key.value
-    is_letter = Qt.Key.Key_A.value <= code <= Qt.Key.Key_Z.value
-    is_digit = Qt.Key.Key_0.value <= code <= Qt.Key.Key_9.value
-    if is_letter or is_digit or key == Qt.Key.Key_Space:
-        return code  # Qt and Win32 use the same codes for these keys.
-    if Qt.Key.Key_F1.value <= code <= Qt.Key.Key_F24.value:
-        return 0x70 + code - Qt.Key.Key_F1.value
-    raise ValueError(f"Unsupported key in shortcut: {text!r}")
 
 
 class _Backend(Protocol):
@@ -97,10 +41,7 @@ class GlobalHotkeys:
             HotkeyError: If ``shortcut`` is invalid, global shortcuts aren't
                 supported, or another program uses ``shortcut``.
         """
-        try:
-            parsed = parse_shortcut(shortcut)
-        except ValueError as error:
-            raise HotkeyError(f"Invalid shortcut {shortcut!r}.") from error
+        parsed = parse_shortcut(shortcut)
         if self._backend is None:
             raise HotkeyError("Global shortcuts are only supported on Windows.")
         hotkey_id = self._next_id

@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 from pytestqt.qtbot import QtBot
 
 from poetk.app.model_form import ModelForm, create_editor
-from poetk.config import Hotkey
+from poetk.hotkeys import Hotkey
 from poetk.zones import ZoneId, ZonePicker
 
 

@@ -14,6 +14,7 @@ from poetk import AreaEntered, Tool
 | [Overlay](overlay.md)             | The overlay and its modes.                                      |
 | [Client log](client-log.md)       | The events poetk reads from the game's client log.              |
 | [Configuration](config.md)        | How options are stored and validated.                           |
+| [Hotkeys](hotkeys.md)             | Shortcuts for global hotkeys, and the `Hotkey` option type.     |
 | [Zones](zones.md)                 | The campaign's zones by act, and a picker to choose one.        |
 | [Widgets](widgets.md)             | Widgets for tools' panels: Markdown text, lists with headers.   |
 | [Testing](testing.md)             | Running a tool in tests, like poetk does.                       |

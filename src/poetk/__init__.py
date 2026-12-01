@@ -17,10 +17,11 @@ from poetk.client_log import (
     PlayerJoinedArea,
     PlayerLeftArea,
 )
-from poetk.config import Hotkey, NoConfig
+from poetk.config import NoConfig
+from poetk.hotkeys import Hotkey, HotkeyError
 from poetk.overlay import OverlayMode
 from poetk.panel import Panel
-from poetk.tool import HotkeyError, Tool, ToolContext
+from poetk.tool import Tool, ToolContext
 from poetk.widgets import GroupedComboBox, MarkdownView
 from poetk.zones import Zone, ZoneGroup, ZoneId, ZoneList, ZonePicker, bundled_zones
 

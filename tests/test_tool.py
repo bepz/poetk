@@ -7,8 +7,9 @@ from pydantic import BaseModel
 
 from poetk.client_log import AreaGenerated, ClientLog
 from poetk.config import ConfigSection, ConfigStore
+from poetk.hotkeys import HotkeyError
 from poetk.overlay import Overlay, OverlayMode
-from poetk.tool import HotkeyError, ToolContext, discover_tools
+from poetk.tool import ToolContext, discover_tools
 
 
 class SampleConfig(BaseModel):

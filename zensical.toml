@@ -19,6 +19,7 @@ nav = [
     { "Overlay" = "reference/overlay.md" },
     { "Client log" = "reference/client-log.md" },
     { "Configuration" = "reference/config.md" },
+    { "Hotkeys" = "reference/hotkeys.md" },
     { "Zones" = "reference/zones.md" },
     { "Widgets" = "reference/widgets.md" },
     { "Testing" = "reference/testing.md" },

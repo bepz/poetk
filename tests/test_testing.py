@@ -6,8 +6,8 @@ import pytest
 from pydantic import BaseModel
 
 from poetk import AreaGenerated, OverlayMode, Tool
+from poetk.hotkeys import HotkeyError
 from poetk.testing import LOG_TIME, FakeHotkeys, ToolTester
-from poetk.tool import HotkeyError
 
 
 class RecorderConfig(BaseModel):

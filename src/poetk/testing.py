@@ -26,8 +26,9 @@ from typing import Any
 
 from poetk.client_log import ClientLog
 from poetk.config import ConfigSection, ConfigStore
+from poetk.hotkeys import HotkeyError
 from poetk.overlay import Overlay, OverlayMode
-from poetk.tool import HotkeyError, Tool, ToolContext
+from poetk.tool import Tool, ToolContext
 
 LOG_TIME = datetime(2025, 1, 12, 18, 3, 44)
 """When `ToolTester.log` says the game logged a line, unless told otherwise."""

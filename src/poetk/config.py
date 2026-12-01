@@ -28,28 +28,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum, auto
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
+
+from poetk.hotkeys import Hotkey
 
 GLOBAL_SECTION = "poetk"
 
 type Table = dict[str, Any]
-
-
-class HotkeyMarker:
-    """Marks `Hotkey` fields, so the options record them from the keyboard."""
-
-
-Hotkey = Annotated[str, HotkeyMarker()]
-"""A keyboard shortcut like ``"Ctrl+F1"``, as an option.
-
-The options list hotkeys apart from the other options, under *Hotkeys*, and
-record them as the user presses the keys::
-
-    class MyConfig(BaseModel):
-        start_hotkey: Hotkey | None = None
-"""
 
 
 class GlobalConfig(BaseModel):

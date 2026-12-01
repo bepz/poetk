@@ -21,14 +21,11 @@ from pydantic import BaseModel
 
 from poetk.client_log import ClientLog, LogEvent
 from poetk.config import ConfigSection, NoConfig
+from poetk.hotkeys import HotkeyError
 from poetk.overlay import Overlay, OverlayMode, OverlayPanel
 from poetk.panel import Panel
 
 TOOL_ENTRY_POINT_GROUP = "poetk.tools"
-
-
-class HotkeyError(Exception):
-    """A global hotkey couldn't be added. The message says why."""
 
 
 class Hotkeys(Protocol):

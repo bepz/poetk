@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from poetk import NoConfig, Tool
 from poetk.app import game_focus, hotkey
-from poetk.app.hotkey import Shortcut, parse_shortcut
+from poetk.hotkeys import Shortcut, parse_shortcut
 
 
 @pytest.fixture(autouse=True)
