@@ -13,6 +13,7 @@ from poetk.overlay import (
     Size,
     _PanelMenu,
 )
+from poetk.radial_menu import RadialItem
 
 
 def options_button(overlay: Overlay) -> QPushButton:
@@ -1275,3 +1276,20 @@ class TestResizing:
         interactive.set_mode(OverlayMode.INTERACTIVE)
 
         qtbot.waitUntil(lambda: panel.frame.width() >= 400)
+
+
+def test_closed_radial_menus_are_reported(overlay: Overlay) -> None:
+    closed: list[None] = []
+    stop = overlay.on_menu_closed(lambda: closed.append(None))
+    chosen: list[RadialItem] = []
+    menu = overlay.add_radial_menu([RadialItem("Town")], chosen.append)
+
+    menu.open(QPoint(400, 400))
+    menu.close()
+    stop()
+    menu.open(QPoint(400, 400))
+    menu.close()
+    menu.delete()
+
+    assert closed == [None]
+    assert chosen == []

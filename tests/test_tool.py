@@ -9,6 +9,7 @@ from poetk.client_log import AreaGenerated, ClientLog
 from poetk.config import ConfigSection, ConfigStore
 from poetk.hotkeys import HotkeyError
 from poetk.overlay import Overlay, OverlayMode
+from poetk.radial_menu import RadialItem
 from poetk.tool import ToolContext, discover_tools
 
 
@@ -274,6 +275,16 @@ class TestToolContext:
 
         assert [context.owns(panel) for panel in overlay.panels] == [False, True]
         assert not context.owns(other)
+
+    def test_close_removes_radial_menus(
+        self, context: ToolContext[SampleConfig]
+    ) -> None:
+        menu = context.add_radial_menu([RadialItem("Town")], lambda item: None)
+        menu.open()
+
+        context.close()
+
+        assert not menu.is_open
 
     def test_close_removes_extra_panels(
         self, context: ToolContext[SampleConfig], overlay: Overlay

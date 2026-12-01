@@ -277,6 +277,38 @@ returns a function that removes the hotkey, for example before adding the
 newly chosen one when the options change. poetk removes the tool's hotkeys
 when it stops.
 
+### Radial menus
+
+A radial menu shows items in a ring around the mouse, above the game, and
+the player clicks one. It suits quick choices while playing, opened from a
+hotkey:
+
+```python
+from poetk import RadialItem
+
+menu = self.context.add_radial_menu(
+    [
+        RadialItem("Town", icon=ICONS / "town.svg", value="town"),
+        RadialItem("Hideout", value="hideout"),
+        RadialItem(
+            "Waypoint",
+            items=[RadialItem("Act 1", value=1), RadialItem("Act 2", value=2)],
+        ),
+        RadialItem("Trade", enabled=False),
+    ],
+    on_chosen=lambda item: self.travel(item.value),
+)
+self.context.add_hotkey("Ctrl+F3", menu.open)
+```
+
+An item has a label, and optionally an icon, a value for the tool, and
+sub-items, which open as a new ring with a click; its center then goes back.
+Disabled items show dimmed and can't be chosen. A click in the center or
+outside the ring, Esc, or switching to another window closes the menu
+without a choice. `on_chosen` gets the chosen item after the menu closed and
+the game has the focus again. `menu.set_items` changes the items, and poetk
+removes the menu when the tool stops.
+
 ## 5. Keep files
 
 Options are for what the user sets. Anything else a tool wants to remember,

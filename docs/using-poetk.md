@@ -44,6 +44,14 @@ In interactive mode:
 - **Reset all panels** with *Reset panel positions* on the *General* page of
   the options. This also gives them their automatic size again.
 
+## Radial menus
+
+Some tools offer a radial menu, usually opened with a hotkey: a ring of
+choices around the mouse, also while you play. Click a choice to pick it.
+Choices with a `›` open more choices; the center then goes back. A click in
+the center or outside the ring, or ++esc++, closes the menu without a choice,
+and the game gets the focus back.
+
 ## Options
 
 Click the cogwheel in the top right corner of the overlay in interactive

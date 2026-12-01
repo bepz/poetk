@@ -15,10 +15,12 @@ from pytestqt.qtbot import QtBot
 
 from poetk import Tool
 from poetk.app.application import Application
+from poetk.app.game_focus import GameFocus
 from poetk.app.global_config import GlobalConfig
 from poetk.config import Resolution
 from poetk.hotkeys import parse_shortcut
 from poetk.overlay import OverlayMode, _PanelMenu
+from poetk.radial_menu import RadialItem
 from tests.app.conftest import FakeHotkeyBackend
 
 
@@ -307,6 +309,23 @@ class TestPanelLayout:
 
 
 class TestWhileRunning:
+    def test_closed_radial_menu_returns_to_the_game(
+        self, make_app: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        returns: list[None] = []
+        monkeypatch.setattr(
+            GameFocus, "return_to_game", lambda self: returns.append(None)
+        )
+        app = make_app()
+        app.start()
+        menu = app.overlay.add_radial_menu([RadialItem("Town")], lambda item: None)
+
+        menu.open()
+        menu.close()
+        menu.delete()
+
+        assert returns == [None]
+
     def test_shortcut_toggles_overlay_mode(
         self, app: Application, hotkey_backends: list[FakeHotkeyBackend]
     ) -> None:

@@ -24,6 +24,7 @@ from poetk.config import ConfigSection, NoConfig
 from poetk.hotkeys import HotkeyError
 from poetk.overlay import Overlay, OverlayMode, OverlayPanel
 from poetk.panel import Panel
+from poetk.radial_menu import RadialItem, RadialMenu
 from poetk.state import StateFile
 
 TOOL_ENTRY_POINT_GROUP = "poetk.tools"
@@ -91,6 +92,7 @@ class ToolContext[C: BaseModel]:
         self._panel: Panel | None = None
         self._extra_panels: list[Panel] = []
         self._overlay_panels: list[OverlayPanel] = []
+        self._menus: list[RadialMenu] = []
         self._cancellations: list[Callable[[], None]] = []
 
     @property
@@ -147,6 +149,23 @@ class ToolContext[C: BaseModel]:
         )
         self._extra_panels.append(panel)
         return panel
+
+    def add_radial_menu(
+        self, items: Sequence[RadialItem], on_chosen: Callable[[RadialItem], None]
+    ) -> RadialMenu:
+        """Create a radial menu, which the tool opens, e.g. from a hotkey.
+
+        Args:
+            items: The items of the ring; `RadialMenu.set_items` changes them.
+            on_chosen: Called with the item the player chose.
+
+        Returns:
+            The menu, closed. Call `RadialMenu.open` to open it around the
+            mouse. It is removed when the tool stops.
+        """
+        menu = self._overlay.add_radial_menu(items, on_chosen)
+        self._menus.append(menu)
+        return menu
 
     def owns(self, panel: OverlayPanel) -> bool:
         """Whether the overlay's ``panel`` is one of this tool's panels."""
@@ -231,6 +250,9 @@ class ToolContext[C: BaseModel]:
         for panel in self._overlay_panels:
             self._overlay.remove_panel(panel)
         self._overlay_panels.clear()
+        for menu in self._menus:
+            menu.delete()
+        self._menus.clear()
         self._panel = None
         self._extra_panels.clear()
 

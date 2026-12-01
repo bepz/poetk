@@ -97,6 +97,8 @@ class Application:
         self.overlay.set_game_focused(self.game_focus.focused)
         self.game_focus.changed.connect(self.overlay.set_game_focused)
         self.overlay.on_mode_changed(self._return_to_game_when_passive)
+        # A radial menu takes the foreground while it shows.
+        self.overlay.on_menu_closed(self.game_focus.return_to_game)
         self.overlay.on_options_requested(self.open_options)
         self.overlay.set_panel_options(self._panel_options)
         self.options.closed.connect(self.overlay.hide_options)

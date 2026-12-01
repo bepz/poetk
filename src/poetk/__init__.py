@@ -26,6 +26,7 @@ from poetk.hotkeys import Hotkey, HotkeyError
 from poetk.options import Editor, EditorContext, OptionEditor
 from poetk.overlay import OverlayMode
 from poetk.panel import Panel
+from poetk.radial_menu import RadialItem, RadialMenu
 from poetk.state import StateFile
 from poetk.tool import Tool, ToolContext
 from poetk.widgets import GroupedComboBox, MarkdownView, icon_button
@@ -54,6 +55,8 @@ __all__ = [
     "Panel",
     "PlayerJoinedArea",
     "PlayerLeftArea",
+    "RadialItem",
+    "RadialMenu",
     "StateFile",
     "Tool",
     "ToolContext",

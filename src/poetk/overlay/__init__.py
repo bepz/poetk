@@ -24,6 +24,7 @@ from poetk.overlay._style import (
     _PANEL_MENU_BUTTON_SIZE,
 )
 from poetk.overlay._window import _OverlayWindow, _set_click_through
+from poetk.radial_menu import RadialItem, RadialMenu
 from poetk.theme import ICON_SIZE
 
 __all__ = [
@@ -125,6 +126,7 @@ class Overlay:
         self._game_focused = True
         self._mode = OverlayMode.PASSIVE
         self._mode_handlers: list[Callable[[OverlayMode], None]] = []
+        self._menu_closed_handlers: list[Callable[[], None]] = []
         self._panels: list[OverlayPanel] = []
         self._open_panels: set[OverlayPanel] = set()
         self._options_open = False
@@ -269,6 +271,25 @@ class Overlay:
         """
         self._mode_handlers.append(handler)
         return lambda: self._mode_handlers.remove(handler)
+
+    def add_radial_menu(
+        self, items: Sequence[RadialItem], on_chosen: Callable[[RadialItem], None]
+    ) -> RadialMenu:
+        """Create a closed radial menu with ``items``, see `RadialMenu`."""
+        return RadialMenu(items, on_chosen, on_closed=self._report_menu_closed)
+
+    def on_menu_closed(self, handler: Callable[[], None]) -> Callable[[], None]:
+        """Call ``handler`` whenever a radial menu closes, chosen or not.
+
+        Returns:
+            A function that removes the handler again.
+        """
+        self._menu_closed_handlers.append(handler)
+        return lambda: self._menu_closed_handlers.remove(handler)
+
+    def _report_menu_closed(self) -> None:
+        for handler in list(self._menu_closed_handlers):
+            handler()
 
     @property
     def panels(self) -> Sequence[OverlayPanel]:

@@ -17,6 +17,7 @@ can change without breaking your tool.
 | --------------------------------- | --------------------------------------------------------------- |
 | [Tools](tool.md)                  | `Tool`, the base class of every tool, and its `ToolContext`.    |
 | [Panels](panel.md)                | `Panel`, where a tool shows its widgets.                        |
+| [Radial menus](radial_menu.md)    | A ring of items around the mouse that the player picks from.    |
 | [Overlay](overlay.md)             | The overlay and its modes.                                      |
 | [Client log](client-log.md)       | The events poetk reads from the game's client log.              |
 | [Configuration](config.md)        | How options are stored and validated.                           |

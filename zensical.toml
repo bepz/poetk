@@ -16,6 +16,7 @@ nav = [
     "reference/index.md",
     { "Tools" = "reference/tool.md" },
     { "Panels" = "reference/panel.md" },
+    { "Radial menus" = "reference/radial_menu.md" },
     { "Overlay" = "reference/overlay.md" },
     { "Client log" = "reference/client-log.md" },
     { "Configuration" = "reference/config.md" },
