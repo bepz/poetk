@@ -57,8 +57,8 @@ class NotesState(BaseModel):
     )
     panels: list[ShownNote] = Field(
         default_factory=lambda: [ShownNote(key=1)],
-        min_length=1,
-        description="The note panels, in the order they were added.",
+        description="The note panels, in the order they were added. "
+        "One at first; the user may close all of them.",
     )
 
 
@@ -206,7 +206,7 @@ class Notes(Tool[NotesConfig]):
 
     def _new_note_panel(self) -> None:
         """Add a note panel that shows the note in the editor."""
-        key = max(shown.key for shown in self._state.panels) + 1
+        key = max((shown.key for shown in self._state.panels), default=0) + 1
         shown = ShownNote(key=key, note=self.editing)
         self._state.panels.append(shown)
         self._add_note_panel(shown)
@@ -376,7 +376,6 @@ class Notes(Tool[NotesConfig]):
             if shown.note not in titles:
                 shown.note = titles[0] if titles else None
             note_panel.chooser.show_notes(titles, shown.note)
-            note_panel.chooser.close_panel.setEnabled(len(self.note_panels) > 1)
             self._show_note_on(note_panel)
         self._state_file.save(self._state)
         self._list_notes()

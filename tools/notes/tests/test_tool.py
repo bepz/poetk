@@ -311,15 +311,47 @@ class TestSeveralNotePanels:
         assert "notes.note-1" not in [panel.id for panel in overlay.panels]
         assert shown(start_tool()) == ["Two"]
 
-    def test_the_last_panel_cant_be_closed(
-        self, two_notes: Notes, qtbot: QtBot
+    def test_the_last_panel_can_be_closed_too(
+        self,
+        two_notes: Notes,
+        start_tool: StartTool,
+        overlay: Overlay,
+        qtbot: QtBot,
     ) -> None:
-        click(qtbot, two_notes.controls.new_panel)
-        assert two_notes.note_panels[0].chooser.close_panel.isEnabled()
-
         click(qtbot, two_notes.note_panels[0].chooser.close_panel)
 
-        assert not two_notes.note_panels[0].chooser.close_panel.isEnabled()
+        assert two_notes.note_panels == []
+        assert [panel.id for panel in overlay.panels] == ["notes.editor"]
+        assert start_tool().note_panels == []
+
+    def test_new_note_panel_after_closing_all(
+        self, two_notes: Notes, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        click(qtbot, two_notes.note_panels[0].chooser.close_panel)
+        choose(two_notes, "Act 2")
+
+        click(qtbot, two_notes.controls.new_panel)
+
+        assert shown(two_notes) == ["Two"]
+        assert [panel.id for panel in overlay.panels] == [
+            "notes.editor",
+            "notes.note-1",
+        ]
+
+    def test_hotkey_without_note_panels_does_nothing(
+        self,
+        config: ConfigSection[NotesConfig],
+        two_notes: Notes,
+        hotkeys: FakeHotkeys,
+        overlay: Overlay,
+        qtbot: QtBot,
+    ) -> None:
+        click(qtbot, two_notes.note_panels[0].chooser.close_panel)
+        config.update(NotesConfig(toggle_hotkey="Ctrl+F5"))
+
+        hotkeys.press("Ctrl+F5")
+
+        assert overlay.hidden_panels == set()
 
     def test_new_panels_get_new_keys(
         self, two_notes: Notes, overlay: Overlay, qtbot: QtBot

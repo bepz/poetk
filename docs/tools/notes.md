@@ -13,9 +13,9 @@ A note panel shows a note, rendered, with its title in the panel's title. A
 note grows up to 400 pixels tall; longer notes scroll in interactive mode.
 
 In interactive mode, a list at the top of the panel chooses the note it
-shows, and × closes the panel. The last note panel can't be closed. To show
-another note at the same time, click **New note panel** in the editor (see
-below): it opens a panel with the note you're editing.
+shows, and × closes the panel. To show another note at the same time, or
+a note again after you closed all note panels, click **New note panel** in
+the editor (see below): it opens a panel with the note you're editing.
 
 For more room, resize a panel with the diagonal arrow in its menu, see
 [Arranging panels](../using-poetk.md#arranging-panels). The note then fills
