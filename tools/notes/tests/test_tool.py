@@ -6,16 +6,17 @@ from typing import Any
 
 import pytest
 from poetk_notes.notes import NotesFolder
-from poetk_notes.panel import LIST_HEIGHT, NOTE_HEIGHT, NOTE_WIDTH
+from poetk_notes.panel import NOTE_HEIGHT
 from poetk_notes.tool import (
     NO_NOTES_MESSAGE,
     NOTES_FOLDER_NAME,
+    NotePanel,
     Notes,
     NotesConfig,
 )
 from PySide6.QtCore import QModelIndex, QPoint, Qt, QUrl
 from PySide6.QtGui import QTextCursor
-from PySide6.QtWidgets import QListWidget, QPushButton
+from PySide6.QtWidgets import QFrame, QListWidget, QPushButton
 from pytestqt.qtbot import QtBot
 
 from poetk import OverlayMode
@@ -81,21 +82,54 @@ def tool(start_tool: StartTool, overlay: Overlay) -> Notes:
     return tool
 
 
+@pytest.fixture
+def two_notes(
+    add_notes: Callable[..., None], start_tool: StartTool, overlay: Overlay
+) -> Notes:
+    add_notes(Act_1="One", Act_2="Two")
+    tool = start_tool()
+    overlay.set_mode(OverlayMode.INTERACTIVE)
+    return tool
+
+
 def click(qtbot: QtBot, button: QPushButton) -> None:
     qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
 
 
 def listed(tool: Notes) -> list[str]:
+    """The notes in the editor's list."""
     notes = tool.controls.notes
     return [notes.item(row).text() for row in range(notes.count())]
 
 
 def choose(tool: Notes, title: str) -> None:
+    """Open the note ``title`` in the editor."""
     tool.controls.notes.setCurrentRow(listed(tool).index(title))
 
 
 def type_text(tool: Notes, markdown: str) -> None:
-    tool.view.editor.setPlainText(markdown)
+    tool.editor.setPlainText(markdown)
+
+
+def offered(note_panel: NotePanel) -> list[str]:
+    """The notes the panel's chooser offers."""
+    notes = note_panel.chooser.notes
+    return [notes.itemText(index) for index in range(notes.count())]
+
+
+def pick(note_panel: NotePanel, title: str) -> None:
+    """Choose the note ``title`` for ``note_panel``."""
+    notes = note_panel.chooser.notes
+    notes.setCurrentIndex(notes.findText(title))
+
+
+def shown(tool: Notes) -> list[str]:
+    """What the note panels show, rendered."""
+    return [note_panel.view.text() for note_panel in tool.note_panels]
+
+
+def frame(overlay: Overlay, panel_id: str) -> QFrame:
+    return next(panel for panel in overlay.panels if panel.id == panel_id).frame
 
 
 def test_is_registered_as_poetk_tool() -> None:
@@ -104,11 +138,15 @@ def test_is_registered_as_poetk_tool() -> None:
     assert entry_point.load() is Notes
 
 
-class TestShowing:
+class TestNotePanel:
     def test_without_notes_it_says_how_to_start(self, tool: Notes) -> None:
-        assert tool.view.rendered.text() == NO_NOTES_MESSAGE
-        assert tool.context.panel.title == "Notes"
-        for button in (tool.controls.rename, tool.controls.delete, tool.controls.edit):
+        [note_panel] = tool.note_panels
+
+        assert note_panel.view.text() == NO_NOTES_MESSAGE
+        assert note_panel.panel.title == "Notes"
+        assert offered(note_panel) == []
+        assert not tool.editor.isEnabled()
+        for button in (tool.controls.rename, tool.controls.delete):
             assert not button.isEnabled()
 
     def test_shows_the_first_note_on_start(
@@ -118,56 +156,34 @@ class TestShowing:
 
         tool = start_tool()
 
-        assert tool.view.rendered.text() == "Kill the Devourer"
-        assert tool.context.panel.title == "Notes (Act 1)"
-        assert listed(tool) == ["Act 1", "Act 2"]
+        [note_panel] = tool.note_panels
+        assert note_panel.view.text() == "Kill the Devourer"
+        assert note_panel.panel.title == "Notes (Act 1)"
+        assert offered(note_panel) == ["Act 1", "Act 2"]
 
-    def test_choosing_a_note_shows_it(
-        self, add_notes: Callable[..., None], start_tool: StartTool
+    def test_choosing_a_note_shows_it(self, two_notes: Notes) -> None:
+        pick(two_notes.note_panels[0], "Act 2")
+
+        assert shown(two_notes) == ["Two"]
+        assert two_notes.note_panels[0].panel.title == "Notes (Act 2)"
+        assert two_notes.editing == "Act 1"
+
+    def test_chosen_note_is_remembered(
+        self, two_notes: Notes, start_tool: StartTool
     ) -> None:
-        add_notes(Act_1="One", Act_2="Two")
-        tool = start_tool()
+        pick(two_notes.note_panels[0], "Act 2")
 
-        choose(tool, "Act 2")
+        assert shown(start_tool()) == ["Two"]
 
-        assert tool.current == "Act 2"
-        assert tool.view.rendered.text() == "Two"
-
-    def test_current_note_is_remembered(
-        self, add_notes: Callable[..., None], start_tool: StartTool
+    def test_chooser_only_shows_in_interactive_mode(
+        self, two_notes: Notes, overlay: Overlay
     ) -> None:
-        add_notes(Act_1="One", Act_2="Two")
-        choose(start_tool(), "Act 2")
+        chooser = two_notes.note_panels[0].chooser
+        assert not chooser.isHidden()
 
-        assert start_tool().current == "Act 2"
+        overlay.set_mode(OverlayMode.PASSIVE)
 
-    def test_controls_only_show_in_interactive_mode(
-        self, start_tool: StartTool, overlay: Overlay
-    ) -> None:
-        tool = start_tool()
-        assert tool.controls.isHidden()
-
-        overlay.set_mode(OverlayMode.INTERACTIVE)
-
-        assert not tool.controls.isHidden()
-
-    def test_note_list_is_left_of_the_note(
-        self,
-        add_notes: Callable[..., None],
-        start_tool: StartTool,
-        overlay: Overlay,
-        qtbot: QtBot,
-    ) -> None:
-        add_notes(Act_1="One")
-        tool = start_tool()
-        overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
-        qtbot.waitExposed(overlay.window)
-
-        controls, view = tool.controls.geometry(), tool.view.geometry()
-
-        assert controls.right() < view.left()
-        assert controls.top() == view.top()
+        assert chooser.isHidden()
 
     def test_unreadable_note_says_why(
         self,
@@ -185,6 +201,20 @@ class TestShowing:
 
         assert tool.controls.status.text() == "Can't read Act 1: Permission denied"
 
+    def test_unreadable_note_on_a_panel_says_why(
+        self,
+        two_notes: Notes,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def read(self: NotesFolder, title: str) -> str:
+            raise PermissionError(13, "Permission denied")
+
+        monkeypatch.setattr(NotesFolder, "read", read)
+
+        pick(two_notes.note_panels[0], "Act 2")
+
+        assert shown(two_notes) == ["Can't read Act 2: Permission denied"]
+
     @pytest.mark.parametrize("mode", [OverlayMode.PASSIVE, OverlayMode.INTERACTIVE])
     def test_long_note_is_note_height_tall(
         self,
@@ -200,65 +230,8 @@ class TestShowing:
         overlay.set_mode(mode)
         qtbot.waitExposed(overlay.window)
 
-        qtbot.waitUntil(lambda: tool.view.rendered.height() == NOTE_HEIGHT)
-
-    def test_note_fills_a_resized_panel(
-        self,
-        add_notes: Callable[..., None],
-        start_tool: StartTool,
-        overlay: Overlay,
-        qtbot: QtBot,
-    ) -> None:
-        add_notes(Long="\n".join(f"- Line {n}" for n in range(40)))
-        tool = start_tool()
-        overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
-        qtbot.waitExposed(overlay.window)
-
-        overlay.restore_panel_sizes({"notes": (900, 700)})
-
-        view = tool.view
-        qtbot.waitUntil(lambda: view.height() > NOTE_HEIGHT)
-        assert view.width() > NOTE_WIDTH
-        assert tool.controls.notes.height() > LIST_HEIGHT
-        tool.controls.edit.setChecked(True)
-        qtbot.waitUntil(lambda: view.editor.height() > NOTE_HEIGHT)
-
-    def test_resized_panel_is_as_wide_as_the_note_in_passive_mode(
-        self,
-        add_notes: Callable[..., None],
-        start_tool: StartTool,
-        overlay: Overlay,
-        qtbot: QtBot,
-    ) -> None:
-        add_notes(Act_1="Kill the boss")
-        tool = start_tool()
-        overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
-        qtbot.waitExposed(overlay.window)
-        overlay.restore_panel_sizes({"notes": (900, 700)})
-        qtbot.waitUntil(lambda: tool.view.width() > NOTE_WIDTH)
-        note_width = tool.view.width()
-
-        overlay.set_mode(OverlayMode.PASSIVE)
-
-        qtbot.waitUntil(lambda: overlay.panels[0].frame.width() < 900)
-        qtbot.wait(10)  # Let the layout place the note in the smaller panel.
-        assert tool.view.width() == note_width
-        assert not tool.controls.isVisible()
-
-    def test_notes_folder_option_chooses_the_folder(
-        self,
-        config: ConfigSection[NotesConfig],
-        tool: Notes,
-        tmp_path: Path,
-    ) -> None:
-        NotesFolder(tmp_path / "mine").write("Mine", "Hello")
-
-        config.update(NotesConfig(notes_folder=tmp_path / "mine"))
-
-        assert listed(tool) == ["Mine"]
-        assert tool.view.rendered.text() == "Hello"
+        view = tool.note_panels[0].view
+        qtbot.waitUntil(lambda: view.height() == NOTE_HEIGHT)
 
     @pytest.mark.parametrize("mode", [OverlayMode.PASSIVE, OverlayMode.INTERACTIVE])
     def test_panel_is_as_small_as_its_content(
@@ -276,50 +249,134 @@ class TestShowing:
 
         overlay.set_mode(mode)
 
-        frame = overlay.panels[0].frame
-        qtbot.waitUntil(lambda: frame.size() == frame.sizeHint())
+        note = frame(overlay, "notes.note-1")
+        qtbot.waitUntil(lambda: note.size() == note.sizeHint())
+
+    def test_notes_folder_option_chooses_the_folder(
+        self,
+        config: ConfigSection[NotesConfig],
+        tool: Notes,
+        tmp_path: Path,
+    ) -> None:
+        NotesFolder(tmp_path / "mine").write("Mine", "Hello")
+
+        config.update(NotesConfig(notes_folder=tmp_path / "mine"))
+
+        assert listed(tool) == ["Mine"]
+        assert shown(tool) == ["Hello"]
+        assert tool.editor.toPlainText() == "Hello"
+
+
+class TestSeveralNotePanels:
+    def test_new_note_panel_shows_the_note_in_the_editor(
+        self, two_notes: Notes, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        choose(two_notes, "Act 2")
+
+        click(qtbot, two_notes.controls.new_panel)
+
+        assert shown(two_notes) == ["One", "Two"]
+        assert "notes.note-2" in [panel.id for panel in overlay.panels]
+
+    def test_each_panel_shows_its_own_note(
+        self, two_notes: Notes, qtbot: QtBot
+    ) -> None:
+        click(qtbot, two_notes.controls.new_panel)
+
+        pick(two_notes.note_panels[1], "Act 2")
+
+        assert shown(two_notes) == ["One", "Two"]
+
+    def test_note_panels_are_remembered(
+        self, two_notes: Notes, start_tool: StartTool, qtbot: QtBot
+    ) -> None:
+        click(qtbot, two_notes.controls.new_panel)
+        pick(two_notes.note_panels[1], "Act 2")
+
+        assert shown(start_tool()) == ["One", "Two"]
+
+    def test_closing_removes_the_panel(
+        self,
+        two_notes: Notes,
+        start_tool: StartTool,
+        overlay: Overlay,
+        qtbot: QtBot,
+    ) -> None:
+        click(qtbot, two_notes.controls.new_panel)
+        pick(two_notes.note_panels[1], "Act 2")
+
+        click(qtbot, two_notes.note_panels[0].chooser.close_panel)
+
+        assert shown(two_notes) == ["Two"]
+        assert "notes.note-1" not in [panel.id for panel in overlay.panels]
+        assert shown(start_tool()) == ["Two"]
+
+    def test_the_last_panel_cant_be_closed(
+        self, two_notes: Notes, qtbot: QtBot
+    ) -> None:
+        click(qtbot, two_notes.controls.new_panel)
+        assert two_notes.note_panels[0].chooser.close_panel.isEnabled()
+
+        click(qtbot, two_notes.note_panels[0].chooser.close_panel)
+
+        assert not two_notes.note_panels[0].chooser.close_panel.isEnabled()
+
+    def test_new_panels_get_new_keys(
+        self, two_notes: Notes, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        click(qtbot, two_notes.controls.new_panel)
+        click(qtbot, two_notes.note_panels[0].chooser.close_panel)
+
+        click(qtbot, two_notes.controls.new_panel)
+
+        ids = [panel.id for panel in overlay.panels]
+        assert ids == ["notes.editor", "notes.note-2", "notes.note-3"]
 
 
 class TestEditing:
-    @pytest.fixture
-    def editing(
-        self, add_notes: Callable[..., None], start_tool: StartTool, overlay: Overlay
-    ) -> Notes:
-        add_notes(Act_1="One", Act_2="Two")
-        tool = start_tool()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
-        tool.controls.edit.setChecked(True)
-        return tool
+    def test_editor_shows_the_markdown(self, two_notes: Notes) -> None:
+        assert two_notes.editing == "Act 1"
+        assert two_notes.editor.toPlainText() == "One"
+        assert two_notes.editor_panel.is_open
 
-    def test_edit_keeps_the_size_of_the_panel(
-        self, editing: Notes, overlay: Overlay, qtbot: QtBot
+    def test_choosing_a_note_edits_it(self, two_notes: Notes) -> None:
+        choose(two_notes, "Act 2")
+
+        assert two_notes.editing == "Act 2"
+        assert two_notes.editor.toPlainText() == "Two"
+        assert shown(two_notes) == ["One"]
+
+    def test_note_in_the_editor_is_remembered(
+        self, two_notes: Notes, start_tool: StartTool
+    ) -> None:
+        choose(two_notes, "Act 2")
+
+        assert start_tool().editing == "Act 2"
+
+    def test_note_list_is_left_of_the_editor(
+        self, two_notes: Notes, overlay: Overlay, qtbot: QtBot
     ) -> None:
         overlay.show()
         qtbot.waitExposed(overlay.window)
-        frame = overlay.panels[0].frame
-        qtbot.waitUntil(lambda: frame.size() == frame.sizeHint())
-        editing_size = frame.size()
 
-        editing.controls.edit.setChecked(False)
+        controls, editor = two_notes.controls.geometry(), two_notes.editor.geometry()
 
-        qtbot.waitUntil(lambda: frame.size() == frame.sizeHint())
-        assert frame.size() == editing_size
+        assert controls.right() < editor.left()
+        assert controls.top() == editor.top()
 
-    def test_passive_note_is_as_tall_as_its_text(
-        self, editing: Notes, overlay: Overlay
+    def test_edits_show_on_the_note_panels_right_away(
+        self, two_notes: Notes, qtbot: QtBot
     ) -> None:
-        overlay.set_mode(OverlayMode.PASSIVE)
+        click(qtbot, two_notes.controls.new_panel)
 
-        assert editing.view.sizeHint().height() < editing.view.editor.height()
+        type_text(two_notes, "- One, *edited*")
 
-    def test_edit_shows_the_markdown(self, editing: Notes) -> None:
-        assert editing.view.editing
-        assert editing.view.editor.toPlainText() == "One"
+        assert shown(two_notes) == ["One, edited", "One, edited"]
 
     def test_edits_are_saved_after_a_pause(
-        self, editing: Notes, folder: NotesFolder, qtbot: QtBot
+        self, two_notes: Notes, folder: NotesFolder, qtbot: QtBot
     ) -> None:
-        type_text(editing, "One, edited")
+        type_text(two_notes, "One, edited")
 
         assert folder.read("Act 1") == "One"
         qtbot.waitUntil(lambda: folder.read("Act 1") == "One, edited", timeout=3000)
@@ -327,51 +384,36 @@ class TestEditing:
     @pytest.mark.parametrize(
         "leave",
         [
-            lambda tool, overlay: tool.controls.edit.setChecked(False),
             lambda tool, overlay: choose(tool, "Act 2"),
             lambda tool, overlay: overlay.set_mode(OverlayMode.PASSIVE),
             lambda tool, overlay: tool.stop(),
         ],
-        ids=["edit off", "other note", "passive mode", "stop"],
+        ids=["other note", "passive mode", "stop"],
     )
     def test_edits_are_saved_right_away_when_leaving(
         self,
-        editing: Notes,
+        two_notes: Notes,
         folder: NotesFolder,
         overlay: Overlay,
         leave: Callable[[Notes, Overlay], None],
     ) -> None:
-        type_text(editing, "- One, *edited*")
+        type_text(two_notes, "- One, *edited*")
 
-        leave(editing, overlay)
+        leave(two_notes, overlay)
 
         assert folder.read("Act 1") == "- One, *edited*"
 
-    def test_edit_off_shows_the_rendered_note(self, editing: Notes) -> None:
-        type_text(editing, "- One, *edited*")
-
-        editing.controls.edit.setChecked(False)
-
-        assert not editing.view.editing
-        assert editing.view.rendered.text() == "One, edited"
-
-    def test_passive_mode_ends_editing(self, editing: Notes, overlay: Overlay) -> None:
-        overlay.set_mode(OverlayMode.PASSIVE)
-
-        assert not editing.view.editing
-        assert not editing.controls.edit.isChecked()
-
     def test_failed_save_keeps_the_edits(
-        self, editing: Notes, folder: NotesFolder
+        self, two_notes: Notes, folder: NotesFolder, overlay: Overlay
     ) -> None:
         folder.delete("Act 1")
         (folder.path / "Act 1.md").mkdir()
-        type_text(editing, "One, edited")
+        type_text(two_notes, "One, edited")
 
-        editing.controls.edit.setChecked(False)
+        overlay.set_mode(OverlayMode.PASSIVE)
 
-        assert editing.controls.status.text().startswith("Can't save Act 1:")
-        assert editing.view.editor.toPlainText() == "One, edited"
+        assert two_notes.controls.status.text().startswith("Can't save Act 1:")
+        assert two_notes.editor.toPlainText() == "One, edited"
 
 
 class TestManaging:
@@ -382,8 +424,9 @@ class TestManaging:
         click(qtbot, tool.controls.new)
 
         assert folder.titles() == ["Untitled", "Untitled 2"]
-        assert tool.current == "Untitled 2"
-        assert tool.view.editing
+        assert tool.editing == "Untitled 2"
+        assert tool.editor.isEnabled()
+        assert offered(tool.note_panels[0]) == ["Untitled", "Untitled 2"]
 
     def test_failed_new_note_says_why(
         self,
@@ -400,96 +443,71 @@ class TestManaging:
 
         assert tool.controls.status.text().startswith("Can't create a note:")
 
-    def test_rename_renames_the_current_note(
-        self, add_notes: Callable[..., None], start_tool: StartTool, qtbot: QtBot
+    def test_rename_renames_the_note_in_the_editor(
+        self, two_notes: Notes, qtbot: QtBot
     ) -> None:
-        add_notes(Untitled="One")
-        tool = start_tool()
+        click(qtbot, two_notes.controls.rename)
+        assert two_notes.controls.renaming
+        assert two_notes.controls.title.text() == "Act 1"
+        two_notes.controls.title.setText("Clearfell")
+        click(qtbot, two_notes.controls.confirm_rename)
 
-        click(qtbot, tool.controls.rename)
-        assert tool.controls.renaming
-        assert tool.controls.title.text() == "Untitled"
-        tool.controls.title.setText("Act 1")
-        click(qtbot, tool.controls.confirm_rename)
+        assert not two_notes.controls.renaming
+        assert listed(two_notes) == ["Clearfell", "Act 2"]
+        [note_panel] = two_notes.note_panels
+        assert note_panel.shown.note == "Clearfell"
+        assert note_panel.panel.title == "Notes (Clearfell)"
 
-        assert not tool.controls.renaming
-        assert listed(tool) == ["Act 1"]
-        assert tool.context.panel.title == "Notes (Act 1)"
+    def test_enter_renames_too(self, two_notes: Notes, qtbot: QtBot) -> None:
+        click(qtbot, two_notes.controls.rename)
+        two_notes.controls.title.setText("Clearfell")
 
-    def test_enter_renames_too(
-        self, add_notes: Callable[..., None], start_tool: StartTool, qtbot: QtBot
-    ) -> None:
-        add_notes(Untitled="One")
-        tool = start_tool()
-        click(qtbot, tool.controls.rename)
-        tool.controls.title.setText("Act 1")
+        qtbot.keyClick(two_notes.controls.title, Qt.Key.Key_Return)
 
-        qtbot.keyClick(tool.controls.title, Qt.Key.Key_Return)
-
-        assert tool.current == "Act 1"
+        assert two_notes.editing == "Clearfell"
 
     def test_rename_saves_edits_first(
-        self,
-        add_notes: Callable[..., None],
-        start_tool: StartTool,
-        folder: NotesFolder,
-        qtbot: QtBot,
+        self, two_notes: Notes, folder: NotesFolder, qtbot: QtBot
     ) -> None:
-        add_notes(Untitled="One")
-        tool = start_tool()
-        type_text(tool, "One, edited")
-        click(qtbot, tool.controls.rename)
-        tool.controls.title.setText("Act 1")
+        type_text(two_notes, "One, edited")
+        click(qtbot, two_notes.controls.rename)
+        two_notes.controls.title.setText("Clearfell")
 
-        click(qtbot, tool.controls.confirm_rename)
+        click(qtbot, two_notes.controls.confirm_rename)
 
-        assert folder.read("Act 1") == "One, edited"
+        assert folder.read("Clearfell") == "One, edited"
 
-    def test_unusable_title_says_why(
-        self, add_notes: Callable[..., None], start_tool: StartTool, qtbot: QtBot
-    ) -> None:
-        add_notes(Act_1="One", Act_2="Two")
-        tool = start_tool()
-        click(qtbot, tool.controls.rename)
-        tool.controls.title.setText("act 2")
+    def test_unusable_title_says_why(self, two_notes: Notes, qtbot: QtBot) -> None:
+        click(qtbot, two_notes.controls.rename)
+        two_notes.controls.title.setText("act 2")
 
-        click(qtbot, tool.controls.confirm_rename)
+        click(qtbot, two_notes.controls.confirm_rename)
 
-        assert tool.controls.renaming
-        assert tool.controls.title_problem.text() == (
+        assert two_notes.controls.renaming
+        assert two_notes.controls.title_problem.text() == (
             "There is a note called act 2 already."
         )
 
     def test_failed_rename_says_why(
-        self,
-        add_notes: Callable[..., None],
-        start_tool: StartTool,
-        folder: NotesFolder,
-        qtbot: QtBot,
+        self, two_notes: Notes, folder: NotesFolder, qtbot: QtBot
     ) -> None:
-        add_notes(Act_1="One")
         (folder.path / "Taken.md").mkdir()
-        tool = start_tool()
-        click(qtbot, tool.controls.rename)
-        tool.controls.title.setText("Taken")
+        click(qtbot, two_notes.controls.rename)
+        two_notes.controls.title.setText("Taken")
 
-        click(qtbot, tool.controls.confirm_rename)
+        click(qtbot, two_notes.controls.confirm_rename)
 
-        assert tool.controls.title_problem.text().startswith("Can't rename:")
+        assert two_notes.controls.title_problem.text().startswith("Can't rename:")
 
-    def test_rename_can_be_cancelled(
-        self, add_notes: Callable[..., None], start_tool: StartTool, qtbot: QtBot
-    ) -> None:
-        add_notes(Act_1="One")
-        tool = start_tool()
-        click(qtbot, tool.controls.rename)
+    def test_rename_can_be_cancelled(self, two_notes: Notes, qtbot: QtBot) -> None:
+        click(qtbot, two_notes.controls.rename)
 
-        click(qtbot, tool.controls.cancel_rename)
+        click(qtbot, two_notes.controls.cancel_rename)
 
-        assert not tool.controls.renaming
-        assert tool.current == "Act 1"
+        assert not two_notes.controls.renaming
+        assert two_notes.editing == "Act 1"
 
-    def test_delete_asks_then_shows_the_next_note(
+    def test_delete_asks_then_edits_and_shows_the_next_note(
         self,
         add_notes: Callable[..., None],
         start_tool: StartTool,
@@ -499,6 +517,7 @@ class TestManaging:
         add_notes(Act_1="One", Act_2="Two", Act_3="Three")
         tool = start_tool()
         choose(tool, "Act 2")
+        pick(tool.note_panels[0], "Act 2")
 
         click(qtbot, tool.controls.delete)
         assert tool.controls.deleting
@@ -506,19 +525,18 @@ class TestManaging:
         click(qtbot, tool.controls.confirm_delete)
 
         assert folder.titles() == ["Act 1", "Act 3"]
-        assert tool.current == "Act 3"
+        assert tool.editing == "Act 3"
+        assert shown(tool) == ["Three"]
 
-    def test_deleting_the_last_note_shows_the_first(
-        self, add_notes: Callable[..., None], start_tool: StartTool, qtbot: QtBot
+    def test_deleting_the_last_note_edits_the_first(
+        self, two_notes: Notes, qtbot: QtBot
     ) -> None:
-        add_notes(Act_1="One", Act_2="Two")
-        tool = start_tool()
-        choose(tool, "Act 2")
+        choose(two_notes, "Act 2")
 
-        click(qtbot, tool.controls.delete)
-        click(qtbot, tool.controls.confirm_delete)
+        click(qtbot, two_notes.controls.delete)
+        click(qtbot, two_notes.controls.confirm_delete)
 
-        assert tool.current == "Act 1"
+        assert two_notes.editing == "Act 1"
 
     def test_deleting_the_only_note_leaves_none(
         self, add_notes: Callable[..., None], start_tool: StartTool, qtbot: QtBot
@@ -529,62 +547,44 @@ class TestManaging:
         click(qtbot, tool.controls.delete)
         click(qtbot, tool.controls.confirm_delete)
 
-        assert tool.current is None
-        assert tool.view.rendered.text() == NO_NOTES_MESSAGE
+        assert tool.editing is None
+        assert shown(tool) == [NO_NOTES_MESSAGE]
 
     def test_delete_can_be_cancelled(
-        self,
-        add_notes: Callable[..., None],
-        start_tool: StartTool,
-        folder: NotesFolder,
-        qtbot: QtBot,
+        self, two_notes: Notes, folder: NotesFolder, qtbot: QtBot
     ) -> None:
-        add_notes(Act_1="One")
-        tool = start_tool()
-        click(qtbot, tool.controls.delete)
+        click(qtbot, two_notes.controls.delete)
 
-        click(qtbot, tool.controls.cancel_delete)
+        click(qtbot, two_notes.controls.cancel_delete)
 
-        assert not tool.controls.deleting
-        assert folder.titles() == ["Act 1"]
+        assert not two_notes.controls.deleting
+        assert folder.titles() == ["Act 1", "Act 2"]
 
     def test_failed_delete_says_why(
-        self,
-        add_notes: Callable[..., None],
-        start_tool: StartTool,
-        monkeypatch: pytest.MonkeyPatch,
-        qtbot: QtBot,
+        self, two_notes: Notes, monkeypatch: pytest.MonkeyPatch, qtbot: QtBot
     ) -> None:
-        add_notes(Act_1="One")
-        tool = start_tool()
-
         def delete(self: NotesFolder, title: str) -> None:
             raise PermissionError(13, "Permission denied")
 
         monkeypatch.setattr(NotesFolder, "delete", delete)
-        click(qtbot, tool.controls.delete)
-        click(qtbot, tool.controls.confirm_delete)
+        click(qtbot, two_notes.controls.delete)
+        click(qtbot, two_notes.controls.confirm_delete)
 
-        assert tool.controls.status.text() == "Can't delete Act 1: Permission denied"
-        assert tool.current == "Act 1"
+        assert two_notes.controls.status.text() == (
+            "Can't delete Act 1: Permission denied"
+        )
+        assert two_notes.editing == "Act 1"
 
     def test_passive_mode_cancels_renaming_and_deleting(
-        self,
-        add_notes: Callable[..., None],
-        start_tool: StartTool,
-        overlay: Overlay,
-        qtbot: QtBot,
+        self, two_notes: Notes, overlay: Overlay, qtbot: QtBot
     ) -> None:
-        add_notes(Act_1="One")
-        tool = start_tool()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
-        click(qtbot, tool.controls.rename)
-        click(qtbot, tool.controls.delete)
+        click(qtbot, two_notes.controls.rename)
+        click(qtbot, two_notes.controls.delete)
 
         overlay.set_mode(OverlayMode.PASSIVE)
 
-        assert not tool.controls.renaming
-        assert not tool.controls.deleting
+        assert not two_notes.controls.renaming
+        assert not two_notes.controls.deleting
 
 
 class TestOrder:
@@ -603,6 +603,7 @@ class TestOrder:
     ) -> None:
         self.move(ordered, 2, 0)
 
+        assert offered(ordered.note_panels[0]) == ["Act 3", "Act 1", "Act 2"]
         assert listed(start_tool()) == ["Act 3", "Act 1", "Act 2"]
 
     def test_new_notes_go_to_the_end(self, ordered: Notes, qtbot: QtBot) -> None:
@@ -614,6 +615,7 @@ class TestOrder:
 
     def test_renamed_note_keeps_its_place(self, ordered: Notes, qtbot: QtBot) -> None:
         self.move(ordered, 0, 3)
+        choose(ordered, "Act 1")
         click(qtbot, ordered.controls.rename)
         ordered.controls.title.setText("Clearfell")
 
@@ -621,7 +623,7 @@ class TestOrder:
 
         assert listed(ordered) == ["Act 2", "Act 3", "Clearfell"]
 
-    def test_deleting_shows_the_next_note_in_order(
+    def test_deleting_edits_the_next_note_in_order(
         self, ordered: Notes, qtbot: QtBot
     ) -> None:
         self.move(ordered, 2, 0)
@@ -630,7 +632,7 @@ class TestOrder:
         click(qtbot, ordered.controls.delete)
         click(qtbot, ordered.controls.confirm_delete)
 
-        assert ordered.current == "Act 1"
+        assert ordered.editing == "Act 1"
         assert listed(ordered) == ["Act 1", "Act 2"]
 
     def test_notes_added_outside_go_to_the_end(
@@ -656,7 +658,7 @@ class TestChecklists:
         overlay: Overlay,
         qtbot: QtBot,
     ) -> Notes:
-        add_notes(Act_1=self.NOTE)
+        add_notes(Act_1=self.NOTE, Act_2="Two")
         tool = start_tool()
         overlay.show()
         overlay.set_mode(OverlayMode.INTERACTIVE)
@@ -664,8 +666,8 @@ class TestChecklists:
         return tool
 
     def click_line(self, tool: Notes, qtbot: QtBot, text: str) -> None:
-        """Click the rendered line that starts with ``text``, on its text."""
-        rendered = tool.view.rendered
+        """Click the line of the note panel that starts with ``text``, on its text."""
+        rendered = tool.note_panels[0].view
         block = rendered.document().begin()
         while not block.text().startswith(text):
             block = block.next()
@@ -683,6 +685,7 @@ class TestChecklists:
             ("Talk to Renly", "- [ ] Get the gem\n- [ ] Talk to Renly"),
         ],
     )
+    @pytest.mark.parametrize("editing", ["Act 1", "Act 2"])
     def test_clicking_a_task_toggles_and_saves_it(
         self,
         checklist: Notes,
@@ -690,11 +693,52 @@ class TestChecklists:
         qtbot: QtBot,
         line: str,
         saved: str,
+        editing: str,
     ) -> None:
+        choose(checklist, editing)
+
         self.click_line(checklist, qtbot, line)
 
         assert saved in folder.read("Act 1")
-        assert saved in checklist.view.editor.toPlainText()
+        assert saved in checklist.note_panels[0].view.toMarkdown()
+
+    def test_clicking_a_task_of_the_note_in_the_editor_changes_it_there(
+        self, checklist: Notes, qtbot: QtBot
+    ) -> None:
+        self.click_line(checklist, qtbot, "Get the gem")
+
+        assert "- [x] Get the gem" in checklist.editor.toPlainText()
+
+    def test_clicking_a_task_shows_it_on_other_panels(
+        self, checklist: Notes, qtbot: QtBot
+    ) -> None:
+        choose(checklist, "Act 2")
+        click(qtbot, checklist.controls.new_panel)
+        pick(checklist.note_panels[1], "Act 1")
+
+        self.click_line(checklist, qtbot, "Get the gem")
+
+        assert "- [x] Get the gem" in checklist.note_panels[1].view.toMarkdown()
+
+    def test_failed_save_of_a_task_says_why(
+        self,
+        checklist: Notes,
+        folder: NotesFolder,
+        monkeypatch: pytest.MonkeyPatch,
+        qtbot: QtBot,
+    ) -> None:
+        choose(checklist, "Act 2")
+
+        def write(self: NotesFolder, title: str, markdown: str) -> None:
+            raise PermissionError(13, "Permission denied")
+
+        monkeypatch.setattr(NotesFolder, "write", write)
+        self.click_line(checklist, qtbot, "Get the gem")
+
+        assert checklist.controls.status.text() == (
+            "Can't save Act 1: Permission denied"
+        )
+        assert folder.read("Act 1") == self.NOTE
 
     def test_clicking_other_text_changes_nothing(
         self, checklist: Notes, folder: NotesFolder, qtbot: QtBot
@@ -706,7 +750,7 @@ class TestChecklists:
     def test_clicking_a_link_follows_it(
         self, checklist: Notes, folder: NotesFolder, qtbot: QtBot
     ) -> None:
-        rendered = checklist.view.rendered
+        rendered = checklist.note_panels[0].view
         # Record the link instead of opening a browser.
         rendered.setOpenExternalLinks(False)
         rendered.setOpenLinks(False)
@@ -746,19 +790,21 @@ class TestSearch:
 
         assert listed(searchable) == ["Act 1", "Act 2", "Bosses"]
 
-    def test_current_note_stays_while_filtered_out(self, searchable: Notes) -> None:
+    def test_note_in_the_editor_stays_while_filtered_out(
+        self, searchable: Notes
+    ) -> None:
         self.search(searchable, "caravan")
 
-        assert searchable.current == "Act 1"
+        assert searchable.editing == "Act 1"
         assert searchable.controls.notes.currentItem() is None
-        assert searchable.controls.edit.isEnabled()
+        assert searchable.controls.rename.isEnabled()
 
-    def test_choosing_a_result_shows_it(self, searchable: Notes) -> None:
+    def test_choosing_a_result_edits_it(self, searchable: Notes) -> None:
         self.search(searchable, "caravan")
 
         choose(searchable, "Act 2")
 
-        assert searchable.current == "Act 2"
+        assert searchable.editing == "Act 2"
 
     def test_search_finds_unsaved_edits(self, searchable: Notes) -> None:
         type_text(searchable, "Kill Beira")
@@ -789,45 +835,48 @@ class TestSearch:
 
 
 class TestChangesOutside:
-    @pytest.fixture
-    def watching(
-        self, add_notes: Callable[..., None], start_tool: StartTool, overlay: Overlay
-    ) -> Notes:
-        add_notes(Act_1="One", Act_2="Two")
-        tool = start_tool()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
-        return tool
-
     def test_edited_note_is_reloaded(
-        self, watching: Notes, folder: NotesFolder, qtbot: QtBot
+        self, two_notes: Notes, folder: NotesFolder, qtbot: QtBot
     ) -> None:
         folder.file("Act 1").write_text("One, edited elsewhere", encoding="utf-8")
 
-        qtbot.waitUntil(
-            lambda: watching.view.rendered.text() == "One, edited elsewhere"
-        )
-        assert watching.view.editor.toPlainText() == "One, edited elsewhere"
+        qtbot.waitUntil(lambda: shown(two_notes) == ["One, edited elsewhere"])
+        assert two_notes.editor.toPlainText() == "One, edited elsewhere"
+
+    def test_shown_note_is_reloaded(
+        self, two_notes: Notes, folder: NotesFolder, qtbot: QtBot
+    ) -> None:
+        pick(two_notes.note_panels[0], "Act 2")
+
+        folder.file("Act 2").write_text("Two, edited elsewhere", encoding="utf-8")
+
+        qtbot.waitUntil(lambda: shown(two_notes) == ["Two, edited elsewhere"])
 
     def test_unsaved_edits_win(
-        self, watching: Notes, folder: NotesFolder, qtbot: QtBot
+        self,
+        two_notes: Notes,
+        folder: NotesFolder,
+        overlay: Overlay,
+        qtbot: QtBot,
     ) -> None:
-        type_text(watching, "One, edited here")
+        type_text(two_notes, "One, edited here")
         folder.write("Act 3", "")  # Something to wait for.
 
         folder.file("Act 1").write_text("One, edited elsewhere", encoding="utf-8")
 
-        qtbot.waitUntil(lambda: "Act 3" in listed(watching))
-        assert watching.view.editor.toPlainText() == "One, edited here"
-        watching.controls.edit.setChecked(True)
-        watching.controls.edit.setChecked(False)
+        qtbot.waitUntil(lambda: "Act 3" in listed(two_notes))
+        assert two_notes.editor.toPlainText() == "One, edited here"
+        assert shown(two_notes) == ["One, edited here"]
+        overlay.set_mode(OverlayMode.PASSIVE)
         assert folder.read("Act 1") == "One, edited here"
 
-    def test_added_note_is_listed(
-        self, watching: Notes, folder: NotesFolder, qtbot: QtBot
+    def test_added_note_is_listed_and_offered(
+        self, two_notes: Notes, folder: NotesFolder, qtbot: QtBot
     ) -> None:
         folder.write("Bosses", "")
 
-        qtbot.waitUntil(lambda: listed(watching) == ["Act 1", "Act 2", "Bosses"])
+        qtbot.waitUntil(lambda: listed(two_notes) == ["Act 1", "Act 2", "Bosses"])
+        assert offered(two_notes.note_panels[0]) == ["Act 1", "Act 2", "Bosses"]
 
     @pytest.mark.parametrize(
         "change",
@@ -837,22 +886,24 @@ class TestChangesOutside:
         ],
         ids=["deleted", "renamed"],
     )
-    def test_current_note_gone_shows_the_first(
+    def test_note_gone_shows_the_first(
         self,
-        watching: Notes,
+        two_notes: Notes,
         folder: NotesFolder,
         qtbot: QtBot,
         change: Callable[[NotesFolder], object],
     ) -> None:
-        choose(watching, "Act 2")
+        choose(two_notes, "Act 2")
+        pick(two_notes.note_panels[0], "Act 2")
 
         change(folder)
 
-        qtbot.waitUntil(lambda: watching.current == "Act 1")
+        qtbot.waitUntil(lambda: two_notes.editing == "Act 1")
+        assert shown(two_notes) == ["One"]
 
     def test_unreadable_change_keeps_the_note(
         self,
-        watching: Notes,
+        two_notes: Notes,
         folder: NotesFolder,
         qtbot: QtBot,
         monkeypatch: pytest.MonkeyPatch,
@@ -863,77 +914,37 @@ class TestChangesOutside:
         monkeypatch.setattr(NotesFolder, "read", read)
         folder.write("Bosses", "")
 
-        qtbot.waitUntil(lambda: "Bosses" in listed(watching))
-        assert watching.view.rendered.text() == "One"
+        qtbot.waitUntil(lambda: "Bosses" in listed(two_notes))
+        assert two_notes.editor.toPlainText() == "One"
+        assert shown(two_notes) == ["One"]
 
 
 class TestHotkeys:
     @pytest.fixture
-    def with_hotkeys(
-        self,
-        config: ConfigSection[NotesConfig],
-        add_notes: Callable[..., None],
-        start_tool: StartTool,
+    def with_hotkey(
+        self, config: ConfigSection[NotesConfig], two_notes: Notes, qtbot: QtBot
     ) -> Notes:
-        add_notes(Act_1="One", Act_2="Two", Act_3="Three")
-        tool = start_tool()
-        config.update(
-            NotesConfig(
-                toggle_hotkey="Ctrl+F5",
-                next_hotkey="Ctrl+F6",
-                previous_hotkey="Ctrl+F7",
-            )
-        )
-        return tool
+        click(qtbot, two_notes.controls.new_panel)
+        config.update(NotesConfig(toggle_hotkey="Ctrl+F5"))
+        return two_notes
 
-    def test_toggle_hides_and_shows_the_panel(
-        self, with_hotkeys: Notes, hotkeys: FakeHotkeys, overlay: Overlay
+    def test_toggle_hides_and_shows_all_note_panels(
+        self, with_hotkey: Notes, hotkeys: FakeHotkeys, overlay: Overlay
     ) -> None:
-        panel = with_hotkeys.context.panel
+        hotkeys.press("Ctrl+F5")
+        assert overlay.hidden_panels == {"notes.note-1", "notes.note-2"}
 
         hotkeys.press("Ctrl+F5")
-        assert panel.hidden_when_passive
-        assert overlay.hidden_panels == {"notes"}
+        assert overlay.hidden_panels == set()
+
+    def test_toggle_hides_all_if_some_show(
+        self, with_hotkey: Notes, hotkeys: FakeHotkeys, overlay: Overlay
+    ) -> None:
+        with_hotkey.note_panels[0].panel.hidden_when_passive = True
 
         hotkeys.press("Ctrl+F5")
-        assert not panel.hidden_when_passive
 
-    def test_next_and_previous_wrap_around(
-        self, with_hotkeys: Notes, hotkeys: FakeHotkeys
-    ) -> None:
-        hotkeys.press("Ctrl+F7")
-        assert with_hotkeys.current == "Act 3"
-
-        hotkeys.press("Ctrl+F6")
-        hotkeys.press("Ctrl+F6")
-        assert with_hotkeys.current == "Act 2"
-
-    def test_next_ignores_the_search(
-        self, with_hotkeys: Notes, hotkeys: FakeHotkeys
-    ) -> None:
-        with_hotkeys.controls.search.setText("three")
-
-        hotkeys.press("Ctrl+F6")
-
-        assert with_hotkeys.current == "Act 2"
-
-    def test_next_saves_edits_first(
-        self, with_hotkeys: Notes, hotkeys: FakeHotkeys, folder: NotesFolder
-    ) -> None:
-        type_text(with_hotkeys, "One, edited")
-
-        hotkeys.press("Ctrl+F6")
-
-        assert folder.read("Act 1") == "One, edited"
-
-    def test_next_without_notes_does_nothing(
-        self, config: ConfigSection[NotesConfig], tool: Notes, hotkeys: FakeHotkeys
-    ) -> None:
-        config.update(NotesConfig(next_hotkey="Ctrl+F6"))
-
-        hotkeys.press("Ctrl+F6")
-
-        assert tool.current is None
+        assert overlay.hidden_panels == {"notes.note-1", "notes.note-2"}
 
     def test_no_hotkeys_by_default(self, tool: Notes, hotkeys: FakeHotkeys) -> None:
         assert hotkeys.handlers == {}
@@ -941,12 +952,22 @@ class TestHotkeys:
     def test_changed_hotkey_replaces_the_old_one(
         self,
         config: ConfigSection[NotesConfig],
-        with_hotkeys: Notes,
+        with_hotkey: Notes,
         hotkeys: FakeHotkeys,
     ) -> None:
-        config.update(NotesConfig(next_hotkey="Ctrl+F8"))
+        config.update(NotesConfig(toggle_hotkey="Ctrl+F8"))
 
         assert set(hotkeys.handlers) == {"Ctrl+F8"}
+
+    def test_cleared_hotkey_is_removed(
+        self,
+        config: ConfigSection[NotesConfig],
+        with_hotkey: Notes,
+        hotkeys: FakeHotkeys,
+    ) -> None:
+        config.update(NotesConfig())
+
+        assert hotkeys.handlers == {}
 
     def test_unusable_hotkey_is_reported(
         self,
@@ -954,29 +975,20 @@ class TestHotkeys:
         tool: Notes,
         hotkeys: FakeHotkeys,
     ) -> None:
-        config.update(
-            NotesConfig(toggle_hotkey="Ctrl+Shift+Space", next_hotkey="Ctrl+F6")
-        )
+        config.update(NotesConfig(toggle_hotkey="Ctrl+Shift+Space"))
 
-        assert set(hotkeys.handlers) == {"Ctrl+F6"}
+        assert hotkeys.handlers == {}
         assert tool.controls.hotkey_problems.text() == (
             "Show/hide hotkey: The shortcut 'Ctrl+Shift+Space' is already in use."
         )
 
-    def test_other_option_changes_keep_the_hotkeys(
+    def test_other_option_changes_keep_the_hotkey(
         self,
         config: ConfigSection[NotesConfig],
-        with_hotkeys: Notes,
+        with_hotkey: Notes,
         hotkeys: FakeHotkeys,
         tmp_path: Path,
     ) -> None:
-        config.update(
-            NotesConfig(
-                toggle_hotkey="Ctrl+F5",
-                next_hotkey="Ctrl+F6",
-                previous_hotkey="Ctrl+F7",
-                notes_folder=tmp_path,
-            )
-        )
+        config.update(NotesConfig(toggle_hotkey="Ctrl+F5", notes_folder=tmp_path))
 
-        assert set(hotkeys.handlers) == {"Ctrl+F5", "Ctrl+F6", "Ctrl+F7"}
+        assert set(hotkeys.handlers) == {"Ctrl+F5"}

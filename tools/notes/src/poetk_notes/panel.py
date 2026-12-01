@@ -1,4 +1,4 @@
-"""The widgets on the Notes panel."""
+"""The widgets of the Notes panels: the editor, and the notes it shows."""
 
 from collections.abc import Sequence
 from pathlib import Path
@@ -7,13 +7,13 @@ from typing import override
 from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QMouseEvent, QTextBlock, QTextBlockFormat
 from PySide6.QtWidgets import (
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
     QPlainTextEdit,
     QPushButton,
-    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -22,10 +22,10 @@ from poetk import MarkdownView, icon_button, theme
 
 NOTE_WIDTH = 320
 NOTE_HEIGHT = 400
-"""How large a note is until the user resizes the panel. Longer notes scroll."""
+"""How large a note is until the user resizes its panel. Longer notes scroll."""
 
 CONTROLS_WIDTH = 180
-"""The note list and its buttons, left of the note."""
+"""The note list and its buttons, left of the editor."""
 
 LIST_HEIGHT = 170
 """About five notes; more scroll, until the user makes the panel taller."""
@@ -33,78 +33,33 @@ LIST_HEIGHT = 170
 LIST_MIN_HEIGHT = 60
 
 
-CONTROLS_STYLE = """
-QListWidget::item { padding: 2px 6px; }
-QPushButton:checked { background-color: rgba(200, 170, 110, 90); }
-"""
-"""Compact list rows, and a pressed look for the Edit toggle."""
+CONTROLS_STYLE = "QListWidget::item { padding: 2px 6px; }"
+"""Compact list rows."""
 
 
 _ICONS = Path(__file__).with_name("icons")
 
 
-class NoteView(QWidget):
-    """The current note: rendered, or as Markdown in an editor."""
+class NoteView(MarkdownView):
+    """A note, rendered. Its checkboxes can be clicked."""
 
     task_clicked = Signal(int)
-    """A checkbox in the rendered note was clicked: the first is 0, and so on."""
+    """A checkbox was clicked: the first is 0, and so on."""
 
     def __init__(self) -> None:
         """Create an empty view."""
-        super().__init__()
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self._interactive = False
-        self.rendered = MarkdownView(NOTE_WIDTH, NOTE_HEIGHT)
-        self.rendered.viewport().installEventFilter(self)
-        self.editor = _NoteEditor()
-        self.editor.setPlaceholderText("Markdown, e.g.\n# Act 1\n- [ ] Get the gem")
-        self.editor.setVisible(False)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.rendered)
-        layout.addWidget(self.editor)
-
-    @property
-    def editing(self) -> bool:
-        """Whether the editor shows instead of the rendered note."""
-        return not self.editor.isHidden()
+        super().__init__(NOTE_WIDTH, NOTE_HEIGHT)
+        self.viewport().installEventFilter(self)
 
     def show_note(self, markdown: str) -> None:
-        """Show ``markdown``, rendered and in the editor."""
-        scrolled = self.rendered.verticalScrollBar().value()
-        self.rendered.show_markdown(markdown)
-        self.rendered.verticalScrollBar().setValue(scrolled)
-        if self.editor.toPlainText() != markdown:
-            self.editor.setPlainText(markdown)
-
-    def show_message(self, text: str) -> None:
-        """Show ``text`` instead of a note, e.g. because there are none."""
-        self.rendered.show_text(text)
-        self.editor.clear()
-
-    def set_editing(self, editing: bool) -> None:
-        """Show the editor, or the rendered note."""
-        self.editor.setVisible(editing)
-        self.rendered.setVisible(not editing)
-
-    def set_interactive(self, interactive: bool) -> None:
-        """Want the editor's size in interactive mode, so Edit keeps the size.
-
-        In passive mode, the view wants to be only as tall as the note.
-        """
-        self._interactive = interactive
-        self.updateGeometry()
-
-    @override
-    def sizeHint(self) -> QSize:
-        """As large as the editor in interactive mode, else as the note."""
-        if self._interactive:
-            return QSize(NOTE_WIDTH, NOTE_HEIGHT)
-        return super().sizeHint()
+        """Show ``markdown``, rendered, and keep where it was scrolled to."""
+        scrolled = self.verticalScrollBar().value()
+        self.show_markdown(markdown)
+        self.verticalScrollBar().setValue(scrolled)
 
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        """Report clicks on the rendered note's checkboxes."""
+        """Report clicks on the checkboxes."""
         if (
             isinstance(event, QMouseEvent)
             and event.type() is QEvent.Type.MouseButtonRelease
@@ -118,21 +73,43 @@ class NoteView(QWidget):
 
     def _task_at(self, position: QPoint) -> int | None:
         """The number of the task item at ``position``, if there is one."""
-        if self.rendered.anchorAt(position):
+        if self.anchorAt(position):
             return None  # A link: let it open.
-        clicked = self.rendered.cursorForPosition(position).block()
+        clicked = self.cursorForPosition(position).block()
         if not _is_task(clicked):
             return None
         task = 0
-        block = self.rendered.document().begin()
+        block = self.document().begin()
         while block != clicked:
             task += _is_task(block)
             block = block.next()
         return task
 
 
+class NoteChooser(QWidget):
+    """Chooses the note a note panel shows, and closes the panel."""
+
+    def __init__(self) -> None:
+        """Create the chooser. The tool connects its signals."""
+        super().__init__()
+        self.notes = QComboBox()
+        self.close_panel = icon_button(_ICONS / "close.svg", "Close this note panel")
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.notes, stretch=1)
+        layout.addWidget(self.close_panel)
+
+    def show_notes(self, titles: Sequence[str], shown: str | None) -> None:
+        """Offer ``titles``, with ``shown`` chosen, without reporting a choice."""
+        self.notes.blockSignals(True)
+        self.notes.clear()
+        self.notes.addItems(list(titles))
+        self.notes.setCurrentIndex(-1 if shown is None else list(titles).index(shown))
+        self.notes.blockSignals(False)
+
+
 class NoteControls(QWidget):
-    """The note list and buttons to manage notes, for interactive mode."""
+    """The note list and buttons to manage notes, left of the editor."""
 
     def __init__(self) -> None:
         """Create the controls. The tool connects their signals."""
@@ -147,8 +124,9 @@ class NoteControls(QWidget):
         self.new = icon_button(_ICONS / "new.svg", "New note")
         self.rename = icon_button(_ICONS / "rename.svg", "Rename note")
         self.delete = icon_button(_ICONS / "delete.svg", "Delete note")
-        self.edit = icon_button(_ICONS / "edit.svg", "Edit note")
-        self.edit.setCheckable(True)
+        self.new_panel = icon_button(
+            _ICONS / "new-panel.svg", "New note panel, showing this note"
+        )
 
         self.title = QLineEdit()
         self.confirm_rename = QPushButton("Rename")
@@ -170,9 +148,10 @@ class NoteControls(QWidget):
         self.hotkey_problems = _dim_label()
 
         buttons = QHBoxLayout()
-        for button in (self.new, self.rename, self.delete, self.edit):
+        for button in (self.new, self.rename, self.delete):
             buttons.addWidget(button)
         buttons.addStretch()
+        buttons.addWidget(self.new_panel)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.search)
@@ -208,7 +187,7 @@ class NoteControls(QWidget):
 
         Args:
             titles: The notes to list.
-            current: The note shown, if any.
+            current: The note in the editor, if any.
             filtered: Whether the search left out notes. Dragging notes is off
                 then, as their order among the hidden ones isn't clear.
         """
@@ -223,7 +202,7 @@ class NoteControls(QWidget):
             if filtered
             else QListWidget.DragDropMode.InternalMove
         )
-        for button in (self.rename, self.delete, self.edit):
+        for button in (self.rename, self.delete):
             button.setEnabled(current is not None)
 
     def start_renaming(self, title: str) -> None:
@@ -265,15 +244,13 @@ class NoteControls(QWidget):
         self.status.setVisible(bool(text))
 
 
-def _is_task(block: QTextBlock) -> bool:
-    return block.blockFormat().marker() in (
-        QTextBlockFormat.MarkerType.Checked,
-        QTextBlockFormat.MarkerType.Unchecked,
-    )
+class NoteEditor(QPlainTextEdit):
+    """The Markdown of a note. As large as a note until the user resizes it."""
 
-
-class _NoteEditor(QPlainTextEdit):
-    """As large as a note until the user resizes the panel."""
+    def __init__(self) -> None:
+        """Create an empty editor."""
+        super().__init__()
+        self.setPlaceholderText("Markdown, e.g.\n# Act 1\n- [ ] Get the gem")
 
     @override
     def sizeHint(self) -> QSize:
@@ -282,6 +259,13 @@ class _NoteEditor(QPlainTextEdit):
     @override
     def minimumSizeHint(self) -> QSize:
         return QSize(theme.MIN_TEXT_WIDTH, theme.MIN_TEXT_HEIGHT)
+
+
+def _is_task(block: QTextBlock) -> bool:
+    return block.blockFormat().marker() in (
+        QTextBlockFormat.MarkerType.Checked,
+        QTextBlockFormat.MarkerType.Unchecked,
+    )
 
 
 class _NoteList(QListWidget):
