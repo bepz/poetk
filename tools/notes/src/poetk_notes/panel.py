@@ -19,18 +19,19 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import MarkdownView
+from poetk.widgets import MIN_TEXT_HEIGHT, MIN_TEXT_WIDTH
 
-PANEL_WIDTH = 320
-"""Notes wrap at this width, so long lines don't stretch the panel."""
+NOTE_WIDTH = 320
+NOTE_HEIGHT = 400
+"""How large a note is until the user resizes the panel. Longer notes scroll."""
 
 CONTROLS_WIDTH = 180
 """The note list and its buttons, left of the note."""
 
-NO_MAXIMUM = 16_777_215
-"""Qt's largest widget size (QWIDGETSIZE_MAX), which PySide6 doesn't export."""
-
 LIST_HEIGHT = 170
-"""About five notes; more scroll."""
+"""About five notes; more scroll, until the user makes the panel taller."""
+
+LIST_MIN_HEIGHT = 60
 
 DIM_STYLE = "color: #a09a8c;"
 
@@ -53,24 +54,20 @@ class NoteView(QWidget):
     task_clicked = Signal(int)
     """A checkbox in the rendered note was clicked: the first is 0, and so on."""
 
-    def __init__(self, max_height: int) -> None:
-        """Create an empty view that grows up to ``max_height`` before scrolling."""
+    def __init__(self) -> None:
+        """Create an empty view."""
         super().__init__()
-        _fix_width(self, PANEL_WIDTH)
-        self._max_height = max_height
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._interactive = False
-        self.rendered = MarkdownView(PANEL_WIDTH, max_height)
+        self.rendered = MarkdownView(NOTE_WIDTH, NOTE_HEIGHT)
         self.rendered.viewport().installEventFilter(self)
-        self.editor = QPlainTextEdit()
+        self.editor = _NoteEditor()
         self.editor.setPlaceholderText("Markdown, e.g.\n# Act 1\n- [ ] Get the gem")
-        self.editor.setFixedWidth(PANEL_WIDTH)
-        self.editor.setFixedHeight(max_height)
         self.editor.setVisible(False)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.rendered)
         layout.addWidget(self.editor)
-        layout.addStretch()  # A short note stays at the top.
 
     @property
     def editing(self) -> bool:
@@ -95,27 +92,20 @@ class NoteView(QWidget):
         self.editor.setVisible(editing)
         self.rendered.setVisible(not editing)
 
-    def set_max_height(self, max_height: int) -> None:
-        """Let notes grow up to ``max_height`` before they scroll."""
-        self._max_height = max_height
-        self.rendered.set_max_height(max_height)
-        self.editor.setFixedHeight(max_height)
-        self._fit_height()
-
     def set_interactive(self, interactive: bool) -> None:
-        """Take the editor's height in interactive mode, so Edit keeps the size.
+        """Want the editor's size in interactive mode, so Edit keeps the size.
 
-        In passive mode, the view is only as tall as the note.
+        In passive mode, the view wants to be only as tall as the note.
         """
         self._interactive = interactive
-        self._fit_height()
+        self.updateGeometry()
 
-    def _fit_height(self) -> None:
+    @override
+    def sizeHint(self) -> QSize:
+        """As large as the editor in interactive mode, else as the note."""
         if self._interactive:
-            self.setFixedHeight(self._max_height)
-        else:
-            self.setMinimumHeight(0)
-            self.setMaximumHeight(NO_MAXIMUM)
+            return QSize(NOTE_WIDTH, NOTE_HEIGHT)
+        return super().sizeHint()
 
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
@@ -152,13 +142,12 @@ class NoteControls(QWidget):
     def __init__(self) -> None:
         """Create the controls. The tool connects their signals."""
         super().__init__()
-        _fix_width(self, CONTROLS_WIDTH)
+        self.setFixedWidth(CONTROLS_WIDTH)
         self.setStyleSheet(CONTROLS_STYLE)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search notes")
         self.search.setClearButtonEnabled(True)
-        self.notes = QListWidget()
-        self.notes.setFixedHeight(LIST_HEIGHT)
+        self.notes = _NoteList()
         self.notes.setDragDropMode(QListWidget.DragDropMode.InternalMove)
         self.new = _icon_button("new.svg", "New note")
         self.rename = _icon_button("rename.svg", "Rename note")
@@ -288,10 +277,28 @@ def _is_task(block: QTextBlock) -> bool:
     )
 
 
-def _fix_width(widget: QWidget, width: int) -> None:
-    widget.setFixedWidth(width)
-    # Stretch inside the widget would otherwise stretch the panel to the screen.
-    widget.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Maximum)
+class _NoteEditor(QPlainTextEdit):
+    """As large as a note until the user resizes the panel."""
+
+    @override
+    def sizeHint(self) -> QSize:
+        return QSize(NOTE_WIDTH, NOTE_HEIGHT)
+
+    @override
+    def minimumSizeHint(self) -> QSize:
+        return QSize(MIN_TEXT_WIDTH, MIN_TEXT_HEIGHT)
+
+
+class _NoteList(QListWidget):
+    """About five notes tall until the user makes the panel taller."""
+
+    @override
+    def sizeHint(self) -> QSize:
+        return QSize(CONTROLS_WIDTH, LIST_HEIGHT)
+
+    @override
+    def minimumSizeHint(self) -> QSize:
+        return QSize(CONTROLS_WIDTH, LIST_MIN_HEIGHT)
 
 
 def _dim_label() -> QLabel:

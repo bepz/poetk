@@ -1,8 +1,13 @@
 import pytest
-from PySide6.QtCore import QModelIndex, Qt
+from PySide6.QtCore import QModelIndex, QSize, Qt
 from pytestqt.qtbot import QtBot
 
-from poetk.widgets import GroupedComboBox, MarkdownView
+from poetk.widgets import (
+    MIN_TEXT_HEIGHT,
+    MIN_TEXT_WIDTH,
+    GroupedComboBox,
+    MarkdownView,
+)
 
 WIDTH = 320
 TWENTY_LINES = "\n".join(f"- Line {n}" for n in range(20))
@@ -75,32 +80,31 @@ class TestMarkdownView:
 
         assert view.text() == "Can't read my_route*.json"
 
-    def test_is_as_tall_as_its_text(self, qapp: object) -> None:
+    def test_wants_to_be_as_tall_as_its_text(self, qapp: object) -> None:
         view = MarkdownView(WIDTH)
         view.show_markdown("One line")
-        one_line = view.height()
+        one_line = view.sizeHint()
 
         view.show_markdown("- One\n- Two\n- Three")
 
-        assert view.height() > one_line
+        assert view.sizeHint().width() == WIDTH
+        assert view.sizeHint().height() > one_line.height()
 
-    def test_wraps_at_its_width(self, qapp: object) -> None:
+    def test_text_wraps_at_the_preferred_width(self, qapp: object) -> None:
         view = MarkdownView(WIDTH)
+        view.show_markdown("A line")
+        one_line = view.sizeHint().height()
 
         view.show_markdown("A long line that wraps " * 20)
 
-        assert view.width() == WIDTH
-        assert view.document().textWidth() == WIDTH
+        assert view.sizeHint().height() > 3 * one_line
 
-    def test_taller_text_scrolls(self, qtbot: QtBot) -> None:
+    def test_wants_at_most_its_max_height(self, qapp: object) -> None:
         view = MarkdownView(WIDTH, max_height=50)
-        qtbot.addWidget(view)
 
         view.show_markdown(TWENTY_LINES)
-        view.show()
 
-        assert view.height() == 50
-        qtbot.waitUntil(lambda: view.verticalScrollBar().maximum() > 0)
+        assert view.sizeHint().height() == 50
 
     def test_max_height_can_change(self, qapp: object) -> None:
         view = MarkdownView(WIDTH, max_height=50)
@@ -108,4 +112,33 @@ class TestMarkdownView:
 
         view.set_max_height(None)
 
-        assert view.height() > 50
+        assert view.sizeHint().height() > 50
+
+    def test_can_shrink_to_a_small_box(self, qapp: object) -> None:
+        view = MarkdownView(WIDTH)
+        view.show_markdown(TWENTY_LINES)
+        assert view.minimumSizeHint() == QSize(MIN_TEXT_WIDTH, MIN_TEXT_HEIGHT)
+
+        view.show_markdown("One line")
+        assert view.minimumSizeHint().height() < MIN_TEXT_HEIGHT
+
+    def test_text_that_doesnt_fit_scrolls(self, qtbot: QtBot) -> None:
+        view = MarkdownView(WIDTH)
+        qtbot.addWidget(view)
+        view.show_markdown(TWENTY_LINES)
+
+        view.resize(WIDTH, 50)
+        view.show()
+
+        qtbot.waitUntil(lambda: view.verticalScrollBar().maximum() > 0)
+
+    def test_short_text_doesnt_scroll(self, qtbot: QtBot) -> None:
+        view = MarkdownView(WIDTH)
+        qtbot.addWidget(view)
+        view.show_markdown("- One\n- Two\n- Three")
+
+        view.resize(view.sizeHint())
+        view.show()
+        qtbot.waitExposed(view)
+
+        assert view.verticalScrollBar().maximum() == 0

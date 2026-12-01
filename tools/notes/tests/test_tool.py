@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from poetk_notes.notes import NotesFolder
+from poetk_notes.panel import LIST_HEIGHT, NOTE_HEIGHT, NOTE_WIDTH
 from poetk_notes.tool import (
     NO_NOTES_MESSAGE,
     NOTES_FOLDER_NAME,
@@ -225,19 +226,44 @@ class TestShowing:
 
         assert tool.controls.status.text() == "Can't read Act 1: Permission denied"
 
-    def test_max_height_option_applies(
+    @pytest.mark.parametrize("mode", [OverlayMode.PASSIVE, OverlayMode.INTERACTIVE])
+    def test_long_note_is_note_height_tall(
         self,
-        config: ConfigSection[NotesConfig],
         add_notes: Callable[..., None],
         start_tool: StartTool,
+        overlay: Overlay,
+        qtbot: QtBot,
+        mode: OverlayMode,
     ) -> None:
         add_notes(Long="\n".join(f"- Line {n}" for n in range(40)))
         tool = start_tool()
+        overlay.show()
+        overlay.set_mode(mode)
+        qtbot.waitExposed(overlay.window)
 
-        config.update(NotesConfig(max_height=150))
+        qtbot.waitUntil(lambda: tool.view.rendered.height() == NOTE_HEIGHT)
 
-        assert tool.view.rendered.height() == 150
-        assert tool.view.editor.height() == 150
+    def test_note_fills_a_resized_panel(
+        self,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+        overlay: Overlay,
+        qtbot: QtBot,
+    ) -> None:
+        add_notes(Long="\n".join(f"- Line {n}" for n in range(40)))
+        tool = start_tool()
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(overlay.window)
+
+        overlay.restore_panel_sizes({"Notes": (900, 700)})
+
+        view = tool.view
+        qtbot.waitUntil(lambda: view.height() > NOTE_HEIGHT)
+        assert view.width() > NOTE_WIDTH
+        assert tool.controls.notes.height() > LIST_HEIGHT
+        tool.controls.edit.setChecked(True)
+        qtbot.waitUntil(lambda: view.editor.height() > NOTE_HEIGHT)
 
     def test_notes_folder_option_chooses_the_folder(
         self,
@@ -642,11 +668,17 @@ class TestChecklists:
 
     @pytest.fixture
     def checklist(
-        self, add_notes: Callable[..., None], start_tool: StartTool, overlay: Overlay
+        self,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+        overlay: Overlay,
+        qtbot: QtBot,
     ) -> Notes:
         add_notes(Act_1=self.NOTE)
         tool = start_tool()
+        overlay.show()
         overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(overlay.window)
         return tool
 
     def click_line(self, tool: Notes, qtbot: QtBot, text: str) -> None:
@@ -950,13 +982,14 @@ class TestHotkeys:
         config: ConfigSection[NotesConfig],
         with_hotkeys: Notes,
         hotkeys: FakeHotkeys,
+        tmp_path: Path,
     ) -> None:
         config.update(
             NotesConfig(
                 toggle_hotkey="Ctrl+F5",
                 next_hotkey="Ctrl+F6",
                 previous_hotkey="Ctrl+F7",
-                max_height=200,
+                notes_folder=tmp_path,
             )
         )
 

@@ -3,7 +3,7 @@
 import math
 from typing import override
 
-from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtCore import QEvent, QObject, QSize, Qt
 from PySide6.QtGui import QColor, QMouseEvent, QStandardItemModel
 from PySide6.QtWidgets import QComboBox, QFrame, QSizePolicy, QTextBrowser
 
@@ -15,6 +15,10 @@ TEXT_COLOR = "#e6e1d6"
 
 LIST_INDENT = 14
 """Qt indents lists by 40 pixels, too much for a narrow panel."""
+
+MIN_TEXT_WIDTH = 120
+MIN_TEXT_HEIGHT = 60
+"""How small a text view can get. Text that doesn't fit scrolls."""
 
 
 class GroupedComboBox(QComboBox):
@@ -62,24 +66,27 @@ class GroupedComboBox(QComboBox):
 class MarkdownView(QTextBrowser):
     """Shows Markdown like a label: no frame, and as tall as its text.
 
-    Text taller than ``max_height`` scrolls. Links open in the browser.
+    Its preferred size is ``width`` wide and as tall as the text, up to
+    ``max_height``. In a panel the user made larger, it fills the space it
+    gets; it can also shrink to a small box. Text that doesn't fit scrolls.
+    Links open in the browser.
     """
 
     def __init__(self, width: int, max_height: int | None = None) -> None:
         """Create an empty view.
 
         Args:
-            width: The text wraps at this width, so it doesn't stretch the panel.
-            max_height: Text taller than this scrolls. `None`: never scroll.
+            width: The preferred width, at which the text wraps.
+            max_height: The tallest it wants to be. `None`: as tall as the text.
         """
         super().__init__()
         self._width = width
         self._max_height = max_height
-        self.setFixedWidth(width)
-        # Text views like to grow, which would stretch the panel to the screen.
-        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self._text_height = 0
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse)
         self.setOpenExternalLinks(True)
         self.setStyleSheet(f"background: transparent; color: {TEXT_COLOR};")
@@ -89,29 +96,41 @@ class MarkdownView(QTextBrowser):
         """Show ``markdown`` rendered."""
         self.document().setIndentWidth(LIST_INDENT)
         self.setMarkdown(markdown)
-        self._fit_height()
+        self._measure()
 
     def show_text(self, text: str) -> None:
         """Show ``text`` as it is, e.g. a message that names a file."""
         self.setPlainText(text)
-        self._fit_height()
+        self._measure()
 
     def text(self) -> str:
         """The text shown, without Markdown syntax."""
         return self.toPlainText()
 
     def set_max_height(self, max_height: int | None) -> None:
-        """Let text up to ``max_height`` tall show without scrolling."""
+        """Want to be at most ``max_height`` tall; taller text scrolls."""
         self._max_height = max_height
-        self._fit_height()
+        self.updateGeometry()
 
-    def _fit_height(self) -> None:
-        self.document().setTextWidth(self._width)
-        height = math.ceil(self.document().size().height())
-        scrolls = self._max_height is not None and height > self._max_height
-        self.setVerticalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAsNeeded
-            if scrolls
-            else Qt.ScrollBarPolicy.ScrollBarAlwaysOff
-        )
-        self.setFixedHeight(min(height, self._max_height) if scrolls else height)
+    @override
+    def sizeHint(self) -> QSize:
+        """``width`` wide, and as tall as the text, up to ``max_height``."""
+        return QSize(self._width, self._preferred_height())
+
+    @override
+    def minimumSizeHint(self) -> QSize:
+        """A small box, or less for short text."""
+        return QSize(MIN_TEXT_WIDTH, min(self._preferred_height(), MIN_TEXT_HEIGHT))
+
+    def _preferred_height(self) -> int:
+        if self._max_height is None:
+            return self._text_height
+        return min(self._text_height, self._max_height)
+
+    def _measure(self) -> None:
+        """Find out how tall the text is at the preferred width."""
+        # A copy, as the view lays out its own document at its actual width.
+        document = self.document().clone()
+        document.setTextWidth(self._width)
+        self._text_height = math.ceil(document.size().height())
+        self.updateGeometry()

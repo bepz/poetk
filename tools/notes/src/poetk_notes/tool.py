@@ -4,7 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
-from PySide6.QtCore import QFileSystemWatcher, Qt, QTimer
+from PySide6.QtCore import QFileSystemWatcher, QTimer
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from poetk import Hotkey, HotkeyError, OverlayMode, Tool
@@ -32,13 +32,6 @@ class NotesConfig(BaseModel):
         title="Notes folder",
         description="Where notes are kept, one Markdown file per note. "
         "Leave empty for the notes folder in poetk's data.",
-    )
-    max_height: int = Field(
-        default=400,
-        ge=100,
-        le=1500,
-        title="Max height",
-        description="Notes grow up to this height in pixels, then scroll.",
     )
     toggle_hotkey: Hotkey | None = Field(
         default=None,
@@ -81,13 +74,13 @@ class Notes(Tool[NotesConfig]):
         self._saved_markdown = ""
 
         self.controls = NoteControls()
-        self.view = NoteView(self.context.config.max_height)
+        self.view = NoteView()
         # In interactive mode, the note list goes left of the note.
         columns = QWidget()
         layout = QHBoxLayout(columns)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.controls, alignment=Qt.AlignmentFlag.AlignTop)
-        layout.addWidget(self.view, alignment=Qt.AlignmentFlag.AlignTop)
+        layout.addWidget(self.controls)
+        layout.addWidget(self.view, stretch=1)
         self.context.panel.add_widget(columns)
 
         self._autosave = QTimer()
@@ -139,7 +132,6 @@ class Notes(Tool[NotesConfig]):
 
     def _apply_config(self, config: NotesConfig) -> None:
         self._set_hotkeys(config)
-        self.view.set_max_height(config.max_height)
         path = self._notes_path(config)
         if path != self.folder.path:
             self._save_note()
