@@ -156,9 +156,12 @@ The example tool adds three labels to its panel and keeps them up to date:
 `add_label` returns a Qt `QLabel`, which the tool updates later with
 `setText`. For anything beyond text, `panel.add_widget` takes any Qt widget.
 The panel's style applies to the widgets on it, so they match the overlay.
-poetk adds a few widgets of its own: `MarkdownView` shows Markdown text, and
-`GroupedComboBox` is a drop-down list with group headers; see the
-[widgets reference](reference/widgets.md).
+poetk adds a few widgets of its own: `MarkdownView` shows Markdown text,
+`GroupedComboBox` is a drop-down list with group headers, and `icon_button`
+makes a button that shows only an icon, like the overlay's own; see the
+[widgets reference](reference/widgets.md). For widgets that should match the
+overlay's look, `poetk.theme` has its colors and text styles, such as
+`HEADING_STYLE`.
 `panel.set_title` changes the title, for example to name what the panel
 currently shows.
 

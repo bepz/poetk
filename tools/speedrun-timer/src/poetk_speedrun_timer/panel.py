@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import ZoneList
+from poetk.theme import DIM_STYLE, TEXT
+from poetk.widgets import icon_button
 from poetk_speedrun_timer.run import AreaVisit, LevelReached, Run, RunEvent
 from poetk_speedrun_timer.timer import TimerState
 
@@ -24,12 +26,8 @@ PANEL_WIDTH = 280
 """Wide enough for long zone names, so the panel doesn't change size. The
 widgets grow into a panel the user made wider."""
 
-TIME_STYLE = "color: #e6e1d6; font-size: 26px; font-weight: bold;"
-DIM_STYLE = "color: #a09a8c;"
+TIME_STYLE = f"color: {TEXT}; font-size: 26px; font-weight: bold;"
 
-ICON_BUTTON_WIDTH = 30
-ICON_SIZE = QSize(18, 18)
-"""As large as the icons of the overlay's own buttons."""
 
 _ICONS = Path(__file__).with_name("icons")
 
@@ -150,10 +148,10 @@ class TimerControls(QWidget):
         super().__init__()
         self._on_reset = on_reset
         self._has_unsaved_changes = has_unsaved_changes
-        self.toggle = _icon_button("start.svg", "Start")
-        self.finish = _icon_button("finish.svg", "Finish")
-        self.reset = _icon_button("reset.svg", "Reset")
-        self.save = _icon_button("save.svg", "Save run")
+        self.toggle = icon_button(_ICONS / "start.svg", "Start")
+        self.finish = icon_button(_ICONS / "finish.svg", "Finish")
+        self.reset = icon_button(_ICONS / "reset.svg", "Reset")
+        self.save = icon_button(_ICONS / "save.svg", "Save run")
         self.confirm_reset = QPushButton("Discard run")
         self.cancel_reset = QPushButton("Keep it")
         self.status = QLabel()
@@ -221,11 +219,3 @@ class TimerControls(QWidget):
     def _reset(self) -> None:
         self._confirmation.setVisible(False)
         self._on_reset()
-
-
-def _icon_button(icon_file: str, tooltip: str) -> QPushButton:
-    button = QPushButton(QIcon(str(_ICONS / icon_file)), "")
-    button.setIconSize(ICON_SIZE)
-    button.setToolTip(tooltip)
-    button.setFixedWidth(ICON_BUTTON_WIDTH)
-    return button

@@ -28,6 +28,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from poetk.theme import ICON_SIZE
+
 type Position = tuple[int, int]
 """A point on the overlay, as ``(x, y)`` in pixels from its top left corner."""
 
@@ -192,7 +194,7 @@ class _ResizeGrip(QPushButton):
         on_finished: Callable[[], None],
     ) -> None:
         super().__init__(QIcon(str(_ICONS / "resize.svg")), "")
-        self.setIconSize(_ICON_SIZE)
+        self.setIconSize(ICON_SIZE)
         self.setToolTip("Drag to resize")
         self.setCursor(Qt.CursorShape.SizeFDiagCursor)
         self.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
@@ -443,8 +445,6 @@ _PANEL_MENU_BUTTON_SIZE = 30
 
 _ICONS = Path(__file__).with_name("icons")
 
-_ICON_SIZE = QSize(18, 18)
-
 _HIDDEN_PANEL_OPACITY = 0.45
 """How panels that are hidden in passive mode look in interactive mode."""
 
@@ -461,19 +461,19 @@ class _PanelMenu(QFrame):
         self._hovered: set[QObject] = set()
 
         self.reset_button = QPushButton(QIcon(str(_ICONS / "reset.svg")), "")
-        self.reset_button.setIconSize(_ICON_SIZE)
+        self.reset_button.setIconSize(ICON_SIZE)
         self.reset_button.setToolTip("Reset position and size")
         self.reset_button.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
         self.reset_button.clicked.connect(self._reset_position)
 
         self.hide_button = QPushButton()
         self.hide_button.setCheckable(True)
-        self.hide_button.setIconSize(_ICON_SIZE)
+        self.hide_button.setIconSize(ICON_SIZE)
         self.hide_button.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
         self.hide_button.toggled.connect(self._set_hidden_when_passive)
 
         self.options_button = QPushButton(QIcon(str(_ICONS / "gear.svg")), "")
-        self.options_button.setIconSize(_ICON_SIZE)
+        self.options_button.setIconSize(ICON_SIZE)
         self.options_button.setToolTip("Options")
         self.options_button.setStyleSheet(_PANEL_MENU_BUTTON_STYLE)
         self.options_button.clicked.connect(self._open_options)
@@ -646,7 +646,7 @@ class Overlay:
         )
 
         self._options_button = QPushButton(QIcon(str(_ICONS / "gear.svg")), "")
-        self._options_button.setIconSize(_ICON_SIZE)
+        self._options_button.setIconSize(ICON_SIZE)
         self._options_button.setFixedSize(
             _PANEL_MENU_BUTTON_SIZE, _PANEL_MENU_BUTTON_SIZE
         )

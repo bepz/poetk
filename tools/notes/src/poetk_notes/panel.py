@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import override
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QIcon, QMouseEvent, QTextBlock, QTextBlockFormat
+from PySide6.QtGui import QMouseEvent, QTextBlock, QTextBlockFormat
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -19,7 +19,8 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import MarkdownView
-from poetk.widgets import MIN_TEXT_HEIGHT, MIN_TEXT_WIDTH
+from poetk.theme import DIM_STYLE
+from poetk.widgets import MIN_TEXT_HEIGHT, MIN_TEXT_WIDTH, icon_button
 
 NOTE_WIDTH = 320
 NOTE_HEIGHT = 400
@@ -33,7 +34,6 @@ LIST_HEIGHT = 170
 
 LIST_MIN_HEIGHT = 60
 
-DIM_STYLE = "color: #a09a8c;"
 
 CONTROLS_STYLE = """
 QListWidget::item { padding: 2px 6px; }
@@ -41,9 +41,6 @@ QPushButton:checked { background-color: rgba(200, 170, 110, 90); }
 """
 """Compact list rows, and a pressed look for the Edit toggle."""
 
-ICON_BUTTON_WIDTH = 30
-ICON_SIZE = QSize(18, 18)
-"""As large as the icons of the overlay's own buttons."""
 
 _ICONS = Path(__file__).with_name("icons")
 
@@ -149,10 +146,10 @@ class NoteControls(QWidget):
         self.search.setClearButtonEnabled(True)
         self.notes = _NoteList()
         self.notes.setDragDropMode(QListWidget.DragDropMode.InternalMove)
-        self.new = _icon_button("new.svg", "New note")
-        self.rename = _icon_button("rename.svg", "Rename note")
-        self.delete = _icon_button("delete.svg", "Delete note")
-        self.edit = _icon_button("edit.svg", "Edit note")
+        self.new = icon_button(_ICONS / "new.svg", "New note")
+        self.rename = icon_button(_ICONS / "rename.svg", "Rename note")
+        self.delete = icon_button(_ICONS / "delete.svg", "Delete note")
+        self.edit = icon_button(_ICONS / "edit.svg", "Edit note")
         self.edit.setCheckable(True)
 
         self.title = QLineEdit()
@@ -324,11 +321,3 @@ def _stack(*widgets: QWidget) -> QWidget:
     for widget in widgets:
         layout.addWidget(widget)
     return stack
-
-
-def _icon_button(icon_file: str, tooltip: str) -> QPushButton:
-    button = QPushButton(QIcon(str(_ICONS / icon_file)), "")
-    button.setIconSize(ICON_SIZE)
-    button.setToolTip(tooltip)
-    button.setFixedWidth(ICON_BUTTON_WIDTH)
-    return button

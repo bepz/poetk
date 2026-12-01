@@ -11,14 +11,12 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import MarkdownView, ZoneList
+from poetk.theme import DIM_STYLE, HEADING_STYLE
 from poetk_campaign_buddy.route import LevelNote, Route, Step
 
 PANEL_WIDTH = 320
 """Notes wrap at this width, so long notes don't stretch the panel. The
 widgets grow into a panel the user made wider."""
-
-DIM_STYLE = "color: #a09a8c;"
-HEADING_STYLE = "color: #c8aa6e; font-weight: bold;"
 
 
 def step_title(step: Step, zones: ZoneList) -> str:

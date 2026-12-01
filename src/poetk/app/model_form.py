@@ -30,11 +30,10 @@ from PySide6.QtWidgets import (
 )
 
 from poetk.options import Editor, EditorContext, option_editor, unwrap_optional
+from poetk.theme import HEADING_STYLE
 
 _INT_LIMIT = 2**31 - 1
 _FLOAT_LIMIT = 1e9
-
-HEADING_STYLE = "color: #c8aa6e; font-weight: bold;"
 
 
 class ModelForm(QWidget):

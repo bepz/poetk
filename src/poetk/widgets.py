@@ -1,17 +1,20 @@
 """Widgets for tools' panels, styled to match the overlay."""
 
 import math
+from pathlib import Path
 from typing import override
 
 from PySide6.QtCore import QEvent, QObject, QSize, Qt
-from PySide6.QtGui import QColor, QMouseEvent, QStandardItemModel
-from PySide6.QtWidgets import QComboBox, QFrame, QSizePolicy, QTextBrowser
+from PySide6.QtGui import QColor, QIcon, QMouseEvent, QStandardItemModel
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFrame,
+    QPushButton,
+    QSizePolicy,
+    QTextBrowser,
+)
 
-HEADER_COLOR = "#c8aa6e"
-"""Group headers stand out like the titles of the overlay's panels."""
-
-TEXT_COLOR = "#e6e1d6"
-"""The color of text on the overlay's panels."""
+from poetk.theme import GOLD, ICON_BUTTON_WIDTH, ICON_SIZE, TEXT
 
 LIST_INDENT = 14
 """Qt indents lists by 40 pixels, too much for a narrow panel."""
@@ -45,7 +48,7 @@ class GroupedComboBox(QComboBox):
         assert isinstance(model, QStandardItemModel)  # QComboBox's default model
         header = model.item(self.count() - 1)
         header.setFlags(Qt.ItemFlag.NoItemFlags)
-        header.setForeground(QColor(HEADER_COLOR))
+        header.setForeground(QColor(GOLD))
         font = header.font()
         font.setBold(True)
         header.setFont(font)
@@ -89,7 +92,7 @@ class MarkdownView(QTextBrowser):
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse)
         self.setOpenExternalLinks(True)
-        self.setStyleSheet(f"background: transparent; color: {TEXT_COLOR};")
+        self.setStyleSheet(f"background: transparent; color: {TEXT};")
         self.document().setDocumentMargin(0)
 
     def show_markdown(self, markdown: str) -> None:
@@ -134,3 +137,15 @@ class MarkdownView(QTextBrowser):
         document.setTextWidth(self._width)
         self._text_height = math.ceil(document.size().height())
         self.updateGeometry()
+
+
+def icon_button(icon: Path, tooltip: str) -> QPushButton:
+    """A button that shows only ``icon``, an image file, like the overlay's own.
+
+    The ``tooltip`` says what it does, as there is no text.
+    """
+    button = QPushButton(QIcon(str(icon)), "")
+    button.setIconSize(ICON_SIZE)
+    button.setToolTip(tooltip)
+    button.setFixedWidth(ICON_BUTTON_WIDTH)
+    return button

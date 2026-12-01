@@ -6,7 +6,6 @@ from typing import override
 
 from pydantic import BaseModel, Field, ValidationError
 from PySide6.QtCore import QFileSystemWatcher, QSize
-from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from poetk import (
@@ -18,6 +17,7 @@ from poetk import (
     ZoneList,
     bundled_zones,
 )
+from poetk.widgets import icon_button
 from poetk_campaign_buddy.editor import RouteEditor
 from poetk_campaign_buddy.panel import (
     PANEL_WIDTH,
@@ -40,9 +40,6 @@ PROGRESS_FILE_NAME = "progress.json"
 
 NO_ROUTE_MESSAGE = "Choose a route file in the options."
 
-ICON_BUTTON_WIDTH = 30
-ICON_SIZE = QSize(18, 18)
-"""As large as the icons of the overlay's own buttons."""
 
 _ICONS = Path(__file__).with_name("icons")
 
@@ -83,10 +80,10 @@ class StepControls(QWidget):
         super().__init__()
         self._on_step_chosen = on_step_chosen
         self._step = 0
-        self.previous = _icon_button("previous.svg", "Previous step")
-        self.next = _icon_button("next.svg", "Next step")
+        self.previous = icon_button(_ICONS / "previous.svg", "Previous step")
+        self.next = icon_button(_ICONS / "next.svg", "Next step")
         self.steps = GroupedComboBox()
-        self.edit = _icon_button("edit.svg", "Edit route")
+        self.edit = icon_button(_ICONS / "edit.svg", "Edit route")
         self.dismiss = QPushButton("Dismiss level note")
 
         route_row = QHBoxLayout()
@@ -302,14 +299,6 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
 
     def _show_controls(self, mode: OverlayMode) -> None:
         self.controls.setVisible(mode is OverlayMode.INTERACTIVE)
-
-
-def _icon_button(icon_file: str, tooltip: str) -> QPushButton:
-    button = QPushButton(QIcon(str(_ICONS / icon_file)), "")
-    button.setIconSize(ICON_SIZE)
-    button.setToolTip(tooltip)
-    button.setFixedWidth(ICON_BUTTON_WIDTH)
-    return button
 
 
 def _first(error: ValidationError) -> str:
