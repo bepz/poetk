@@ -3,7 +3,7 @@ import time
 from pathlib import Path
 
 import pytest
-from poetk_notes.notes import NotesFolder, TitleError
+from poetk_notes.notes import NotesFolder, TitleError, in_order
 
 
 @pytest.fixture
@@ -91,3 +91,17 @@ def test_delete_removes_the_file(folder: NotesFolder) -> None:
     folder.delete("Act 1")
 
     assert folder.titles() == []
+
+
+@pytest.mark.parametrize(
+    ("titles", "order", "ordered"),
+    [
+        (["A", "B", "C"], ["C", "A", "B"], ["C", "A", "B"]),
+        (["A", "B", "C"], ["C"], ["C", "A", "B"]),
+        (["A", "B"], ["Gone", "B", "A"], ["B", "A"]),
+        (["A", "B"], [], ["A", "B"]),
+    ],
+    ids=["user order", "unknown notes last", "gone notes left out", "no order"],
+)
+def test_in_order(titles: list[str], order: list[str], ordered: list[str]) -> None:
+    assert in_order(titles, order) == ordered

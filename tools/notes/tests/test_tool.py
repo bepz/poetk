@@ -11,7 +11,7 @@ from poetk_notes.tool import (
     Notes,
     NotesConfig,
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QModelIndex, Qt
 from PySide6.QtWidgets import QPushButton
 from pytestqt.qtbot import QtBot
 
@@ -506,3 +506,61 @@ class TestManaging:
 
         assert not tool.controls.renaming
         assert not tool.controls.deleting
+
+
+class TestOrder:
+    @pytest.fixture
+    def ordered(self, add_notes: Callable[..., None], start_tool: StartTool) -> Notes:
+        add_notes(Act_1="", Act_2="", Act_3="")
+        return start_tool()
+
+    def move(self, tool: Notes, row: int, before: int) -> None:
+        """Move a row like dragging it in the list does."""
+        model = tool.controls.notes.model()
+        model.moveRow(QModelIndex(), row, QModelIndex(), before)
+
+    def test_moved_note_keeps_its_place(
+        self, ordered: Notes, start_tool: StartTool
+    ) -> None:
+        self.move(ordered, 2, 0)
+
+        assert listed(start_tool()) == ["Act 3", "Act 1", "Act 2"]
+
+    def test_new_notes_go_to_the_end(self, ordered: Notes, qtbot: QtBot) -> None:
+        self.move(ordered, 2, 0)
+
+        click(qtbot, ordered.controls.new)
+
+        assert listed(ordered) == ["Act 3", "Act 1", "Act 2", "Untitled"]
+
+    def test_renamed_note_keeps_its_place(self, ordered: Notes, qtbot: QtBot) -> None:
+        self.move(ordered, 0, 3)
+        click(qtbot, ordered.controls.rename)
+        ordered.controls.title.setText("Clearfell")
+
+        click(qtbot, ordered.controls.confirm_rename)
+
+        assert listed(ordered) == ["Act 2", "Act 3", "Clearfell"]
+
+    def test_deleting_shows_the_next_note_in_order(
+        self, ordered: Notes, qtbot: QtBot
+    ) -> None:
+        self.move(ordered, 2, 0)
+        choose(ordered, "Act 3")
+
+        click(qtbot, ordered.controls.delete)
+        click(qtbot, ordered.controls.confirm_delete)
+
+        assert ordered.current == "Act 1"
+        assert listed(ordered) == ["Act 1", "Act 2"]
+
+    def test_notes_added_outside_go_to_the_end(
+        self,
+        ordered: Notes,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+    ) -> None:
+        self.move(ordered, 2, 0)
+        add_notes(Act_0="")
+
+        assert listed(start_tool()) == ["Act 3", "Act 1", "Act 2", "Act 0"]

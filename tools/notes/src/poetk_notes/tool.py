@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, ValidationError
 from PySide6.QtCore import QTimer
 
 from poetk import OverlayMode, Tool
-from poetk_notes.notes import NotesFolder, TitleError
+from poetk_notes.notes import NotesFolder, TitleError, in_order
 from poetk_notes.panel import NoteControls, NoteView
 
 STATE_FILE_NAME = "state.json"
@@ -43,6 +43,10 @@ class NotesState(BaseModel):
     """What the tool remembers between sessions."""
 
     current: str | None = Field(default=None, description="The note shown.")
+    order: list[str] = Field(
+        default_factory=list,
+        description="The titles of the notes, in the user's order.",
+    )
 
 
 class Notes(Tool[NotesConfig]):
@@ -79,6 +83,7 @@ class Notes(Tool[NotesConfig]):
         controls.confirm_delete.clicked.connect(lambda: self._delete())
         controls.cancel_delete.clicked.connect(lambda: controls.finish_deleting())
         controls.edit.toggled.connect(self._set_editing)
+        controls.notes.model().rowsMoved.connect(lambda: self._reordered())
         self.view.editor.textChanged.connect(self._edited)
 
         self.context.on_config_changed(self._apply_config)
@@ -120,10 +125,11 @@ class Notes(Tool[NotesConfig]):
 
     def _show(self, title: str | None) -> None:
         """Show the note ``title``, or the first note if there is no such note."""
-        titles = self.folder.titles()
+        titles = self._titles()
         if title not in titles:
             title = titles[0] if titles else None
         self._state.current = title
+        self._state.order = titles
         _save_state(self._state, self._state_file)
         self._saved_markdown = ""
         self.controls.show_status("")
@@ -173,6 +179,7 @@ class Notes(Tool[NotesConfig]):
         except OSError as error:
             self.controls.show_status(f"Can't create a note: {error.strerror}")
             return
+        self._state.order.append(title)
         self._show(title)
         self.controls.edit.setChecked(True)
 
@@ -192,6 +199,8 @@ class Notes(Tool[NotesConfig]):
             self.controls.show_title_problem(f"Can't rename: {error.strerror}")
             return
         self.controls.finish_renaming()
+        order = self._state.order
+        order[order.index(self.current)] = title
         self._show(title)
 
     def _start_deleting(self) -> None:
@@ -203,7 +212,7 @@ class Notes(Tool[NotesConfig]):
         title = self.current
         assert title is not None  # Delete is disabled without a note.
         self._autosave.stop()
-        titles = self.folder.titles()
+        titles = self._titles()
         try:
             self.folder.delete(title)
         except OSError as error:
@@ -211,6 +220,14 @@ class Notes(Tool[NotesConfig]):
             return
         following = titles[titles.index(title) + 1 :] + titles[: titles.index(title)]
         self._show(following[0] if following else None)
+
+    def _titles(self) -> list[str]:
+        return in_order(self.folder.titles(), self._state.order)
+
+    def _reordered(self) -> None:
+        notes = self.controls.notes
+        self._state.order = [notes.item(row).text() for row in range(notes.count())]
+        _save_state(self._state, self._state_file)
 
     def _editor_text(self) -> str:
         return self.view.editor.toPlainText()

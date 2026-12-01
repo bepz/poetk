@@ -1,5 +1,6 @@
 """The notes folder: one Markdown file per note, named after its title."""
 
+from collections.abc import Sequence
 from pathlib import Path
 
 SUFFIX = ".md"
@@ -108,3 +109,13 @@ class NotesFolder:
 
     def _file(self, title: str) -> Path:
         return self.path / f"{title}{SUFFIX}"
+
+
+def in_order(titles: Sequence[str], order: Sequence[str]) -> list[str]:
+    """``titles`` in the user's ``order``.
+
+    Titles ``order`` doesn't list, e.g. of notes added outside poetk, follow
+    in the order of ``titles``. Titles in ``order`` without a note are left out.
+    """
+    known = [title for title in order if title in titles]
+    return known + [title for title in titles if title not in known]

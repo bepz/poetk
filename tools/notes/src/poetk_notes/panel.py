@@ -95,6 +95,7 @@ class NoteControls(QWidget):
         self.setStyleSheet(CONTROLS_STYLE)
         self.notes = QListWidget()
         self.notes.setFixedHeight(LIST_HEIGHT)
+        self.notes.setDragDropMode(QListWidget.DragDropMode.InternalMove)
         self.new = _icon_button("new.svg", "New note")
         self.rename = _icon_button("rename.svg", "Rename note")
         self.delete = _icon_button("delete.svg", "Delete note")

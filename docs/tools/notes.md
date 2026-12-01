@@ -19,7 +19,8 @@ on.
 ## Writing and managing notes
 
 In interactive mode, the panel lists your notes above the current one.
-Click a note to show it. Below the list:
+Click a note to show it, and drag a note up or down to move it. New notes go
+to the end of the list. Below the list:
 
 | Button             | What it does                                                         |
 | ------------------ | -------------------------------------------------------------------- |
@@ -42,9 +43,11 @@ can't be saved, the panel says why, and your text stays in the editor.
 Each note is a Markdown file named after its title, such as `Act 1.md`, in
 the *Notes folder* chosen in the options, or else in
 `%APPDATA%\poetk\tools\notes\notes`. You can open, back up or share them like
-any other file. The list shows the notes in the order they were created.
+any other file. Notes you add to the folder yourself appear at the end of
+the list.
 
-Notes remembers the note it showed last, also across restarts.
+Notes remembers the order of your notes and the note it showed last, also
+across restarts.
 
 ## Options
 
