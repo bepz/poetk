@@ -7,8 +7,6 @@ from poetk_speedrun_timer.timer import (
     SavedTimer,
     Timer,
     TimerState,
-    load_timer,
-    save_timer,
 )
 
 STARTED = datetime(2026, 12, 12, 18, 3, 12)
@@ -305,23 +303,11 @@ class TestSaving:
 
         assert timer.state is TimerState.READY
 
-    def test_round_trip_through_a_file(self, tmp_path: Path) -> None:
-        path = tmp_path / "state.json"
+    def test_finished_run_stays_finished(self) -> None:
         timer = running_timer(now=100)
         timer.finish(125)
 
-        save_timer(timer, 200, path)
-        restored = load_timer(path)
+        restored = Timer(timer.save(now=200))
 
         assert restored.state is TimerState.FINISHED
         assert restored.run == timer.run
-
-    @pytest.mark.parametrize("content", [None, "not JSON", '{"state": "lost"}'])
-    def test_missing_or_invalid_file_starts_fresh(
-        self, tmp_path: Path, content: str | None
-    ) -> None:
-        path = tmp_path / "state.json"
-        if content is not None:
-            path.write_text(content)
-
-        assert load_timer(path).state is TimerState.READY

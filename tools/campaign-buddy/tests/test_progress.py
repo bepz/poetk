@@ -1,13 +1,8 @@
-from pathlib import Path
-
 import pytest
 from poetk_campaign_buddy.progress import (
-    Progress,
     active_level_note,
     advance,
     clamp,
-    load_progress,
-    save_progress,
 )
 from poetk_campaign_buddy.route import LevelNote, Route, Section, Step
 
@@ -87,25 +82,3 @@ class TestActiveLevelNote:
 
         assert note is not None
         assert note.level == 12
-
-
-class TestSaving:
-    def test_saved_progress_loads_unchanged(self, tmp_path: Path) -> None:
-        path = tmp_path / "progress.json"
-        progress = Progress(
-            route_file=tmp_path / "route.json", step=4, level=12, dismissed_levels=[5]
-        )
-
-        save_progress(progress, path)
-
-        assert load_progress(path) == progress
-
-    @pytest.mark.parametrize("content", [None, "not json", '{"step": -1}'])
-    def test_missing_or_broken_progress_starts_fresh(
-        self, tmp_path: Path, content: str | None
-    ) -> None:
-        path = tmp_path / "progress.json"
-        if content is not None:
-            path.write_text(content, encoding="utf-8")
-
-        assert load_progress(path) == Progress()

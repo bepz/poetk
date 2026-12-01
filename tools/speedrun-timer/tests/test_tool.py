@@ -8,10 +8,9 @@ import pytest
 from poetk_speedrun_timer import tool as tool_module
 from poetk_speedrun_timer.panel import PANEL_WIDTH
 from poetk_speedrun_timer.run import load_run
-from poetk_speedrun_timer.timer import TimerState, load_timer
+from poetk_speedrun_timer.timer import SavedTimer, TimerState
 from poetk_speedrun_timer.tool import (
     RUNS_FOLDER_NAME,
-    STATE_FILE_NAME,
     SpeedrunTimer,
     SpeedrunTimerConfig,
 )
@@ -21,6 +20,7 @@ from pytestqt.qtbot import QtBot
 
 from poetk.config import ConfigSection
 from poetk.overlay import Overlay, OverlayMode
+from poetk.state import StateFile
 from poetk.testing import FakeHotkeys, ToolTester
 
 NOW = datetime(2026, 12, 12, 18, 3, 12)
@@ -287,7 +287,7 @@ class TestPersistence:
     ) -> None:
         enter(log, "G1_1", "The Riverbank")
 
-        saved = load_timer(data_dir / STATE_FILE_NAME)
+        saved = StateFile(data_dir / "state.json", SavedTimer).load()
         assert saved.run is not None
         assert len(saved.run.events) == 1
 

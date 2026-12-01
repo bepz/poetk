@@ -136,7 +136,8 @@ a `ToolContext`:
 | `on_config_changed`      | React when the user changes the tool's options.                    |
 | `mode`                   | Check whether the overlay is in passive or interactive mode.       |
 | `on_mode_changed`        | React when the overlay switches between passive and interactive mode. |
-| `data_dir`               | Keep the tool's own files, such as state that isn't an option.     |
+| `state_file`             | Keep state that isn't an option, like progress, between sessions.  |
+| `data_dir`               | Keep the tool's own files.                                         |
 | `add_hotkey`             | React to a keyboard shortcut, even while the game has focus.       |
 
 The example tool adds three labels to its panel and keeps them up to date:
@@ -279,16 +280,29 @@ when it stops.
 ## 5. Keep files
 
 Options are for what the user sets. Anything else a tool wants to remember,
-like progress or history, goes into its data folder, `self.context.data_dir`:
+like progress, is state. Describe it as a Pydantic model, like options, and
+keep it in a state file:
 
 ```python
-state_file = self.context.data_dir / "state.json"
+class Progress(BaseModel):
+    step: int = 0
+
+
+self._progress_file = self.context.state_file(Progress)
+self._progress = self._progress_file.load()
+...
+self._progress.step += 1
+self._progress_file.save(self._progress)
 ```
 
-Each tool has its own folder, `%APPDATA%/poetk/tools/<tool id>/` next to
+`load` never fails: without a saved state, or with one that is no longer
+valid, it returns the model's defaults, so the tool starts fresh.
+
+State files live in the tool's data folder, `self.context.data_dir`, which
+also takes any other files the tool keeps, like notes or saved runs. Each
+tool has its own folder, `%APPDATA%/poetk/tools/<tool id>/` next to
 `config.json`. poetk creates it the first time the tool accesses
-`data_dir`, and keeps it when the tool stops or is disabled. The format of
-the files inside is up to the tool.
+`data_dir`, and keeps it when the tool stops or is disabled.
 
 ## 6. Register the tool
 

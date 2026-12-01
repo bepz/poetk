@@ -5,18 +5,18 @@ from typing import Any
 import pytest
 from poetk_campaign_buddy.companion import (
     NO_ROUTE_MESSAGE,
-    PROGRESS_FILE_NAME,
     CampaignBuddy,
     CampaignBuddyConfig,
 )
 from poetk_campaign_buddy.panel import PANEL_WIDTH
-from poetk_campaign_buddy.progress import load_progress
+from poetk_campaign_buddy.progress import Progress
 from poetk_campaign_buddy.route import LevelNote, Route, Section, Step, save_route
 from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
 from poetk.config import ConfigSection
 from poetk.overlay import Overlay, OverlayPanel
+from poetk.state import StateFile
 from poetk.testing import ToolTester
 
 ROUTE = Route(
@@ -100,6 +100,10 @@ def level_up(tester: ToolTester[CampaignBuddy]) -> Callable[[str, int], None]:
     return lambda character, level: tester.log(
         f": {character} (Ranger) is now level {level}"
     )
+
+
+def saved_progress(data_dir: Path) -> Progress:
+    return StateFile(data_dir / "progress.json", Progress).load()
 
 
 def change_options(
@@ -276,7 +280,7 @@ class TestProgress:
         change_options(config, route_file=other)
 
         assert tool.step_view.breadcrumbs.text() == "Act 1 / Clearfell"
-        assert load_progress(data_dir / PROGRESS_FILE_NAME).route_file == other
+        assert saved_progress(data_dir).route_file == other
 
     def test_shorter_route_keeps_the_step_within_it(
         self,
@@ -442,7 +446,7 @@ class TestLevelNotes:
     ) -> None:
         tool.controls.dismiss.click()
 
-        assert load_progress(data_dir / PROGRESS_FILE_NAME).dismissed_levels == []
+        assert saved_progress(data_dir).dismissed_levels == []
 
     def test_level_and_dismissed_notes_survive_a_restart(
         self, start_tool: StartTool, level_up: Callable[[str, int], None]

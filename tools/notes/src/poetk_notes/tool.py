@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 from PySide6.QtCore import QFileSystemWatcher, QTimer
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 
@@ -11,9 +11,6 @@ from poetk import Hotkey, HotkeyError, OverlayMode, Tool
 from poetk_notes.checklist import toggle_task
 from poetk_notes.notes import NotesFolder, TitleError, in_order, matches
 from poetk_notes.panel import NoteControls, NoteView
-
-STATE_FILE_NAME = "state.json"
-"""Kept in the tool's data folder."""
 
 NOTES_FOLDER_NAME = "notes"
 """Where notes are kept unless the options say otherwise, in the data folder."""
@@ -68,8 +65,8 @@ class Notes(Tool[NotesConfig]):
 
     def start(self) -> None:
         """Show the note shown last time."""
-        self._state_file = self.context.data_dir / STATE_FILE_NAME
-        self._state = _load_state(self._state_file)
+        self._state_file = self.context.state_file(NotesState)
+        self._state = self._state_file.load()
         self.folder = NotesFolder(self._notes_path(self.context.config))
         self._saved_markdown = ""
 
@@ -192,7 +189,7 @@ class Notes(Tool[NotesConfig]):
             title = titles[0] if titles else None
         self._state.current = title
         self._state.order = titles
-        _save_state(self._state, self._state_file)
+        self._state_file.save(self._state)
         self._saved_markdown = ""
         self.controls.show_status("")
         if title is None:
@@ -347,18 +344,7 @@ class Notes(Tool[NotesConfig]):
     def _reordered(self) -> None:
         notes = self.controls.notes
         self._state.order = [notes.item(row).text() for row in range(notes.count())]
-        _save_state(self._state, self._state_file)
+        self._state_file.save(self._state)
 
     def _editor_text(self) -> str:
         return self.view.editor.toPlainText()
-
-
-def _load_state(path: Path) -> NotesState:
-    try:
-        return NotesState.model_validate_json(path.read_text(encoding="utf-8"))
-    except OSError, ValidationError:
-        return NotesState()
-
-
-def _save_state(state: NotesState, path: Path) -> None:
-    path.write_text(state.model_dump_json(indent=2) + "\n", encoding="utf-8")

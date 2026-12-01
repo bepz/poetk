@@ -8,7 +8,7 @@ by hand when it is wrong.
 
 from pathlib import Path
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from poetk_campaign_buddy.route import LevelNote, Route
 
@@ -26,19 +26,6 @@ class Progress(BaseModel):
     dismissed_levels: list[int] = Field(
         default_factory=list, description="Levels whose notes the user dismissed."
     )
-
-
-def load_progress(path: Path) -> Progress:
-    """Read saved progress, or start fresh if there is none or it is unreadable."""
-    try:
-        return Progress.model_validate_json(path.read_text(encoding="utf-8"))
-    except OSError, ValidationError:
-        return Progress()
-
-
-def save_progress(progress: Progress, path: Path) -> None:
-    """Write ``progress`` to ``path``."""
-    path.write_text(progress.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
 
 def advance(route: Route, step: int, area_id: str) -> int:

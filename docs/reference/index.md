@@ -18,5 +18,6 @@ from poetk import AreaEntered, Tool
 | [Hotkeys](hotkeys.md)             | Shortcuts for global hotkeys, and the `Hotkey` option type.     |
 | [Zones](zones.md)                 | The campaign's zones by act, and a picker to choose one.        |
 | [Widgets](widgets.md)             | Widgets for tools' panels: Markdown text, lists with headers.   |
+| [State](state.md)                 | State a tool keeps between sessions.                            |
 | [Theme](theme.md)                 | The overlay's colors and text styles, for matching widgets.     |
 | [Testing](testing.md)             | Running a tool in tests, like poetk does.                       |

@@ -23,6 +23,7 @@ nav = [
     { "Hotkeys" = "reference/hotkeys.md" },
     { "Zones" = "reference/zones.md" },
     { "Widgets" = "reference/widgets.md" },
+    { "State" = "reference/state.md" },
     { "Theme" = "reference/theme.md" },
     { "Testing" = "reference/testing.md" },
   ] },

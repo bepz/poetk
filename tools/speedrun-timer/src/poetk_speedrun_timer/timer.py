@@ -9,7 +9,7 @@ from datetime import datetime
 from enum import Enum
 from pathlib import Path
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from poetk_speedrun_timer.run import AreaVisit, Death, LevelReached, Run, RunEvent
 
@@ -203,17 +203,3 @@ class Timer:
         assert self.run is not None  # Only a run can finish.
         self.run.finished = True
         self.state = TimerState.FINISHED
-
-
-def load_timer(path: Path) -> Timer:
-    """Continue the timer saved at ``path``, or start fresh if there is none."""
-    try:
-        saved = SavedTimer.model_validate_json(path.read_text(encoding="utf-8"))
-    except OSError, ValidationError:
-        saved = SavedTimer()
-    return Timer(saved)
-
-
-def save_timer(timer: Timer, now: float, path: Path) -> None:
-    """Write the state of ``timer`` as of ``now`` to ``path``."""
-    path.write_text(timer.save(now).model_dump_json(indent=2) + "\n", encoding="utf-8")

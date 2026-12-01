@@ -29,10 +29,7 @@ from poetk_speedrun_timer.panel import (
     format_time,
 )
 from poetk_speedrun_timer.run import Run, file_name, load_run, save_run
-from poetk_speedrun_timer.timer import TimerState, load_timer, save_timer
-
-STATE_FILE_NAME = "state.json"
-"""Kept in the tool's data folder."""
+from poetk_speedrun_timer.timer import SavedTimer, Timer, TimerState
 
 RUNS_FOLDER_NAME = "runs"
 """Where runs are saved unless the options say otherwise, in the data folder."""
@@ -103,8 +100,8 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
     def start(self) -> None:
         """Continue the saved run, and follow the player."""
         self._zones = bundled_zones()
-        self._state_file = self.context.data_dir / STATE_FILE_NAME
-        self.timer = load_timer(self._state_file)
+        self._state_file = self.context.state_file(SavedTimer)
+        self.timer = Timer(self._state_file.load())
 
         self.time_label = QLabel()
         self.time_label.setStyleSheet(TIME_STYLE)
@@ -256,7 +253,7 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
         self._render()
 
     def _save(self) -> None:
-        save_timer(self.timer, clock(), self._state_file)
+        self._state_file.save(self.timer.save(clock()))
 
     def _render(self) -> None:
         now = clock()

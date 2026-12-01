@@ -30,13 +30,11 @@ from poetk_campaign_buddy.progress import (
     active_level_note,
     advance,
     clamp,
-    load_progress,
-    save_progress,
 )
 from poetk_campaign_buddy.route import LevelNote, Route, load_route
 
-PROGRESS_FILE_NAME = "progress.json"
-"""Kept in the tool's data folder."""
+PROGRESS_FILE_NAME = "progress"
+"""The name of the state file that keeps the progress."""
 
 NO_ROUTE_MESSAGE = "Choose a route file in the options."
 
@@ -146,8 +144,8 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
     def start(self) -> None:
         """Load the route and progress, and follow the player."""
         self._zones = bundled_zones()
-        self._progress_file = self.context.data_dir / PROGRESS_FILE_NAME
-        self._progress = load_progress(self._progress_file)
+        self._progress_file = self.context.state_file(Progress, PROGRESS_FILE_NAME)
+        self._progress = self._progress_file.load()
         self._route: Route | None = None
         self._route_file: Path | None = None
         self._problem = NO_ROUTE_MESSAGE
@@ -267,7 +265,7 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
         self._editor_panel.close()
 
     def _save(self) -> None:
-        save_progress(self._progress, self._progress_file)
+        self._progress_file.save(self._progress)
 
     def _render(self) -> None:
         route = self._route

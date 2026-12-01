@@ -24,6 +24,7 @@ from poetk.config import ConfigSection, NoConfig
 from poetk.hotkeys import HotkeyError
 from poetk.overlay import Overlay, OverlayMode, OverlayPanel
 from poetk.panel import Panel
+from poetk.state import StateFile
 
 TOOL_ENTRY_POINT_GROUP = "poetk.tools"
 
@@ -105,6 +106,17 @@ class ToolContext[C: BaseModel]:
         """
         self._data_dir.mkdir(parents=True, exist_ok=True)
         return self._data_dir
+
+    def state_file[S: BaseModel](
+        self, model: type[S], name: str = "state"
+    ) -> StateFile[S]:
+        """A file in `data_dir` that keeps the tool's state between sessions.
+
+        Args:
+            model: The Pydantic model of the state.
+            name: The file's name without ``.json``, for a tool with several.
+        """
+        return StateFile(self._data_dir / f"{name}.json", model)
 
     @property
     def panel(self) -> Panel:

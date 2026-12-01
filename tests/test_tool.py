@@ -81,6 +81,16 @@ class TestToolContext:
         assert context.data_dir == data_dir
         assert data_dir.is_dir()
 
+    def test_state_files_live_in_the_data_dir(
+        self, context: ToolContext[SampleConfig], data_dir: Path
+    ) -> None:
+        context.state_file(SampleConfig).save(SampleConfig(greeting="Saved"))
+        context.state_file(SampleConfig, "other").save(SampleConfig())
+
+        assert (data_dir / "state.json").is_file()
+        assert (data_dir / "other.json").is_file()
+        assert context.state_file(SampleConfig).load().greeting == "Saved"
+
     def test_data_dir_is_kept_when_closed(
         self, context: ToolContext[SampleConfig], data_dir: Path
     ) -> None:
