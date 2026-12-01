@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from poetk_clipboard import tool as tool_module
 from poetk_clipboard.entries import Entries, Entry
-from poetk_clipboard.panel import SEND_HINT, TEXT_HINT
+from poetk_clipboard.panel import SEND_HINT, TEXT_HINT, EntriesEditor
 from poetk_clipboard.tool import NO_HOTKEY_HINT, NO_TEXTS, Clipboard, ClipboardConfig
-from PySide6.QtCore import QModelIndex, Qt
+from PySide6.QtCore import QModelIndex, Qt, qInstallMessageHandler
 from pytestqt.qtbot import QtBot
 
 from poetk import OverlayMode, RadialItem
@@ -249,3 +249,16 @@ def test_label_comes_before_the_text(
     editor.label.setFocus()
     qtbot.keyClick(editor.label, Qt.Key.Key_Tab)
     qtbot.waitUntil(lambda: editor.text.hasFocus())
+
+
+def test_editor_sets_up_without_qt_warnings(qapp: object) -> None:
+    messages: list[str] = []
+    previous = qInstallMessageHandler(
+        lambda mode, context, message: messages.append(message)
+    )
+    try:
+        EntriesEditor()
+    finally:
+        qInstallMessageHandler(previous)
+
+    assert messages == []

@@ -41,18 +41,17 @@ class EntriesEditor(QWidget):
         self.new = icon_button(_ICONS / "new.svg", "New text")
         self.delete = icon_button(_ICONS / "delete.svg", "Delete text")
 
-        self.text = QLineEdit()
-        self.text.setPlaceholderText("e.g. /hideout")
+        # Created in the order they show, which is also the order of Tab.
         self.label = QLineEdit()
         self.label.setPlaceholderText("Shown in the menu instead of the text")
+        self.text = QLineEdit()
+        self.text.setPlaceholderText("e.g. /hideout")
         self.send = QCheckBox("Send: press Enter before and after, e.g. for chat")
         self._fields = QWidget()
         form = QFormLayout(self._fields)
         form.setContentsMargins(0, 0, 0, 0)
         form.addRow("Label", self.label)
         form.addRow("Text", self.text)
-        QWidget.setTabOrder(self.label, self.text)
-        QWidget.setTabOrder(self.text, self.send)
         form.addRow(self.send)
 
         self.status = QLabel()
