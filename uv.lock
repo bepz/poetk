@@ -6,6 +6,7 @@ requires-python = ">=3.14"
 members = [
     "poetk",
     "poetk-campaign-buddy",
+    "poetk-clipboard",
     "poetk-example",
     "poetk-notes",
     "poetk-speedrun-timer",
@@ -390,6 +391,7 @@ dependencies = [
 dev = [
     { name = "mkdocstrings", extra = ["python"] },
     { name = "poetk-campaign-buddy" },
+    { name = "poetk-clipboard" },
     { name = "poetk-example" },
     { name = "poetk-notes" },
     { name = "poetk-speedrun-timer" },
@@ -411,6 +413,7 @@ requires-dist = [
 dev = [
     { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0.8" },
     { name = "poetk-campaign-buddy", editable = "tools/campaign-buddy" },
+    { name = "poetk-clipboard", editable = "tools/clipboard" },
     { name = "poetk-example", editable = "tools/example" },
     { name = "poetk-notes", editable = "tools/notes" },
     { name = "poetk-speedrun-timer", editable = "tools/speedrun-timer" },
@@ -426,6 +429,21 @@ dev = [
 name = "poetk-campaign-buddy"
 version = "0.1.0"
 source = { editable = "tools/campaign-buddy" }
+dependencies = [
+    { name = "poetk" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "poetk", editable = "." },
+    { name = "pydantic", specifier = ">=2.14.4" },
+]
+
+[[package]]
+name = "poetk-clipboard"
+version = "0.1.0"
+source = { editable = "tools/clipboard" }
 dependencies = [
     { name = "poetk" },
     { name = "pydantic" },
