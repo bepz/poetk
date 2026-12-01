@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QCheckBox,
     QFormLayout,
@@ -117,9 +118,9 @@ class EntriesEditor(QWidget):
         self.status.setVisible(bool(text))
 
     def _add_item(self, entry: Entry) -> None:
-        item = QListWidgetItem(entry.title or "(empty)")
-        item.setData(_ENTRY_ROLE, entry)
+        item = QListWidgetItem()
         item.setSizeHint(QSize(0, 24))
+        _show_entry(item, entry)
         self.list.addItem(item)
 
     def _show_current(self) -> None:
@@ -133,7 +134,18 @@ class EntriesEditor(QWidget):
 
     def _edit(self, **changes: object) -> None:
         item = self.list.currentItem()
-        entry = item.data(_ENTRY_ROLE).model_copy(update=changes)
-        item.setData(_ENTRY_ROLE, entry)
-        item.setText(entry.title or "(empty)")
+        _show_entry(item, item.data(_ENTRY_ROLE).model_copy(update=changes))
         self.changed.emit()
+
+
+SEND_HINT = "Sends: Enter, the text, Enter"
+TEXT_HINT = "Writes the text"
+
+
+def _show_entry(item: QListWidgetItem, entry: Entry) -> None:
+    """Show ``entry`` in ``item``, with an icon for whether it sends itself."""
+    item.setData(_ENTRY_ROLE, entry)
+    item.setText(entry.title or "(empty)")
+    icon = "send.svg" if entry.send else "text.svg"
+    item.setIcon(QIcon(str(_ICONS / icon)))
+    item.setToolTip(SEND_HINT if entry.send else TEXT_HINT)

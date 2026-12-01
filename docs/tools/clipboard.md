@@ -10,8 +10,9 @@ its hotkey under *Hotkeys* on its page.
 
 ## Your texts
 
-In interactive mode, the Clipboard's panel lists your texts. Click one to
-edit it below the list:
+In interactive mode, the Clipboard's panel lists your texts. An Enter arrow
+in front marks texts that send themselves, a clipboard those that are only
+written. Click one to edit it below the list:
 
 | Field     | Meaning                                                                    |
 | --------- | -------------------------------------------------------------------------- |

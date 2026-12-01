@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from poetk_clipboard import tool as tool_module
 from poetk_clipboard.entries import Entries, Entry
+from poetk_clipboard.panel import SEND_HINT, TEXT_HINT
 from poetk_clipboard.tool import NO_HOTKEY_HINT, NO_TEXTS, Clipboard, ClipboardConfig
 from PySide6.QtCore import QModelIndex, Qt
 from pytestqt.qtbot import QtBot
@@ -218,3 +219,18 @@ def test_drag_is_on(clipboard: Clipboard) -> None:
 
     assert mode is clipboard.editor.list.DragDropMode.InternalMove
     assert Qt.ItemFlag.ItemIsDragEnabled in clipboard.editor.list.item(0).flags()
+
+
+def test_icons_tell_sending_texts_apart(clipboard: Clipboard) -> None:
+    editor = clipboard.editor
+    sending, plain = editor.list.item(0), editor.list.item(1)
+
+    assert sending.toolTip() == SEND_HINT
+    assert plain.toolTip() == TEXT_HINT
+    assert sending.icon().cacheKey() != plain.icon().cacheKey()
+    assert not sending.icon().isNull()
+
+    editor.list.setCurrentRow(1)
+    editor.send.click()
+
+    assert editor.list.item(1).toolTip() == SEND_HINT
