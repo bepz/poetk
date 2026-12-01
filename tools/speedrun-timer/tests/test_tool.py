@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from poetk_speedrun_timer import tool as tool_module
+from poetk_speedrun_timer.panel import PANEL_WIDTH
 from poetk_speedrun_timer.run import load_run
 from poetk_speedrun_timer.timer import TimerState, load_timer
 from poetk_speedrun_timer.tool import (
@@ -231,6 +232,25 @@ class TestPanel:
 
         frame = overlay.panels[0].frame
         qtbot.waitUntil(lambda: frame.width() == frame.sizeHint().width())
+
+    def test_content_fills_a_resized_panel(
+        self,
+        tool: SpeedrunTimer,
+        log: Callable[[str], None],
+        overlay: Overlay,
+        qtbot: QtBot,
+    ) -> None:
+        enter(log, "G1_1", "The Riverbank")
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(overlay.window)
+        default_controls = tool.controls.y()
+
+        overlay.restore_panel_sizes({"Speedrun Timer": (600, 500)})
+
+        qtbot.waitUntil(lambda: tool.events.width() > PANEL_WIDTH)
+        assert tool.controls.y() > default_controls
+        assert tool.time_label.y() < tool.events.y()
 
 
 class TestRun:

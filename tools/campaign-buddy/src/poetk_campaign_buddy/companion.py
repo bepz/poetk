@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import override
 
 from pydantic import BaseModel, Field, ValidationError
 from PySide6.QtCore import QFileSystemWatcher, QSize
@@ -80,7 +81,6 @@ class StepControls(QWidget):
     ) -> None:
         """Create the controls. They call back with the step the user chose."""
         super().__init__()
-        self.setFixedWidth(PANEL_WIDTH)
         self._on_step_chosen = on_step_chosen
         self._step = 0
         self.previous = _icon_button("previous.svg", "Previous step")
@@ -104,6 +104,11 @@ class StepControls(QWidget):
         self.steps.activated.connect(self._choose)
         self.edit.clicked.connect(on_edit)
         self.dismiss.clicked.connect(on_dismiss)
+
+    @override
+    def sizeHint(self) -> QSize:
+        """``PANEL_WIDTH`` wide, until the user resizes the panel."""
+        return QSize(PANEL_WIDTH, super().sizeHint().height())
 
     def show_route(
         self, route: Route, step: int, zones: ZoneList, has_level_note: bool

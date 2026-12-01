@@ -1,7 +1,11 @@
 """Widgets shared by the companion and the editor's preview."""
 
+from typing import override
+
+from PySide6.QtCore import QSize
 from PySide6.QtWidgets import (
     QLabel,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -10,7 +14,8 @@ from poetk import MarkdownView, ZoneList
 from poetk_campaign_buddy.route import LevelNote, Route, Step
 
 PANEL_WIDTH = 320
-"""Notes wrap at this width, so long notes don't stretch the panel."""
+"""Notes wrap at this width, so long notes don't stretch the panel. The
+widgets grow into a panel the user made wider."""
 
 DIM_STYLE = "color: #a09a8c;"
 HEADING_STYLE = "color: #c8aa6e; font-weight: bold;"
@@ -34,7 +39,6 @@ class StepView(QWidget):
     def __init__(self) -> None:
         """Create an empty view."""
         super().__init__()
-        self.setFixedWidth(PANEL_WIDTH)
         self.breadcrumbs = _label(HEADING_STYLE)
         self.notes = MarkdownView(PANEL_WIDTH)
         self.upcoming = _label(DIM_STYLE)
@@ -42,6 +46,11 @@ class StepView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         for part in self._parts():
             layout.addWidget(part)
+
+    @override
+    def sizeHint(self) -> QSize:
+        """``PANEL_WIDTH`` wide, until the user resizes the panel."""
+        return QSize(PANEL_WIDTH, super().sizeHint().height())
 
     def show_message(self, text: str) -> None:
         """Show only ``text``, e.g. because there is no route."""
@@ -80,14 +89,22 @@ class LevelNoteView(QWidget):
     def __init__(self) -> None:
         """Create an empty, hidden view."""
         super().__init__()
-        self.setFixedWidth(PANEL_WIDTH)
         self.heading = _label(HEADING_STYLE)
         self.notes = MarkdownView(PANEL_WIDTH)
+        # A panel the user made taller gives the room to the step's notes.
+        self.notes.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.heading)
         layout.addWidget(self.notes)
         self.setVisible(False)
+
+    @override
+    def sizeHint(self) -> QSize:
+        """``PANEL_WIDTH`` wide, until the user resizes the panel."""
+        return QSize(PANEL_WIDTH, super().sizeHint().height())
 
     def show_note(self, note: LevelNote | None) -> None:
         """Show ``note``, or hide the view if there is none."""

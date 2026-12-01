@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import override
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QIcon
@@ -20,7 +21,8 @@ from poetk_speedrun_timer.run import AreaVisit, LevelReached, Run, RunEvent
 from poetk_speedrun_timer.timer import TimerState
 
 PANEL_WIDTH = 280
-"""Wide enough for long zone names, so the panel doesn't change size."""
+"""Wide enough for long zone names, so the panel doesn't change size. The
+widgets grow into a panel the user made wider."""
 
 TIME_STYLE = "color: #e6e1d6; font-size: 26px; font-weight: bold;"
 DIM_STYLE = "color: #a09a8c;"
@@ -77,7 +79,6 @@ class EventList(QWidget):
     def __init__(self) -> None:
         """Create an empty list."""
         super().__init__()
-        _fix_width(self)
         self._grid = QGridLayout()
         self._grid.setContentsMargins(0, 0, 0, 0)
         self._grid.setColumnStretch(1, 1)
@@ -89,6 +90,14 @@ class EventList(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(self._grid)
         layout.addWidget(self.message)
+        # A panel the user made taller leaves the room below the events.
+        layout.addStretch()
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
+
+    @override
+    def sizeHint(self) -> QSize:
+        """``PANEL_WIDTH`` wide, until the user resizes the panel."""
+        return QSize(PANEL_WIDTH, super().sizeHint().height())
 
     def show_events(self, rows: Sequence[EventRow], message: str = "") -> None:
         """Show ``rows``, or ``message`` instead if there are none."""
@@ -139,7 +148,6 @@ class TimerControls(QWidget):
         first.
         """
         super().__init__()
-        _fix_width(self)
         self._on_reset = on_reset
         self._has_unsaved_changes = has_unsaved_changes
         self.toggle = _icon_button("start.svg", "Start")
@@ -176,6 +184,11 @@ class TimerControls(QWidget):
         self.confirm_reset.clicked.connect(self._reset)
         self.cancel_reset.clicked.connect(lambda: self._confirmation.setVisible(False))
 
+    @override
+    def sizeHint(self) -> QSize:
+        """``PANEL_WIDTH`` wide, until the user resizes the panel."""
+        return QSize(PANEL_WIDTH, super().sizeHint().height())
+
     @property
     def asking(self) -> bool:
         """Whether Reset waits for the user to confirm."""
@@ -208,12 +221,6 @@ class TimerControls(QWidget):
     def _reset(self) -> None:
         self._confirmation.setVisible(False)
         self._on_reset()
-
-
-def _fix_width(widget: QWidget) -> None:
-    widget.setFixedWidth(PANEL_WIDTH)
-    # Stretch inside the widget would otherwise stretch the panel to the screen.
-    widget.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
 
 
 def _icon_button(icon_file: str, tooltip: str) -> QPushButton:

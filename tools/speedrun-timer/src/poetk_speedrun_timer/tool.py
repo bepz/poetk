@@ -22,7 +22,6 @@ from poetk import (
     bundled_zones,
 )
 from poetk_speedrun_timer.panel import (
-    PANEL_WIDTH,
     TIME_STYLE,
     EventList,
     TimerControls,
@@ -109,7 +108,6 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
 
         self.time_label = QLabel()
         self.time_label.setStyleSheet(TIME_STYLE)
-        self.time_label.setFixedWidth(PANEL_WIDTH)
         self.events = EventList()
         self.controls = TimerControls(
             self._toggle,

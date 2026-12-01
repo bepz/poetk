@@ -8,6 +8,7 @@ from poetk_campaign_buddy.companion import (
     CampaignBuddy,
     CampaignBuddyConfig,
 )
+from poetk_campaign_buddy.panel import PANEL_WIDTH
 from poetk_campaign_buddy.progress import load_progress
 from poetk_campaign_buddy.route import LevelNote, Route, Section, Step, save_route
 from PySide6.QtCore import Qt
@@ -348,6 +349,21 @@ class TestControls:
 
         frame = overlay.panels[0].frame
         qtbot.waitUntil(lambda: frame.width() == frame.sizeHint().width())
+
+    def test_notes_fill_a_resized_panel(
+        self, tool: CampaignBuddy, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        overlay.show()
+        overlay.toggle_mode()
+        qtbot.waitExposed(overlay.window)
+        notes = tool.step_view.notes
+        default_height = notes.height()
+
+        overlay.restore_panel_sizes({"Campaign Buddy": (600, 600)})
+
+        qtbot.waitUntil(lambda: notes.width() > PANEL_WIDTH)
+        assert notes.height() > default_height
+        assert tool.controls.width() > PANEL_WIDTH
 
     def test_icon_buttons_explain_themselves(self, tool: CampaignBuddy) -> None:
         assert tool.controls.previous.toolTip() == "Previous step"
