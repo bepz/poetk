@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, ValidationError
 from PySide6.QtCore import QTimer
 
 from poetk import OverlayMode, Tool
+from poetk_notes.checklist import toggle_task
 from poetk_notes.notes import NotesFolder, TitleError, in_order
 from poetk_notes.panel import NoteControls, NoteView
 
@@ -85,6 +86,7 @@ class Notes(Tool[NotesConfig]):
         controls.edit.toggled.connect(self._set_editing)
         controls.notes.model().rowsMoved.connect(lambda: self._reordered())
         self.view.editor.textChanged.connect(self._edited)
+        self.view.task_clicked.connect(self._toggle_task)
 
         self.context.on_config_changed(self._apply_config)
         self.context.on_mode_changed(self._apply_mode)
@@ -171,6 +173,14 @@ class Notes(Tool[NotesConfig]):
             # What's in the editor, also if saving it failed, so it isn't lost.
             self.view.show_note(self._editor_text())
         self.view.set_editing(editing)
+
+    def _toggle_task(self, task: int) -> None:
+        try:
+            markdown = toggle_task(self._editor_text(), task)
+        except IndexError:  # pragma: no cover - the checklist tests show they agree
+            return  # The rendered note and its Markdown disagree: leave both.
+        self.view.show_note(markdown)
+        self._save_note()
 
     def _new(self) -> None:
         self._save_note()

@@ -11,7 +11,7 @@ from poetk_notes.tool import (
     Notes,
     NotesConfig,
 )
-from PySide6.QtCore import QModelIndex, Qt
+from PySide6.QtCore import QModelIndex, QPoint, Qt, QUrl
 from PySide6.QtWidgets import QPushButton
 from pytestqt.qtbot import QtBot
 
@@ -564,3 +564,68 @@ class TestOrder:
         add_notes(Act_0="")
 
         assert listed(start_tool()) == ["Act 3", "Act 1", "Act 2", "Act 0"]
+
+
+class TestChecklists:
+    NOTE = "# Act 1\n- [ ] Get the gem\n- [x] Talk to Renly\n\n[Wiki](https://www.poe2wiki.net/)"
+
+    @pytest.fixture
+    def checklist(
+        self, add_notes: Callable[..., None], start_tool: StartTool, overlay: Overlay
+    ) -> Notes:
+        add_notes(Act_1=self.NOTE)
+        tool = start_tool()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        return tool
+
+    def click_line(self, tool: Notes, qtbot: QtBot, text: str) -> None:
+        """Click the rendered line that starts with ``text``."""
+        rendered = tool.view.rendered
+        block = rendered.document().begin()
+        while not block.text().startswith(text):
+            block = block.next()
+        line = rendered.document().documentLayout().blockBoundingRect(block)
+        position = QPoint(int(line.left()) + 30, int(line.center().y()))
+        qtbot.mouseClick(rendered.viewport(), Qt.MouseButton.LeftButton, pos=position)
+
+    @pytest.mark.parametrize(
+        ("line", "saved"),
+        [
+            ("Get the gem", "- [x] Get the gem\n- [x] Talk to Renly"),
+            ("Talk to Renly", "- [ ] Get the gem\n- [ ] Talk to Renly"),
+        ],
+    )
+    def test_clicking_a_task_toggles_and_saves_it(
+        self,
+        checklist: Notes,
+        folder: NotesFolder,
+        qtbot: QtBot,
+        line: str,
+        saved: str,
+    ) -> None:
+        self.click_line(checklist, qtbot, line)
+
+        assert saved in folder.read("Act 1")
+        assert saved in checklist.view.editor.toPlainText()
+
+    def test_clicking_other_text_changes_nothing(
+        self, checklist: Notes, folder: NotesFolder, qtbot: QtBot
+    ) -> None:
+        self.click_line(checklist, qtbot, "Act 1")
+
+        assert folder.read("Act 1") == self.NOTE
+
+    def test_clicking_a_link_follows_it(
+        self, checklist: Notes, folder: NotesFolder, qtbot: QtBot
+    ) -> None:
+        rendered = checklist.view.rendered
+        # Record the link instead of opening a browser.
+        rendered.setOpenExternalLinks(False)
+        rendered.setOpenLinks(False)
+        clicked: list[QUrl] = []
+        rendered.anchorClicked.connect(clicked.append)
+
+        self.click_line(checklist, qtbot, "Wiki")
+
+        assert folder.read("Act 1") == self.NOTE
+        assert clicked == [QUrl("https://www.poe2wiki.net/")]

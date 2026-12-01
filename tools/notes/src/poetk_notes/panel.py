@@ -2,9 +2,10 @@
 
 from collections.abc import Sequence
 from pathlib import Path
+from typing import override
 
-from PySide6.QtCore import QSize
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, Signal
+from PySide6.QtGui import QIcon, QMouseEvent, QTextBlock, QTextBlockFormat
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -43,11 +44,15 @@ _ICONS = Path(__file__).with_name("icons")
 class NoteView(QWidget):
     """The current note: rendered, or as Markdown in an editor."""
 
+    task_clicked = Signal(int)
+    """A checkbox in the rendered note was clicked: the first is 0, and so on."""
+
     def __init__(self, max_height: int) -> None:
         """Create an empty view that grows up to ``max_height`` before scrolling."""
         super().__init__()
         _fix_width(self)
         self.rendered = MarkdownView(PANEL_WIDTH, max_height)
+        self.rendered.viewport().installEventFilter(self)
         self.editor = QPlainTextEdit()
         self.editor.setPlaceholderText("Markdown, e.g.\n# Act 1\n- [ ] Get the gem")
         self.editor.setFixedWidth(PANEL_WIDTH)
@@ -65,7 +70,9 @@ class NoteView(QWidget):
 
     def show_note(self, markdown: str) -> None:
         """Show ``markdown``, rendered and in the editor."""
+        scrolled = self.rendered.verticalScrollBar().value()
         self.rendered.show_markdown(markdown)
+        self.rendered.verticalScrollBar().setValue(scrolled)
         if self.editor.toPlainText() != markdown:
             self.editor.setPlainText(markdown)
 
@@ -83,6 +90,34 @@ class NoteView(QWidget):
         """Let notes grow up to ``max_height`` before they scroll."""
         self.rendered.set_max_height(max_height)
         self.editor.setFixedHeight(max_height)
+
+    @override
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        """Report clicks on the rendered note's checkboxes."""
+        if (
+            isinstance(event, QMouseEvent)
+            and event.type() is QEvent.Type.MouseButtonRelease
+            and event.button() is Qt.MouseButton.LeftButton
+        ):
+            task = self._task_at(event.position().toPoint())
+            if task is not None:
+                self.task_clicked.emit(task)
+                return True
+        return super().eventFilter(watched, event)
+
+    def _task_at(self, position: QPoint) -> int | None:
+        """The number of the task item at ``position``, if there is one."""
+        if self.rendered.anchorAt(position):
+            return None  # A link: let it open.
+        clicked = self.rendered.cursorForPosition(position).block()
+        if not _is_task(clicked):
+            return None
+        task = 0
+        block = self.rendered.document().begin()
+        while block != clicked:
+            task += _is_task(block)
+            block = block.next()
+        return task
 
 
 class NoteControls(QWidget):
@@ -184,6 +219,13 @@ class NoteControls(QWidget):
         """Tell the user about a problem, or hide the message if ``text`` is empty."""
         self.status.setText(text)
         self.status.setVisible(bool(text))
+
+
+def _is_task(block: QTextBlock) -> bool:
+    return block.blockFormat().marker() in (
+        QTextBlockFormat.MarkerType.Checked,
+        QTextBlockFormat.MarkerType.Unchecked,
+    )
 
 
 def _fix_width(widget: QWidget) -> None:

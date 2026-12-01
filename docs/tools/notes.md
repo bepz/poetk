@@ -16,6 +16,18 @@ Notes are [Markdown](https://commonmark.org/help/): `# ` for a heading,
 `**bold**`, `*italic*`, `- ` for a bullet, `1. ` for a numbered list, and so
 on.
 
+### Checklists
+
+`- [ ] ` starts an open item of a checklist, and `- [x] ` a done one:
+
+```markdown
+- [ ] Get the gem from the Mud Burrow
+- [x] Talk to Renly
+```
+
+They show as checkboxes. In interactive mode, click an item to tick it or
+untick it; the note saves right away.
+
 ## Writing and managing notes
 
 In interactive mode, the panel lists your notes above the current one.
