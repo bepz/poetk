@@ -8,6 +8,7 @@ from PySide6.QtGui import (
     QMouseEvent,
 )
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QFrame,
     QGraphicsOpacityEffect,
     QLabel,
@@ -61,6 +62,25 @@ class _TitleBar(QLabel):
             self.setCursor(Qt.CursorShape.OpenHandCursor)
             released_at = self.mapTo(self._frame, ev.position().toPoint())
             self._on_drag_finished(self._frame.rect().contains(released_at))
+
+
+def _space_taken(widget: QWidget) -> QSize:
+    """The space ``widget`` takes from the others on its panel.
+
+    That is its width if it sits beside them, else its height, with spacing.
+    """
+    size = widget.sizeHint().expandedTo(widget.minimumSize())
+    size = size.boundedTo(widget.maximumSize())
+    parent = widget.parentWidget()
+    layout = parent.layout() if parent is not None else None
+    spacing = max(layout.spacing(), 0) if layout is not None else 0
+    beside = isinstance(layout, QBoxLayout) and layout.direction() in (
+        QBoxLayout.Direction.LeftToRight,
+        QBoxLayout.Direction.RightToLeft,
+    )
+    if beside:
+        return QSize(size.width() + spacing, 0)
+    return QSize(0, size.height() + spacing)
 
 
 def _keep_inside(position: QPoint, widget: QWidget, area: QWidget) -> QPoint:
@@ -120,6 +140,8 @@ class OverlayPanel:
         self._widgets: list[QWidget] = []
         self._size: QSize | None = None
         """The size the user gave the panel, if they resized it."""
+        self._interactive = False
+        self._interactive_only: list[QWidget] = []
 
     def set_title(self, title: str) -> None:
         """Show ``title`` at the top of the panel. The panel's `id` stays the same."""
@@ -149,8 +171,25 @@ class OverlayPanel:
 
     def _use_chosen_size(self) -> None:
         assert self._size is not None
+        size = self._size
+        if not self._interactive:
+            # Give back the space of what only shows in interactive mode, as a
+            # panel that keeps its own size does.
+            for widget in self._interactive_only:
+                size = size - _space_taken(widget)
         self._layout.setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
-        self.frame.setFixedSize(self._size.expandedTo(self.minimum_size()))
+        self.frame.setFixedSize(size.expandedTo(self.minimum_size()))
+
+    def set_interactive_only(self, widget: QWidget) -> None:
+        """Show ``widget``, which is on this panel, only in interactive mode."""
+        self._interactive_only.append(widget)
+        widget.setVisible(self._interactive)
+        self._fit_size()
+
+    def _set_interactive(self, interactive: bool) -> None:
+        self._interactive = interactive
+        for widget in self._interactive_only:
+            widget.setVisible(interactive)
 
     @property
     def widgets(self) -> Sequence[QWidget]:

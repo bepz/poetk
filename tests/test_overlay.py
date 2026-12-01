@@ -2,7 +2,14 @@ from collections.abc import Mapping, Set
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt
-from PySide6.QtWidgets import QApplication, QLabel, QLineEdit, QPushButton, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QWidget,
+)
 from pytestqt.qtbot import QtBot
 
 from poetk.overlay import (
@@ -1276,6 +1283,59 @@ class TestResizing:
         interactive.set_mode(OverlayMode.INTERACTIVE)
 
         qtbot.waitUntil(lambda: panel.frame.width() >= 400)
+
+    def test_resized_panel_gives_back_the_width_of_interactive_only_widgets(
+        self, interactive: Overlay, panel: OverlayPanel, qtbot: QtBot
+    ) -> None:
+        columns = QWidget()
+        layout = QHBoxLayout(columns)
+        layout.setSpacing(6)
+        side = QWidget()
+        side.setFixedSize(150, 50)
+        layout.addWidget(side)
+        layout.addWidget(QLabel("Note"), stretch=1)
+        panel.add_widget(columns)
+        panel.set_interactive_only(side)
+        interactive.restore_panel_sizes({"Area": (500, 300)})
+
+        interactive.set_mode(OverlayMode.PASSIVE)
+
+        qtbot.waitUntil(lambda: panel.frame.size() == QSize(500 - 150 - 6, 300))
+
+    def test_resized_panel_gives_back_the_height_of_interactive_only_widgets(
+        self, interactive: Overlay, panel: OverlayPanel, qtbot: QtBot
+    ) -> None:
+        panel.add_widget(QLabel("Steps"))
+        below = QWidget()
+        below.setFixedSize(50, 80)
+        panel.add_widget(below)
+        panel.set_interactive_only(below)
+        interactive.restore_panel_sizes({"Area": (500, 300)})
+        layout = panel.frame.layout()
+        assert layout is not None
+        spacing = layout.spacing()
+
+        interactive.set_mode(OverlayMode.PASSIVE)
+
+        qtbot.waitUntil(lambda: panel.frame.size() == QSize(500, 300 - 80 - spacing))
+        interactive.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitUntil(lambda: panel.frame.size() == QSize(500, 300))
+
+
+@pytest.mark.parametrize("mode", list(OverlayMode))
+def test_interactive_only_widgets_show_in_interactive_mode(
+    overlay: Overlay, mode: OverlayMode
+) -> None:
+    panel = overlay.add_panel("Area")
+    controls = QPushButton("Start")
+    panel.add_widget(controls)
+    overlay.set_mode(mode)
+
+    panel.set_interactive_only(controls)
+
+    assert controls.isVisibleTo(panel.frame) is (mode is OverlayMode.INTERACTIVE)
+    overlay.toggle_mode()
+    assert controls.isVisibleTo(panel.frame) is (mode is OverlayMode.PASSIVE)
 
 
 def test_closed_radial_menus_are_reported(overlay: Overlay) -> None:

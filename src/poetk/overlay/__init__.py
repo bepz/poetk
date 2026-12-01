@@ -512,6 +512,7 @@ class Overlay:
 
     def _update_panel_visibility(self, panel: OverlayPanel) -> None:
         interactive = self._mode is OverlayMode.INTERACTIVE
+        panel._set_interactive(interactive)
         if panel.on_demand:
             panel.frame.setVisible(self.is_open(panel) and interactive)
             return

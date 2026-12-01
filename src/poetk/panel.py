@@ -46,6 +46,17 @@ class Panel:
         """Remove all widgets from the panel."""
         self._panel.clear()
 
+    def set_interactive_only(self, widget: QWidget) -> None:
+        """Show ``widget`` only while the overlay is interactive.
+
+        Use it for controls the player needs only to change something, like
+        buttons. ``widget`` must be on the panel, or inside a widget on it.
+        A panel the user resized gives back the space of such widgets in
+        passive mode: their width if they sit beside the others, else their
+        height.
+        """
+        self._panel.set_interactive_only(widget)
+
     @property
     def is_open(self) -> bool:
         """Whether a panel added with ``on_demand=True`` is open."""

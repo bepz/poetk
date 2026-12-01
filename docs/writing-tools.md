@@ -183,6 +183,24 @@ Qt layout: widgets that may grow, like a text view, fill it. A panel can't
 get smaller than the minimum sizes of its widgets, so give widgets that can
 shrink a small minimum, and avoid fixed sizes where the content can adapt.
 
+### Controls for interactive mode
+
+Buttons and other controls are of no use while the overlay is passive, as
+the player can't click them. Mark them with `set_interactive_only`, and
+poetk shows them only in interactive mode:
+
+```python
+panel = self.context.panel
+panel.add_widget(self._area)
+panel.add_widget(self._buttons)
+panel.set_interactive_only(self._buttons)
+```
+
+The widget can also sit inside another widget on the panel. A panel the
+user resized gives back the space of such widgets in passive mode, as one
+that keeps its own size does: their width if they sit beside the others,
+like a list left of a note, else their height.
+
 ### More panels
 
 Most tools need one panel. A tool can add more with
