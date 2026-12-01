@@ -12,10 +12,11 @@ as ``zones.json`` next to this module.
 from collections import Counter
 from functools import cache
 from importlib.resources import files
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import BaseModel
 
+from poetk.options import Editor, EditorContext, OptionEditor
 from poetk.widgets import GroupedComboBox
 
 ZONES_FILE_NAME = "zones.json"
@@ -62,11 +63,24 @@ def bundled_zones() -> ZoneList:
     return ZoneList.model_validate_json(text)
 
 
-class ZoneIdMarker:
-    """Marks `ZoneId` fields, so the options show a `ZonePicker` for them."""
+class ZoneEditor(OptionEditor):
+    """Lets the user choose a `ZoneId` option by the zone's name."""
+
+    def create(self, current: Any, optional: bool, context: EditorContext) -> Editor:
+        """A `ZonePicker`, with *None* first if the option is optional."""
+        picker = ZonePicker(bundled_zones())
+        if optional:
+            picker.insertItem(0, "None", "")
+        picker.set_zone(current or "")
+
+        def value() -> str | None:
+            zone = picker.zone()
+            return None if optional and not zone else zone
+
+        return Editor(picker, value)
 
 
-ZoneId = Annotated[str, ZoneIdMarker()]
+ZoneId = Annotated[str, ZoneEditor()]
 """The area id of a zone, as an option the user chooses by the zone's name::
 
     class MyConfig(BaseModel):

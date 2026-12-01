@@ -93,6 +93,10 @@ class TimerConfig(BaseModel):
     start_zone: ZoneId = "G1_1"
 ```
 
+An option type of your own can bring its own editor: put an `OptionEditor`
+in its metadata, like `ZoneId` and `Hotkey` do. See the
+[options reference](reference/options.md).
+
 Options are optional: a tool that needs none skips this step.
 
 ## 3. Write the tool

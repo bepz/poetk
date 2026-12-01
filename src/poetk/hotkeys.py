@@ -5,12 +5,16 @@ digit, Space, or F1 to F24. Letters, digits and Space need a modifier, or
 the hotkey would take the key away from the game.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Any, override
 
 from pydantic import AfterValidator
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QFocusEvent, QKeySequence
+from PySide6.QtWidgets import QKeySequenceEdit
+
+from poetk.options import Editor, EditorContext, OptionEditor
 
 # Modifier flags of the Win32 RegisterHotKey function.
 MOD_ALT = 0x1
@@ -89,11 +93,68 @@ def _check(text: str) -> str:
     return text
 
 
-class HotkeyMarker:
-    """Marks `Hotkey` fields, so the options record them from the keyboard."""
+class _HotkeyEdit(QKeySequenceEdit):
+    """Records keys while it has the focus, and says so."""
+
+    def __init__(self, current: str, on_recording: Callable[[bool], None]) -> None:
+        super().__init__(QKeySequence(current))
+        self._on_recording = on_recording
+
+    @override
+    def focusInEvent(self, event: QFocusEvent) -> None:
+        self._on_recording(True)
+        super().focusInEvent(event)
+
+    @override
+    def focusOutEvent(self, event: QFocusEvent) -> None:
+        super().focusOutEvent(event)
+        self._on_recording(False)
 
 
-Hotkey = Annotated[str, AfterValidator(_check), HotkeyMarker()]
+class HotkeyEditor(OptionEditor):
+    """Records a `Hotkey` option as the user presses the keys."""
+
+    group = "Hotkeys"
+
+    def create(self, current: Any, optional: bool, context: EditorContext) -> Editor:
+        """A key recorder that rejects keys that can't be a hotkey."""
+        edit = _HotkeyEdit(current or "", context.on_recording)
+        edit.setMaximumSequenceLength(1)
+        edit.setClearButtonEnabled(optional)
+        accepted = current or ""
+
+        def check() -> None:
+            # Keys that can't be a hotkey bring back the hotkey from before.
+            nonlocal accepted
+            text = _text(edit)
+            if (text or not optional) and not is_usable(text):
+                edit.setKeySequence(QKeySequence(accepted))
+            else:
+                accepted = text
+
+        edit.editingFinished.connect(check)
+
+        def value() -> str | None:
+            text = _text(edit)
+            return None if optional and not text else text
+
+        return Editor(edit, value)
+
+
+def is_usable(text: str) -> bool:
+    """Whether ``text`` is a shortcut that works as a global hotkey."""
+    try:
+        parse_shortcut(text)
+    except HotkeyError:
+        return False
+    return True
+
+
+def _text(edit: QKeySequenceEdit) -> str:
+    return edit.keySequence().toString(QKeySequence.SequenceFormat.PortableText)
+
+
+Hotkey = Annotated[str, AfterValidator(_check), HotkeyEditor()]
 """A keyboard shortcut like ``"Ctrl+F1"``, as an option.
 
 Options of this type must be shortcuts `parse_shortcut` accepts. The options
