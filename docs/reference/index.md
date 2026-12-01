@@ -14,4 +14,4 @@ from poetk import AreaEntered, Tool
 | [Client log](client-log.md)       | The events poetk reads from the game's client log.              |
 | [Configuration](config.md)        | How options are stored and validated.                           |
 | [Zones](zones.md)                 | The campaign's zones by act, and a picker to choose one.        |
-| [Widgets](widgets.md)             | Widgets for tools' panels, such as a list with group headers.   |
+| [Widgets](widgets.md)             | Widgets for tools' panels: Markdown text, lists with headers.   |

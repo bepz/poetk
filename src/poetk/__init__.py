@@ -20,7 +20,7 @@ from poetk.client_log import (
 from poetk.config import NoConfig
 from poetk.overlay import OverlayMode, OverlayPanel
 from poetk.tool import HotkeyError, Tool, ToolContext
-from poetk.widgets import GroupedComboBox
+from poetk.widgets import GroupedComboBox, MarkdownView
 from poetk.zones import Zone, ZoneGroup, ZoneId, ZoneList, ZonePicker, bundled_zones
 
 __all__ = [
@@ -36,6 +36,7 @@ __all__ = [
     "LevelUp",
     "LogEvent",
     "LogLine",
+    "MarkdownView",
     "NoConfig",
     "OverlayMode",
     "OverlayPanel",

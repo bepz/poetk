@@ -1,7 +1,6 @@
 import pytest
 from poetk_campaign_buddy.panel import (
     LevelNoteView,
-    MarkdownView,
     StepView,
     step_title,
 )
@@ -42,31 +41,6 @@ def test_step_title_prefers_own_title_then_zone_name_then_id(
     step: Step, title: str
 ) -> None:
     assert step_title(step, ZONES) == title
-
-
-class TestMarkdownView:
-    def test_renders_markdown(self, qapp: object) -> None:
-        view = MarkdownView()
-
-        view.show_markdown("**Beira**: +10% *cold* res")
-
-        assert view.text() == "Beira: +10% cold res"
-
-    def test_plain_text_keeps_markdown_characters(self, qapp: object) -> None:
-        view = MarkdownView()
-
-        view.show_text("Can't read my_route*.json")
-
-        assert view.text() == "Can't read my_route*.json"
-
-    def test_is_as_tall_as_its_text(self, qapp: object) -> None:
-        view = MarkdownView()
-        view.show_markdown("One line")
-        one_line = view.height()
-
-        view.show_markdown("- One\n- Two\n- Three")
-
-        assert view.height() > one_line
 
 
 class TestStepView:

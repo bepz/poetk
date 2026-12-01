@@ -2,7 +2,10 @@ import pytest
 from PySide6.QtCore import QModelIndex, Qt
 from pytestqt.qtbot import QtBot
 
-from poetk.widgets import GroupedComboBox
+from poetk.widgets import GroupedComboBox, MarkdownView
+
+WIDTH = 320
+TWENTY_LINES = "\n".join(f"- Line {n}" for n in range(20))
 
 
 @pytest.fixture
@@ -55,3 +58,54 @@ def test_clicking_an_item_chooses_it(combo: GroupedComboBox, qtbot: QtBot) -> No
 
     assert not combo.view().isVisible()
     assert combo.currentData() == "G1_1"
+
+
+class TestMarkdownView:
+    def test_renders_markdown(self, qapp: object) -> None:
+        view = MarkdownView(WIDTH)
+
+        view.show_markdown("**Beira**: +10% *cold* res")
+
+        assert view.text() == "Beira: +10% cold res"
+
+    def test_plain_text_keeps_markdown_characters(self, qapp: object) -> None:
+        view = MarkdownView(WIDTH)
+
+        view.show_text("Can't read my_route*.json")
+
+        assert view.text() == "Can't read my_route*.json"
+
+    def test_is_as_tall_as_its_text(self, qapp: object) -> None:
+        view = MarkdownView(WIDTH)
+        view.show_markdown("One line")
+        one_line = view.height()
+
+        view.show_markdown("- One\n- Two\n- Three")
+
+        assert view.height() > one_line
+
+    def test_wraps_at_its_width(self, qapp: object) -> None:
+        view = MarkdownView(WIDTH)
+
+        view.show_markdown("A long line that wraps " * 20)
+
+        assert view.width() == WIDTH
+        assert view.document().textWidth() == WIDTH
+
+    def test_taller_text_scrolls(self, qtbot: QtBot) -> None:
+        view = MarkdownView(WIDTH, max_height=50)
+        qtbot.addWidget(view)
+
+        view.show_markdown(TWENTY_LINES)
+        view.show()
+
+        assert view.height() == 50
+        qtbot.waitUntil(lambda: view.verticalScrollBar().maximum() > 0)
+
+    def test_max_height_can_change(self, qapp: object) -> None:
+        view = MarkdownView(WIDTH, max_height=50)
+        view.show_markdown(TWENTY_LINES)
+
+        view.set_max_height(None)
+
+        assert view.height() > 50
