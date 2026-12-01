@@ -191,6 +191,24 @@ class TestShowing:
 
         assert not tool.controls.isHidden()
 
+    def test_note_list_is_left_of_the_note(
+        self,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+        overlay: Overlay,
+        qtbot: QtBot,
+    ) -> None:
+        add_notes(Act_1="One")
+        tool = start_tool()
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(overlay.window)
+
+        controls, view = tool.controls.geometry(), tool.view.geometry()
+
+        assert controls.right() < view.left()
+        assert controls.top() == view.top()
+
     def test_unreadable_note_says_why(
         self,
         add_notes: Callable[..., None],

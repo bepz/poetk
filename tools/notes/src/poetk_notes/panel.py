@@ -23,6 +23,9 @@ from poetk import MarkdownView
 PANEL_WIDTH = 320
 """Notes wrap at this width, so long lines don't stretch the panel."""
 
+CONTROLS_WIDTH = 180
+"""The note list and its buttons, left of the note."""
+
 LIST_HEIGHT = 170
 """About five notes; more scroll."""
 
@@ -50,7 +53,7 @@ class NoteView(QWidget):
     def __init__(self, max_height: int) -> None:
         """Create an empty view that grows up to ``max_height`` before scrolling."""
         super().__init__()
-        _fix_width(self)
+        _fix_width(self, PANEL_WIDTH)
         self.rendered = MarkdownView(PANEL_WIDTH, max_height)
         self.rendered.viewport().installEventFilter(self)
         self.editor = QPlainTextEdit()
@@ -126,7 +129,7 @@ class NoteControls(QWidget):
     def __init__(self) -> None:
         """Create the controls. The tool connects their signals."""
         super().__init__()
-        _fix_width(self)
+        _fix_width(self, CONTROLS_WIDTH)
         self.setStyleSheet(CONTROLS_STYLE)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search notes")
@@ -144,13 +147,16 @@ class NoteControls(QWidget):
         self.confirm_rename = QPushButton("Rename")
         self.cancel_rename = QPushButton("Cancel")
         self.title_problem = _dim_label()
-        self._renaming = _row(self.title, self.confirm_rename, self.cancel_rename)
+        self._renaming = _stack(
+            self.title, _row(self.confirm_rename, self.cancel_rename)
+        )
 
         self.delete_question = QLabel()
         self.confirm_delete = QPushButton("Delete")
         self.cancel_delete = QPushButton("Keep it")
-        self._deleting = _row(
-            self.delete_question, self.confirm_delete, self.cancel_delete
+        self.delete_question.setWordWrap(True)
+        self._deleting = _stack(
+            self.delete_question, _row(self.confirm_delete, self.cancel_delete)
         )
 
         self.status = _dim_label()
@@ -259,8 +265,8 @@ def _is_task(block: QTextBlock) -> bool:
     )
 
 
-def _fix_width(widget: QWidget) -> None:
-    widget.setFixedWidth(PANEL_WIDTH)
+def _fix_width(widget: QWidget, width: int) -> None:
+    widget.setFixedWidth(width)
     # Stretch inside the widget would otherwise stretch the panel to the screen.
     widget.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Maximum)
 
@@ -279,6 +285,15 @@ def _row(*widgets: QWidget) -> QWidget:
     for widget in widgets:
         layout.addWidget(widget)
     return row
+
+
+def _stack(*widgets: QWidget) -> QWidget:
+    stack = QWidget()
+    layout = QVBoxLayout(stack)
+    layout.setContentsMargins(0, 0, 0, 0)
+    for widget in widgets:
+        layout.addWidget(widget)
+    return stack
 
 
 def _icon_button(icon_file: str, tooltip: str) -> QPushButton:

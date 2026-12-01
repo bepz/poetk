@@ -4,7 +4,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
-from PySide6.QtCore import QFileSystemWatcher, QTimer
+from PySide6.QtCore import QFileSystemWatcher, Qt, QTimer
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from poetk import Hotkey, HotkeyError, OverlayMode, Tool
 from poetk_notes.checklist import toggle_task
@@ -81,8 +82,13 @@ class Notes(Tool[NotesConfig]):
 
         self.controls = NoteControls()
         self.view = NoteView(self.context.config.max_height)
-        self.context.panel.add_widget(self.controls)
-        self.context.panel.add_widget(self.view)
+        # In interactive mode, the note list goes left of the note.
+        columns = QWidget()
+        layout = QHBoxLayout(columns)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.controls, alignment=Qt.AlignmentFlag.AlignTop)
+        layout.addWidget(self.view, alignment=Qt.AlignmentFlag.AlignTop)
+        self.context.panel.add_widget(columns)
 
         self._autosave = QTimer()
         self._autosave.setSingleShot(True)
