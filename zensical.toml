@@ -9,6 +9,7 @@ nav = [
   { "Built-in tools" = [
     "tools/index.md",
     { "Campaign Buddy" = "tools/campaign-buddy.md" },
+    { "Notes" = "tools/notes.md" },
     { "Speedrun Timer" = "tools/speedrun-timer.md" },
   ] },
   { "API reference" = [

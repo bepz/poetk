@@ -40,6 +40,8 @@ whenever the game is in front.
 - [Built-in tools](tools/index.md): the tools that come with poetk:
   - [Campaign Buddy](tools/campaign-buddy.md): follow your own route through
     the campaign, with notes for each zone and level.
+  - [Notes](tools/notes.md): read your Markdown notes while you play, and
+    write them on the overlay.
   - [Speedrun Timer](tools/speedrun-timer.md): time your campaign runs, with
     the time spent in each zone, your level-ups and deaths.
 - [API reference](reference/index.md): everything the framework offers to

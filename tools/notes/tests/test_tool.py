@@ -1,0 +1,508 @@
+import time
+from collections.abc import Callable, Iterator
+from importlib.metadata import entry_points
+from pathlib import Path
+
+import pytest
+from poetk_notes.notes import NotesFolder
+from poetk_notes.tool import (
+    NO_NOTES_MESSAGE,
+    NOTES_FOLDER_NAME,
+    Notes,
+    NotesConfig,
+)
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QPushButton
+from pytestqt.qtbot import QtBot
+
+from poetk.client_log import ClientLog
+from poetk.config import ConfigSection, ConfigStore
+from poetk.overlay import Overlay, OverlayMode
+from poetk.tool import ToolContext
+
+type StartTool = Callable[[], Notes]
+
+
+@pytest.fixture
+def data_dir(tool_data_root: Path) -> Path:
+    return tool_data_root / "notes"
+
+
+@pytest.fixture
+def folder(data_dir: Path) -> NotesFolder:
+    return NotesFolder(data_dir / NOTES_FOLDER_NAME)
+
+
+@pytest.fixture
+def add_notes(folder: NotesFolder) -> Callable[..., None]:
+    """Write notes, given as title and Markdown, oldest first."""
+
+    def add(**notes: str) -> None:
+        for title, markdown in notes.items():
+            folder.write(title.replace("_", " "), markdown)
+            time.sleep(0.01)  # Files made within a millisecond share a time.
+
+    return add
+
+
+@pytest.fixture
+def config(config_store: ConfigStore) -> ConfigSection[NotesConfig]:
+    section = config_store.register("tools.notes", NotesConfig)
+    config_store.load()
+    return section
+
+
+@pytest.fixture
+def start_tool(
+    config: ConfigSection[NotesConfig],
+    client_log: ClientLog,
+    overlay: Overlay,
+    data_dir: Path,
+) -> Iterator[StartTool]:
+    """Start the tool, as poetk does. Can start it again, like a restart."""
+    started: list[tuple[Notes, ToolContext[NotesConfig]]] = []
+
+    def stop_all() -> None:
+        for tool, context in started:
+            tool.stop()
+            context.close()
+        started.clear()
+
+    def start() -> Notes:
+        stop_all()
+        context = ToolContext(
+            Notes.name, config, client_log, overlay, data_dir=data_dir
+        )
+        tool = Notes(context)
+        tool.start()
+        started.append((tool, context))
+        return tool
+
+    yield start
+    stop_all()
+
+
+@pytest.fixture
+def tool(start_tool: StartTool, overlay: Overlay) -> Notes:
+    tool = start_tool()
+    overlay.set_mode(OverlayMode.INTERACTIVE)
+    return tool
+
+
+def click(qtbot: QtBot, button: QPushButton) -> None:
+    qtbot.mouseClick(button, Qt.MouseButton.LeftButton)
+
+
+def listed(tool: Notes) -> list[str]:
+    notes = tool.controls.notes
+    return [notes.item(row).text() for row in range(notes.count())]
+
+
+def choose(tool: Notes, title: str) -> None:
+    tool.controls.notes.setCurrentRow(listed(tool).index(title))
+
+
+def type_text(tool: Notes, markdown: str) -> None:
+    tool.view.editor.setPlainText(markdown)
+
+
+def test_is_registered_as_poetk_tool() -> None:
+    (entry_point,) = entry_points(group="poetk.tools", name="notes")
+
+    assert entry_point.load() is Notes
+
+
+class TestShowing:
+    def test_without_notes_it_says_how_to_start(self, tool: Notes) -> None:
+        assert tool.view.rendered.text() == NO_NOTES_MESSAGE
+        assert tool.context.panel.title == "Notes"
+        for button in (tool.controls.rename, tool.controls.delete, tool.controls.edit):
+            assert not button.isEnabled()
+
+    def test_shows_the_first_note_on_start(
+        self, add_notes: Callable[..., None], start_tool: StartTool
+    ) -> None:
+        add_notes(Act_1="- Kill the **Devourer**", Act_2="")
+
+        tool = start_tool()
+
+        assert tool.view.rendered.text() == "Kill the Devourer"
+        assert tool.context.panel.title == "Notes (Act 1)"
+        assert listed(tool) == ["Act 1", "Act 2"]
+
+    def test_choosing_a_note_shows_it(
+        self, add_notes: Callable[..., None], start_tool: StartTool
+    ) -> None:
+        add_notes(Act_1="One", Act_2="Two")
+        tool = start_tool()
+
+        choose(tool, "Act 2")
+
+        assert tool.current == "Act 2"
+        assert tool.view.rendered.text() == "Two"
+
+    def test_current_note_is_remembered(
+        self, add_notes: Callable[..., None], start_tool: StartTool
+    ) -> None:
+        add_notes(Act_1="One", Act_2="Two")
+        choose(start_tool(), "Act 2")
+
+        assert start_tool().current == "Act 2"
+
+    def test_controls_only_show_in_interactive_mode(
+        self, start_tool: StartTool, overlay: Overlay
+    ) -> None:
+        tool = start_tool()
+        assert tool.controls.isHidden()
+
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+
+        assert not tool.controls.isHidden()
+
+    def test_unreadable_note_says_why(
+        self,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        add_notes(Act_1="One")
+
+        def read(self: NotesFolder, title: str) -> str:
+            raise PermissionError(13, "Permission denied")
+
+        monkeypatch.setattr(NotesFolder, "read", read)
+        tool = start_tool()
+
+        assert tool.controls.status.text() == "Can't read Act 1: Permission denied"
+
+    def test_max_height_option_applies(
+        self,
+        config: ConfigSection[NotesConfig],
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+    ) -> None:
+        add_notes(Long="\n".join(f"- Line {n}" for n in range(40)))
+        tool = start_tool()
+
+        config.update(NotesConfig(max_height=150))
+
+        assert tool.view.rendered.height() == 150
+        assert tool.view.editor.height() == 150
+
+    def test_notes_folder_option_chooses_the_folder(
+        self,
+        config: ConfigSection[NotesConfig],
+        tool: Notes,
+        tmp_path: Path,
+    ) -> None:
+        NotesFolder(tmp_path / "mine").write("Mine", "Hello")
+
+        config.update(NotesConfig(notes_folder=tmp_path / "mine"))
+
+        assert listed(tool) == ["Mine"]
+        assert tool.view.rendered.text() == "Hello"
+
+    @pytest.mark.parametrize("mode", [OverlayMode.PASSIVE, OverlayMode.INTERACTIVE])
+    def test_panel_is_as_small_as_its_content(
+        self,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+        overlay: Overlay,
+        qtbot: QtBot,
+        mode: OverlayMode,
+    ) -> None:
+        add_notes(Act_1="A rather long line " * 10)
+        start_tool()
+        overlay.show()
+        qtbot.waitExposed(overlay.window)
+
+        overlay.set_mode(mode)
+
+        frame = overlay.panels[0].frame
+        qtbot.waitUntil(lambda: frame.size() == frame.sizeHint())
+
+
+class TestEditing:
+    @pytest.fixture
+    def editing(
+        self, add_notes: Callable[..., None], start_tool: StartTool, overlay: Overlay
+    ) -> Notes:
+        add_notes(Act_1="One", Act_2="Two")
+        tool = start_tool()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        tool.controls.edit.setChecked(True)
+        return tool
+
+    def test_edit_shows_the_markdown(self, editing: Notes) -> None:
+        assert editing.view.editing
+        assert editing.view.editor.toPlainText() == "One"
+
+    def test_edits_are_saved_after_a_pause(
+        self, editing: Notes, folder: NotesFolder, qtbot: QtBot
+    ) -> None:
+        type_text(editing, "One, edited")
+
+        assert folder.read("Act 1") == "One"
+        qtbot.waitUntil(lambda: folder.read("Act 1") == "One, edited", timeout=3000)
+
+    @pytest.mark.parametrize(
+        "leave",
+        [
+            lambda tool, overlay: tool.controls.edit.setChecked(False),
+            lambda tool, overlay: choose(tool, "Act 2"),
+            lambda tool, overlay: overlay.set_mode(OverlayMode.PASSIVE),
+            lambda tool, overlay: tool.stop(),
+        ],
+        ids=["edit off", "other note", "passive mode", "stop"],
+    )
+    def test_edits_are_saved_right_away_when_leaving(
+        self,
+        editing: Notes,
+        folder: NotesFolder,
+        overlay: Overlay,
+        leave: Callable[[Notes, Overlay], None],
+    ) -> None:
+        type_text(editing, "- One, *edited*")
+
+        leave(editing, overlay)
+
+        assert folder.read("Act 1") == "- One, *edited*"
+
+    def test_edit_off_shows_the_rendered_note(self, editing: Notes) -> None:
+        type_text(editing, "- One, *edited*")
+
+        editing.controls.edit.setChecked(False)
+
+        assert not editing.view.editing
+        assert editing.view.rendered.text() == "One, edited"
+
+    def test_passive_mode_ends_editing(self, editing: Notes, overlay: Overlay) -> None:
+        overlay.set_mode(OverlayMode.PASSIVE)
+
+        assert not editing.view.editing
+        assert not editing.controls.edit.isChecked()
+
+    def test_failed_save_keeps_the_edits(
+        self, editing: Notes, folder: NotesFolder
+    ) -> None:
+        folder.delete("Act 1")
+        (folder.path / "Act 1.md").mkdir()
+        type_text(editing, "One, edited")
+
+        editing.controls.edit.setChecked(False)
+
+        assert editing.controls.status.text().startswith("Can't save Act 1:")
+        assert editing.view.editor.toPlainText() == "One, edited"
+
+
+class TestManaging:
+    def test_new_note_opens_in_the_editor(
+        self, tool: Notes, folder: NotesFolder, qtbot: QtBot
+    ) -> None:
+        click(qtbot, tool.controls.new)
+        click(qtbot, tool.controls.new)
+
+        assert folder.titles() == ["Untitled", "Untitled 2"]
+        assert tool.current == "Untitled 2"
+        assert tool.view.editing
+
+    def test_failed_new_note_says_why(
+        self,
+        config: ConfigSection[NotesConfig],
+        tool: Notes,
+        tmp_path: Path,
+        qtbot: QtBot,
+    ) -> None:
+        not_a_folder = tmp_path / "file"
+        not_a_folder.touch()
+        config.update(NotesConfig(notes_folder=not_a_folder))
+
+        click(qtbot, tool.controls.new)
+
+        assert tool.controls.status.text().startswith("Can't create a note:")
+
+    def test_rename_renames_the_current_note(
+        self, add_notes: Callable[..., None], start_tool: StartTool, qtbot: QtBot
+    ) -> None:
+        add_notes(Untitled="One")
+        tool = start_tool()
+
+        click(qtbot, tool.controls.rename)
+        assert tool.controls.renaming
+        assert tool.controls.title.text() == "Untitled"
+        tool.controls.title.setText("Act 1")
+        click(qtbot, tool.controls.confirm_rename)
+
+        assert not tool.controls.renaming
+        assert listed(tool) == ["Act 1"]
+        assert tool.context.panel.title == "Notes (Act 1)"
+
+    def test_enter_renames_too(
+        self, add_notes: Callable[..., None], start_tool: StartTool, qtbot: QtBot
+    ) -> None:
+        add_notes(Untitled="One")
+        tool = start_tool()
+        click(qtbot, tool.controls.rename)
+        tool.controls.title.setText("Act 1")
+
+        qtbot.keyClick(tool.controls.title, Qt.Key.Key_Return)
+
+        assert tool.current == "Act 1"
+
+    def test_rename_saves_edits_first(
+        self,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+        folder: NotesFolder,
+        qtbot: QtBot,
+    ) -> None:
+        add_notes(Untitled="One")
+        tool = start_tool()
+        type_text(tool, "One, edited")
+        click(qtbot, tool.controls.rename)
+        tool.controls.title.setText("Act 1")
+
+        click(qtbot, tool.controls.confirm_rename)
+
+        assert folder.read("Act 1") == "One, edited"
+
+    def test_unusable_title_says_why(
+        self, add_notes: Callable[..., None], start_tool: StartTool, qtbot: QtBot
+    ) -> None:
+        add_notes(Act_1="One", Act_2="Two")
+        tool = start_tool()
+        click(qtbot, tool.controls.rename)
+        tool.controls.title.setText("act 2")
+
+        click(qtbot, tool.controls.confirm_rename)
+
+        assert tool.controls.renaming
+        assert tool.controls.title_problem.text() == (
+            "There is a note called act 2 already."
+        )
+
+    def test_failed_rename_says_why(
+        self,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+        folder: NotesFolder,
+        qtbot: QtBot,
+    ) -> None:
+        add_notes(Act_1="One")
+        (folder.path / "Taken.md").mkdir()
+        tool = start_tool()
+        click(qtbot, tool.controls.rename)
+        tool.controls.title.setText("Taken")
+
+        click(qtbot, tool.controls.confirm_rename)
+
+        assert tool.controls.title_problem.text().startswith("Can't rename:")
+
+    def test_rename_can_be_cancelled(
+        self, add_notes: Callable[..., None], start_tool: StartTool, qtbot: QtBot
+    ) -> None:
+        add_notes(Act_1="One")
+        tool = start_tool()
+        click(qtbot, tool.controls.rename)
+
+        click(qtbot, tool.controls.cancel_rename)
+
+        assert not tool.controls.renaming
+        assert tool.current == "Act 1"
+
+    def test_delete_asks_then_shows_the_next_note(
+        self,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+        folder: NotesFolder,
+        qtbot: QtBot,
+    ) -> None:
+        add_notes(Act_1="One", Act_2="Two", Act_3="Three")
+        tool = start_tool()
+        choose(tool, "Act 2")
+
+        click(qtbot, tool.controls.delete)
+        assert tool.controls.deleting
+        assert tool.controls.delete_question.text() == "Delete Act 2?"
+        click(qtbot, tool.controls.confirm_delete)
+
+        assert folder.titles() == ["Act 1", "Act 3"]
+        assert tool.current == "Act 3"
+
+    def test_deleting_the_last_note_shows_the_first(
+        self, add_notes: Callable[..., None], start_tool: StartTool, qtbot: QtBot
+    ) -> None:
+        add_notes(Act_1="One", Act_2="Two")
+        tool = start_tool()
+        choose(tool, "Act 2")
+
+        click(qtbot, tool.controls.delete)
+        click(qtbot, tool.controls.confirm_delete)
+
+        assert tool.current == "Act 1"
+
+    def test_deleting_the_only_note_leaves_none(
+        self, add_notes: Callable[..., None], start_tool: StartTool, qtbot: QtBot
+    ) -> None:
+        add_notes(Act_1="One")
+        tool = start_tool()
+
+        click(qtbot, tool.controls.delete)
+        click(qtbot, tool.controls.confirm_delete)
+
+        assert tool.current is None
+        assert tool.view.rendered.text() == NO_NOTES_MESSAGE
+
+    def test_delete_can_be_cancelled(
+        self,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+        folder: NotesFolder,
+        qtbot: QtBot,
+    ) -> None:
+        add_notes(Act_1="One")
+        tool = start_tool()
+        click(qtbot, tool.controls.delete)
+
+        click(qtbot, tool.controls.cancel_delete)
+
+        assert not tool.controls.deleting
+        assert folder.titles() == ["Act 1"]
+
+    def test_failed_delete_says_why(
+        self,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+        monkeypatch: pytest.MonkeyPatch,
+        qtbot: QtBot,
+    ) -> None:
+        add_notes(Act_1="One")
+        tool = start_tool()
+
+        def delete(self: NotesFolder, title: str) -> None:
+            raise PermissionError(13, "Permission denied")
+
+        monkeypatch.setattr(NotesFolder, "delete", delete)
+        click(qtbot, tool.controls.delete)
+        click(qtbot, tool.controls.confirm_delete)
+
+        assert tool.controls.status.text() == "Can't delete Act 1: Permission denied"
+        assert tool.current == "Act 1"
+
+    def test_passive_mode_cancels_renaming_and_deleting(
+        self,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+        overlay: Overlay,
+        qtbot: QtBot,
+    ) -> None:
+        add_notes(Act_1="One")
+        tool = start_tool()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        click(qtbot, tool.controls.rename)
+        click(qtbot, tool.controls.delete)
+
+        overlay.set_mode(OverlayMode.PASSIVE)
+
+        assert not tool.controls.renaming
+        assert not tool.controls.deleting
