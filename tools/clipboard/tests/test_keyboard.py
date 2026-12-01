@@ -12,10 +12,11 @@ class FakeBackend:
     """Records what is pressed, and what the clipboard held at that moment."""
 
     def __init__(self) -> None:
-        self.pressed: list[tuple[tuple[int, ...], str]] = []
+        self.pressed: list[tuple[list[tuple[int, ...]], str]] = []
 
-    def press(self, keys: Sequence[int]) -> None:
-        self.pressed.append((tuple(keys), QGuiApplication.clipboard().text()))
+    def press(self, combinations: Sequence[Sequence[int]]) -> None:
+        keys = [tuple(combination) for combination in combinations]
+        self.pressed.append((keys, QGuiApplication.clipboard().text()))
 
 
 @pytest.fixture
@@ -37,7 +38,7 @@ def test_write_pastes_and_restores_the_clipboard(
     Keyboard().write("/hideout")
 
     qtbot.waitUntil(lambda: len(backend.pressed) == 1)
-    assert backend.pressed == [((VK_CONTROL, VK_V), "/hideout")]
+    assert backend.pressed == [([(VK_CONTROL, VK_V)], "/hideout")]
     qtbot.waitUntil(lambda: QGuiApplication.clipboard().text() == clipboard_before)
 
 
@@ -46,13 +47,10 @@ def test_send_presses_enter_around_the_text(
 ) -> None:
     Keyboard().write("/hideout", send=True)
 
-    qtbot.waitUntil(lambda: len(backend.pressed) == 3)
-    assert [keys for keys, _clipboard in backend.pressed] == [
-        (VK_RETURN,),
-        (VK_CONTROL, VK_V),
-        (VK_RETURN,),
+    qtbot.waitUntil(lambda: len(backend.pressed) == 1)
+    assert backend.pressed == [
+        ([(VK_RETURN,), (VK_CONTROL, VK_V), (VK_RETURN,)], "/hideout")
     ]
-    assert backend.pressed[1][1] == "/hideout"
     qtbot.waitUntil(lambda: QGuiApplication.clipboard().text() == clipboard_before)
 
 

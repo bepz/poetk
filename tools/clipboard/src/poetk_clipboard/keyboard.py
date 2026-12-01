@@ -1,12 +1,13 @@
 """Writing text into the game: paste it, and press Enter around it if wanted.
 
 The text goes to the system clipboard, Ctrl+V pastes it, and the clipboard
-gets back what it held before. Keys are pressed with Windows' ``SendInput``;
-elsewhere, writing does nothing.
+gets back what it held before. Keys are pressed with Windows' ``SendInput``,
+all at once so they arrive in order without gaps; elsewhere, only the
+clipboard changes.
 """
 
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Protocol
 
 from PySide6.QtCore import QTimer
@@ -16,16 +17,20 @@ VK_RETURN = 0x0D
 VK_CONTROL = 0x11
 VK_V = 0x56
 
-STEP_DELAY_MS = 60
-"""Time between the steps, so the game can follow, e.g. open its chat."""
+FOCUS_DELAY_MS = 20
+"""A moment for the game to take the focus back, e.g. after a menu closed."""
 
-FOCUS_DELAY_MS = 120
-"""Time to wait first, so the game has the focus back, e.g. after a menu."""
+RESTORE_DELAY_MS = 300
+"""How long the text stays on the clipboard, so the game has read it."""
 
 
 class _Backend(Protocol):
-    def press(self, keys: Sequence[int]) -> None:
-        """Press ``keys`` together, e.g. Ctrl and V, and let go of them."""
+    def press(self, combinations: Sequence[Sequence[int]]) -> None:
+        """Press each combination of keys, e.g. Ctrl and V, one after another.
+
+        All of them go to the system at once, so they arrive in order and
+        without gaps.
+        """
 
 
 class Keyboard:
@@ -36,33 +41,24 @@ class Keyboard:
         self._backend = _create_backend()
 
     def write(self, text: str, *, send: bool = False) -> None:
-        """Paste ``text`` soon, then give the clipboard its content back.
+        """Paste ``text`` right away, and give the clipboard its content back.
 
         Args:
             text: What to write.
             send: Press Enter before and after ``text``, e.g. to open the
                 game's chat and send the text.
         """
+        QTimer.singleShot(FOCUS_DELAY_MS, lambda: self._paste(text, send))
+
+    def _paste(self, text: str, send: bool) -> None:
         clipboard = QGuiApplication.clipboard()
         previous = clipboard.text()
-        steps: list[Callable[[], None]] = []
-        if send:
-            steps.append(lambda: self._press(VK_RETURN))
-        steps.append(lambda: clipboard.setText(text))
-        steps.append(lambda: self._press(VK_CONTROL, VK_V))
-        if send:
-            steps.append(lambda: self._press(VK_RETURN))
-        steps.append(lambda: clipboard.setText(previous))
-        self._run(steps, FOCUS_DELAY_MS)
-
-    def _press(self, *keys: int) -> None:
+        clipboard.setText(text)
+        paste = (VK_CONTROL, VK_V)
+        keys = [(VK_RETURN,), paste, (VK_RETURN,)] if send else [paste]
         if self._backend is not None:
             self._backend.press(keys)
-
-    def _run(self, steps: list[Callable[[], None]], delay: int) -> None:
-        if steps:
-            step, *rest = steps
-            QTimer.singleShot(delay, lambda: (step(), self._run(rest, STEP_DELAY_MS)))
+        QTimer.singleShot(RESTORE_DELAY_MS, lambda: clipboard.setText(previous))
 
 
 def _create_backend() -> _Backend | None:
@@ -108,9 +104,11 @@ if sys.platform == "win32":  # pragma: no cover - presses real keys
         def __init__(self) -> None:
             self._user32 = ctypes.WinDLL("user32", use_last_error=True)
 
-        def press(self, keys: Sequence[int]) -> None:
-            events = [self._event(key, 0) for key in keys]
-            events += [self._event(key, _KEYEVENTF_KEYUP) for key in reversed(keys)]
+        def press(self, combinations: Sequence[Sequence[int]]) -> None:
+            events: list[_Input] = []
+            for keys in combinations:
+                events += [self._event(key, 0) for key in keys]
+                events += [self._event(key, _KEYEVENTF_KEYUP) for key in reversed(keys)]
             array = (_Input * len(events))(*events)
             self._user32.SendInput(len(events), array, ctypes.sizeof(_Input))
 
