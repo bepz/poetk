@@ -29,7 +29,7 @@ class NotesFolder:
         if not self.path.is_dir():
             return []
         files = [file for file in self.path.glob(f"*{SUFFIX}") if file.is_file()]
-        files.sort(key=lambda file: (file.stat().st_birthtime, file.stem.lower()))
+        files.sort(key=lambda file: (_created(file), file.stem.lower()))
         return [file.stem for file in files]
 
     def read(self, title: str) -> str:
@@ -110,6 +110,13 @@ class NotesFolder:
     def file(self, title: str) -> Path:
         """The file of the note ``title``."""
         return self.path / f"{title}{SUFFIX}"
+
+
+def _created(file: Path) -> float:
+    """When ``file`` was created, or else last changed."""
+    status = file.stat()
+    # Windows and macOS know when a file was created, Linux doesn't.
+    return getattr(status, "st_birthtime", status.st_mtime)
 
 
 def in_order(titles: Sequence[str], order: Sequence[str]) -> list[str]:
