@@ -139,6 +139,19 @@ class TestToolContext:
         assert modes == []
         assert configs == []
 
+    def test_panel_can_be_hidden_in_passive_mode(
+        self, context: ToolContext[SampleConfig], overlay: Overlay
+    ) -> None:
+        panel = context.panel
+
+        context.set_hidden_when_passive(panel, True)
+        assert context.is_hidden_when_passive(panel)
+        assert overlay.hidden_panels == {panel.id}
+
+        context.set_hidden_when_passive(panel, False)
+        assert not context.is_hidden_when_passive(panel)
+        assert overlay.hidden_panels == set()
+
     def test_add_hotkey_calls_handler_on_press(
         self, context: ToolContext[SampleConfig], hotkeys: FakeHotkeys
     ) -> None:

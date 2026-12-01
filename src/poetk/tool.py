@@ -149,6 +149,19 @@ class ToolContext[C: BaseModel]:
         """Hide ``panel``, which was opened with `open_panel`."""
         self._overlay.close_panel(panel)
 
+    def is_hidden_when_passive(self, panel: OverlayPanel) -> bool:
+        """Whether ``panel`` is hidden while the overlay is passive."""
+        return self._overlay.is_hidden_when_passive(panel)
+
+    def set_hidden_when_passive(self, panel: OverlayPanel, hidden: bool) -> None:
+        """Hide ``panel`` while the overlay is passive, or show it again.
+
+        This is the setting the user changes with the eye button in the
+        panel's menu, and poetk remembers it the same way. In interactive mode,
+        hidden panels are shown faded.
+        """
+        self._overlay.set_hidden_when_passive(panel, hidden)
+
     def subscribe[E: LogEvent](
         self, event_type: type[E], handler: Callable[[E], None]
     ) -> None:
