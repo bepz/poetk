@@ -38,7 +38,7 @@ class NotesFolder:
         Raises:
             OSError: If the file can't be read.
         """
-        return self._file(title).read_text(encoding="utf-8")
+        return self.file(title).read_text(encoding="utf-8")
 
     def write(self, title: str, markdown: str) -> None:
         """Save ``markdown`` as the note ``title``.
@@ -47,7 +47,7 @@ class NotesFolder:
             OSError: If the file can't be written.
         """
         self.path.mkdir(parents=True, exist_ok=True)
-        self._file(title).write_text(markdown, encoding="utf-8")
+        self.file(title).write_text(markdown, encoding="utf-8")
 
     def create(self) -> str:
         """Add an empty note with a title no other note has, and return it.
@@ -74,7 +74,7 @@ class NotesFolder:
         """
         new_title = new_title.strip()
         self.check_title(new_title, ignore=title)
-        self._file(title).rename(self._file(new_title))
+        self.file(title).rename(self.file(new_title))
         return new_title
 
     def delete(self, title: str) -> None:
@@ -83,7 +83,7 @@ class NotesFolder:
         Raises:
             OSError: If the file can't be deleted.
         """
-        self._file(title).unlink()
+        self.file(title).unlink()
 
     def check_title(self, title: str, ignore: str | None = None) -> None:
         """Check that ``title`` can name a note.
@@ -107,7 +107,8 @@ class NotesFolder:
         if title.lower() in others:
             raise TitleError(f"There is a note called {title} already.")
 
-    def _file(self, title: str) -> Path:
+    def file(self, title: str) -> Path:
+        """The file of the note ``title``."""
         return self.path / f"{title}{SUFFIX}"
 
 

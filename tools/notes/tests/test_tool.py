@@ -698,3 +698,82 @@ class TestSearch:
 
         self.search(searchable, "")
         assert notes.dragDropMode() is QListWidget.DragDropMode.InternalMove
+
+
+class TestChangesOutside:
+    @pytest.fixture
+    def watching(
+        self, add_notes: Callable[..., None], start_tool: StartTool, overlay: Overlay
+    ) -> Notes:
+        add_notes(Act_1="One", Act_2="Two")
+        tool = start_tool()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        return tool
+
+    def test_edited_note_is_reloaded(
+        self, watching: Notes, folder: NotesFolder, qtbot: QtBot
+    ) -> None:
+        folder.file("Act 1").write_text("One, edited elsewhere", encoding="utf-8")
+
+        qtbot.waitUntil(
+            lambda: watching.view.rendered.text() == "One, edited elsewhere"
+        )
+        assert watching.view.editor.toPlainText() == "One, edited elsewhere"
+
+    def test_unsaved_edits_win(
+        self, watching: Notes, folder: NotesFolder, qtbot: QtBot
+    ) -> None:
+        type_text(watching, "One, edited here")
+        folder.write("Act 3", "")  # Something to wait for.
+
+        folder.file("Act 1").write_text("One, edited elsewhere", encoding="utf-8")
+
+        qtbot.waitUntil(lambda: "Act 3" in listed(watching))
+        assert watching.view.editor.toPlainText() == "One, edited here"
+        watching.controls.edit.setChecked(True)
+        watching.controls.edit.setChecked(False)
+        assert folder.read("Act 1") == "One, edited here"
+
+    def test_added_note_is_listed(
+        self, watching: Notes, folder: NotesFolder, qtbot: QtBot
+    ) -> None:
+        folder.write("Bosses", "")
+
+        qtbot.waitUntil(lambda: listed(watching) == ["Act 1", "Act 2", "Bosses"])
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            lambda folder: folder.file("Act 2").unlink(),
+            lambda folder: folder.file("Act 2").rename(folder.file("Act 2b")),
+        ],
+        ids=["deleted", "renamed"],
+    )
+    def test_current_note_gone_shows_the_first(
+        self,
+        watching: Notes,
+        folder: NotesFolder,
+        qtbot: QtBot,
+        change: Callable[[NotesFolder], object],
+    ) -> None:
+        choose(watching, "Act 2")
+
+        change(folder)
+
+        qtbot.waitUntil(lambda: watching.current == "Act 1")
+
+    def test_unreadable_change_keeps_the_note(
+        self,
+        watching: Notes,
+        folder: NotesFolder,
+        qtbot: QtBot,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        def read(self: NotesFolder, title: str) -> str:
+            raise PermissionError(13, "Permission denied")
+
+        monkeypatch.setattr(NotesFolder, "read", read)
+        folder.write("Bosses", "")
+
+        qtbot.waitUntil(lambda: "Bosses" in listed(watching))
+        assert watching.view.rendered.text() == "One"

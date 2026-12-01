@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QFileSystemWatcher, QTimer
 
 from poetk import OverlayMode, Tool
 from poetk_notes.checklist import toggle_task
@@ -73,6 +73,10 @@ class Notes(Tool[NotesConfig]):
         self._autosave.setInterval(AUTOSAVE_DELAY_MS)
         self._autosave.timeout.connect(self._save_note)
 
+        self._watcher = QFileSystemWatcher()
+        self._watcher.fileChanged.connect(self._changed_outside)
+        self._watcher.directoryChanged.connect(self._changed_outside)
+
         controls = self.controls
         controls.notes.currentTextChanged.connect(self._open)
         controls.new.clicked.connect(lambda: self._new())
@@ -95,8 +99,10 @@ class Notes(Tool[NotesConfig]):
         self._apply_mode(self.context.mode)
 
     def stop(self) -> None:
-        """Save unsaved edits."""
+        """Save unsaved edits, and stop watching the notes folder."""
         self._save_note()
+        self._watcher.blockSignals(True)
+        self._watcher.deleteLater()
 
     @property
     def current(self) -> str | None:
@@ -145,6 +151,7 @@ class Notes(Tool[NotesConfig]):
                 self.controls.show_status(f"Can't read {title}: {error.strerror}")
             self.view.show_note(self._saved_markdown)
         self._list_notes()
+        self._watch()
         self.context.panel.set_title(
             self.name if title is None else f"{self.name} ({title})"
         )
@@ -231,6 +238,35 @@ class Notes(Tool[NotesConfig]):
             return
         following = titles[titles.index(title) + 1 :] + titles[: titles.index(title)]
         self._show(following[0] if following else None)
+
+    def _watch(self) -> None:
+        """Watch the notes folder, and the current note's file for edits."""
+        watched = self._watcher.files() + self._watcher.directories()
+        if watched:
+            self._watcher.removePaths(watched)
+        paths = [self.folder.path]
+        if self.current is not None:
+            paths.append(self.folder.file(self.current))
+        existing = [str(path) for path in paths if path.exists()]
+        if existing:
+            self._watcher.addPaths(existing)
+
+    def _changed_outside(self) -> None:
+        """Follow notes added, edited, renamed or deleted outside poetk."""
+        if self.current not in self._titles():
+            self._show(None)
+            return
+        if self._editor_text() == self._saved_markdown:
+            # Unsaved edits win: they overwrite the file on the next save.
+            try:
+                markdown = self.folder.read(self.current)
+            except OSError:
+                markdown = self._saved_markdown
+            if markdown != self._saved_markdown:
+                self._saved_markdown = markdown
+                self.view.show_note(markdown)
+        self._list_notes()
+        self._watch()
 
     def _list_notes(self) -> None:
         """List the notes that match the search, or all of them."""

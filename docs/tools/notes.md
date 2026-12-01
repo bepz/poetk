@@ -59,8 +59,12 @@ can't be saved, the panel says why, and your text stays in the editor.
 Each note is a Markdown file named after its title, such as `Act 1.md`, in
 the *Notes folder* chosen in the options, or else in
 `%APPDATA%\poetk\tools\notes\notes`. You can open, back up or share them like
-any other file. Notes you add to the folder yourself appear at the end of
-the list.
+any other file.
+
+Notes follows changes you make to the folder with other apps, also while
+poetk runs: new notes appear at the end of the list, and a note you edited
+elsewhere shows its new text, unless it has edits in poetk that weren't saved
+yet. Those win, and replace the file when they're saved.
 
 Notes remembers the order of your notes and the note it showed last, also
 across restarts.
