@@ -1258,3 +1258,20 @@ class TestResizing:
 
         assert menu.panel is panel
         qtbot.mouseRelease(grip, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+
+    def test_resized_panel_grows_when_its_content_needs_more(
+        self, interactive: Overlay, panel: OverlayPanel, qtbot: QtBot
+    ) -> None:
+        extra = QWidget()  # Shown in interactive mode only.
+        extra.setFixedSize(400, 300)
+        panel.add_widget(extra)
+        interactive.on_mode_changed(
+            lambda mode: extra.setVisible(mode is OverlayMode.INTERACTIVE)
+        )
+        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.restore_panel_sizes({"Area": (200, 100)})
+        assert panel.frame.width() < 400
+
+        interactive.set_mode(OverlayMode.INTERACTIVE)
+
+        qtbot.waitUntil(lambda: panel.frame.width() >= 400)

@@ -813,6 +813,11 @@ class Overlay:
 
         for handler in list(self._mode_handlers):
             handler(mode)
+        # Tools may show more in interactive mode, which a resized panel must
+        # still fit.
+        for panel in self._all_panels():
+            if self.is_resized(panel):
+                panel._fit_size()
 
     def toggle_mode(self) -> None:
         """Switch between passive and interactive mode."""
