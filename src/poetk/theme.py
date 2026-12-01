@@ -29,3 +29,8 @@ ICON_SIZE = QSize(18, 18)
 
 ICON_BUTTON_WIDTH = 30
 """The width of a button that only shows an icon."""
+
+MIN_TEXT_WIDTH = 120
+MIN_TEXT_HEIGHT = 60
+"""How small a text box can get, e.g. in a panel the user made small. Text
+that doesn't fit scrolls."""

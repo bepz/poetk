@@ -14,14 +14,17 @@ from PySide6.QtWidgets import (
     QTextBrowser,
 )
 
-from poetk.theme import GOLD, ICON_BUTTON_WIDTH, ICON_SIZE, TEXT
+from poetk.theme import (
+    GOLD,
+    ICON_BUTTON_WIDTH,
+    ICON_SIZE,
+    MIN_TEXT_HEIGHT,
+    MIN_TEXT_WIDTH,
+    TEXT,
+)
 
 LIST_INDENT = 14
 """Qt indents lists by 40 pixels, too much for a narrow panel."""
-
-MIN_TEXT_WIDTH = 120
-MIN_TEXT_HEIGHT = 60
-"""How small a text view can get. Text that doesn't fit scrolls."""
 
 
 class GroupedComboBox(QComboBox):

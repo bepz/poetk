@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from poetk import ZoneList, ZonePicker
+from poetk import ZoneList, ZonePicker, theme
 from poetk_campaign_buddy.editing import (
     Position,
     add_level_note,
@@ -34,7 +34,7 @@ from poetk_campaign_buddy.editing import (
     remove_level_note,
     sort_level_notes,
 )
-from poetk_campaign_buddy.panel import DIM_STYLE, StepView, step_title
+from poetk_campaign_buddy.panel import StepView, step_title
 from poetk_campaign_buddy.route import LevelNote, Route, load_route, save_route
 
 FILE_FILTER = "Routes (*.json)"
@@ -69,7 +69,7 @@ class RouteEditor(QWidget):
 
         self.file_label = QLabel()
         self.status = QLabel()
-        self.status.setStyleSheet(DIM_STYLE)
+        self.status.setStyleSheet(theme.DIM_STYLE)
         self.status.setWordWrap(True)
         self.name = QLineEdit()
         self.tabs = QTabWidget()

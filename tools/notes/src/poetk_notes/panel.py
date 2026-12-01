@@ -18,9 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from poetk import MarkdownView
-from poetk.theme import DIM_STYLE
-from poetk.widgets import MIN_TEXT_HEIGHT, MIN_TEXT_WIDTH, icon_button
+from poetk import MarkdownView, icon_button, theme
 
 NOTE_WIDTH = 320
 NOTE_HEIGHT = 400
@@ -283,7 +281,7 @@ class _NoteEditor(QPlainTextEdit):
 
     @override
     def minimumSizeHint(self) -> QSize:
-        return QSize(MIN_TEXT_WIDTH, MIN_TEXT_HEIGHT)
+        return QSize(theme.MIN_TEXT_WIDTH, theme.MIN_TEXT_HEIGHT)
 
 
 class _NoteList(QListWidget):
@@ -300,7 +298,7 @@ class _NoteList(QListWidget):
 
 def _dim_label() -> QLabel:
     label = QLabel()
-    label.setStyleSheet(DIM_STYLE)
+    label.setStyleSheet(theme.DIM_STYLE)
     label.setWordWrap(True)
     return label
 

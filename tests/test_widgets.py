@@ -2,12 +2,8 @@ import pytest
 from PySide6.QtCore import QModelIndex, QSize, Qt
 from pytestqt.qtbot import QtBot
 
-from poetk.widgets import (
-    MIN_TEXT_HEIGHT,
-    MIN_TEXT_WIDTH,
-    GroupedComboBox,
-    MarkdownView,
-)
+from poetk.theme import MIN_TEXT_HEIGHT, MIN_TEXT_WIDTH
+from poetk.widgets import GroupedComboBox, MarkdownView
 
 WIDTH = 320
 TWENTY_LINES = "\n".join(f"- Line {n}" for n in range(20))

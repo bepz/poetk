@@ -16,8 +16,8 @@ from poetk import (
     Tool,
     ZoneList,
     bundled_zones,
+    icon_button,
 )
-from poetk.widgets import icon_button
 from poetk_campaign_buddy.editor import RouteEditor
 from poetk_campaign_buddy.panel import (
     PANEL_WIDTH,

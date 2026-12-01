@@ -18,10 +18,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QPushButton
 from pytestqt.qtbot import QtBot
 
-from poetk.config import ConfigSection
-from poetk.overlay import Overlay, OverlayMode
-from poetk.state import StateFile
-from poetk.testing import FakeHotkeys, ToolTester
+from poetk import OverlayMode
+from poetk.testing import ConfigSection, FakeHotkeys, Overlay, StateFile, ToolTester
 
 NOW = datetime(2026, 12, 12, 18, 3, 12)
 LOGGED = datetime(2025, 1, 12, 18, 3, 44)

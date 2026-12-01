@@ -17,9 +17,8 @@ from PySide6.QtCore import QModelIndex, QPoint, Qt, QUrl
 from PySide6.QtWidgets import QListWidget, QPushButton
 from pytestqt.qtbot import QtBot
 
-from poetk.config import ConfigSection
-from poetk.overlay import Overlay, OverlayMode
-from poetk.testing import FakeHotkeys, ToolTester
+from poetk import OverlayMode
+from poetk.testing import ConfigSection, FakeHotkeys, Overlay, ToolTester
 
 type StartTool = Callable[[], Notes]
 

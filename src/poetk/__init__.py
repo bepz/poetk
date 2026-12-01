@@ -1,8 +1,12 @@
 """poetk: Path of Exile Toolkit.
 
-The names exported here are the public framework API for tool developers.
+The names exported here are the public framework API for tool developers:
+tools import from ``poetk`` only, e.g. ``from poetk import Tool, theme``.
+Tool tests also use `poetk.testing`. The other modules are internal and may
+change without notice.
 """
 
+from poetk import theme
 from poetk.client_log import (
     AfkModeChanged,
     AreaEntered,
@@ -19,10 +23,12 @@ from poetk.client_log import (
 )
 from poetk.config import NoConfig
 from poetk.hotkeys import Hotkey, HotkeyError
+from poetk.options import Editor, EditorContext, OptionEditor
 from poetk.overlay import OverlayMode
 from poetk.panel import Panel
+from poetk.state import StateFile
 from poetk.tool import Tool, ToolContext
-from poetk.widgets import GroupedComboBox, MarkdownView
+from poetk.widgets import GroupedComboBox, MarkdownView, icon_button
 from poetk.zones import Zone, ZoneGroup, ZoneId, ZoneList, ZonePicker, bundled_zones
 
 __all__ = [
@@ -32,6 +38,8 @@ __all__ = [
     "CharacterSlain",
     "ChatChannel",
     "ChatMessage",
+    "Editor",
+    "EditorContext",
     "GameFocusChanged",
     "GroupedComboBox",
     "Hotkey",
@@ -41,10 +49,12 @@ __all__ = [
     "LogLine",
     "MarkdownView",
     "NoConfig",
+    "OptionEditor",
     "OverlayMode",
     "Panel",
     "PlayerJoinedArea",
     "PlayerLeftArea",
+    "StateFile",
     "Tool",
     "ToolContext",
     "Zone",
@@ -53,4 +63,6 @@ __all__ = [
     "ZoneList",
     "ZonePicker",
     "bundled_zones",
+    "icon_button",
+    "theme",
 ]

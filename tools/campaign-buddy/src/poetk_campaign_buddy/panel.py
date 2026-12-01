@@ -10,8 +10,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from poetk import MarkdownView, ZoneList
-from poetk.theme import DIM_STYLE, HEADING_STYLE
+from poetk import MarkdownView, ZoneList, theme
 from poetk_campaign_buddy.route import LevelNote, Route, Step
 
 PANEL_WIDTH = 320
@@ -37,9 +36,9 @@ class StepView(QWidget):
     def __init__(self) -> None:
         """Create an empty view."""
         super().__init__()
-        self.breadcrumbs = _label(HEADING_STYLE)
+        self.breadcrumbs = _label(theme.HEADING_STYLE)
         self.notes = MarkdownView(PANEL_WIDTH)
-        self.upcoming = _label(DIM_STYLE)
+        self.upcoming = _label(theme.DIM_STYLE)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         for part in self._parts():
@@ -87,7 +86,7 @@ class LevelNoteView(QWidget):
     def __init__(self) -> None:
         """Create an empty, hidden view."""
         super().__init__()
-        self.heading = _label(HEADING_STYLE)
+        self.heading = _label(theme.HEADING_STYLE)
         self.notes = MarkdownView(PANEL_WIDTH)
         # A panel the user made taller gives the room to the step's notes.
         self.notes.setSizePolicy(

@@ -1,11 +1,17 @@
 # API reference
 
 This reference is generated from the docstrings of the framework. Tools
-import the names they need from the `poetk` package:
+import the names they need from the `poetk` package, and their tests also
+use `poetk.testing`:
 
 ```python
-from poetk import AreaEntered, Tool
+from poetk import AreaEntered, Tool, theme
+from poetk.testing import ToolTester
 ```
+
+The pages below group the names by topic and show the modules they come
+from, but those modules are internal: import from `poetk`, so the modules
+can change without breaking your tool.
 
 | Page                              | Contents                                                        |
 | --------------------------------- | --------------------------------------------------------------- |

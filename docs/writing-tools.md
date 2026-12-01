@@ -161,8 +161,8 @@ poetk adds a few widgets of its own: `MarkdownView` shows Markdown text,
 `GroupedComboBox` is a drop-down list with group headers, and `icon_button`
 makes a button that shows only an icon, like the overlay's own; see the
 [widgets reference](reference/widgets.md). For widgets that should match the
-overlay's look, `poetk.theme` has its colors and text styles, such as
-`HEADING_STYLE`.
+overlay's look, `theme` has its colors and text styles, such as
+`theme.HEADING_STYLE`: `from poetk import theme`.
 `panel.set_title` changes the title, for example to name what the panel
 currently shows.
 

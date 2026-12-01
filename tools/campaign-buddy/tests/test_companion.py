@@ -14,10 +14,7 @@ from poetk_campaign_buddy.route import LevelNote, Route, Section, Step, save_rou
 from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
-from poetk.config import ConfigSection
-from poetk.overlay import Overlay, OverlayPanel
-from poetk.state import StateFile
-from poetk.testing import ToolTester
+from poetk.testing import ConfigSection, Overlay, OverlayPanel, StateFile, ToolTester
 
 ROUTE = Route(
     name="League start",
