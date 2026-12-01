@@ -49,8 +49,10 @@ class EntriesEditor(QWidget):
         self._fields = QWidget()
         form = QFormLayout(self._fields)
         form.setContentsMargins(0, 0, 0, 0)
-        form.addRow("Text", self.text)
         form.addRow("Label", self.label)
+        form.addRow("Text", self.text)
+        QWidget.setTabOrder(self.label, self.text)
+        QWidget.setTabOrder(self.text, self.send)
         form.addRow(self.send)
 
         self.status = QLabel()
@@ -102,7 +104,7 @@ class EntriesEditor(QWidget):
         """Add an empty text at the end and edit it."""
         self._add_item(Entry())
         self.list.setCurrentRow(self.list.count() - 1)
-        self.text.setFocus()
+        self.label.setFocus()
         self.changed.emit()
 
     def delete_current(self) -> None:

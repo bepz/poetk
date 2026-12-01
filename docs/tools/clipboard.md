@@ -16,8 +16,8 @@ written. Click one to edit it below the list:
 
 | Field     | Meaning                                                                    |
 | --------- | -------------------------------------------------------------------------- |
-| **Text**  | What is written into the game, such as `/hideout`.                         |
 | **Label** | Optional. Shown in the menu instead of the text, e.g. *Buy* for a long trade message. |
+| **Text**  | What is written into the game, such as `/hideout`.                         |
 | **Send**  | Press ++enter++ before and after the text: opens the chat, writes the text and sends it. Leave it off to only write the text, e.g. into a stash search. |
 
 **New** (plus) adds a text, and **Delete** (bin) removes the selected one.

@@ -234,3 +234,18 @@ def test_icons_tell_sending_texts_apart(clipboard: Clipboard) -> None:
     editor.send.click()
 
     assert editor.list.item(1).toolTip() == SEND_HINT
+
+
+def test_label_comes_before_the_text(
+    tester: ToolTester[Clipboard], clipboard: Clipboard, qtbot: QtBot
+) -> None:
+    editor = clipboard.editor
+    tester.overlay.show()
+    tester.set_mode(OverlayMode.INTERACTIVE)
+    qtbot.waitExposed(tester.overlay.window)
+
+    qtbot.waitUntil(lambda: editor.label.y() < editor.text.y())
+
+    editor.label.setFocus()
+    qtbot.keyClick(editor.label, Qt.Key.Key_Tab)
+    qtbot.waitUntil(lambda: editor.text.hasFocus())
