@@ -87,6 +87,7 @@ class Application:
             self.tools,
             self.resolve,
             on_recording=self.hotkeys.set_paused,
+            detect_client_log=lambda: find_client_log(self._log_candidates),
         )
         self.game_focus = GameFocus()
         self.tray = TrayIcon(on_quit=self.quit)

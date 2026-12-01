@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from importlib.metadata import version
+from pathlib import Path
 from typing import Any, override
 
 from pydantic import BaseModel, ValidationError
@@ -63,6 +64,9 @@ _SEPARATOR_ALPHA = 100
 ENABLE_HINT = "Tick to enable the tool, untick to disable it."
 LOCKED_HINT = "Fix poetk's options on the General page to enable or disable tools."
 NO_OPTIONS = "This tool has no options."
+
+NO_CLIENT_LOG = "Not found: enter the path to Client.txt"
+"""Shown in the empty client log path when auto-detect finds no log."""
 
 
 class _PageListDelegate(QStyledItemDelegate):
@@ -186,14 +190,18 @@ class OptionsPanel(QWidget):
         tools: ToolManager,
         resolve: Resolve,
         on_recording: Callable[[bool], None] = lambda recording: None,
+        detect_client_log: Callable[[], Path | None] = lambda: None,
     ) -> None:
         """Create the panel.
 
         ``resolve`` is called to fix an invalid section, and ``on_recording``
         when a hotkey field starts or stops recording keys.
+        ``detect_client_log`` finds the client log poetk uses while the
+        option for its path is empty.
         """
         super().__init__()
         self._on_recording = on_recording
+        self._detect_client_log = detect_client_log
         self.setMinimumSize(760, 460)
         self._global_config = global_config
         self._tools = tools
@@ -366,6 +374,7 @@ class OptionsPanel(QWidget):
                 self._global_config.value,
                 exclude={"enabled_tools"},
                 on_recording=self._on_recording,
+                placeholders={"client_log_path": self._detected_client_log()},
             )
             layout.addWidget(self._general_form)
         else:
@@ -380,6 +389,11 @@ class OptionsPanel(QWidget):
         layout.addWidget(reset, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addStretch()
         return page
+
+    def _detected_client_log(self) -> str:
+        """What an empty client log path stands for: the log poetk finds."""
+        found = self._detect_client_log()
+        return NO_CLIENT_LOG if found is None else str(found)
 
     def _tool_page(
         self, name: str, tool_id: str, section: ConfigSection[Any]

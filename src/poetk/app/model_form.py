@@ -11,7 +11,7 @@ that: the field's default, or `None` for an optional field, whose
 `Placeholder` can say what `None` means.
 """
 
-from collections.abc import Callable, Set
+from collections.abc import Callable, Mapping, Set
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -56,6 +56,7 @@ class ModelForm(QWidget):
         exclude: Set[str] = frozenset(),
         on_recording: Callable[[bool], None] = lambda recording: None,
         data_dir: Path | None = None,
+        placeholders: Mapping[str, str] | None = None,
     ) -> None:
         """Create editors for the fields of ``model``, filled from ``value``.
 
@@ -63,9 +64,12 @@ class ModelForm(QWidget):
         ``on_recording`` is called with `True` when a field starts recording
         keys, like a hotkey's, and with `False` when it stops. ``data_dir``
         is the data folder of the tool whose options these are.
+        ``placeholders`` tells, by field name, what empty fields stand for
+        when only poetk knows it at the time, like a detected file.
         """
         super().__init__()
         self._context = EditorContext(on_recording=on_recording, data_dir=data_dir)
+        self._placeholders = placeholders or {}
         self._layout = QFormLayout(self)
         self._editors: dict[str, Editor] = {}
         groups: dict[str | None, list[str]] = {None: []}
@@ -82,7 +86,9 @@ class ModelForm(QWidget):
                 self._add_row(name, field, getattr(value, name))
 
     def _add_row(self, name: str, field: FieldInfo, current: Any) -> None:
-        editor = create_editor(field, current, self._context)
+        editor = create_editor(
+            field, current, self._context, self._placeholders.get(name)
+        )
         label = QLabel(field.title or name.replace("_", " ").capitalize())
         label.setToolTip(field.description or "")
         editor.widget.setToolTip(field.description or "")
@@ -104,11 +110,16 @@ class ModelForm(QWidget):
 
 
 def create_editor(
-    field: FieldInfo, current: Any, context: EditorContext | None = None
+    field: FieldInfo,
+    current: Any,
+    context: EditorContext | None = None,
+    placeholder_text: str | None = None,
 ) -> Editor:
     """Create an editor for ``field``, showing the ``current`` value.
 
-    Types that bring their own editor get it, see `poetk.options`.
+    Types that bring their own editor get it, see `poetk.options`. An empty
+    text or path field shows ``placeholder_text`` in gray, if given, instead
+    of what the field says it stands for.
     """
     annotation, optional = unwrap_optional(field.annotation)
     context = context or EditorContext()
@@ -125,7 +136,11 @@ def create_editor(
         None if field.is_required() else field.get_default(call_default_factory=True)
     )
     empty = None if optional else default
-    gray = _placeholder_text(field, empty, context)
+    gray = (
+        _placeholder_text(field, empty, context)
+        if placeholder_text is None
+        else placeholder_text
+    )
     if annotation is str:
         return _line_edit(current, empty or "", optional, gray)
     if annotation is Path:

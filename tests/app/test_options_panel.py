@@ -20,6 +20,7 @@ from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.app.options_panel import (
     ENABLE_HINT,
     LOCKED_HINT,
+    NO_CLIENT_LOG,
     NO_OPTIONS,
     SEPARATOR_ROLE,
     TOOL_PAGE_ROLE,
@@ -303,6 +304,34 @@ def test_empty_fields_show_what_they_stand_for(
     placeholders = {field.placeholderText() for field in fields}
 
     assert {"Kills", str(tool_data_root / "counter" / "logs")} <= placeholders
+
+
+def general_placeholders(panel: OptionsPanel) -> set[str]:
+    fields = panel.show_page("General").findChildren(QLineEdit)
+    return {field.placeholderText() for field in fields}
+
+
+def test_empty_client_log_path_says_none_was_found(panel: OptionsPanel) -> None:
+    assert NO_CLIENT_LOG in general_placeholders(panel)
+
+
+def test_empty_client_log_path_shows_the_detected_log(
+    qtbot: QtBot,
+    global_config: ConfigSection[GlobalConfig],
+    tools: ToolManager,
+    tmp_path: Path,
+) -> None:
+    detected = tmp_path / "Client.txt"
+    panel = OptionsPanel(
+        global_config,
+        tools,
+        lambda section, resolution: None,
+        detect_client_log=lambda: detected,
+    )
+    qtbot.addWidget(panel)
+    panel.refresh()
+
+    assert str(detected) in general_placeholders(panel)
 
 
 def test_cancel_closes_without_saving(

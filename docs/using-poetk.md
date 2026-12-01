@@ -62,7 +62,7 @@ General
 
     | Option                   | Meaning                                                                    |
     | ------------------------ | -------------------------------------------------------------------------- |
-    | **Client log path**      | Where the game's `Client.txt` is. Leave it empty to detect it automatically. |
+    | **Client log path**      | Where the game's `Client.txt` is. Leave it empty to detect it automatically; the empty field shows the file found, or that none was. |
     | **Overlay opacity**      | How opaque the overlay is, from 0.1 to 1.                                  |
 
     Under *Hotkeys*, **Mode toggle** is the shortcut that switches between
@@ -107,7 +107,8 @@ are invalid, it uses the valid ones and the defaults for the rest.
 ## Troubleshooting
 
 **The tools don't react to the game.**
-poetk didn't find the game's client log. It looks in the default Steam
+poetk didn't find the game's client log: the empty *Client log path* in the
+options says *Not found*. poetk looks in the default Steam
 library and the standalone install folder. If you installed the game
 elsewhere, for example in another Steam library, set *Client log path* to
 the `logs\Client.txt` file in the game folder.
