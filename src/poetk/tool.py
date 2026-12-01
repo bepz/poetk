@@ -91,7 +91,7 @@ class ToolContext[C: BaseModel]:
         self._tool_id = tool_id
         self._panel: Panel | None = None
         self._extra_panels: list[Panel] = []
-        self._overlay_panels: list[OverlayPanel] = []
+        self._overlay_panels: dict[Panel, OverlayPanel] = {}
         self._menus: list[RadialMenu] = []
         self._cancellations: list[Callable[[], None]] = []
 
@@ -150,6 +150,19 @@ class ToolContext[C: BaseModel]:
         self._extra_panels.append(panel)
         return panel
 
+    def remove_panel(self, panel: Panel) -> None:
+        """Remove ``panel``, made with `add_panel`, and the widgets on it.
+
+        For example, for panels the user adds and closes. poetk still
+        remembers where the user moved the panel, and its size, for a panel
+        added later with the same key.
+
+        Raises:
+            ValueError: If ``panel`` isn't one of the panels of `add_panel`.
+        """
+        self._extra_panels.remove(panel)
+        self._overlay.remove_panel(self._overlay_panels.pop(panel))
+
     def add_radial_menu(
         self, items: Sequence[RadialItem], on_chosen: Callable[[RadialItem], None]
     ) -> RadialMenu:
@@ -169,11 +182,12 @@ class ToolContext[C: BaseModel]:
 
     def owns(self, panel: OverlayPanel) -> bool:
         """Whether the overlay's ``panel`` is one of this tool's panels."""
-        return panel in self._overlay_panels
+        return panel in self._overlay_panels.values()
 
     def _wrap(self, panel: OverlayPanel) -> Panel:
-        self._overlay_panels.append(panel)
-        return Panel(panel, self._overlay)
+        wrapped = Panel(panel, self._overlay)
+        self._overlay_panels[wrapped] = panel
+        return wrapped
 
     def subscribe[E: LogEvent](
         self, event_type: type[E], handler: Callable[[E], None]
@@ -247,7 +261,7 @@ class ToolContext[C: BaseModel]:
         for cancel in self._cancellations:
             cancel()
         self._cancellations.clear()
-        for panel in self._overlay_panels:
+        for panel in self._overlay_panels.values():
             self._overlay.remove_panel(panel)
         self._overlay_panels.clear()
         for menu in self._menus:

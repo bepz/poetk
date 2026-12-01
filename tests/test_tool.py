@@ -296,6 +296,29 @@ class TestToolContext:
 
         assert overlay.panels == []
 
+    def test_remove_panel_removes_only_that_panel(
+        self, context: ToolContext[SampleConfig], overlay: Overlay
+    ) -> None:
+        main = context.panel
+        first = context.add_panel("note-1", "Note")
+        second = context.add_panel("note-2", "Note")
+
+        context.remove_panel(first)
+
+        assert context.panels == [main, second]
+        assert [panel.id for panel in overlay.panels] == ["sample", "sample.note-2"]
+        context.close()
+        assert overlay.panels == []
+
+    def test_only_added_panels_can_be_removed(
+        self, context: ToolContext[SampleConfig], overlay: Overlay
+    ) -> None:
+        main = context.panel
+
+        with pytest.raises(ValueError):
+            context.remove_panel(main)
+        assert overlay.panels != []
+
     def test_close_without_panel_leaves_overlay_untouched(
         self, context: ToolContext[SampleConfig], overlay: Overlay
     ) -> None:

@@ -215,6 +215,10 @@ self.editor.add_widget(RouteEditor())
 The first argument tells the tool's panels apart, and identifies the panel
 when poetk remembers where the user moved it, so keep it stable.
 
+`self.context.remove_panel(panel)` removes such a panel again, for example
+one the user added and now closes. poetk keeps its position and size for a
+panel added later with the same key.
+
 With `on_demand=True`, the panel works like the options: it is closed until
 the tool calls `self.editor.open()`, for example from a button on its main
 panel, and it stays open until the tool calls `self.editor.close()`. While the overlay is passive, it is hidden, and it comes back
