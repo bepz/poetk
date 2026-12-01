@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import override
+from typing import Annotated, override
 
 from pydantic import BaseModel, Field, ValidationError
 from PySide6.QtCore import QFileSystemWatcher, QSize
@@ -12,6 +12,7 @@ from poetk import (
     AreaGenerated,
     GroupedComboBox,
     LevelUp,
+    Placeholder,
     Tool,
     ZoneList,
     bundled_zones,
@@ -44,7 +45,7 @@ _ICONS = Path(__file__).with_name("icons")
 class CampaignBuddyConfig(BaseModel):
     """Options of the Campaign Buddy."""
 
-    route_file: Path | None = Field(
+    route_file: Annotated[Path | None, Placeholder("No route")] = Field(
         default=None,
         title="Route file",
         description="The route to follow, a JSON file written with the editor.",
@@ -56,7 +57,7 @@ class CampaignBuddyConfig(BaseModel):
         title="Upcoming steps",
         description="How many of the following steps to list.",
     )
-    character: str | None = Field(
+    character: Annotated[str | None, Placeholder("Every character")] = Field(
         default=None,
         title="Character",
         description="Only this character's level-ups show level notes. "

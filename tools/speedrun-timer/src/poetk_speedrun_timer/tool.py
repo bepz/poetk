@@ -4,6 +4,7 @@ import time
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import BaseModel, Field, ValidationError
 from PySide6.QtCore import QTimer
@@ -16,6 +17,7 @@ from poetk import (
     Hotkey,
     HotkeyError,
     LevelUp,
+    Placeholder,
     Tool,
     ZoneId,
     bundled_zones,
@@ -72,11 +74,13 @@ class SpeedrunTimerConfig(BaseModel):
         description="Entering this zone finishes the run. "
         "Choose None to finish by hand.",
     )
-    runs_folder: Path | None = Field(
-        default=None,
-        title="Runs folder",
-        description="Where runs are saved. "
-        "Leave empty for the runs folder in poetk's data.",
+    runs_folder: Annotated[Path | None, Placeholder(in_data_dir=RUNS_FOLDER_NAME)] = (
+        Field(
+            default=None,
+            title="Runs folder",
+            description="Where runs are saved. "
+            "Leave empty for the runs folder in poetk's data.",
+        )
     )
     start_pause_hotkey: Hotkey | None = Field(
         default=None,

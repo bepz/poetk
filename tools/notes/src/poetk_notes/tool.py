@@ -2,12 +2,13 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import BaseModel, Field
 from PySide6.QtCore import QFileSystemWatcher, QTimer
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 
-from poetk import Hotkey, HotkeyError, OverlayMode, Panel, Tool
+from poetk import Hotkey, HotkeyError, OverlayMode, Panel, Placeholder, Tool
 from poetk_notes.checklist import toggle_task
 from poetk_notes.notes import NotesFolder, TitleError, in_order, matches
 from poetk_notes.panel import NoteChooser, NoteControls, NoteEditor, NoteView
@@ -24,11 +25,13 @@ NO_NOTES_MESSAGE = "No notes yet. Create one in interactive mode."
 class NotesConfig(BaseModel):
     """Options of the Notes tool."""
 
-    notes_folder: Path | None = Field(
-        default=None,
-        title="Notes folder",
-        description="Where notes are kept, one Markdown file per note. "
-        "Leave empty for the notes folder in poetk's data.",
+    notes_folder: Annotated[Path | None, Placeholder(in_data_dir=NOTES_FOLDER_NAME)] = (
+        Field(
+            default=None,
+            title="Notes folder",
+            description="Where notes are kept, one Markdown file per note. "
+            "Leave empty for the notes folder in poetk's data.",
+        )
     )
     toggle_hotkey: Hotkey | None = Field(
         default=None,
