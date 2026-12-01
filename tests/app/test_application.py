@@ -4,7 +4,13 @@ from typing import Any
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, Qt
-from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QKeySequenceEdit,
+    QLabel,
+    QPushButton,
+    QWidget,
+)
 from pytestqt.qtbot import QtBot
 
 from poetk import Tool
@@ -323,6 +329,25 @@ class TestWhileRunning:
         assert app.overlay.options_visible
         assert app.options.window() is app.overlay.window
         assert app.options.page_titles() == ["General", "Tools", "Counter", "About"]
+
+    def test_recording_a_hotkey_pauses_the_hotkeys(
+        self,
+        app: Application,
+        qtbot: QtBot,
+        hotkey_backends: list[FakeHotkeyBackend],
+    ) -> None:
+        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        app.open_options()
+        qtbot.waitExposed(app.overlay.window)
+        field = app.options.findChild(QKeySequenceEdit)
+        assert field is not None
+        backend = hotkey_backends[0]
+
+        field.setFocus()
+        qtbot.waitUntil(lambda: backend.shortcuts == {})
+
+        field.clearFocus()
+        qtbot.waitUntil(lambda: backend.shortcuts != {})
 
     def test_resolving_in_the_options_starts_the_tool(
         self, make_app: Any, config_path: Path

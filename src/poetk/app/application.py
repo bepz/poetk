@@ -79,7 +79,12 @@ class Application:
             config_path.with_name(TOOL_DATA_DIR_NAME),
             self.hotkeys,
         )
-        self.options = OptionsPanel(self.global_config, self.tools, self.resolve)
+        self.options = OptionsPanel(
+            self.global_config,
+            self.tools,
+            self.resolve,
+            on_recording=self.hotkeys.set_paused,
+        )
         self.game_focus = GameFocus()
         self.tray = TrayIcon(on_quit=self.quit)
         self.poll_timer = QTimer()

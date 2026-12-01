@@ -12,11 +12,11 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from types import NoneType, UnionType
-from typing import Annotated, Any, Union, get_args, get_origin
+from typing import Annotated, Any, Union, get_args, get_origin, override
 
 from pydantic import BaseModel
 from pydantic.fields import FieldInfo
-from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QFocusEvent, QKeySequence
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -64,12 +64,16 @@ class ModelForm(QWidget):
         model: type[BaseModel],
         value: BaseModel,
         exclude: Set[str] = frozenset(),
+        on_recording: Callable[[bool], None] = lambda recording: None,
     ) -> None:
         """Create editors for the fields of ``model``, filled from ``value``.
 
-        Hotkeys come last, under their own heading.
+        Hotkeys come last, under their own heading. ``on_recording`` is called
+        with `True` when a hotkey field starts recording keys, and with
+        `False` when it stops.
         """
         super().__init__()
+        self._on_recording = on_recording
         self._layout = QFormLayout(self)
         self._editors: dict[str, Editor] = {}
         fields = {
@@ -87,7 +91,7 @@ class ModelForm(QWidget):
             self._add_row(name, fields[name], getattr(value, name))
 
     def _add_row(self, name: str, field: FieldInfo, current: Any) -> None:
-        editor = create_editor(field, current)
+        editor = create_editor(field, current, on_recording=self._on_recording)
         label = QLabel(field.title or name.replace("_", " ").capitalize())
         label.setToolTip(field.description or "")
         editor.widget.setToolTip(field.description or "")
@@ -108,13 +112,20 @@ class ModelForm(QWidget):
         return {name: editor.value() for name, editor in self._editors.items()}
 
 
-def create_editor(field: FieldInfo, current: Any) -> Editor:
-    """Create an editor for ``field``, showing the ``current`` value."""
+def create_editor(
+    field: FieldInfo,
+    current: Any,
+    on_recording: Callable[[bool], None] = lambda recording: None,
+) -> Editor:
+    """Create an editor for ``field``, showing the ``current`` value.
+
+    ``on_recording`` is told when a hotkey editor starts and stops recording.
+    """
     annotation, optional = _unwrap_optional(field.annotation)
     if _has_marker(field, annotation, ZoneIdMarker):
         return _zone_picker(current, optional)
     if _has_marker(field, annotation, HotkeyMarker):
-        return _hotkey_edit(current, optional)
+        return _hotkey_edit(current, optional, on_recording)
     if annotation is bool:
         return _checkbox(current)
     if annotation is int:
@@ -261,8 +272,28 @@ def _zone_picker(current: str | None, optional: bool) -> Editor:
     return Editor(picker, value)
 
 
-def _hotkey_edit(current: str | None, optional: bool) -> Editor:
-    edit = QKeySequenceEdit(QKeySequence(current or ""))
+class _HotkeyEdit(QKeySequenceEdit):
+    """Records keys while it has the focus, and says so."""
+
+    def __init__(self, current: str, on_recording: Callable[[bool], None]) -> None:
+        super().__init__(QKeySequence(current))
+        self._on_recording = on_recording
+
+    @override
+    def focusInEvent(self, event: QFocusEvent) -> None:
+        self._on_recording(True)
+        super().focusInEvent(event)
+
+    @override
+    def focusOutEvent(self, event: QFocusEvent) -> None:
+        super().focusOutEvent(event)
+        self._on_recording(False)
+
+
+def _hotkey_edit(
+    current: str | None, optional: bool, on_recording: Callable[[bool], None]
+) -> Editor:
+    edit = _HotkeyEdit(current or "", on_recording)
     edit.setMaximumSequenceLength(1)
     edit.setClearButtonEnabled(optional)
     accepted = current or ""

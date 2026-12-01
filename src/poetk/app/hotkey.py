@@ -83,7 +83,8 @@ class GlobalHotkeys:
     def __init__(self) -> None:
         """Create the hotkeys. Call `add` to listen for a shortcut."""
         self._backend = _create_backend(self._activate)
-        self._handlers: dict[int, Callable[[], None]] = {}
+        self._hotkeys: dict[int, tuple[Shortcut, Callable[[], None]]] = {}
+        self._registered: set[int] = set()
         self._next_id = 1
 
     def add(self, shortcut: str, handler: Callable[[], None]) -> Callable[[], None]:
@@ -106,17 +107,42 @@ class GlobalHotkeys:
         self._next_id += 1
         if not self._backend.register(hotkey_id, parsed):
             raise HotkeyError(f"The shortcut {shortcut!r} is already in use.")
-        self._handlers[hotkey_id] = handler
+        self._hotkeys[hotkey_id] = (parsed, handler)
+        self._registered.add(hotkey_id)
         return lambda: self._remove(hotkey_id)
 
+    def set_paused(self, paused: bool) -> None:
+        """Let go of all shortcuts while ``paused``, and take them back after.
+
+        While the user records a hotkey in the options, the keys they press
+        must reach the options rather than trigger a hotkey.
+        """
+        if self._backend is None:
+            return
+        if paused:
+            for hotkey_id in self._registered:
+                self._backend.unregister(hotkey_id)
+            self._registered.clear()
+            return
+        for hotkey_id, (shortcut, _handler) in self._hotkeys.items():
+            if hotkey_id in self._registered:
+                continue
+            if self._backend.register(hotkey_id, shortcut):
+                self._registered.add(hotkey_id)
+            else:
+                logger.warning("A global shortcut was taken while poetk paused it.")
+
     def _remove(self, hotkey_id: int) -> None:
-        if self._handlers.pop(hotkey_id, None) is not None:
-            assert self._backend is not None  # Only registered hotkeys have handlers.
+        if self._hotkeys.pop(hotkey_id, None) is None:
+            return
+        if hotkey_id in self._registered:
+            assert self._backend is not None  # Only a backend registers hotkeys.
             self._backend.unregister(hotkey_id)
+            self._registered.discard(hotkey_id)
 
     def _activate(self, hotkey_id: int) -> None:
-        if handler := self._handlers.get(hotkey_id):
-            handler()
+        if hotkey := self._hotkeys.get(hotkey_id):
+            hotkey[1]()
 
 
 def _create_backend(on_activated: Callable[[int], None]) -> _Backend | None:

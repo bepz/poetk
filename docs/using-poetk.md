@@ -55,7 +55,9 @@ General
 
     Under *Hotkeys*, **Mode toggle** is the shortcut that switches between
     passive and interactive mode. Click the field and press the keys you
-    want, such as ++ctrl+shift+space++.
+    want, such as ++ctrl+shift+space++. While a hotkey field has the focus,
+    all of poetk's hotkeys are paused, so you can also press one that is
+    already set.
 
 Tools
 :   A switch for every installed tool, to enable or disable it.

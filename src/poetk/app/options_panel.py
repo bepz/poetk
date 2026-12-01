@@ -147,9 +147,15 @@ class OptionsPanel(QWidget):
         global_config: ConfigSection[GlobalConfig],
         tools: ToolManager,
         resolve: Resolve,
+        on_recording: Callable[[bool], None] = lambda recording: None,
     ) -> None:
-        """Create the panel. ``resolve`` is called to fix an invalid section."""
+        """Create the panel.
+
+        ``resolve`` is called to fix an invalid section, and ``on_recording``
+        when a hotkey field starts or stops recording keys.
+        """
         super().__init__()
+        self._on_recording = on_recording
         self.setMinimumSize(760, 460)
         self._global_config = global_config
         self._tools = tools
@@ -308,7 +314,10 @@ class OptionsPanel(QWidget):
         page, layout = _page("General")
         if self._global_config.is_valid:
             self._general_form = ModelForm(
-                GlobalConfig, self._global_config.value, exclude={"enabled_tools"}
+                GlobalConfig,
+                self._global_config.value,
+                exclude={"enabled_tools"},
+                on_recording=self._on_recording,
             )
             layout.addWidget(self._general_form)
         else:
@@ -352,7 +361,9 @@ class OptionsPanel(QWidget):
     ) -> QWidget:
         page, layout = _page(name)
         if section.is_valid:
-            form = ModelForm(section.model, section.value)
+            form = ModelForm(
+                section.model, section.value, on_recording=self._on_recording
+            )
             self._tool_forms[tool_id] = form
             layout.addWidget(form)
         else:

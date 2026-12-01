@@ -261,6 +261,22 @@ class TestEditors:
 
         assert editor.value() == "F8"
 
+    def test_hotkey_says_while_it_records(self, qtbot: QtBot) -> None:
+        recording: list[bool] = []
+        form = ModelForm(Options, Options(), on_recording=recording.append)
+        qtbot.addWidget(form)
+        form.show()
+        qtbot.waitExposed(form)
+        hotkey = form.findChild(QKeySequenceEdit)
+        other = form.findChild(QLineEdit)
+        assert hotkey is not None
+        assert other is not None
+
+        hotkey.setFocus()
+        qtbot.waitUntil(lambda: recording == [True])
+        other.setFocus()
+        qtbot.waitUntil(lambda: recording == [True, False])
+
     def test_optional_hotkey_can_be_cleared(self, qtbot: QtBot) -> None:
         editor = create_editor(Options.model_fields["finish_hotkey"], "Ctrl+F2")
         widget = editor.widget
