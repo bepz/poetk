@@ -31,61 +31,93 @@ PREFIX = "2025/01/12 18:03:44 1234567 cff945b9 [INFO Client 1844]"
     [
         (
             'Generating level 32 area "G2_12_2" with seed 348206764',
-            AreaGenerated(TIMESTAMP, area_id="G2_12_2", level=32, seed=348206764),
+            AreaGenerated(
+                timestamp=TIMESTAMP, area_id="G2_12_2", level=32, seed=348206764
+            ),
         ),
         (
             "[SCENE] Set Source [Dreadnought Vanguard]",
-            AreaEntered(TIMESTAMP, name="Dreadnought Vanguard"),
+            AreaEntered(timestamp=TIMESTAMP, name="Dreadnought Vanguard"),
         ),
         (
             ": Exile (Oracle) is now level 31",
-            LevelUp(TIMESTAMP, character="Exile", character_class="Oracle", level=31),
+            LevelUp(
+                timestamp=TIMESTAMP,
+                character="Exile",
+                character_class="Oracle",
+                level=31,
+            ),
         ),
         (
             ": Exile has been slain.",
-            CharacterSlain(TIMESTAMP, character="Exile"),
+            CharacterSlain(timestamp=TIMESTAMP, character="Exile"),
         ),
         (
             ": Exile has joined the area.",
-            PlayerJoinedArea(TIMESTAMP, character="Exile"),
+            PlayerJoinedArea(timestamp=TIMESTAMP, character="Exile"),
         ),
         (
             ": Exile has left the area.",
-            PlayerLeftArea(TIMESTAMP, character="Exile"),
+            PlayerLeftArea(timestamp=TIMESTAMP, character="Exile"),
         ),
         (
             "#Exile: anyone for the boss?",
-            ChatMessage(TIMESTAMP, ChatChannel.GLOBAL, "Exile", "anyone for the boss?"),
+            ChatMessage(
+                timestamp=TIMESTAMP,
+                channel=ChatChannel.GLOBAL,
+                sender="Exile",
+                text="anyone for the boss?",
+            ),
         ),
         (
             "$Trader: WTS Heavy Belt: 1 ex",
-            ChatMessage(TIMESTAMP, ChatChannel.TRADE, "Trader", "WTS Heavy Belt: 1 ex"),
+            ChatMessage(
+                timestamp=TIMESTAMP,
+                channel=ChatChannel.TRADE,
+                sender="Trader",
+                text="WTS Heavy Belt: 1 ex",
+            ),
         ),
         (
             "&Guildmate: hi",
-            ChatMessage(TIMESTAMP, ChatChannel.GUILD, "Guildmate", "hi"),
+            ChatMessage(
+                timestamp=TIMESTAMP,
+                channel=ChatChannel.GUILD,
+                sender="Guildmate",
+                text="hi",
+            ),
         ),
         (
             "%Partymate: ready",
-            ChatMessage(TIMESTAMP, ChatChannel.PARTY, "Partymate", "ready"),
+            ChatMessage(
+                timestamp=TIMESTAMP,
+                channel=ChatChannel.PARTY,
+                sender="Partymate",
+                text="ready",
+            ),
         ),
         (
             "@From Buyer: Hi, I would like to buy your Heavy Belt",
             ChatMessage(
-                TIMESTAMP,
-                ChatChannel.WHISPER_RECEIVED,
-                "Buyer",
-                "Hi, I would like to buy your Heavy Belt",
+                timestamp=TIMESTAMP,
+                channel=ChatChannel.WHISPER_RECEIVED,
+                sender="Buyer",
+                text="Hi, I would like to buy your Heavy Belt",
             ),
         ),
         (
             "@To Seller: thanks!",
-            ChatMessage(TIMESTAMP, ChatChannel.WHISPER_SENT, "Seller", "thanks!"),
+            ChatMessage(
+                timestamp=TIMESTAMP,
+                channel=ChatChannel.WHISPER_SENT,
+                sender="Seller",
+                text="thanks!",
+            ),
         ),
-        ("[WINDOW] Gained focus", GameFocusChanged(TIMESTAMP, focused=True)),
-        ("[WINDOW] Lost focus", GameFocusChanged(TIMESTAMP, focused=False)),
-        (": AFK mode is now ON.", AfkModeChanged(TIMESTAMP, afk=True)),
-        (": AFK mode is now OFF.", AfkModeChanged(TIMESTAMP, afk=False)),
+        ("[WINDOW] Gained focus", GameFocusChanged(timestamp=TIMESTAMP, focused=True)),
+        ("[WINDOW] Lost focus", GameFocusChanged(timestamp=TIMESTAMP, focused=False)),
+        (": AFK mode is now ON.", AfkModeChanged(timestamp=TIMESTAMP, afk=True)),
+        (": AFK mode is now OFF.", AfkModeChanged(timestamp=TIMESTAMP, afk=False)),
     ],
 )
 def test_parse_line_recognises_event(message: str, event: LogEvent) -> None:

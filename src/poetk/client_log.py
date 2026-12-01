@@ -31,21 +31,26 @@ CLIENT_LOG_CANDIDATES: tuple[Path, ...] = (
 """Common locations of the PoE 2 client log, checked by `find_client_log`."""
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class LogEvent:
-    """Base class of all events read from the client log."""
+    """Base class of all events read from the client log.
+
+    Events take keyword arguments only, e.g. in tests:
+    ``AreaGenerated(timestamp=now, area_id="G1_1", level=1, seed=0)``. That
+    way, events can get new fields without breaking code that creates them.
+    """
 
     timestamp: datetime
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class LogLine(LogEvent):
     """Any line of the client log. Published for every line."""
 
     message: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class AreaGenerated(LogEvent):
     """The game generated an area the player is about to enter.
 
@@ -57,7 +62,7 @@ class AreaGenerated(LogEvent):
     seed: int
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class AreaEntered(LogEvent):
     """The player entered an area. Follows `AreaGenerated`.
 
@@ -70,7 +75,7 @@ class AreaEntered(LogEvent):
     name: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class LevelUp(LogEvent):
     """A character in the area reached a new level.
 
@@ -82,7 +87,7 @@ class LevelUp(LogEvent):
     level: int
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class CharacterSlain(LogEvent):
     """A character in the area died.
 
@@ -92,7 +97,7 @@ class CharacterSlain(LogEvent):
     character: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class PlayerJoinedArea(LogEvent):
     """Another player joined the area.
 
@@ -102,7 +107,7 @@ class PlayerJoinedArea(LogEvent):
     character: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class PlayerLeftArea(LogEvent):
     """Another player left the area.
 
@@ -123,7 +128,7 @@ class ChatChannel(Enum):
     WHISPER_SENT = "@To"
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class ChatMessage(LogEvent):
     """A chat message the player received or sent.
 
@@ -135,7 +140,7 @@ class ChatMessage(LogEvent):
     text: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class GameFocusChanged(LogEvent):
     """The game window gained or lost focus.
 
@@ -145,7 +150,7 @@ class GameFocusChanged(LogEvent):
     focused: bool
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class AfkModeChanged(LogEvent):
     """The player's AFK mode was turned on or off.
 
@@ -201,29 +206,40 @@ def _split_line(line: str) -> tuple[datetime, str] | None:
 def _parse_message(timestamp: datetime, message: str) -> LogEvent | None:
     if match := _AREA_GENERATED.fullmatch(message):
         return AreaGenerated(
-            timestamp, match["area_id"], int(match["level"]), int(match["seed"])
+            timestamp=timestamp,
+            area_id=match["area_id"],
+            level=int(match["level"]),
+            seed=int(match["seed"]),
         )
     if match := _AREA_ENTERED.fullmatch(message):
         if match["name"] in _LOADING_SOURCES:
             return None
-        return AreaEntered(timestamp, match["name"])
+        return AreaEntered(timestamp=timestamp, name=match["name"])
     if match := _LEVEL_UP.fullmatch(message):
         return LevelUp(
-            timestamp, match["character"], match["character_class"], int(match["level"])
+            timestamp=timestamp,
+            character=match["character"],
+            character_class=match["character_class"],
+            level=int(match["level"]),
         )
     if match := _SLAIN.fullmatch(message):
-        return CharacterSlain(timestamp, match["character"])
+        return CharacterSlain(timestamp=timestamp, character=match["character"])
     if match := _JOINED.fullmatch(message):
-        return PlayerJoinedArea(timestamp, match["character"])
+        return PlayerJoinedArea(timestamp=timestamp, character=match["character"])
     if match := _LEFT.fullmatch(message):
-        return PlayerLeftArea(timestamp, match["character"])
+        return PlayerLeftArea(timestamp=timestamp, character=match["character"])
     if match := _CHAT.fullmatch(message):
         channel = ChatChannel(match["channel"].rstrip())
-        return ChatMessage(timestamp, channel, match["sender"], match["text"])
+        return ChatMessage(
+            timestamp=timestamp,
+            channel=channel,
+            sender=match["sender"],
+            text=match["text"],
+        )
     if match := _FOCUS.fullmatch(message):
-        return GameFocusChanged(timestamp, focused=match["state"] == "Gained")
+        return GameFocusChanged(timestamp=timestamp, focused=match["state"] == "Gained")
     if match := _AFK.fullmatch(message):
-        return AfkModeChanged(timestamp, afk=match["state"] == "ON")
+        return AfkModeChanged(timestamp=timestamp, afk=match["state"] == "ON")
     return None
 
 
@@ -275,7 +291,8 @@ class ClientLog:
             entry = _split_line(line)
             if entry is None:
                 continue
-            self._publish(LogLine(*entry))
+            timestamp, message = entry
+            self._publish(LogLine(timestamp=timestamp, message=message))
             if event := _parse_message(*entry):
                 self._publish(event)
 
