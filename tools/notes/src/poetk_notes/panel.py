@@ -128,6 +128,9 @@ class NoteControls(QWidget):
         super().__init__()
         _fix_width(self)
         self.setStyleSheet(CONTROLS_STYLE)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Search notes")
+        self.search.setClearButtonEnabled(True)
         self.notes = QListWidget()
         self.notes.setFixedHeight(LIST_HEIGHT)
         self.notes.setDragDropMode(QListWidget.DragDropMode.InternalMove)
@@ -158,6 +161,7 @@ class NoteControls(QWidget):
         buttons.addStretch()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.search)
         layout.addWidget(self.notes)
         layout.addLayout(buttons)
         for part in (self._renaming, self.title_problem, self._deleting, self.status):
@@ -176,14 +180,28 @@ class NoteControls(QWidget):
         """Whether Delete waits for the user to confirm."""
         return not self._deleting.isHidden()
 
-    def show_notes(self, titles: Sequence[str], current: str | None) -> None:
-        """List ``titles``, with ``current``, one of them, selected."""
+    def show_notes(
+        self, titles: Sequence[str], current: str | None, *, filtered: bool
+    ) -> None:
+        """List ``titles``, with ``current`` selected if it is listed.
+
+        Args:
+            titles: The notes to list.
+            current: The note shown, if any.
+            filtered: Whether the search left out notes. Dragging notes is off
+                then, as their order among the hidden ones isn't clear.
+        """
         self.notes.blockSignals(True)
         self.notes.clear()
         self.notes.addItems(list(titles))
-        if current is not None:
+        if current is not None and current in titles:
             self.notes.setCurrentRow(list(titles).index(current))
         self.notes.blockSignals(False)
+        self.notes.setDragDropMode(
+            QListWidget.DragDropMode.NoDragDrop
+            if filtered
+            else QListWidget.DragDropMode.InternalMove
+        )
         for button in (self.rename, self.delete, self.edit):
             button.setEnabled(current is not None)
 

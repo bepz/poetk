@@ -7,7 +7,7 @@ from PySide6.QtCore import QTimer
 
 from poetk import OverlayMode, Tool
 from poetk_notes.checklist import toggle_task
-from poetk_notes.notes import NotesFolder, TitleError, in_order
+from poetk_notes.notes import NotesFolder, TitleError, in_order, matches
 from poetk_notes.panel import NoteControls, NoteView
 
 STATE_FILE_NAME = "state.json"
@@ -84,6 +84,7 @@ class Notes(Tool[NotesConfig]):
         controls.confirm_delete.clicked.connect(lambda: self._delete())
         controls.cancel_delete.clicked.connect(lambda: controls.finish_deleting())
         controls.edit.toggled.connect(self._set_editing)
+        controls.search.textChanged.connect(lambda: self._list_notes())
         controls.notes.model().rowsMoved.connect(lambda: self._reordered())
         self.view.editor.textChanged.connect(self._edited)
         self.view.task_clicked.connect(self._toggle_task)
@@ -143,7 +144,7 @@ class Notes(Tool[NotesConfig]):
             except OSError as error:
                 self.controls.show_status(f"Can't read {title}: {error.strerror}")
             self.view.show_note(self._saved_markdown)
-        self.controls.show_notes(titles, title)
+        self._list_notes()
         self.context.panel.set_title(
             self.name if title is None else f"{self.name} ({title})"
         )
@@ -230,6 +231,26 @@ class Notes(Tool[NotesConfig]):
             return
         following = titles[titles.index(title) + 1 :] + titles[: titles.index(title)]
         self._show(following[0] if following else None)
+
+    def _list_notes(self) -> None:
+        """List the notes that match the search, or all of them."""
+        titles = self._titles()
+        query = self.controls.search.text()
+        if query:
+            titles = [
+                title
+                for title in titles
+                if matches(query, title, self._markdown(title))
+            ]
+        self.controls.show_notes(titles, self.current, filtered=bool(query))
+
+    def _markdown(self, title: str) -> str:
+        if title == self.current:
+            return self._editor_text()
+        try:
+            return self.folder.read(title)
+        except OSError:
+            return ""
 
     def _titles(self) -> list[str]:
         return in_order(self.folder.titles(), self._state.order)

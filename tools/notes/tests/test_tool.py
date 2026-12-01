@@ -12,7 +12,7 @@ from poetk_notes.tool import (
     NotesConfig,
 )
 from PySide6.QtCore import QModelIndex, QPoint, Qt, QUrl
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QListWidget, QPushButton
 from pytestqt.qtbot import QtBot
 
 from poetk.client_log import ClientLog
@@ -629,3 +629,72 @@ class TestChecklists:
 
         assert folder.read("Act 1") == self.NOTE
         assert clicked == [QUrl("https://www.poe2wiki.net/")]
+
+
+class TestSearch:
+    @pytest.fixture
+    def searchable(
+        self, add_notes: Callable[..., None], start_tool: StartTool, overlay: Overlay
+    ) -> Notes:
+        add_notes(Act_1="Kill the Devourer", Act_2="Find the caravan", Bosses="")
+        tool = start_tool()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        return tool
+
+    def search(self, tool: Notes, query: str) -> None:
+        tool.controls.search.setText(query)
+
+    def test_search_filters_by_title_and_content(self, searchable: Notes) -> None:
+        self.search(searchable, "CARAVAN")
+        assert listed(searchable) == ["Act 2"]
+
+        self.search(searchable, "act")
+        assert listed(searchable) == ["Act 1", "Act 2"]
+
+    def test_clearing_the_search_lists_all_notes(self, searchable: Notes) -> None:
+        self.search(searchable, "caravan")
+
+        self.search(searchable, "")
+
+        assert listed(searchable) == ["Act 1", "Act 2", "Bosses"]
+
+    def test_current_note_stays_while_filtered_out(self, searchable: Notes) -> None:
+        self.search(searchable, "caravan")
+
+        assert searchable.current == "Act 1"
+        assert searchable.controls.notes.currentItem() is None
+        assert searchable.controls.edit.isEnabled()
+
+    def test_choosing_a_result_shows_it(self, searchable: Notes) -> None:
+        self.search(searchable, "caravan")
+
+        choose(searchable, "Act 2")
+
+        assert searchable.current == "Act 2"
+
+    def test_search_finds_unsaved_edits(self, searchable: Notes) -> None:
+        type_text(searchable, "Kill Beira")
+
+        self.search(searchable, "beira")
+
+        assert listed(searchable) == ["Act 1"]
+
+    def test_unreadable_notes_are_not_found(
+        self, searchable: Notes, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        def read(self: NotesFolder, title: str) -> str:
+            raise PermissionError(13, "Permission denied")
+
+        monkeypatch.setattr(NotesFolder, "read", read)
+
+        self.search(searchable, "caravan")
+
+        assert listed(searchable) == []
+
+    def test_dragging_is_off_while_filtered(self, searchable: Notes) -> None:
+        notes = searchable.controls.notes
+        self.search(searchable, "act")
+        assert notes.dragDropMode() is QListWidget.DragDropMode.NoDragDrop
+
+        self.search(searchable, "")
+        assert notes.dragDropMode() is QListWidget.DragDropMode.InternalMove

@@ -32,7 +32,11 @@ untick it; the note saves right away.
 
 In interactive mode, the panel lists your notes above the current one.
 Click a note to show it, and drag a note up or down to move it. New notes go
-to the end of the list. Below the list:
+to the end of the list.
+
+Type in *Search notes* above the list to only list the notes whose title or
+text contains what you typed. Moving notes is off while the search filters
+the list. Below the list:
 
 | Button             | What it does                                                         |
 | ------------------ | -------------------------------------------------------------------- |

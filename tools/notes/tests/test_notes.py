@@ -3,7 +3,7 @@ import time
 from pathlib import Path
 
 import pytest
-from poetk_notes.notes import NotesFolder, TitleError, in_order
+from poetk_notes.notes import NotesFolder, TitleError, in_order, matches
 
 
 @pytest.fixture
@@ -105,3 +105,11 @@ def test_delete_removes_the_file(folder: NotesFolder) -> None:
 )
 def test_in_order(titles: list[str], order: list[str], ordered: list[str]) -> None:
     assert in_order(titles, order) == ordered
+
+
+@pytest.mark.parametrize(
+    ("query", "found"),
+    [("act", True), ("DEVOURER", True), ("beira", False), ("", True)],
+)
+def test_matches_title_and_markdown(query: str, found: bool) -> None:
+    assert matches(query, "Act 1", "- Kill the **Devourer**") is found

@@ -119,3 +119,9 @@ def in_order(titles: Sequence[str], order: Sequence[str]) -> list[str]:
     """
     known = [title for title in order if title in titles]
     return known + [title for title in titles if title not in known]
+
+
+def matches(query: str, title: str, markdown: str) -> bool:
+    """Whether the note's title or Markdown contains ``query``, in any case."""
+    query = query.casefold()
+    return query in title.casefold() or query in markdown.casefold()
