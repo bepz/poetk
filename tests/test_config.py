@@ -48,6 +48,19 @@ def test_updated_values_survive_a_restart(tmp_path: Path) -> None:
     assert section.value.volume == 80
 
 
+def test_failed_save_keeps_the_values_saved_before(tmp_path: Path) -> None:
+    path = tmp_path / "config.json"
+    store = ConfigStore(path)
+    section = store.register("tools.sample", SampleConfig)
+    section.update(SampleConfig(volume=80))
+    (tmp_path / "config.json.tmp").mkdir()  # Can't be written.
+
+    with pytest.raises(OSError):
+        section.update(SampleConfig(volume=20))
+
+    assert json.loads(path.read_text())["tools"]["sample"]["volume"] == 80
+
+
 def test_sections_are_stored_as_nested_objects(config_store: ConfigStore) -> None:
     config_store.register("tools.sample", SampleConfig).update(SampleConfig(volume=80))
 

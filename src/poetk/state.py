@@ -28,8 +28,13 @@ class StateFile[S: BaseModel]:
     def save(self, state: S) -> None:
         """Save ``state``, replacing what was saved before.
 
+        The file is replaced only once the new state is written in full, so
+        a crash while saving leaves the state saved before.
+
         Raises:
-            OSError: If the file can't be written.
+            OSError: If the file can't be written. The file stays as it was.
         """
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(state.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        unfinished = self.path.with_name(self.path.name + ".tmp")
+        unfinished.write_text(state.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        unfinished.replace(self.path)

@@ -28,3 +28,24 @@ def test_missing_or_broken_state_starts_fresh(
         path.write_text(content, encoding="utf-8")
 
     assert StateFile(path, Progress).load() == Progress()
+
+
+def test_saving_leaves_no_unfinished_file(tmp_path: Path) -> None:
+    state = StateFile(tmp_path / "progress.json", Progress)
+
+    state.save(Progress(step=1))
+    state.save(Progress(step=2))
+
+    assert [path.name for path in tmp_path.iterdir()] == ["progress.json"]
+    assert state.load() == Progress(step=2)
+
+
+def test_failed_save_keeps_what_was_saved_before(tmp_path: Path) -> None:
+    state = StateFile(tmp_path / "progress.json", Progress)
+    state.save(Progress(step=1))
+    (tmp_path / "progress.json.tmp").mkdir()  # Can't be written.
+
+    with pytest.raises(OSError):
+        state.save(Progress(step=2))
+
+    assert state.load() == Progress(step=1)

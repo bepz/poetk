@@ -191,11 +191,17 @@ class ConfigStore:
         return [section for section in self._sections if not section.is_valid]
 
     def save_section(self, name: str, values: Table) -> None:
-        """Write ``values`` as the section called ``name``, keeping all others."""
+        """Write ``values`` as the section called ``name``, keeping all others.
+
+        The file is replaced only once it is written in full, so a crash
+        while saving leaves the values saved before.
+        """
         document = self._read()
         _set_table(document, name, values)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+        unfinished = self.path.with_name(self.path.name + ".tmp")
+        unfinished.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+        unfinished.replace(self.path)
 
     def backup(self) -> None:
         """Copy the file to ``<name>.<timestamp>.bak`` next to it."""

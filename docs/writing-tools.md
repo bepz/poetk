@@ -406,7 +406,9 @@ self._progress_file.save(self._progress)
 ```
 
 `load` never fails: without a saved state, or with one that is no longer
-valid, it returns the model's defaults, so the tool starts fresh.
+valid, it returns the model's defaults, so the tool starts fresh. `save`
+replaces the file only once the new state is written in full, so a crash
+while saving keeps the state saved before.
 
 State files live in the tool's data folder, `self.context.data_dir`, which
 also takes any other files the tool keeps, like notes or saved runs. Each
