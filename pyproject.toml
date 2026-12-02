@@ -28,6 +28,7 @@ dev = [
     "poetk-heatmap",
     "poetk-notes",
     "poetk-speedrun-timer",
+    "poetk-wealth-tracker",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "pytest-qt>=4.5.0",
@@ -90,3 +91,4 @@ poetk-speedrun-timer = { workspace = true }
 poetk-notes = { workspace = true }
 poetk-clipboard = { workspace = true }
 poetk-heatmap = { workspace = true }
+poetk-wealth-tracker = { workspace = true }
