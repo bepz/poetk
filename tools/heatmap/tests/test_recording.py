@@ -55,11 +55,3 @@ def test_clicks_count_per_button(recording: Recording) -> None:
     assert recording.click_count(Button.LEFT) == 2
     assert recording.click_count(Button.RIGHT) == 1
     assert not recording.is_empty
-
-
-def test_saved_recording_loads_the_same(recording: Recording) -> None:
-    recording.add_move((0.05, 0.1), (0.45, 0.9))
-    recording.add_click(Button.LEFT, (0.5, 0.5))
-    recording.add_click(Button.RIGHT, (0.9, 0.9))
-
-    assert Recording.load(recording.save()) == recording

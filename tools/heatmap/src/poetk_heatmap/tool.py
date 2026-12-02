@@ -10,11 +10,12 @@ from PySide6.QtWidgets import QLabel
 from poetk import Hotkey, HotkeyError, OverlayMode, Tool
 from poetk_heatmap.mouse import Recorder, create_mouse
 from poetk_heatmap.panel import PANEL_ICON, HeatmapControls, summary
-from poetk_heatmap.recording import Recording, SavedRecording
+from poetk_heatmap.recording import Recording
+from poetk_heatmap.storage import RecordingFile
 from poetk_heatmap.view import HeatmapView, Part
 
-RECORDING_FILE = "recording"
-"""The state file that keeps the recording, besides the one for the settings."""
+RECORDING_FILE_NAME = "recording.bin"
+"""The file in the tool's data folder that keeps the recording."""
 
 REFRESH_MS = 1000
 """How often the panel and the heatmap catch up with the recording."""
@@ -52,7 +53,9 @@ class Heatmap(Tool[HeatmapConfig]):
         """Continue the recording of last time, and show it as it was."""
         self._state_file = self.context.state_file(HeatmapState)
         self._state = self._state_file.load()
-        self._recording_file = self.context.state_file(SavedRecording, RECORDING_FILE)
+        self._recording_file = RecordingFile(
+            self.context.data_dir / RECORDING_FILE_NAME
+        )
         self.recorder = Recorder(
             create_mouse(), self._load_recording(), _screen, self._recorded
         )
@@ -112,8 +115,8 @@ class Heatmap(Tool[HeatmapConfig]):
 
     def _load_recording(self) -> Recording:
         saved = self._recording_file.load()
-        if saved.columns and saved.rows:
-            return Recording.load(saved)
+        if saved is not None:
+            return saved
         screen = _screen()
         return Recording.for_screen(screen.width(), screen.height())
 
@@ -151,7 +154,7 @@ class Heatmap(Tool[HeatmapConfig]):
 
     def _save(self) -> None:
         if self._unsaved:
-            self._recording_file.save(self.recorder.recording.save())
+            self._recording_file.save(self.recorder.recording)
             self._unsaved = False
 
     def _set_shown(self, shown: bool) -> None:

@@ -9,8 +9,6 @@ from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum, auto
 
-from pydantic import BaseModel, Field
-
 CELL_SIZE = 8
 """How large a cell is on the screen a recording starts on, in pixels."""
 
@@ -26,17 +24,6 @@ class Button(Enum):
 
     LEFT = auto()
     RIGHT = auto()
-
-
-class SavedRecording(BaseModel):
-    """A recording as kept in its file. Cells are ``[column, row, count]``."""
-
-    columns: int = Field(default=0, ge=0)
-    rows: int = Field(default=0, ge=0)
-    moves: int = Field(default=0, ge=0, description="How often the mouse moved.")
-    movement: list[tuple[int, int, int]] = Field(default_factory=list)
-    left_clicks: list[tuple[int, int, int]] = Field(default_factory=list)
-    right_clicks: list[tuple[int, int, int]] = Field(default_factory=list)
 
 
 @dataclass
@@ -57,26 +44,6 @@ class Recording:
     def for_screen(cls, width: int, height: int) -> Recording:
         """An empty recording with cells of `CELL_SIZE` on a screen of this size."""
         return cls(columns=-(-width // CELL_SIZE), rows=-(-height // CELL_SIZE))
-
-    @classmethod
-    def load(cls, saved: SavedRecording) -> Recording:
-        """The recording that ``saved`` keeps."""
-        recording = cls(saved.columns, saved.rows, saved.moves)
-        recording.movement = _counter(saved.movement)
-        recording.clicks[Button.LEFT] = _counter(saved.left_clicks)
-        recording.clicks[Button.RIGHT] = _counter(saved.right_clicks)
-        return recording
-
-    def save(self) -> SavedRecording:
-        """The recording as kept in its file."""
-        return SavedRecording(
-            columns=self.columns,
-            rows=self.rows,
-            moves=self.moves,
-            movement=_cells(self.movement),
-            left_clicks=_cells(self.clicks[Button.LEFT]),
-            right_clicks=_cells(self.clicks[Button.RIGHT]),
-        )
 
     @property
     def is_empty(self) -> bool:
@@ -116,11 +83,3 @@ class Recording:
     def add_click(self, button: Button, point: Point) -> None:
         """Count a click of ``button`` at ``point``."""
         self.clicks[button][self.cell_at(point)] += 1
-
-
-def _counter(cells: list[tuple[int, int, int]]) -> Counter[Cell]:
-    return Counter({(column, row): count for column, row, count in cells})
-
-
-def _cells(counter: Counter[Cell]) -> list[tuple[int, int, int]]:
-    return [(column, row, count) for (column, row), count in sorted(counter.items())]

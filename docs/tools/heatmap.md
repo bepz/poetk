@@ -61,4 +61,7 @@ Under *Hotkeys*:
 ## Where the recording is kept
 
 The recording is saved every half minute while it grows, and when you stop
-playing, in `%APPDATA%\poetk\tools\heatmap\recording.json`.
+playing, in `%APPDATA%\poetk\tools\heatmap\recording.bin`, a compact file of
+a few dozen kilobytes. Saving is safe: a crash while saving keeps the
+recording saved before. A file that can't be read is renamed to
+`recording.bin.unreadable` instead of being replaced by a new recording.

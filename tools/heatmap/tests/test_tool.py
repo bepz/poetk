@@ -6,15 +6,16 @@ from typing import Any
 import pytest
 from poetk_heatmap import tool as tool_module
 from poetk_heatmap.panel import summary
-from poetk_heatmap.recording import Button, Recording, SavedRecording
-from poetk_heatmap.tool import RECORDING_FILE, Heatmap, HeatmapConfig
+from poetk_heatmap.recording import Button, Recording
+from poetk_heatmap.storage import RecordingFile
+from poetk_heatmap.tool import RECORDING_FILE_NAME, Heatmap, HeatmapConfig
 from poetk_heatmap.view import Part
 from PySide6.QtCore import QPoint
 from PySide6.QtGui import QGuiApplication
 from pytestqt.qtbot import QtBot
 
 from poetk import OverlayMode
-from poetk.testing import ConfigSection, FakeHotkeys, Overlay, StateFile, ToolTester
+from poetk.testing import ConfigSection, FakeHotkeys, Overlay, ToolTester
 
 type StartTool = Callable[[], Heatmap]
 
@@ -80,8 +81,14 @@ def config(tester: ToolTester[Heatmap]) -> ConfigSection[Any]:
 
 
 @pytest.fixture
-def saved_recording(tester: ToolTester[Heatmap]) -> StateFile[SavedRecording]:
-    return StateFile(tester.data_dir / f"{RECORDING_FILE}.json", SavedRecording)
+def saved_recording(tester: ToolTester[Heatmap]) -> RecordingFile:
+    return RecordingFile(tester.data_dir / RECORDING_FILE_NAME)
+
+
+def saved_moves(saved_recording: RecordingFile) -> int:
+    """How many moves the saved recording counted, 0 without one."""
+    recording = saved_recording.load()
+    return 0 if recording is None else recording.moves
 
 
 def play(heatmap: Heatmap, mouse: FakeMouse) -> None:
@@ -143,13 +150,13 @@ class TestRecording:
         self,
         heatmap: Heatmap,
         mouse: FakeMouse,
-        saved_recording: StateFile[SavedRecording],
+        saved_recording: RecordingFile,
         start_tool: StartTool,
         qtbot: QtBot,
     ) -> None:
         play(heatmap, mouse)
 
-        qtbot.waitUntil(lambda: saved_recording.load().moves == 1)
+        qtbot.waitUntil(lambda: saved_moves(saved_recording) == 1)
         restarted = start_tool()
         assert restarted.recorder.recording.moves == 1
 
@@ -158,7 +165,7 @@ class TestRecording:
         start_tool: StartTool,
         mouse: FakeMouse,
         overlay: Overlay,
-        saved_recording: StateFile[SavedRecording],
+        saved_recording: RecordingFile,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.setattr(tool_module, "SAVE_MS", 60_000)  # Only pausing saves.
@@ -167,7 +174,7 @@ class TestRecording:
 
         overlay.set_game_focused(False)
 
-        assert saved_recording.load().moves == 1
+        assert saved_moves(saved_recording) == 1
 
     def test_grid_fits_the_screen(self, heatmap: Heatmap, mouse: FakeMouse) -> None:
         recording = heatmap.recorder.recording
@@ -243,7 +250,7 @@ class TestReset:
         return heatmap
 
     def test_reset_asks_then_starts_over(
-        self, played: Heatmap, saved_recording: StateFile[SavedRecording]
+        self, played: Heatmap, saved_recording: RecordingFile
     ) -> None:
         assert played.controls.resetting
 
@@ -251,7 +258,7 @@ class TestReset:
 
         assert not played.controls.resetting
         assert played.recorder.recording.is_empty
-        assert saved_recording.load().moves == 0
+        assert saved_moves(saved_recording) == 0
         assert played.summary.text() == summary(played.recorder.recording)
 
     def test_reset_can_be_cancelled(self, played: Heatmap) -> None:
