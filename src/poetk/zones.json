@@ -7,71 +7,88 @@
       "zones": [
         {
           "id": "G1_town",
-          "name": "Clearfell Encampment"
+          "name": "Clearfell Encampment",
+          "level": 15
         },
         {
           "id": "G1_1",
-          "name": "The Riverbank"
+          "name": "The Riverbank",
+          "level": 1
         },
         {
           "id": "G1_2",
-          "name": "Clearfell"
+          "name": "Clearfell",
+          "level": 2
         },
         {
           "id": "G1_3",
-          "name": "Mud Burrow"
+          "name": "Mud Burrow",
+          "level": 3
         },
         {
           "id": "G1_4",
-          "name": "The Grelwood"
+          "name": "The Grelwood",
+          "level": 4
         },
         {
           "id": "G1_5",
-          "name": "The Red Vale"
+          "name": "The Red Vale",
+          "level": 5
         },
         {
           "id": "G1_6",
-          "name": "The Grim Tangle"
+          "name": "The Grim Tangle",
+          "level": 6
         },
         {
           "id": "G1_7",
-          "name": "Cemetery of the Eternals"
+          "name": "Cemetery of the Eternals",
+          "level": 7
         },
         {
           "id": "G1_8",
-          "name": "Mausoleum of the Praetor"
+          "name": "Mausoleum of the Praetor",
+          "level": 8
         },
         {
           "id": "G1_9",
-          "name": "Tomb of the Consort"
+          "name": "Tomb of the Consort",
+          "level": 8
         },
         {
           "id": "G1_11",
-          "name": "Hunting Grounds"
+          "name": "Hunting Grounds",
+          "level": 10
         },
         {
           "id": "G1_12",
-          "name": "Freythorn"
+          "name": "Freythorn",
+          "level": 11
         },
         {
           "id": "G1_13_1",
-          "name": "Ogham Farmlands"
+          "name": "Ogham Farmlands",
+          "level": 12
         },
         {
           "id": "G1_13_2",
-          "name": "Ogham Village"
+          "name": "Ogham Village",
+          "level": 13
         },
         {
           "id": "G1_14",
-          "name": "The Manor Ramparts"
+          "name": "The Manor Ramparts",
+          "level": 14
         },
         {
           "id": "G1_10",
-          "name": "Root Hollow"
+          "name": "Root Hollow",
+          "level": 15
         },
         {
           "id": "G1_15",
-          "name": "Ogham Manor"
+          "name": "Ogham Manor",
+          "level": 15
         }
       ]
     },
@@ -80,91 +97,113 @@
       "zones": [
         {
           "id": "G2_town",
-          "name": "The Ardura Caravan"
+          "name": "The Ardura Caravan",
+          "level": 32
         },
         {
           "id": "G2_1",
-          "name": "Vastiri Outskirts"
+          "name": "Vastiri Outskirts",
+          "level": 16
         },
         {
           "id": "G2_10_1",
-          "name": "Mawdun Quarry"
+          "name": "Mawdun Quarry",
+          "level": 17
         },
         {
           "id": "G2_10_2",
-          "name": "Mawdun Mine"
+          "name": "Mawdun Mine",
+          "level": 18
         },
         {
           "id": "G2_2",
-          "name": "Traitor's Passage"
+          "name": "Traitor's Passage",
+          "level": 19
         },
         {
           "id": "G2_3",
-          "name": "The Halani Gates"
+          "name": "The Halani Gates",
+          "level": 20
         },
         {
           "id": "G2_3a",
-          "name": "The Halani Gates"
+          "name": "The Halani Gates",
+          "level": 20
         },
         {
           "id": "G2_3s",
-          "name": "The Halani Gates"
+          "name": "The Halani Gates",
+          "level": 20
         },
         {
           "id": "G2_4_1",
-          "name": "Keth"
+          "name": "Keth",
+          "level": 21
         },
         {
           "id": "G2_5_1",
-          "name": "Mastodon Badlands"
+          "name": "Mastodon Badlands",
+          "level": 21
         },
         {
           "id": "G2_6",
-          "name": "Valley of the Titans"
+          "name": "Valley of the Titans",
+          "level": 21
         },
         {
           "id": "G2_13",
-          "name": "Trial of the Sekhemas"
+          "name": "Trial of the Sekhemas",
+          "level": 22
         },
         {
           "id": "G2_4_2",
-          "name": "The Lost City"
+          "name": "The Lost City",
+          "level": 22
         },
         {
           "id": "G2_5_2",
-          "name": "The Bone Pits"
+          "name": "The Bone Pits",
+          "level": 22
         },
         {
           "id": "G2_7",
-          "name": "The Titan Grotto"
+          "name": "The Titan Grotto",
+          "level": 22
         },
         {
           "id": "G2_4_3",
-          "name": "Buried Shrines"
+          "name": "Buried Shrines",
+          "level": 23
         },
         {
           "id": "G2_8",
-          "name": "Deshar"
+          "name": "Deshar",
+          "level": 28
         },
         {
           "id": "G2_8a",
-          "name": "Deshar"
+          "name": "Deshar",
+          "level": 28
         },
         {
           "id": "G2_9_1",
-          "name": "Path of Mourning"
+          "name": "Path of Mourning",
+          "level": 29
         },
         {
           "id": "G2_11",
-          "name": "The Dreadnought's Wake"
+          "name": "The Dreadnought's Wake",
+          "level": 30
         },
         {
           "id": "G2_9_2",
-          "name": "The Spires of Deshar"
+          "name": "The Spires of Deshar",
+          "level": 30
         },
         {
           "id": "G2_12",
-          "name": "Dreadnought"
+          "name": "Dreadnought",
+          "level": 31
         }
       ]
     },
@@ -173,83 +212,103 @@
       "zones": [
         {
           "id": "G3_town",
-          "name": "Ziggurat Encampment"
+          "name": "Ziggurat Encampment",
+          "level": 44
         },
         {
           "id": "G3_1",
-          "name": "Sandswept Marsh"
+          "name": "Sandswept Marsh",
+          "level": 33
         },
         {
           "id": "G3_3",
-          "name": "Jungle Ruins"
+          "name": "Jungle Ruins",
+          "level": 34
         },
         {
           "id": "G3_2_1",
-          "name": "Infested Barrens"
+          "name": "Infested Barrens",
+          "level": 35
         },
         {
           "id": "G3_4",
-          "name": "The Venom Crypts"
+          "name": "The Venom Crypts",
+          "level": 35
         },
         {
           "id": "G3_5",
-          "name": "Chimeral Wetlands"
+          "name": "Chimeral Wetlands",
+          "level": 36
         },
         {
           "id": "G3_6_1",
-          "name": "Jiquani's Machinarium"
+          "name": "Jiquani's Machinarium",
+          "level": 37
         },
         {
           "id": "G3_10",
-          "name": "The Trial of Chaos"
+          "name": "The Trial of Chaos",
+          "level": 38
         },
         {
           "id": "G3_10_Airlock",
-          "name": "The Temple of Chaos"
+          "name": "The Temple of Chaos",
+          "level": 38
         },
         {
           "id": "G3_6_2",
-          "name": "Jiquani's Sanctum"
+          "name": "Jiquani's Sanctum",
+          "level": 38
         },
         {
           "id": "G3_2_2",
-          "name": "The Matlan Waterways"
+          "name": "The Matlan Waterways",
+          "level": 39
         },
         {
           "id": "G3_7",
-          "name": "The Azak Bog"
+          "name": "The Azak Bog",
+          "level": 40
         },
         {
           "id": "G3_8",
-          "name": "The Drowned City"
+          "name": "The Drowned City",
+          "level": 40
         },
         {
           "id": "G3_11",
-          "name": "Apex of Filth"
+          "name": "Apex of Filth",
+          "level": 41
         },
         {
           "id": "G3_9",
-          "name": "The Molten Vault"
+          "name": "The Molten Vault",
+          "level": 41
         },
         {
           "id": "G3_12",
-          "name": "Temple of Kopec"
+          "name": "Temple of Kopec",
+          "level": 42
         },
         {
           "id": "G3_14",
-          "name": "Utzaal"
+          "name": "Utzaal",
+          "level": 43
         },
         {
           "id": "G3_15",
-          "name": "Library of Kamasa"
+          "name": "Library of Kamasa",
+          "level": 43
         },
         {
           "id": "G3_16",
-          "name": "Aggorat"
+          "name": "Aggorat",
+          "level": 44
         },
         {
           "id": "G3_17",
-          "name": "The Black Chambers"
+          "name": "The Black Chambers",
+          "level": 45
         }
       ]
     },
@@ -258,91 +317,113 @@
       "zones": [
         {
           "id": "G4_town",
-          "name": "Kingsmarch"
+          "name": "Kingsmarch",
+          "level": 53
         },
         {
           "id": "G4_1_1",
-          "name": "Isle of Kin"
+          "name": "Isle of Kin",
+          "level": 46
         },
         {
           "id": "G4_2_1",
-          "name": "Kedge Bay"
+          "name": "Kedge Bay",
+          "level": 46
         },
         {
           "id": "G4_3_1",
-          "name": "Whakapanu Island"
+          "name": "Whakapanu Island",
+          "level": 46
         },
         {
           "id": "G4_4_1",
-          "name": "Eye of Hinekora"
+          "name": "Eye of Hinekora",
+          "level": 46
         },
         {
           "id": "G4_5_1",
-          "name": "Abandoned Prison"
+          "name": "Abandoned Prison",
+          "level": 46
         },
         {
           "id": "G4_7",
-          "name": "Shrike Island"
+          "name": "Shrike Island",
+          "level": 46
         },
         {
           "id": "G4_1_2",
-          "name": "Volcanic Warrens"
+          "name": "Volcanic Warrens",
+          "level": 47
         },
         {
           "id": "G4_2_2",
-          "name": "Journey's End"
+          "name": "Journey's End",
+          "level": 47
         },
         {
           "id": "G4_3_2",
-          "name": "Singing Caverns"
+          "name": "Singing Caverns",
+          "level": 47
         },
         {
           "id": "G4_4_2",
-          "name": "Halls of the Dead"
+          "name": "Halls of the Dead",
+          "level": 47
         },
         {
           "id": "G4_5_2",
-          "name": "Solitary Confinement"
+          "name": "Solitary Confinement",
+          "level": 47
         },
         {
           "id": "G4_4_3",
-          "name": "Trial of the Ancestors"
+          "name": "Trial of the Ancestors",
+          "level": 51
         },
         {
           "id": "G4_10",
-          "name": "The Excavation"
+          "name": "The Excavation",
+          "level": 52
         },
         {
           "id": "G4_8a",
-          "name": "Arastas"
+          "name": "Arastas",
+          "level": 52
         },
         {
           "id": "G4_8b",
-          "name": "Arastas"
+          "name": "Arastas",
+          "level": 52
         },
         {
           "id": "G4_11_1a",
-          "name": "Ngakanu"
+          "name": "Ngakanu",
+          "level": 53
         },
         {
           "id": "G4_11_1b",
-          "name": "Ngakanu"
+          "name": "Ngakanu",
+          "level": 53
         },
         {
           "id": "G4_11_2",
-          "name": "Heart of the Tribe"
+          "name": "Heart of the Tribe",
+          "level": 53
         },
         {
           "id": "G4_13",
-          "name": "Plunder's Point"
+          "name": "Plunder's Point",
+          "level": 53
         },
         {
           "id": "G4_14",
-          "name": "Brinerot Cove"
+          "name": "Brinerot Cove",
+          "level": 53
         },
         {
           "id": "G4_9_",
-          "name": "Isle of Decay"
+          "name": "Isle of Decay",
+          "level": 53
         }
       ]
     },
@@ -351,31 +432,38 @@
       "zones": [
         {
           "id": "P1_Town",
-          "name": "The Refuge"
+          "name": "The Refuge",
+          "level": 64
         },
         {
           "id": "P1_1",
-          "name": "Scorched Farmlands"
+          "name": "Scorched Farmlands",
+          "level": 54
         },
         {
           "id": "P1_2",
-          "name": "Stones of Serle"
+          "name": "Stones of Serle",
+          "level": 54
         },
         {
           "id": "P1_3",
-          "name": "The Blackwood"
+          "name": "The Blackwood",
+          "level": 55
         },
         {
           "id": "P1_4",
-          "name": "Holten"
+          "name": "Holten",
+          "level": 55
         },
         {
           "id": "P1_5",
-          "name": "Wolvenhold"
+          "name": "Wolvenhold",
+          "level": 56
         },
         {
           "id": "P1_6",
-          "name": "Holten Estate"
+          "name": "Holten Estate",
+          "level": 56
         }
       ]
     },
@@ -384,31 +472,38 @@
       "zones": [
         {
           "id": "P2_Town",
-          "name": "The Khari Bazaar"
+          "name": "The Khari Bazaar",
+          "level": 64
         },
         {
           "id": "P2_1",
-          "name": "The Khari Crossing"
+          "name": "The Khari Crossing",
+          "level": 54
         },
         {
           "id": "P2_2",
-          "name": "Pools of Khatal"
+          "name": "Pools of Khatal",
+          "level": 55
         },
         {
           "id": "P2_3",
-          "name": "Sel Khari Sanctuary"
+          "name": "Sel Khari Sanctuary",
+          "level": 55
         },
         {
           "id": "P2_5",
-          "name": "The Galai Gates"
+          "name": "The Galai Gates",
+          "level": 56
         },
         {
           "id": "P2_6",
-          "name": "Qimah"
+          "name": "Qimah",
+          "level": 56
         },
         {
           "id": "P2_7",
-          "name": "Qimah Reservoir"
+          "name": "Qimah Reservoir",
+          "level": 56
         }
       ]
     },
@@ -417,35 +512,43 @@
       "zones": [
         {
           "id": "P3_Town",
-          "name": "The Glade"
+          "name": "The Glade",
+          "level": 64
         },
         {
           "id": "P3_1",
-          "name": "Ashen Forest"
+          "name": "Ashen Forest",
+          "level": 54
         },
         {
           "id": "P3_2",
-          "name": "Kriar Village"
+          "name": "Kriar Village",
+          "level": 54
         },
         {
           "id": "P3_3",
-          "name": "Glacial Tarn"
+          "name": "Glacial Tarn",
+          "level": 55
         },
         {
           "id": "P3_4",
-          "name": "Howling Caves"
+          "name": "Howling Caves",
+          "level": 55
         },
         {
           "id": "P3_5",
-          "name": "Kriar Peaks"
+          "name": "Kriar Peaks",
+          "level": 56
         },
         {
           "id": "P3_6",
-          "name": "Etched Ravine"
+          "name": "Etched Ravine",
+          "level": 56
         },
         {
           "id": "P3_7",
-          "name": "The Cuachic Vault"
+          "name": "The Cuachic Vault",
+          "level": 56
         }
       ]
     },
@@ -454,7 +557,8 @@
       "zones": [
         {
           "id": "G_Endgame_Town",
-          "name": "The Ziggurat Refuge"
+          "name": "The Ziggurat Refuge",
+          "level": 65
         }
       ]
     }

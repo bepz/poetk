@@ -19,7 +19,9 @@ STARTED = datetime(2026, 12, 12, 18, 3, 12)
 ZONES = ZoneList(
     source="test",
     license="test",
-    groups=[ZoneGroup(name="Act 1", zones=[Zone(id="G1_4", name="The Grelwood")])],
+    groups=[
+        ZoneGroup(name="Act 1", zones=[Zone(id="G1_4", name="The Grelwood", level=4)])
+    ],
 )
 
 

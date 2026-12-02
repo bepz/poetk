@@ -11,7 +11,9 @@ from poetk import Zone, ZoneGroup, ZoneList
 ZONES = ZoneList(
     source="test",
     license="test",
-    groups=[ZoneGroup(name="Act 1", zones=[Zone(id="G1_2", name="Clearfell")])],
+    groups=[
+        ZoneGroup(name="Act 1", zones=[Zone(id="G1_2", name="Clearfell", level=2)])
+    ],
 )
 
 ROUTE = Route(

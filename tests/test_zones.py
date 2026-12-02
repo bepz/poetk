@@ -6,11 +6,16 @@ ZONES = ZoneList(
     source="test",
     license="test",
     groups=[
-        ZoneGroup(name="Act 1", zones=[Zone(id="G1_1", name="The Riverbank")]),
-        ZoneGroup(name="Act 2", zones=[Zone(id="G2_3a", name="The Halani Gates")]),
+        ZoneGroup(name="Act 1", zones=[Zone(id="G1_1", name="The Riverbank", level=1)]),
+        ZoneGroup(
+            name="Act 2", zones=[Zone(id="G2_3a", name="The Halani Gates", level=21)]
+        ),
         ZoneGroup(
             name="Act 4",
-            zones=[Zone(id="G4_8a", name="Arastas"), Zone(id="G4_8b", name="Arastas")],
+            zones=[
+                Zone(id="G4_8a", name="Arastas", level=40),
+                Zone(id="G4_8b", name="Arastas", level=41),
+            ],
         ),
     ],
 )
@@ -30,6 +35,7 @@ def test_bundled_zones_start_with_act_1_and_credit_the_source() -> None:
 
     assert zones.groups[0].name == "Act 1"
     assert zones.name("G1_1") == "The Riverbank"
+    assert zones.groups[0].zones[1].level == 1  # The Riverbank, after the town.
     assert zones.source == "Path of Exile 2"
     assert "Grinding Gear Games" in zones.license
 

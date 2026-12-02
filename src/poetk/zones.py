@@ -13,7 +13,7 @@ from functools import cache
 from importlib.resources import files
 from typing import Annotated, Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from poetk.options import Editor, EditorContext, OptionEditor
 from poetk.widgets import GroupedComboBox
@@ -26,6 +26,7 @@ class Zone(BaseModel):
 
     id: str
     name: str
+    level: int = Field(ge=0, description="The area level: how strong its monsters are.")
 
 
 class ZoneGroup(BaseModel):

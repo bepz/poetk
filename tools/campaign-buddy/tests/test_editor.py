@@ -24,14 +24,17 @@ ZONES = ZoneList(
         ZoneGroup(
             name="Act 1",
             zones=[
-                Zone(id="G1_1", name="The Riverbank"),
-                Zone(id="G1_2", name="Clearfell"),
-                Zone(id="G1_3", name="Mud Burrow"),
+                Zone(id="G1_1", name="The Riverbank", level=1),
+                Zone(id="G1_2", name="Clearfell", level=2),
+                Zone(id="G1_3", name="Mud Burrow", level=3),
             ],
         ),
         ZoneGroup(
             name="Act 4",
-            zones=[Zone(id="G4_8a", name="Arastas"), Zone(id="G4_8b", name="Arastas")],
+            zones=[
+                Zone(id="G4_8a", name="Arastas", level=40),
+                Zone(id="G4_8b", name="Arastas", level=41),
+            ],
         ),
     ],
 )
