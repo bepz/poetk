@@ -50,7 +50,8 @@ In the same way, entering the zone chosen in *Finish zone* finishes the run,
 for example the endgame town at the end of the campaign. It's *None* by
 default.
 
-Both options list the zones by name, grouped by act. A few zones share a
+Both options list the zones by name, grouped by act, with each zone's area
+level on the right and a house marking the towns. A few zones share a
 name, like Arastas, which the story brings you to twice; those show their
 area id as well, such as *Arastas (G4_8a)*.
 

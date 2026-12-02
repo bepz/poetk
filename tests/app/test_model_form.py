@@ -286,7 +286,7 @@ class TestEditors:
         editor = create_editor(Options.model_fields["start_zone"], "G1_1")
         picker = editor.widget
         assert isinstance(picker, ZonePicker)
-        assert picker.currentText() == "  The Riverbank"
+        assert picker.currentText() == "The Riverbank"
 
         picker.set_zone("G1_2")
 

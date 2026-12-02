@@ -119,7 +119,8 @@ it comes back when you return to interactive mode.
   them with the buttons above the list; a step moved past the start or end
   of its section moves into the neighbouring section.
 - Selecting a **step** shows its zone, title and notes. Pick the zone from
-  the list, grouped by act; type the first letters of a zone's name to jump
+  the list, grouped by act, with each zone's area level on the right and a
+  house marking the towns; type the first letters of a zone's name to jump
   to it. Write the notes in Markdown.
 - The **preview** shows how the Campaign Buddy's panel will look at the
   selected step, with the notes rendered.

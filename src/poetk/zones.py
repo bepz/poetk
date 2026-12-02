@@ -11,14 +11,28 @@ The list is shipped as ``zones.json`` next to this module.
 from collections import Counter
 from functools import cache
 from importlib.resources import files
-from typing import Annotated, Any
+from pathlib import Path
+from typing import Annotated, Any, override
 
 from pydantic import BaseModel, Field
+from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QSize, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtWidgets import QStyledItemDelegate, QStyleOptionViewItem
 
 from poetk.options import Editor, EditorContext, OptionEditor
+from poetk.theme import DIM
 from poetk.widgets import GroupedComboBox
 
 ZONES_FILE_NAME = "zones.json"
+
+LEVEL_ROLE = Qt.ItemDataRole.UserRole + 1
+"""The item data of a `ZonePicker` that holds the zone's area level."""
+
+TOWN_ICON = Path(__file__).with_name("icons") / "town.svg"
+"""Marks the towns in a `ZonePicker`."""
+
+_ZONE_ICON_SIZE = QSize(16, 16)
+_LEVEL_MARGIN = 8
 
 
 class Zone(BaseModel):
@@ -85,7 +99,7 @@ class ZoneEditor(OptionEditor):
         """A `ZonePicker`, with *None* first if the option is optional."""
         picker = ZonePicker(bundled_zones())
         if optional:
-            picker.insertItem(0, "None", "")
+            picker.insertItem(0, _no_icon(), "None", "")
         picker.set_zone(current or "")
 
         def value() -> str | None:
@@ -108,11 +122,16 @@ class ZonePicker(GroupedComboBox):
     """Chooses a zone by name, grouped by act. Typing jumps to a zone.
 
     The acts' names are headers: they group the zones, but can't be chosen.
+    The list shows each zone's area level on the right, and marks towns with
+    a house.
     """
 
     def __init__(self, zones: ZoneList) -> None:
         """List the zones of ``zones``, showing ids for names used twice."""
         super().__init__()
+        self.setIconSize(_ZONE_ICON_SIZE)
+        self.setItemDelegate(_LevelDelegate(self))
+        town, other = QIcon(str(TOWN_ICON)), _no_icon()
         names = Counter(zone.name for group in zones.groups for zone in group.zones)
         for group in zones.groups:
             self.add_header(group.name)
@@ -120,7 +139,8 @@ class ZonePicker(GroupedComboBox):
                 text = (
                     zone.name if names[zone.name] == 1 else f"{zone.name} ({zone.id})"
                 )
-                self.addItem(f"  {text}", zone.id)
+                self.addItem(town if zone.town else other, text, zone.id)
+                self.setItemData(self.count() - 1, zone.level, LEVEL_ROLE)
 
     def zone(self) -> str:
         """The id of the chosen zone."""
@@ -129,5 +149,49 @@ class ZonePicker(GroupedComboBox):
     def set_zone(self, zone_id: str) -> None:
         """Choose ``zone_id``, adding it first if the zone list doesn't know it."""
         if self.findData(zone_id) < 0:
-            self.insertItem(0, f"{zone_id} (unknown zone)", zone_id)
+            self.insertItem(0, _no_icon(), f"{zone_id} (unknown zone)", zone_id)
         self.setCurrentIndex(self.findData(zone_id))
+
+
+def _no_icon() -> QIcon:
+    """An empty icon, so that zones without one line up with the towns."""
+    pixmap = QPixmap(_ZONE_ICON_SIZE)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    return QIcon(pixmap)
+
+
+class _LevelDelegate(QStyledItemDelegate):
+    """Draws a zone's area level right-aligned and dimmed, after its name."""
+
+    @override
+    def paint(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> None:
+        super().paint(painter, option, index)
+        level = index.data(LEVEL_ROLE)
+        if level is None:
+            return
+        painter.save()
+        painter.setPen(QColor(DIM))
+        area = option.rect.adjusted(0, 0, -_LEVEL_MARGIN, 0)
+        alignment = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        painter.drawText(area, alignment, str(level))
+        painter.restore()
+
+    @override
+    def sizeHint(
+        self, option: QStyleOptionViewItem, index: QModelIndex | QPersistentModelIndex
+    ) -> QSize:
+        """Leave room for the level after the name."""
+        size = super().sizeHint(option, index)
+        level = index.data(LEVEL_ROLE)
+        if level is not None:
+            size.setWidth(
+                size.width()
+                + option.fontMetrics.horizontalAdvance(f"  {level}")
+                + _LEVEL_MARGIN
+            )
+        return size

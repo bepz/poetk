@@ -75,7 +75,7 @@ The options show these field types as editors:
 | `str`                      | Text field                |
 | `Path`                     | Text field with *Browse…* |
 | `Enum`                     | Drop-down list            |
-| `ZoneId`                   | Zones by name, grouped by act |
+| `ZoneId`                   | Zones by name, grouped by act, with their area levels |
 | `Hotkey`                   | Records the keys the user presses |
 
 Fields can also be optional, like `str | None`: an empty text field then

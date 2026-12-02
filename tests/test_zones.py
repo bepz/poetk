@@ -1,15 +1,26 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRect, Qt
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtWidgets import QListView
+from pytestqt.qtbot import QtBot
 
-from poetk.zones import Zone, ZoneGroup, ZoneList, ZonePicker, bundled_zones
+from poetk.theme import DIM
+from poetk.zones import (
+    LEVEL_ROLE,
+    Zone,
+    ZoneGroup,
+    ZoneList,
+    ZonePicker,
+    bundled_zones,
+)
 
 
-def zone(zone_id: str, name: str, level: int) -> Zone:
+def zone(zone_id: str, name: str, level: int, *, town: bool = False) -> Zone:
     """A zone with only what the tests look at."""
     return Zone(
         id=zone_id,
         name=name,
         level=level,
-        town=False,
+        town=town,
         waypoint=True,
         parent_town=None,
         bosses=[],
@@ -22,7 +33,13 @@ ZONES = ZoneList(
     source="test",
     license="test",
     groups=[
-        ZoneGroup(name="Act 1", zones=[zone("G1_1", "The Riverbank", 1)]),
+        ZoneGroup(
+            name="Act 1",
+            zones=[
+                zone("G1_town", "Clearfell Encampment", 15, town=True),
+                zone("G1_1", "The Riverbank", 1),
+            ],
+        ),
         ZoneGroup(name="Act 2", zones=[zone("G2_3a", "The Halani Gates", 21)]),
         ZoneGroup(
             name="Act 4",
@@ -64,14 +81,70 @@ def test_picker_groups_zones_and_tells_apart_names_used_twice(qapp: object) -> N
 
     assert [picker.itemText(row) for row in range(picker.count())] == [
         "Act 1",
-        "  The Riverbank",
+        "Clearfell Encampment",
+        "The Riverbank",
         "Act 2",
-        "  The Halani Gates",
+        "The Halani Gates",
         "Act 4",
-        "  Arastas (G4_8a)",
-        "  Arastas (G4_8b)",
+        "Arastas (G4_8a)",
+        "Arastas (G4_8b)",
     ]
     assert not picker.model().index(0, 0).flags() & Qt.ItemFlag.ItemIsEnabled
+
+
+def test_picker_knows_each_zones_level(qapp: object) -> None:
+    picker = ZonePicker(ZONES)
+
+    levels = [picker.itemData(row, LEVEL_ROLE) for row in range(picker.count())]
+
+    assert levels == [None, 15, 1, None, 21, None, 40, 41]
+
+
+def test_picker_marks_towns(qapp: object) -> None:
+    picker = ZonePicker(ZONES)
+    town, riverbank = picker.itemIcon(1), picker.itemIcon(2)
+
+    assert not town.isNull()
+    assert town.cacheKey() != riverbank.cacheKey()
+
+
+def is_dim(color: QColor) -> bool:
+    expected = QColor(DIM)
+    return all(
+        abs(a - b) < 60
+        for a, b in [
+            (color.red(), expected.red()),
+            (color.green(), expected.green()),
+            (color.blue(), expected.blue()),
+        ]
+    )
+
+
+def dim_pixels(image: QImage, area: QRect) -> int:
+    return sum(
+        is_dim(image.pixelColor(x, y))
+        for x in range(area.left(), area.right())
+        for y in range(area.top(), area.bottom())
+    )
+
+
+def test_picker_shows_levels_at_the_right_of_zones(qapp: object, qtbot: QtBot) -> None:
+    picker = ZonePicker(ZONES)
+    view = QListView()
+    qtbot.addWidget(view)
+    view.setModel(picker.model())
+    view.setItemDelegate(picker.itemDelegate())
+    view.setStyleSheet("background: black; color: white;")
+    view.resize(500, 300)
+
+    image = view.viewport().grab().toImage()
+
+    def right_end(row: int) -> QRect:
+        rect = view.visualRect(picker.model().index(row, 0))
+        return QRect(rect.right() - 40, rect.top(), 40, rect.height())
+
+    assert dim_pixels(image, right_end(2)) > 0  # The Riverbank's level.
+    assert dim_pixels(image, right_end(0)) == 0  # The header has none.
 
 
 def test_picker_keeps_unknown_zones(qapp: object) -> None:
