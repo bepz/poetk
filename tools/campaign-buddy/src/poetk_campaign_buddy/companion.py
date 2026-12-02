@@ -160,11 +160,12 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
         for widget in (self.step_view, self.level_view, self.controls):
             panel.add_widget(widget)
         panel.set_interactive_only(self.controls)
-        self.editor = RouteEditor(self._zones, self._close_editor)
+        self.editor = RouteEditor(self._zones)
         self._editor_panel = self.context.add_panel(
             "editor", "Route editor", on_demand=True
         )
         self._editor_panel.add_widget(self.editor)
+        self._editor_panel.set_close_handler(self._close_editor)
 
         self._watcher = QFileSystemWatcher()
         self._watcher.fileChanged.connect(self._reload)

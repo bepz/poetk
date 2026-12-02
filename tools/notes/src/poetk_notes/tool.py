@@ -196,9 +196,7 @@ class Notes(Tool[NotesConfig]):
         note_panel.chooser.notes.currentTextChanged.connect(
             lambda title: self._choose(note_panel, title)
         )
-        note_panel.chooser.close_panel.clicked.connect(
-            lambda: self._close_note_panel(note_panel)
-        )
+        panel.set_close_handler(lambda: self._close_note_panel(note_panel))
         note_panel.view.task_clicked.connect(
             lambda task: self._toggle_task(note_panel, task)
         )

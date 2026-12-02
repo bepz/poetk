@@ -523,6 +523,6 @@ class TestEditRoute:
     ) -> None:
         tool.controls.edit.click()
 
-        tool.editor.close_button.click()
+        editor_panel(overlay).close_button.click()
 
         assert not overlay.is_open(editor_panel(overlay))

@@ -107,8 +107,8 @@ Enter your character's name in the *Character* option to only count yours.
 
 Click the **pencil** (*Edit route*) on the Campaign Buddy's panel in
 interactive mode. The editor opens next to it with the route you follow, or a
-new one if you haven't chosen a route yet. It closes with **Close**; unsaved
-changes are kept until you open it again. In passive mode it is hidden, and
+new one if you haven't chosen a route yet. It closes with the × in its
+title; unsaved changes are kept until you open it again. In passive mode it is hidden, and
 it comes back when you return to interactive mode.
 
 - **New**, **Open…**, **Save** and **Save as…** work on route files. While

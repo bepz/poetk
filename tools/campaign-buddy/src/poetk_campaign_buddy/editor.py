@@ -1,6 +1,5 @@
 """The route editor, which the Campaign Buddy opens on demand."""
 
-from collections.abc import Callable
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -52,16 +51,14 @@ def _notes_edit() -> QPlainTextEdit:
 class RouteEditor(QWidget):
     """Edits a route: its name, sections, steps and level notes, with a preview."""
 
-    def __init__(self, zones: ZoneList, on_close: Callable[[], None]) -> None:
+    def __init__(self, zones: ZoneList) -> None:
         """Create the editor with a new, empty route.
 
         Args:
             zones: The zones to choose from and to name steps by.
-            on_close: Called when the user clicks *Close*.
         """
         super().__init__()
         self._zones = zones
-        self._on_close = on_close
         self.route = Route(name="New route")
         self.path: Path | None = None
         self._saved = self.route.model_copy(deep=True)
@@ -98,12 +95,10 @@ class RouteEditor(QWidget):
         self.open_button = QPushButton("Open…")
         self.save_button = QPushButton("Save")
         self.save_as_button = QPushButton("Save as…")
-        self.close_button = QPushButton("Close")
         self.new_button.clicked.connect(self.new_route)
         self.open_button.clicked.connect(self._ask_open)
         self.save_button.clicked.connect(self.save)
         self.save_as_button.clicked.connect(self.save_as)
-        self.close_button.clicked.connect(self._on_close)
         row = QHBoxLayout()
         row.addWidget(self.file_label, stretch=1)
         for button in (
@@ -111,7 +106,6 @@ class RouteEditor(QWidget):
             self.open_button,
             self.save_button,
             self.save_as_button,
-            self.close_button,
         ):
             row.addWidget(button)
         return row

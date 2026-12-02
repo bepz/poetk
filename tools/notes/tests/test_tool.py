@@ -20,7 +20,13 @@ from PySide6.QtWidgets import QFrame, QListWidget, QPushButton
 from pytestqt.qtbot import QtBot
 
 from poetk import OverlayMode
-from poetk.testing import ConfigSection, FakeHotkeys, Overlay, ToolTester
+from poetk.testing import (
+    ConfigSection,
+    FakeHotkeys,
+    Overlay,
+    OverlayPanel,
+    ToolTester,
+)
 
 type StartTool = Callable[[], Notes]
 
@@ -128,8 +134,18 @@ def shown(tool: Notes) -> list[str]:
     return [note_panel.view.text() for note_panel in tool.note_panels]
 
 
+def overlay_panel(overlay: Overlay, panel_id: str) -> OverlayPanel:
+    return next(panel for panel in overlay.panels if panel.id == panel_id)
+
+
 def frame(overlay: Overlay, panel_id: str) -> QFrame:
-    return next(panel for panel in overlay.panels if panel.id == panel_id).frame
+    return overlay_panel(overlay, panel_id).frame
+
+
+def close(overlay: Overlay, note_panel: NotePanel) -> None:
+    """Click the close button in the title of ``note_panel``."""
+    panel_id = f"notes.note-{note_panel.shown.key}"
+    overlay_panel(overlay, panel_id).close_button.click()
 
 
 def test_is_registered_as_poetk_tool() -> None:
@@ -305,7 +321,7 @@ class TestSeveralNotePanels:
         click(qtbot, two_notes.controls.new_panel)
         pick(two_notes.note_panels[1], "Act 2")
 
-        click(qtbot, two_notes.note_panels[0].chooser.close_panel)
+        close(overlay, two_notes.note_panels[0])
 
         assert shown(two_notes) == ["Two"]
         assert "notes.note-1" not in [panel.id for panel in overlay.panels]
@@ -318,7 +334,7 @@ class TestSeveralNotePanels:
         overlay: Overlay,
         qtbot: QtBot,
     ) -> None:
-        click(qtbot, two_notes.note_panels[0].chooser.close_panel)
+        close(overlay, two_notes.note_panels[0])
 
         assert two_notes.note_panels == []
         assert [panel.id for panel in overlay.panels] == ["notes.editor"]
@@ -327,7 +343,7 @@ class TestSeveralNotePanels:
     def test_new_note_panel_after_closing_all(
         self, two_notes: Notes, overlay: Overlay, qtbot: QtBot
     ) -> None:
-        click(qtbot, two_notes.note_panels[0].chooser.close_panel)
+        close(overlay, two_notes.note_panels[0])
         choose(two_notes, "Act 2")
 
         click(qtbot, two_notes.controls.new_panel)
@@ -346,7 +362,7 @@ class TestSeveralNotePanels:
         overlay: Overlay,
         qtbot: QtBot,
     ) -> None:
-        click(qtbot, two_notes.note_panels[0].chooser.close_panel)
+        close(overlay, two_notes.note_panels[0])
         config.update(NotesConfig(toggle_hotkey="Ctrl+F5"))
 
         hotkeys.press("Ctrl+F5")
@@ -357,7 +373,7 @@ class TestSeveralNotePanels:
         self, two_notes: Notes, overlay: Overlay, qtbot: QtBot
     ) -> None:
         click(qtbot, two_notes.controls.new_panel)
-        click(qtbot, two_notes.note_panels[0].chooser.close_panel)
+        close(overlay, two_notes.note_panels[0])
 
         click(qtbot, two_notes.controls.new_panel)
 

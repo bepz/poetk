@@ -87,17 +87,15 @@ class NoteView(MarkdownView):
 
 
 class NoteChooser(QWidget):
-    """Chooses the note a note panel shows, and closes the panel."""
+    """Chooses the note a note panel shows."""
 
     def __init__(self) -> None:
-        """Create the chooser. The tool connects its signals."""
+        """Create the chooser. The tool connects its signal."""
         super().__init__()
         self.notes = QComboBox()
-        self.close_panel = icon_button(_ICONS / "close.svg", "Close this note panel")
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.notes, stretch=1)
-        layout.addWidget(self.close_panel)
+        layout.addWidget(self.notes)
 
     def show_notes(self, titles: Sequence[str], shown: str | None) -> None:
         """Offer ``titles``, with ``shown`` chosen, without reporting a choice."""

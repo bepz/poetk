@@ -60,14 +60,8 @@ def route_file(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def closes() -> list[None]:
-    """One entry each time the user clicked Close."""
-    return []
-
-
-@pytest.fixture
-def editor(qtbot: QtBot, closes: list[None]) -> RouteEditor:
-    editor = RouteEditor(ZONES, lambda: closes.append(None))
+def editor(qtbot: QtBot) -> RouteEditor:
+    editor = RouteEditor(ZONES)
     qtbot.addWidget(editor)
     return editor
 
@@ -399,9 +393,3 @@ class TestLevelNotes:
             editor.add_level_button.click()
 
         assert editor.level_list.count() == 100
-
-
-def test_close_button_asks_to_close(editor: RouteEditor, closes: list[None]) -> None:
-    editor.close_button.click()
-
-    assert closes == [None]

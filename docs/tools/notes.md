@@ -13,7 +13,7 @@ A note panel shows a note, rendered, with its title in the panel's title. A
 note grows up to 400 pixels tall; longer notes scroll in interactive mode.
 
 In interactive mode, a list at the top of the panel chooses the note it
-shows, and × closes the panel. To show another note at the same time, or
+shows, and the × in the panel's title closes the panel. To show another note at the same time, or
 a note again after you closed all note panels, click **New note panel** in
 the editor (see below): it opens a panel with the note you're editing.
 
