@@ -11,7 +11,14 @@ from PySide6.QtWidgets import QHBoxLayout, QWidget
 from poetk import Hotkey, HotkeyError, OverlayMode, Panel, Placeholder, Tool
 from poetk_notes.checklist import toggle_task
 from poetk_notes.notes import NotesFolder, TitleError, in_order, matches
-from poetk_notes.panel import NoteChooser, NoteControls, NoteEditor, NoteView
+from poetk_notes.panel import (
+    EDITOR_ICON,
+    NOTE_ICON,
+    NoteChooser,
+    NoteControls,
+    NoteEditor,
+    NoteView,
+)
 
 NOTES_FOLDER_NAME = "notes"
 """Where notes are kept unless the options say otherwise, in the data folder."""
@@ -74,6 +81,7 @@ class NotePanel:
         panel.add_widget(self.chooser)
         panel.add_widget(self.view)
         panel.set_interactive_only(self.chooser)
+        panel.set_icon(NOTE_ICON)
 
 
 class Notes(Tool[NotesConfig]):
@@ -100,6 +108,7 @@ class Notes(Tool[NotesConfig]):
             "editor", f"{self.name} editor", on_demand=True
         )
         self.editor_panel.add_widget(columns)
+        self.editor_panel.set_icon(EDITOR_ICON)
         self.editor_panel.open()
         self.note_panels: list[NotePanel] = []
 

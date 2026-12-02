@@ -1,8 +1,13 @@
 """Example poetk tool: greets the player and shows their goal and current area."""
 
+from pathlib import Path
+
 from pydantic import BaseModel, Field
 
 from poetk import AreaEntered, Tool
+
+ICON = Path(__file__).with_name("icons") / "hello-world.svg"
+"""Shown on the button of the minimized panel."""
 
 
 class ExampleConfig(BaseModel):
@@ -32,6 +37,7 @@ class ExampleTool(Tool[ExampleConfig]):
     def start(self) -> None:
         """Add the labels and keep them up to date."""
         panel = self.context.panel
+        panel.set_icon(ICON)
         self._greeting = panel.add_label(greet(self.context.config))
         self._target = panel.add_label(target(self.context.config))
         self._area = panel.add_label("Area: unknown")

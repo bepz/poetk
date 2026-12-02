@@ -59,3 +59,10 @@ def test_name_must_not_be_empty() -> None:
 def test_target_level_must_be_a_character_level(level: int) -> None:
     with pytest.raises(ValidationError):
         ExampleConfig(target_level=level)
+
+
+def test_panels_have_their_icons(tester: ToolTester[ExampleTool]) -> None:
+    icons = [panel.icon for panel in tester.overlay.panels]
+
+    assert len(icons) == 1
+    assert all(icon is not None and icon.is_file() for icon in icons)

@@ -39,6 +39,10 @@ CONTROLS_STYLE = "QListWidget::item { padding: 2px 6px; }"
 
 _ICONS = Path(__file__).with_name("icons")
 
+EDITOR_ICON = _ICONS / "notes-editor.svg"
+NOTE_ICON = _ICONS / "note.svg"
+"""Shown on the buttons of the minimized panels."""
+
 
 class NoteView(MarkdownView):
     """A note, rendered. Its checkboxes can be clicked."""

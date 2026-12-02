@@ -23,6 +23,9 @@ from poetk_clipboard.entries import Entry
 LIST_HEIGHT = 150
 
 _ICONS = Path(__file__).with_name("icons")
+
+PANEL_ICON = _ICONS / "clipboard.svg"
+"""Shown on the button of the minimized panel."""
 _ENTRY_ROLE = Qt.ItemDataRole.UserRole
 
 

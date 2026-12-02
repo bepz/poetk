@@ -23,6 +23,7 @@ from poetk import (
     bundled_zones,
 )
 from poetk_speedrun_timer.panel import (
+    PANEL_ICON,
     TIME_STYLE,
     EventList,
     TimerControls,
@@ -116,6 +117,7 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
             self._save_run,
             self._has_unsaved_changes,
         )
+        self.context.panel.set_icon(PANEL_ICON)
         for widget in (self.time_label, self.events, self.controls):
             self.context.panel.add_widget(widget)
         self.context.panel.set_interactive_only(self.controls)

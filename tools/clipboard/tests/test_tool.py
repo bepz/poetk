@@ -262,3 +262,12 @@ def test_editor_sets_up_without_qt_warnings(qapp: object) -> None:
         qInstallMessageHandler(previous)
 
     assert messages == []
+
+
+def test_panels_have_their_icons(
+    clipboard: Clipboard, tester: ToolTester[Clipboard]
+) -> None:
+    icons = [panel.icon for panel in tester.overlay.panels]
+
+    assert len(icons) == 1
+    assert all(icon is not None and icon.is_file() for icon in icons)

@@ -29,6 +29,9 @@ TIME_STYLE = f"color: {theme.TEXT}; font-size: 26px; font-weight: bold;"
 
 _ICONS = Path(__file__).with_name("icons")
 
+PANEL_ICON = _ICONS / "speedrun-timer.svg"
+"""Shown on the button of the minimized panel."""
+
 type EventRow = tuple[str, str, str]
 """An event as shown: when, what, and how long, if it took time."""
 

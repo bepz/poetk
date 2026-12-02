@@ -548,3 +548,13 @@ class TestHotkeys:
         config.update(SpeedrunTimerConfig(visible_events=3))
 
         assert tool.controls.status.text() == "Saved as run.json"
+
+
+def test_panels_have_their_icons(
+    start_tool: StartTool, tester: ToolTester[SpeedrunTimer]
+) -> None:
+    start_tool()
+    icons = [panel.icon for panel in tester.overlay.panels]
+
+    assert len(icons) == 1
+    assert all(icon is not None and icon.is_file() for icon in icons)

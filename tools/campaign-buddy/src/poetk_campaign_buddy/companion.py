@@ -41,6 +41,10 @@ NO_ROUTE_MESSAGE = "Choose a route file in the options."
 
 _ICONS = Path(__file__).with_name("icons")
 
+PANEL_ICON = _ICONS / "campaign-buddy.svg"
+EDITOR_ICON = _ICONS / "route-editor.svg"
+"""Shown on the buttons of the minimized panels."""
+
 
 class CampaignBuddyConfig(BaseModel):
     """Options of the Campaign Buddy."""
@@ -152,6 +156,7 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
         self._level_note: LevelNote | None = None
 
         panel = self.context.panel
+        panel.set_icon(PANEL_ICON)
         self.step_view = StepView()
         self.level_view = LevelNoteView()
         self.controls = StepControls(
@@ -166,6 +171,7 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
         )
         self._editor_panel.add_widget(self.editor)
         self._editor_panel.set_close_handler(self._close_editor)
+        self._editor_panel.set_icon(EDITOR_ICON)
 
         self._watcher = QFileSystemWatcher()
         self._watcher.fileChanged.connect(self._reload)

@@ -526,3 +526,12 @@ class TestEditRoute:
         editor_panel(overlay).close_button.click()
 
         assert not overlay.is_open(editor_panel(overlay))
+
+
+def test_panels_have_their_icons(
+    tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
+) -> None:
+    icons = [panel.icon for panel in tester.overlay.panels]
+
+    assert len(icons) == 2
+    assert all(icon is not None and icon.is_file() for icon in icons)

@@ -1040,3 +1040,10 @@ class TestHotkeys:
         config.update(NotesConfig(toggle_hotkey="Ctrl+F5", notes_folder=tmp_path))
 
         assert set(hotkeys.handlers) == {"Ctrl+F5"}
+
+
+def test_panels_have_their_icons(two_notes: Notes, tester: ToolTester[Notes]) -> None:
+    icons = [panel.icon for panel in tester.overlay.panels]
+
+    assert len(icons) == 2
+    assert all(icon is not None and icon.is_file() for icon in icons)

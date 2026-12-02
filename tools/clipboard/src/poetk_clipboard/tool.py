@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from poetk import Hotkey, HotkeyError, RadialItem, Tool
 from poetk_clipboard.entries import Entries, Entry
 from poetk_clipboard.keyboard import Keyboard
-from poetk_clipboard.panel import EntriesEditor
+from poetk_clipboard.panel import PANEL_ICON, EntriesEditor
 
 NO_TEXTS = "No texts yet"
 """Shown in the menu while there is nothing to choose."""
@@ -41,6 +41,7 @@ class Clipboard(Tool[ClipboardConfig]):
         self.editor.changed.connect(self._changed)
         # Shown in interactive mode only, where the texts can be edited.
         self.panel = self.context.add_panel("texts", self.name, on_demand=True)
+        self.panel.set_icon(PANEL_ICON)
         self.panel.add_widget(self.editor)
         self.panel.open()
 
