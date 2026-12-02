@@ -144,6 +144,7 @@ class Overlay:
         self._mode_handlers: list[Callable[[OverlayMode], None]] = []
         self._focus_handlers: list[Callable[[bool], None]] = []
         self._menu_closed_handlers: list[Callable[[], None]] = []
+        self._layers: list[QWidget] = []
         self._panels: list[OverlayPanel] = []
         self._open_panels: set[OverlayPanel] = set()
         self._options_open = False
@@ -168,6 +169,8 @@ class Overlay:
         self._shown = True
         for panel in self._all_panels():
             self._place(panel)  # The screen may be smaller than when it was moved.
+        for layer in self._layers:
+            layer.setGeometry(self.window.rect())
         self._update_visibility()
 
     @property
@@ -307,6 +310,29 @@ class Overlay:
         """
         self._mode_handlers.append(handler)
         return lambda: self._mode_handlers.remove(handler)
+
+    @property
+    def layers(self) -> Sequence[QWidget]:
+        """The widgets that cover the whole overlay, see `add_layer`."""
+        return list(self._layers)
+
+    def add_layer(self, widget: QWidget) -> None:
+        """Show ``widget`` over the whole overlay, below the panels.
+
+        The mouse goes through it, to the game or the overlay below. It shows
+        until the tool hides it, e.g. with ``widget.hide()``.
+        """
+        widget.setParent(self.window)
+        widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        widget.setGeometry(self.window.rect())
+        widget.lower()
+        widget.show()
+        self._layers.append(widget)
+
+    def remove_layer(self, widget: QWidget) -> None:
+        """Remove ``widget``, added with `add_layer`, and delete it."""
+        self._layers.remove(widget)
+        widget.deleteLater()
 
     def add_radial_menu(
         self, items: Sequence[RadialItem], on_chosen: Callable[[RadialItem], None]

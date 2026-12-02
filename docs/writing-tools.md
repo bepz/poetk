@@ -157,6 +157,7 @@ a `ToolContext`:
 | `state_file`             | Keep state that isn't an option, like progress, between sessions.  |
 | `data_dir`               | Keep the tool's own files.                                         |
 | `add_hotkey`             | React to a keyboard shortcut, even while the game has focus.       |
+| `add_layer`              | Draw over the whole screen, below the panels.                      |
 
 The example tool adds three labels to its panel and keeps them up to date:
 
@@ -370,6 +371,21 @@ outside the ring, Esc, or switching to another window closes the menu
 without a choice. `on_chosen` gets the chosen item after the menu closed and
 the game has the focus again. `menu.set_items` changes the items, and poetk
 removes the menu when the tool stops.
+
+### Layers
+
+To draw over the whole screen instead of in a panel, like a heatmap of the
+mouse, give a widget to `self.context.add_layer`. poetk stretches it over the
+screen, below the panels, and lets the mouse through to the game. It shows
+in both modes, while the overlay shows, until the tool hides it:
+
+```python
+self.heatmap = HeatmapView()
+self.context.add_layer(self.heatmap)
+self.heatmap.hide()  # Until the player turns it on.
+```
+
+The layer is removed when the tool stops.
 
 ## 5. Keep files
 

@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from poetk_example import ExampleTool
 from pydantic import BaseModel
+from PySide6.QtWidgets import QWidget
 
 from poetk.client_log import AreaGenerated, ClientLog
 from poetk.config import ConfigSection, ConfigStore
@@ -300,6 +301,16 @@ class TestToolContext:
         context.close()
 
         assert not menu.is_open
+
+    def test_close_removes_layers(
+        self, context: ToolContext[SampleConfig], overlay: Overlay
+    ) -> None:
+        context.add_layer(QWidget())
+        assert len(overlay.layers) == 1
+
+        context.close()
+
+        assert overlay.layers == []
 
     def test_close_removes_extra_panels(
         self, context: ToolContext[SampleConfig], overlay: Overlay

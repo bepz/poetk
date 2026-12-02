@@ -1544,3 +1544,37 @@ class TestMinimizing:
         interactive.set_minimized(panel, True)
 
         assert menu.panel is None
+
+
+class TestLayers:
+    def test_layer_covers_the_overlay_below_the_panels(self, overlay: Overlay) -> None:
+        panel = overlay.add_panel("Area")
+        layer = QWidget()
+
+        overlay.add_layer(layer)
+        overlay.show()
+
+        assert overlay.layers == [layer]
+        assert layer.geometry() == overlay.window.rect()
+        assert not layer.isHidden()
+        siblings = overlay.window.children()
+        assert siblings.index(layer) < siblings.index(panel.frame)
+
+    def test_clicks_go_through_the_layer(self, overlay: Overlay, qtbot: QtBot) -> None:
+        overlay.show()
+        overlay.add_layer(QWidget())
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(overlay.window)
+        center = overlay.window.rect().center()
+
+        qtbot.mouseClick(overlay.window, Qt.MouseButton.LeftButton, pos=center)
+
+        assert overlay.mode is OverlayMode.PASSIVE
+
+    def test_removed_layer_is_gone(self, overlay: Overlay) -> None:
+        layer = QWidget()
+        overlay.add_layer(layer)
+
+        overlay.remove_layer(layer)
+
+        assert overlay.layers == []

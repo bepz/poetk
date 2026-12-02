@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, ClassVar, Protocol
 
 from pydantic import BaseModel
+from PySide6.QtWidgets import QWidget
 
 from poetk.client_log import ClientLog, LogEvent
 from poetk.config import ConfigSection, NoConfig
@@ -93,6 +94,7 @@ class ToolContext[C: BaseModel]:
         self._extra_panels: list[Panel] = []
         self._overlay_panels: dict[Panel, OverlayPanel] = {}
         self._menus: list[RadialMenu] = []
+        self._layers: list[QWidget] = []
         self._cancellations: list[Callable[[], None]] = []
 
     @property
@@ -179,6 +181,17 @@ class ToolContext[C: BaseModel]:
         menu = self._overlay.add_radial_menu(items, on_chosen)
         self._menus.append(menu)
         return menu
+
+    def add_layer(self, widget: QWidget) -> None:
+        """Show ``widget`` over the whole screen, below the panels.
+
+        For drawings over the game, like a heatmap of the mouse. The mouse
+        goes through the layer, and it shows while the overlay shows, also in
+        passive mode, until the tool hides it with ``widget.hide()``. It is
+        removed when the tool stops.
+        """
+        self._overlay.add_layer(widget)
+        self._layers.append(widget)
 
     def owns(self, panel: OverlayPanel) -> bool:
         """Whether the overlay's ``panel`` is one of this tool's panels."""
@@ -287,6 +300,9 @@ class ToolContext[C: BaseModel]:
         for menu in self._menus:
             menu.delete()
         self._menus.clear()
+        for layer in self._layers:
+            self._overlay.remove_layer(layer)
+        self._layers.clear()
         self._panel = None
         self._extra_panels.clear()
 
