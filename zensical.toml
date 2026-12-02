@@ -10,6 +10,7 @@ nav = [
     "tools/index.md",
     { "Campaign Buddy" = "tools/campaign-buddy.md" },
     { "Clipboard" = "tools/clipboard.md" },
+    { "Heatmap" = "tools/heatmap.md" },
     { "Notes" = "tools/notes.md" },
     { "Speedrun Timer" = "tools/speedrun-timer.md" },
   ] },

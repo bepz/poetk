@@ -8,6 +8,7 @@ members = [
     "poetk-campaign-buddy",
     "poetk-clipboard",
     "poetk-example",
+    "poetk-heatmap",
     "poetk-notes",
     "poetk-speedrun-timer",
 ]
@@ -393,6 +394,7 @@ dev = [
     { name = "poetk-campaign-buddy" },
     { name = "poetk-clipboard" },
     { name = "poetk-example" },
+    { name = "poetk-heatmap" },
     { name = "poetk-notes" },
     { name = "poetk-speedrun-timer" },
     { name = "pytest" },
@@ -415,6 +417,7 @@ dev = [
     { name = "poetk-campaign-buddy", editable = "tools/campaign-buddy" },
     { name = "poetk-clipboard", editable = "tools/clipboard" },
     { name = "poetk-example", editable = "tools/example" },
+    { name = "poetk-heatmap", editable = "tools/heatmap" },
     { name = "poetk-notes", editable = "tools/notes" },
     { name = "poetk-speedrun-timer", editable = "tools/speedrun-timer" },
     { name = "pytest", specifier = ">=9.2.0" },
@@ -459,6 +462,21 @@ requires-dist = [
 name = "poetk-example"
 version = "0.1.0"
 source = { editable = "tools/example" }
+dependencies = [
+    { name = "poetk" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "poetk", editable = "." },
+    { name = "pydantic", specifier = ">=2.14.4" },
+]
+
+[[package]]
+name = "poetk-heatmap"
+version = "0.1.0"
+source = { editable = "tools/heatmap" }
 dependencies = [
     { name = "poetk" },
     { name = "pydantic" },
