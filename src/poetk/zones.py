@@ -5,8 +5,7 @@ because names aren't unique. Use `bundled_zones` to look up a zone's name,
 `ZonePicker` to let the user choose a zone by name, and `ZoneId` for options
 that hold a zone: the options show a `ZonePicker` for them.
 
-The list is generated from the poe2wiki by `poetk.update_zones` and shipped
-as ``zones.json`` next to this module.
+The list is shipped as ``zones.json`` next to this module.
 """
 
 from collections import Counter

@@ -1,6 +1,6 @@
 {
-  "source": "https://www.poe2wiki.net/wiki/Path_of_Exile_2_Wiki",
-  "license": "CC BY-NC-SA 3.0",
+  "source": "Path of Exile 2",
+  "license": "Game data © Grinding Gear Games",
   "groups": [
     {
       "name": "Act 1",
@@ -165,14 +165,6 @@
         {
           "id": "G2_12",
           "name": "Dreadnought"
-        },
-        {
-          "id": "G2_12_1",
-          "name": "The Dreadnought"
-        },
-        {
-          "id": "G2_12_2",
-          "name": "Dreadnought Vanguard"
         }
       ]
     },

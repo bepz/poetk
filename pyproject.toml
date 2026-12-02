@@ -67,7 +67,8 @@ convention = "google"
 "**/tests/**" = ["D"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "tools/*/tests"]
+testpaths = ["tests", "tools/*/tests", "scripts/tests"]
+pythonpath = ["scripts"]
 addopts = ["--import-mode=importlib", "--cov", "--cov-report=term-missing", "--strict-markers"]
 
 [tool.coverage.run]

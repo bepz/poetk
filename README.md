@@ -126,14 +126,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 ## Zone data
 
-The list of campaign zones in `src/poetk/zones.json` comes from the
-[Path of Exile 2 Wiki](https://www.poe2wiki.net/), licensed under
-[CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/).
-Regenerate it after a game update with:
-
-```sh
-uv run python -m poetk.update_zones
-```
+The list of campaign zones is in `src/poetk/zones.json`.
 
 ## Disclaimer
 

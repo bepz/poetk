@@ -130,7 +130,5 @@ notes while you play.
 
 ## Zone names
 
-The names and area ids of the campaign zones come from the
-[Path of Exile 2 Wiki](https://www.poe2wiki.net/), licensed under
-[CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/).
-A step whose zone the list doesn't know shows its area id instead.
+A step whose zone the list of campaign zones doesn't know shows its area id
+instead.

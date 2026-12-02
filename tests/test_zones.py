@@ -30,8 +30,8 @@ def test_bundled_zones_start_with_act_1_and_credit_the_source() -> None:
 
     assert zones.groups[0].name == "Act 1"
     assert zones.name("G1_1") == "The Riverbank"
-    assert "poe2wiki" in zones.source
-    assert zones.license == "CC BY-NC-SA 3.0"
+    assert zones.source == "Path of Exile 2"
+    assert "Grinding Gear Games" in zones.license
 
 
 def test_picker_groups_zones_and_tells_apart_names_used_twice(qapp: object) -> None:
