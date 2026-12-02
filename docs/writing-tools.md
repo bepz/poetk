@@ -152,6 +152,8 @@ a `ToolContext`:
 | `on_config_changed`      | React when the user changes the tool's options.                    |
 | `mode`                   | Check whether the overlay is in passive or interactive mode.       |
 | `on_mode_changed`        | React when the overlay switches between passive and interactive mode. |
+| `game_focused`           | Check whether the game has focus, without waiting for the client log. |
+| `on_game_focus_changed`  | React right away when the game gains or loses focus.               |
 | `state_file`             | Keep state that isn't an option, like progress, between sessions.  |
 | `data_dir`               | Keep the tool's own files.                                         |
 | `add_hotkey`             | React to a keyboard shortcut, even while the game has focus.       |

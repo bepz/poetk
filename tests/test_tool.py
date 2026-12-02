@@ -238,6 +238,21 @@ class TestToolContext:
 
         assert context.mode is OverlayMode.INTERACTIVE
 
+    def test_game_focus_changes_reach_handlers(
+        self, context: ToolContext[SampleConfig], overlay: Overlay
+    ) -> None:
+        focus: list[bool] = []
+        context.on_game_focus_changed(focus.append)
+        assert context.game_focused
+
+        overlay.set_game_focused(False)
+        overlay.set_game_focused(False)
+        overlay.set_game_focused(True)
+        context.close()
+        overlay.set_game_focused(False)
+
+        assert focus == [False, True]
+
     def test_config_change_handlers_receive_new_values(
         self, context: ToolContext[SampleConfig], config: ConfigSection[SampleConfig]
     ) -> None:

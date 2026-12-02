@@ -142,6 +142,7 @@ class Overlay:
         self._game_focused = True
         self._mode = OverlayMode.PASSIVE
         self._mode_handlers: list[Callable[[OverlayMode], None]] = []
+        self._focus_handlers: list[Callable[[bool], None]] = []
         self._menu_closed_handlers: list[Callable[[], None]] = []
         self._panels: list[OverlayPanel] = []
         self._open_panels: set[OverlayPanel] = set()
@@ -179,10 +180,25 @@ class Overlay:
 
         Losing focus also returns the overlay to passive mode.
         """
+        changed = focused != self._game_focused
         self._game_focused = focused
         if not focused:
             self.set_mode(OverlayMode.PASSIVE)
         self._update_visibility()
+        if changed:
+            for handler in list(self._focus_handlers):
+                handler(focused)
+
+    def on_game_focus_changed(
+        self, handler: Callable[[bool], None]
+    ) -> Callable[[], None]:
+        """Call ``handler`` with `game_focused` whenever it changes.
+
+        Returns:
+            A function that removes the handler again.
+        """
+        self._focus_handlers.append(handler)
+        return lambda: self._focus_handlers.remove(handler)
 
     def _update_visibility(self) -> None:
         self.window.setVisible(self._shown and self._game_focused)

@@ -235,6 +235,26 @@ class ToolContext[C: BaseModel]:
         """
         return self._keep(self._overlay.on_mode_changed(handler))
 
+    @property
+    def game_focused(self) -> bool:
+        """Whether the game has focus, so the player is playing.
+
+        poetk's own windows, like the overlay in interactive mode, don't take
+        the focus from the game. Unlike `GameFocusChanged` from the client
+        log, this changes right away. See `on_game_focus_changed`.
+        """
+        return self._overlay.game_focused
+
+    def on_game_focus_changed(
+        self, handler: Callable[[bool], None]
+    ) -> Callable[[], None]:
+        """Call ``handler`` with `game_focused` whenever it changes.
+
+        Returns:
+            A function that cancels it, like `subscribe`.
+        """
+        return self._keep(self._overlay.on_game_focus_changed(handler))
+
     def on_config_changed(self, handler: Callable[[C], None]) -> Callable[[], None]:
         """Call ``handler`` with the new values whenever the tool's options change.
 
