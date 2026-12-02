@@ -109,6 +109,24 @@ QPushButton { padding: 0; }
 _PANEL_MENU_BUTTON_SIZE = 30
 """Width and height of the square buttons in the panel menu, in pixels."""
 
+_DOCK_BUTTON_STYLE = (
+    _PANEL_MENU_BUTTON_STYLE + "QPushButton { font-size: 12px; font-weight: bold; }"
+)
+"""Buttons that restore minimized panels: an icon, or the panel's initials."""
+
+_TITLE_BUTTON_STYLE = """
+QPushButton {
+    background: transparent;
+    border: none;
+    border-radius: 3px;
+    padding: 0;
+}
+QPushButton:hover { background-color: rgba(200, 170, 110, 60); }
+"""
+
+_TITLE_BUTTON_SIZE = 20
+"""Width and height of the buttons in a panel's title bar, in pixels."""
+
 _ICONS = Path(__file__).parent.parent / "icons"
 
 _HIDDEN_PANEL_OPACITY = 0.45

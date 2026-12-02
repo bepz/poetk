@@ -242,6 +242,28 @@ in interactive mode. Panels shown on demand appear next to the options, as
 wide as their content, and the user can't hide them in passive mode, as they
 only show in interactive mode anyway.
 
+To let the user close a panel, give it a close handler: a × then shows in
+its title in interactive mode, and calls the handler, which does the
+closing:
+
+```python
+self.editor.set_close_handler(self.editor.close)
+```
+
+### Minimized panels
+
+The user can minimize any panel with the button in its title. A button left
+of the options icon then brings it back. It shows the first letters of the
+panel's title, such as *RE* for *Route editor*, or an icon the tool gives
+the panel:
+
+```python
+self.editor.set_icon(Path(__file__).with_name("icons") / "route.svg")
+```
+
+A tool's own `open` doesn't show a minimized panel; the user does, with its
+button.
+
 ### Hiding panels
 
 The user can hide a panel in passive mode with the eye button in its menu.

@@ -1,23 +1,35 @@
 """A region of the overlay that belongs to one tool."""
 
+import re
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import override
 
 from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtGui import (
+    QIcon,
     QMouseEvent,
 )
 from PySide6.QtWidgets import (
     QBoxLayout,
     QFrame,
     QGraphicsOpacityEffect,
+    QHBoxLayout,
     QLabel,
     QLayout,
+    QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
-from poetk.overlay._style import _HIDDEN_PANEL_OPACITY, _PANEL_STYLE
+from poetk.overlay._style import (
+    _HIDDEN_PANEL_OPACITY,
+    _ICONS,
+    _PANEL_STYLE,
+    _TITLE_BUTTON_SIZE,
+    _TITLE_BUTTON_STYLE,
+)
+from poetk.theme import ICON_SIZE
 
 
 class _TitleBar(QLabel):
@@ -83,6 +95,15 @@ def _space_taken(widget: QWidget) -> QSize:
     return QSize(0, size.height() + spacing)
 
 
+def _title_button(icon: str, tooltip: str) -> QPushButton:
+    button = QPushButton(QIcon(str(_ICONS / icon)), "")
+    button.setIconSize(ICON_SIZE)
+    button.setFixedSize(_TITLE_BUTTON_SIZE, _TITLE_BUTTON_SIZE)
+    button.setToolTip(tooltip)
+    button.setStyleSheet(_TITLE_BUTTON_STYLE)
+    return button
+
+
 def _keep_inside(position: QPoint, widget: QWidget, area: QWidget) -> QPoint:
     """Limit ``position`` so that ``widget`` stays fully inside ``area``."""
     x = min(max(position.x(), 0), area.width() - widget.width())
@@ -94,6 +115,8 @@ class OverlayPanel:
     """A region of the overlay that belongs to one tool.
 
     The user can move the panel by dragging its title in interactive mode.
+    Buttons at the right of the title minimize the panel and, if the panel
+    has a close handler, close it; they show in interactive mode only.
     """
 
     def __init__(
@@ -106,6 +129,8 @@ class OverlayPanel:
         ),
         *,
         on_demand: bool = False,
+        on_minimize: Callable[[OverlayPanel], None] | None = None,
+        on_changed: Callable[[OverlayPanel], None] = lambda panel: None,
     ) -> None:
         """Create a panel. Use `Overlay.add_panel` instead of calling this.
 
@@ -118,10 +143,16 @@ class OverlayPanel:
                 whether the mouse is still over the panel.
             on_demand: Whether the panel is only shown while opened, see
                 `Overlay.open_panel`.
+            on_minimize: Called with the panel when the user clicks its
+                minimize button. Without it, the panel has none.
+            on_changed: Called with the panel when its title or icon changes.
         """
         self.title = title
         self.id = panel_id or title
         self.on_demand = on_demand
+        self.icon: Path | None = None
+        """Shown on the button that restores the panel while it is minimized."""
+        self._on_changed = on_changed
         self.frame = QFrame()
         self.frame.setObjectName("panel")
         self.frame.setStyleSheet(_PANEL_STYLE)
@@ -136,17 +167,68 @@ class OverlayPanel:
             on_drag_started=lambda: on_drag_started(self),
             on_drag_finished=lambda over: on_drag_finished(self, over),
         )
-        self._layout.addWidget(self._title_bar)
+        self.minimize_button = _title_button("minimize.svg", "Minimize")
+        self._minimizable = on_minimize is not None
+        if on_minimize is not None:
+            self.minimize_button.clicked.connect(lambda: on_minimize(self))
+        self.close_button = _title_button("close.svg", "Close")
+        self.close_button.clicked.connect(lambda: self._close())
+        self._close_handler: Callable[[], None] | None = None
+        title_row = QWidget()
+        row = QHBoxLayout(title_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(2)
+        row.addWidget(self._title_bar, stretch=1)
+        row.addWidget(self.minimize_button)
+        row.addWidget(self.close_button)
+        self._layout.addWidget(title_row)
         self._widgets: list[QWidget] = []
         self._size: QSize | None = None
         """The size the user gave the panel, if they resized it."""
         self._interactive = False
         self._interactive_only: list[QWidget] = []
+        self._show_title_buttons()
 
     def set_title(self, title: str) -> None:
         """Show ``title`` at the top of the panel. The panel's `id` stays the same."""
         self.title = title
         self._title_bar.setText(title)
+        self._on_changed(self)
+
+    def set_icon(self, icon: Path | None) -> None:
+        """Show ``icon``, an image file, on the button of the minimized panel.
+
+        Without an icon, the button shows the `initials` of the title.
+        """
+        self.icon = icon
+        self._on_changed(self)
+
+    @property
+    def initials(self) -> str:
+        """The first letters of the title's first two words: NE for Notes editor."""
+        words = re.findall(r"[^\W_]+", self.title)
+        return "".join(word[0] for word in words[:2]).upper()
+
+    def set_close_handler(self, handler: Callable[[], None] | None) -> None:
+        """Show a close button in the title that calls ``handler``, or none."""
+        self._close_handler = handler
+        self._show_title_buttons()
+
+    def _close(self) -> None:
+        assert self._close_handler is not None  # The button shows only with one.
+        self._close_handler()
+
+    def _show_title_buttons(self) -> None:
+        """Show the title's buttons that the panel has, in interactive mode."""
+        for button, wanted in (
+            (self.minimize_button, self._minimizable),
+            (self.close_button, self._close_handler is not None),
+        ):
+            # Keep their space in passive mode, so the panel keeps its size.
+            size_policy = button.sizePolicy()
+            size_policy.setRetainSizeWhenHidden(wanted)
+            button.setSizePolicy(size_policy)
+            button.setVisible(wanted and self._interactive)
 
     def minimum_size(self) -> QSize:
         """The smallest size that still fits the panel's content."""
@@ -188,6 +270,7 @@ class OverlayPanel:
 
     def _set_interactive(self, interactive: bool) -> None:
         self._interactive = interactive
+        self._show_title_buttons()
         for widget in self._interactive_only:
             widget.setVisible(interactive)
 

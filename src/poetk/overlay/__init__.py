@@ -19,9 +19,11 @@ from PySide6.QtWidgets import (
 from poetk.overlay._menu import _PanelMenu
 from poetk.overlay._panel import OverlayPanel, _keep_inside
 from poetk.overlay._style import (
+    _DOCK_BUTTON_STYLE,
     _ICONS,
     _OPTIONS_BUTTON_STYLE,
     _PANEL_MENU_BUTTON_SIZE,
+    _PANEL_MENU_GAP,
 )
 from poetk.overlay._window import _OverlayWindow, _set_click_through
 from poetk.radial_menu import RadialItem, RadialMenu
@@ -64,6 +66,10 @@ class Overlay:
     The overlay covers the primary screen and starts in passive mode. In
     interactive mode, clicking anywhere outside the panels returns to passive
     mode. It is only visible while the game has focus, see `set_game_focused`.
+
+    In interactive mode, the user can minimize a panel with the button in its
+    title. It is then hidden in both modes, and a button left of the options
+    icon brings it back.
     """
 
     def __init__(self) -> None:
@@ -98,6 +104,7 @@ class Overlay:
         self._options_panel = OverlayPanel(
             "Options", "options", self._start_drag, self._finish_drag, on_demand=True
         )
+        self._options_panel.set_close_handler(self.hide_options)
         self._on_demand_column = QVBoxLayout()
         self._on_demand_column.addStretch()
         self._options_panel.frame.setSizePolicy(
@@ -105,8 +112,17 @@ class Overlay:
         )
         self._options_panel.frame.hide()
 
+        self._dock = QWidget()
+        """Buttons that restore minimized panels, left of the options icon."""
+        self._dock_layout = QHBoxLayout(self._dock)
+        self._dock_layout.setContentsMargins(0, 0, 0, 0)
+        self._dock_layout.setSpacing(_PANEL_MENU_GAP)
+        self._dock_buttons: list[QPushButton] = []
+        self._dock.hide()
+
         top_bar = QHBoxLayout()
         top_bar.addStretch()
+        top_bar.addWidget(self._dock)
         top_bar.addWidget(self._options_button)
 
         layout = QVBoxLayout(self.window)
@@ -138,6 +154,8 @@ class Overlay:
         self._resize_start: QSize | None = None
         self._hidden_when_passive: set[str] = set()
         self._visibility_handlers: list[Callable[[Set[str]], None]] = []
+        self._minimized: set[str] = set()
+        self._minimize_handlers: list[Callable[[Set[str]], None]] = []
         self._panel_menu = _PanelMenu(self)
         self._panel_menu.watch(self._options_panel)
         _set_click_through(self.window, True)
@@ -211,6 +229,7 @@ class Overlay:
 
     def _update_options_visibility(self) -> None:
         interactive = self._mode is OverlayMode.INTERACTIVE
+        self._options_panel._set_interactive(interactive)
         self._options_panel.frame.setVisible(self._options_open and interactive)
         self._update_opacity()
 
@@ -238,6 +257,7 @@ class Overlay:
         _set_click_through(self.window, not interactive)
         self.window.set_dimmed(interactive)
         self._options_button.setVisible(interactive)
+        self._dock.setVisible(interactive)
         if not interactive:
             self._panel_menu.close_menu()
         self._update_options_visibility()
@@ -311,7 +331,13 @@ class Overlay:
                 passive mode by the user.
         """
         panel = OverlayPanel(
-            title, panel_id, self._start_drag, self._finish_drag, on_demand=on_demand
+            title,
+            panel_id,
+            self._start_drag,
+            self._finish_drag,
+            on_demand=on_demand,
+            on_minimize=lambda panel: self.set_minimized(panel, True),
+            on_changed=lambda panel: self._update_dock(),
         )
         self._panel_menu.watch(panel)
         if on_demand:
@@ -332,6 +358,7 @@ class Overlay:
         self._place(panel)
         self._apply_size(panel)
         self._update_panel_visibility(panel)
+        self._update_dock()
         return panel
 
     def remove_panel(self, panel: OverlayPanel) -> None:
@@ -340,6 +367,7 @@ class Overlay:
         self._open_panels.discard(panel)
         self._panel_menu.forget(panel)
         panel.frame.deleteLater()
+        self._update_dock()
 
     @property
     def panel_positions(self) -> Mapping[str, Position]:
@@ -446,6 +474,7 @@ class Overlay:
         """
         self._open_panels.add(panel)
         self._update_panel_visibility(panel)
+        self._update_dock()
 
     def close_panel(self, panel: OverlayPanel) -> None:
         """Hide ``panel``, which was opened with `open_panel`."""
@@ -453,6 +482,7 @@ class Overlay:
         if self._panel_menu.panel is panel:
             self._panel_menu.close_menu()
         self._update_panel_visibility(panel)
+        self._update_dock()
 
     def is_open(self, panel: OverlayPanel) -> bool:
         """Whether ``panel``, added with ``on_demand=True``, is open."""
@@ -510,14 +540,95 @@ class Overlay:
         self._visibility_handlers.append(handler)
         return lambda: self._visibility_handlers.remove(handler)
 
+    @property
+    def minimized_panels(self) -> Set[str]:
+        """The ids of the panels the user minimized."""
+        return frozenset(self._minimized)
+
+    def is_minimized(self, panel: OverlayPanel) -> bool:
+        """Whether the user minimized ``panel``."""
+        return panel.id in self._minimized
+
+    def set_minimized(self, panel: OverlayPanel, minimized: bool) -> None:
+        """Minimize ``panel``, or show it again.
+
+        A minimized panel is hidden in both modes. In interactive mode, a
+        button left of the options icon shows it again.
+        """
+        if minimized:
+            self._minimized.add(panel.id)
+            if self._panel_menu.panel is panel:
+                self._panel_menu.close_menu()
+        else:
+            self._minimized.discard(panel.id)
+        self._update_panel_visibility(panel)
+        self._update_dock()
+        minimized_panels = self.minimized_panels
+        for handler in list(self._minimize_handlers):
+            handler(minimized_panels)
+
+    def restore_minimized_panels(self, panel_ids: Iterable[str]) -> None:
+        """Minimize panels, e.g. like in an earlier session.
+
+        This also applies to panels that are added later.
+        """
+        self._minimized = set(panel_ids)
+        for panel in self._panels:
+            self._update_panel_visibility(panel)
+        self._update_dock()
+
+    def on_panels_minimized(
+        self, handler: Callable[[Set[str]], None]
+    ) -> Callable[[], None]:
+        """Call ``handler`` with `minimized_panels` whenever they change.
+
+        Returns:
+            A function that removes the handler again.
+        """
+        self._minimize_handlers.append(handler)
+        return lambda: self._minimize_handlers.remove(handler)
+
+    @property
+    def dock_buttons(self) -> Sequence[QPushButton]:
+        """The buttons that show minimized panels again, from left to right."""
+        return list(self._dock_buttons)
+
+    def _update_dock(self) -> None:
+        """Offer a button for each minimized panel that would show otherwise."""
+        for button in self._dock_buttons:
+            self._dock_layout.removeWidget(button)
+            button.deleteLater()
+        self._dock_buttons = [
+            self._dock_button(panel)
+            for panel in self._panels
+            if self.is_minimized(panel) and (not panel.on_demand or self.is_open(panel))
+        ]
+        for button in self._dock_buttons:
+            self._dock_layout.addWidget(button)
+
+    def _dock_button(self, panel: OverlayPanel) -> QPushButton:
+        if panel.icon is None:
+            button = QPushButton(panel.initials)
+        else:
+            button = QPushButton(QIcon(str(panel.icon)), "")
+            button.setIconSize(ICON_SIZE)
+        button.setFixedSize(_PANEL_MENU_BUTTON_SIZE, _PANEL_MENU_BUTTON_SIZE)
+        button.setToolTip(f"Show {panel.title}")
+        button.setStyleSheet(_DOCK_BUTTON_STYLE)
+        button.clicked.connect(lambda: self.set_minimized(panel, False))
+        return button
+
     def _update_panel_visibility(self, panel: OverlayPanel) -> None:
         interactive = self._mode is OverlayMode.INTERACTIVE
         panel._set_interactive(interactive)
+        minimized = self.is_minimized(panel)
         if panel.on_demand:
-            panel.frame.setVisible(self.is_open(panel) and interactive)
+            panel.frame.setVisible(
+                self.is_open(panel) and interactive and not minimized
+            )
             return
         hidden = self.is_hidden_when_passive(panel)
-        panel.frame.setVisible(interactive or not hidden)
+        panel.frame.setVisible((interactive or not hidden) and not minimized)
         panel._set_faded(interactive and hidden)
 
     def on_panels_moved(

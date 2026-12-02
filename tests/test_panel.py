@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from PySide6.QtWidgets import QLabel
 
@@ -54,3 +56,23 @@ def test_can_be_hidden_in_passive_mode(panel: Panel, overlay: Overlay) -> None:
     panel.hidden_when_passive = False
     assert not panel.hidden_when_passive
     assert overlay.hidden_panels == set()
+
+
+def test_close_handler_shows_a_close_button(panel: Panel, overlay: Overlay) -> None:
+    closes: list[None] = []
+    overlay.set_mode(OverlayMode.INTERACTIVE)
+
+    panel.set_close_handler(lambda: closes.append(None))
+    overlay.panels[0].close_button.click()
+
+    assert closes == [None]
+
+
+def test_icon_shows_on_the_button_of_the_minimized_panel(
+    panel: Panel, overlay: Overlay, tmp_path: Path
+) -> None:
+    icon = tmp_path / "icon.svg"
+
+    panel.set_icon(icon)
+
+    assert overlay.panels[0].icon == icon

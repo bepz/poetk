@@ -267,6 +267,26 @@ class TestPanelLayout:
 
         assert not app.overlay.panels[0].frame.isVisible()
 
+    def test_minimized_panel_is_saved(
+        self, app: Application, layout_path: Path
+    ) -> None:
+        app.overlay.set_minimized(app.overlay.panels[0], True)
+
+        saved = json.loads(layout_path.read_text())
+        assert saved["overlay"]["minimized_panels"] == ["counter"]
+
+    def test_minimized_panel_is_restored(
+        self, make_app: Any, layout_path: Path
+    ) -> None:
+        layout_path.write_text(
+            json.dumps({"overlay": {"minimized_panels": ["counter"]}})
+        )
+        app = make_app()
+
+        app.start()
+
+        assert app.overlay.is_minimized(app.overlay.panels[0])
+
     def test_reset_from_the_options_clears_saved_positions(
         self, make_app: Any, layout_path: Path
     ) -> None:

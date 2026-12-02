@@ -1,6 +1,7 @@
 """The panels tools show their widgets on."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from pathlib import Path
 
 from PySide6.QtWidgets import QLabel, QWidget
 
@@ -11,8 +12,8 @@ class Panel:
     """A region of the overlay where a tool shows its widgets.
 
     Get one from `ToolContext.panel` or `ToolContext.add_panel`. The user
-    can move, resize and hide it; the widgets on it share its space like in
-    any Qt layout.
+    can move, resize, hide and minimize it; the widgets on it share its space
+    like in any Qt layout.
     """
 
     def __init__(self, panel: OverlayPanel, overlay: Overlay) -> None:
@@ -28,6 +29,24 @@ class Panel:
     def set_title(self, title: str) -> None:
         """Show ``title`` at the top of the panel, e.g. to name what it shows."""
         self._panel.set_title(title)
+
+    def set_icon(self, icon: Path | None) -> None:
+        """Show ``icon``, an image file, on the button of the minimized panel.
+
+        While the user minimizes the panel, a button left of the options icon
+        shows it again. Without an icon, the button shows the first letters
+        of the title's first two words, such as RE for *Route editor*.
+        """
+        self._panel.set_icon(icon)
+
+    def set_close_handler(self, handler: Callable[[], None] | None) -> None:
+        """Show a close button in the panel's title that calls ``handler``.
+
+        For panels the user can close, like an editor opened on demand or a
+        panel the user added. The handler does the closing, e.g. with `close`
+        or `ToolContext.remove_panel`. `None` removes the button again.
+        """
+        self._panel.set_close_handler(handler)
 
     @property
     def widgets(self) -> Sequence[QWidget]:

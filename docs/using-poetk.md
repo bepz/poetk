@@ -28,6 +28,14 @@ In interactive mode:
 
 - **Move a panel** by dragging its title. poetk remembers where you put it,
   also across restarts.
+- **Minimize a panel** with the line button at the right of its title. It
+  then disappears in both modes, and a button for it appears left of the
+  cogwheel, with the panel's icon or the first letters of its title, such
+  as *NE* for *Notes editor*. Click that button to bring the panel back.
+  poetk remembers minimized panels, also across restarts.
+- **Close a panel** with the × at the right of its title, if it has one.
+  Only panels you can open again have it, such as the options, the Route
+  editor and note panels.
 - **Hover over a panel** to show its menu next to it:
     - The eye button hides the panel in passive mode, or shows it again. In
       interactive mode, hidden panels are shown faded, so you can find them.

@@ -20,6 +20,7 @@ from poetk.overlay import (
     Size,
     _PanelMenu,
 )
+from poetk.overlay._style import _ICONS
 from poetk.radial_menu import RadialItem
 
 
@@ -1353,3 +1354,193 @@ def test_closed_radial_menus_are_reported(overlay: Overlay) -> None:
 
     assert closed == [None]
     assert chosen == []
+
+
+class TestTitleButtons:
+    def test_minimize_shows_in_interactive_mode_only(self, overlay: Overlay) -> None:
+        panel = overlay.add_panel("Area")
+        assert panel.minimize_button.isHidden()
+
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+
+        assert not panel.minimize_button.isHidden()
+        assert panel.close_button.isHidden()
+
+    def test_close_shows_with_a_handler_and_calls_it(self, overlay: Overlay) -> None:
+        panel = overlay.add_panel("Area")
+        closes: list[None] = []
+        panel.set_close_handler(lambda: closes.append(None))
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+
+        panel.close_button.click()
+
+        assert closes == [None]
+        panel.set_close_handler(None)
+        assert panel.close_button.isHidden()
+
+    def test_panel_keeps_its_size_between_modes(self, overlay: Overlay) -> None:
+        panel = overlay.add_panel("Area")
+        panel.set_close_handler(lambda: None)
+        passive = panel.frame.sizeHint()
+
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+
+        assert panel.frame.sizeHint() == passive
+
+    def test_options_close_but_dont_minimize(
+        self, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        overlay.show()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        options = QLabel("Options")
+        overlay.show_options(options)
+        frame = options.parentWidget()
+        assert frame is not None
+        buttons = {
+            button.toolTip(): button
+            for button in frame.findChildren(QPushButton)
+            if button.isVisibleTo(frame)
+        }
+        assert set(buttons) == {"Close"}
+
+        buttons["Close"].click()
+
+        assert not overlay.options_visible
+
+    @pytest.mark.parametrize(
+        ("title", "initials"),
+        [
+            ("Notes editor", "NE"),
+            ("Notes (Act 1)", "NA"),
+            ("Clipboard", "C"),
+            ("speedrun_timer", "ST"),
+        ],
+    )
+    def test_initials_name_the_panel(
+        self, overlay: Overlay, title: str, initials: str
+    ) -> None:
+        assert overlay.add_panel(title).initials == initials
+
+
+class TestMinimizing:
+    @pytest.fixture
+    def interactive(self, overlay: Overlay) -> Overlay:
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        return overlay
+
+    @pytest.fixture
+    def panel(self, interactive: Overlay) -> OverlayPanel:
+        return interactive.add_panel("Notes editor", "notes.editor")
+
+    def test_minimize_hides_the_panel_and_offers_a_button(
+        self, interactive: Overlay, panel: OverlayPanel
+    ) -> None:
+        panel.minimize_button.click()
+
+        assert panel.frame.isHidden()
+        [button] = interactive.dock_buttons
+        assert button.text() == "NE"
+        assert button.toolTip() == "Show Notes editor"
+        assert interactive.minimized_panels == {"notes.editor"}
+
+    def test_the_button_shows_the_panel_again(
+        self, interactive: Overlay, panel: OverlayPanel
+    ) -> None:
+        interactive.set_minimized(panel, True)
+
+        interactive.dock_buttons[0].click()
+
+        assert not panel.frame.isHidden()
+        assert interactive.dock_buttons == []
+        assert not interactive.is_minimized(panel)
+
+    def test_minimized_panel_stays_hidden_in_passive_mode(
+        self, interactive: Overlay, panel: OverlayPanel
+    ) -> None:
+        interactive.set_minimized(panel, True)
+        dock = interactive.dock_buttons[0].parentWidget()
+        assert dock is not None
+
+        interactive.set_mode(OverlayMode.PASSIVE)
+
+        assert panel.frame.isHidden()
+        assert dock.isHidden()
+
+    def test_button_shows_the_panel_icon(
+        self, interactive: Overlay, panel: OverlayPanel
+    ) -> None:
+        interactive.set_minimized(panel, True)
+
+        panel.set_icon(_ICONS / "gear.svg")
+
+        [button] = interactive.dock_buttons
+        assert button.text() == ""
+        assert not button.icon().isNull()
+
+    def test_button_follows_the_title(
+        self, interactive: Overlay, panel: OverlayPanel
+    ) -> None:
+        interactive.set_minimized(panel, True)
+
+        panel.set_title("Route editor")
+
+        assert interactive.dock_buttons[0].text() == "RE"
+
+    def test_minimizing_is_reported(
+        self, interactive: Overlay, panel: OverlayPanel
+    ) -> None:
+        reports: list[Set[str]] = []
+        stop = interactive.on_panels_minimized(reports.append)
+
+        interactive.set_minimized(panel, True)
+        stop()
+        interactive.set_minimized(panel, False)
+
+        assert reports == [{"notes.editor"}]
+
+    def test_restored_minimized_panels_apply_to_later_panels(
+        self, interactive: Overlay, panel: OverlayPanel
+    ) -> None:
+        interactive.restore_minimized_panels(["notes.editor", "notes.note-1"])
+        later = interactive.add_panel("Notes", "notes.note-1")
+
+        assert panel.frame.isHidden()
+        assert later.frame.isHidden()
+        assert len(interactive.dock_buttons) == 2
+
+    def test_on_demand_panel_offers_a_button_only_while_open(
+        self, interactive: Overlay
+    ) -> None:
+        editor = interactive.add_panel("Editor", on_demand=True)
+        interactive.set_minimized(editor, True)
+        assert interactive.dock_buttons == []
+
+        interactive.open_panel(editor)
+        assert editor.frame.isHidden()
+        assert len(interactive.dock_buttons) == 1
+
+        interactive.close_panel(editor)
+        assert interactive.dock_buttons == []
+
+    def test_removed_panel_takes_its_button_along(
+        self, interactive: Overlay, panel: OverlayPanel
+    ) -> None:
+        interactive.set_minimized(panel, True)
+
+        interactive.remove_panel(panel)
+
+        assert interactive.dock_buttons == []
+
+    def test_minimizing_closes_the_panel_menu(
+        self, interactive: Overlay, panel: OverlayPanel, qtbot: QtBot
+    ) -> None:
+        interactive.show()
+        qtbot.waitExposed(interactive.window)
+        menu = interactive.window.findChild(_PanelMenu)
+        assert menu is not None
+        hover(panel.frame)
+        assert menu.panel is panel
+
+        interactive.set_minimized(panel, True)
+
+        assert menu.panel is None

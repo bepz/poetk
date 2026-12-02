@@ -51,6 +51,9 @@ class OverlayLayout(BaseModel):
     hidden_panels: list[str] = Field(
         default_factory=list, description="Panels hidden in passive mode."
     )
+    minimized_panels: list[str] = Field(
+        default_factory=list, description="Panels the user minimized."
+    )
 
 
 class Application:
@@ -106,6 +109,7 @@ class Application:
         self.overlay.on_panels_moved(lambda positions: self._save_layout())
         self.overlay.on_panels_resized(lambda sizes: self._save_layout())
         self.overlay.on_panels_hidden(lambda hidden: self._save_layout())
+        self.overlay.on_panels_minimized(lambda minimized: self._save_layout())
         self.options.reset_positions_requested.connect(
             self.overlay.reset_panel_positions
         )
@@ -197,6 +201,7 @@ class Application:
             self.overlay.restore_panel_positions(layout.panel_positions)
             self.overlay.restore_panel_sizes(layout.panel_sizes)
             self.overlay.restore_hidden_panels(layout.hidden_panels)
+            self.overlay.restore_minimized_panels(layout.minimized_panels)
 
     def _save_layout(self) -> None:
         self.layout.update(
@@ -204,6 +209,7 @@ class Application:
                 panel_positions=dict(self.overlay.panel_positions),
                 panel_sizes=dict(self.overlay.panel_sizes),
                 hidden_panels=sorted(self.overlay.hidden_panels),
+                minimized_panels=sorted(self.overlay.minimized_panels),
             )
         )
 
