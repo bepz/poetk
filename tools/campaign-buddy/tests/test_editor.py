@@ -17,6 +17,22 @@ from pytestqt.qtbot import QtBot
 
 from poetk import Zone, ZoneGroup, ZoneList
 
+
+def zone(zone_id: str, name: str, level: int) -> Zone:
+    """A zone with only what the tests look at."""
+    return Zone(
+        id=zone_id,
+        name=name,
+        level=level,
+        town=False,
+        waypoint=True,
+        parent_town=None,
+        bosses=[],
+        connections=[],
+        stage=1,
+    )
+
+
 ZONES = ZoneList(
     source="test",
     license="test",
@@ -24,16 +40,16 @@ ZONES = ZoneList(
         ZoneGroup(
             name="Act 1",
             zones=[
-                Zone(id="G1_1", name="The Riverbank", level=1),
-                Zone(id="G1_2", name="Clearfell", level=2),
-                Zone(id="G1_3", name="Mud Burrow", level=3),
+                zone("G1_1", "The Riverbank", 1),
+                zone("G1_2", "Clearfell", 2),
+                zone("G1_3", "Mud Burrow", 3),
             ],
         ),
         ZoneGroup(
             name="Act 4",
             zones=[
-                Zone(id="G4_8a", name="Arastas", level=40),
-                Zone(id="G4_8b", name="Arastas", level=41),
+                zone("G4_8a", "Arastas", 40),
+                zone("G4_8b", "Arastas", 41),
             ],
         ),
     ],

@@ -2,19 +2,33 @@ from PySide6.QtCore import Qt
 
 from poetk.zones import Zone, ZoneGroup, ZoneList, ZonePicker, bundled_zones
 
+
+def zone(zone_id: str, name: str, level: int) -> Zone:
+    """A zone with only what the tests look at."""
+    return Zone(
+        id=zone_id,
+        name=name,
+        level=level,
+        town=False,
+        waypoint=True,
+        parent_town=None,
+        bosses=[],
+        connections=[],
+        stage=1,
+    )
+
+
 ZONES = ZoneList(
     source="test",
     license="test",
     groups=[
-        ZoneGroup(name="Act 1", zones=[Zone(id="G1_1", name="The Riverbank", level=1)]),
-        ZoneGroup(
-            name="Act 2", zones=[Zone(id="G2_3a", name="The Halani Gates", level=21)]
-        ),
+        ZoneGroup(name="Act 1", zones=[zone("G1_1", "The Riverbank", 1)]),
+        ZoneGroup(name="Act 2", zones=[zone("G2_3a", "The Halani Gates", 21)]),
         ZoneGroup(
             name="Act 4",
             zones=[
-                Zone(id="G4_8a", name="Arastas", level=40),
-                Zone(id="G4_8b", name="Arastas", level=41),
+                zone("G4_8a", "Arastas", 40),
+                zone("G4_8b", "Arastas", 41),
             ],
         ),
     ],
@@ -35,7 +49,12 @@ def test_bundled_zones_start_with_act_1_and_credit_the_source() -> None:
 
     assert zones.groups[0].name == "Act 1"
     assert zones.name("G1_1") == "The Riverbank"
-    assert zones.groups[0].zones[1].level == 1  # The Riverbank, after the town.
+    town, riverbank = zones.groups[0].zones[:2]
+    assert (town.id, town.town, town.stage) == ("G1_town", True, 0)
+    assert riverbank.level == 1
+    assert riverbank.bosses == ["The Bloated Miller"]
+    assert riverbank.connections == ["G1_town"]
+    assert (riverbank.waypoint, riverbank.stage) == (False, 1)
     assert zones.source == "Path of Exile 2"
     assert "Grinding Gear Games" in zones.license
 

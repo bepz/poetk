@@ -16,12 +16,26 @@ from poetk import Zone, ZoneGroup, ZoneList
 
 STARTED = datetime(2026, 12, 12, 18, 3, 12)
 
+
+def zone(zone_id: str, name: str, level: int) -> Zone:
+    """A zone with only what the tests look at."""
+    return Zone(
+        id=zone_id,
+        name=name,
+        level=level,
+        town=False,
+        waypoint=True,
+        parent_town=None,
+        bosses=[],
+        connections=[],
+        stage=1,
+    )
+
+
 ZONES = ZoneList(
     source="test",
     license="test",
-    groups=[
-        ZoneGroup(name="Act 1", zones=[Zone(id="G1_4", name="The Grelwood", level=4)])
-    ],
+    groups=[ZoneGroup(name="Act 1", zones=[zone("G1_4", "The Grelwood", 4)])],
 )
 
 

@@ -8,12 +8,26 @@ from poetk_campaign_buddy.route import LevelNote, Route, Section, Step
 
 from poetk import Zone, ZoneGroup, ZoneList
 
+
+def zone(zone_id: str, name: str, level: int) -> Zone:
+    """A zone with only what the tests look at."""
+    return Zone(
+        id=zone_id,
+        name=name,
+        level=level,
+        town=False,
+        waypoint=True,
+        parent_town=None,
+        bosses=[],
+        connections=[],
+        stage=1,
+    )
+
+
 ZONES = ZoneList(
     source="test",
     license="test",
-    groups=[
-        ZoneGroup(name="Act 1", zones=[Zone(id="G1_2", name="Clearfell", level=2)])
-    ],
+    groups=[ZoneGroup(name="Act 1", zones=[zone("G1_2", "Clearfell", 2)])],
 )
 
 ROUTE = Route(

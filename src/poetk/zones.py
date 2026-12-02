@@ -27,6 +27,21 @@ class Zone(BaseModel):
     id: str
     name: str
     level: int = Field(ge=0, description="The area level: how strong its monsters are.")
+    town: bool = Field(description="Whether it is a town, where an act starts.")
+    waypoint: bool = Field(description="Whether it has a waypoint.")
+    parent_town: str | None = Field(
+        description="The id of the town the zone belongs to, if the game names one."
+    )
+    bosses: list[str] = Field(description="The names of its bosses, if any.")
+    connections: list[str] = Field(
+        description="The ids of the zones its exits lead to, in the game's order."
+    )
+    stage: int | None = Field(
+        ge=0,
+        description="When the zone opens within its group: 0 for the town, then "
+        "1, 2, … in campaign order; zones of a stage open together. `None` "
+        "if the game doesn't say, e.g. for zones reached by a quest event.",
+    )
 
 
 class ZoneGroup(BaseModel):

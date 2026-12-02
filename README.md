@@ -128,6 +128,10 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
 The list of campaign zones is in `src/poetk/zones.json`.
 
+Besides its id and name, each zone has its area level, whether it is a town
+and has a waypoint, its parent town, its bosses, the zones its exits lead to,
+and its stage: zones that the same quest progress opens share a stage.
+
 ## Disclaimer
 
 poetk is a fan project and is not affiliated with or endorsed by Grinding
