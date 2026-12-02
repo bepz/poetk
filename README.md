@@ -132,6 +132,10 @@ Besides its id and name, each zone has its area level, whether it is a town
 and has a waypoint, its parent town, its bosses, the zones its exits lead to,
 and its stage: zones that the same quest progress opens share a stage.
 
+The zones are listed in campaign order, which tools can rely on: each
+act's stages one after another, each stage along its paths. Zones the
+game never opens through quest progress are left out.
+
 ## Disclaimer
 
 poetk is a fan project and is not affiliated with or endorsed by Grinding

@@ -66,12 +66,12 @@ def test_bundled_zones_start_with_act_1_and_credit_the_source() -> None:
 
     assert zones.groups[0].name == "Act 1"
     assert zones.name("G1_1") == "The Riverbank"
-    town, riverbank = zones.groups[0].zones[:2]
-    assert (town.id, town.town, town.stage) == ("G1_town", True, 0)
-    assert riverbank.level == 1
+    riverbank, town = zones.groups[0].zones[:2]  # In campaign order.
+    assert (riverbank.id, riverbank.level, riverbank.stage) == ("G1_1", 1, 1)
     assert riverbank.bosses == ["The Bloated Miller"]
     assert riverbank.connections == ["G1_town"]
-    assert (riverbank.waypoint, riverbank.stage) == (False, 1)
+    assert not riverbank.waypoint
+    assert (town.id, town.town, town.stage) == ("G1_town", True, 2)
     assert zones.source == "Path of Exile 2"
     assert "Grinding Gear Games" in zones.license
 

@@ -50,11 +50,11 @@ class Zone(BaseModel):
     connections: list[str] = Field(
         description="The ids of the zones its exits lead to, in the game's order."
     )
-    stage: int | None = Field(
-        ge=0,
-        description="When the zone opens within its group: 0 for the town, then "
-        "1, 2, … in campaign order; zones of a stage open together. `None` "
-        "if the game doesn't say, e.g. for zones reached by a quest event.",
+    stage: int = Field(
+        ge=1,
+        description="When the zone opens within its group: 1, 2, … in campaign "
+        "order. Zones of a stage open together, like a town and the zones "
+        "around it.",
     )
 
 
@@ -62,7 +62,9 @@ class ZoneGroup(BaseModel):
     """The zones of an act, an interlude, or the endgame."""
 
     name: str
-    zones: list[Zone]
+    zones: list[Zone] = Field(
+        description="In campaign order: stage by stage, each along its paths."
+    )
 
 
 class ZoneList(BaseModel):
@@ -70,7 +72,10 @@ class ZoneList(BaseModel):
 
     source: str
     license: str
-    groups: list[ZoneGroup]
+    groups: list[ZoneGroup] = Field(
+        description="In campaign order: the acts, then the interludes, which "
+        "can be played in any order, then the endgame."
+    )
 
     def name(self, zone_id: str) -> str | None:
         """The name of the zone with ``zone_id``, or `None` if it is unknown."""

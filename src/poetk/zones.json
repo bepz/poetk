@@ -6,21 +6,6 @@
       "name": "Act 1",
       "zones": [
         {
-          "id": "G1_town",
-          "name": "Clearfell Encampment",
-          "level": 15,
-          "town": true,
-          "waypoint": true,
-          "parent_town": null,
-          "bosses": [],
-          "connections": [
-            "G1_1",
-            "G1_2",
-            "G2_1"
-          ],
-          "stage": 0
-        },
-        {
           "id": "G1_1",
           "name": "The Riverbank",
           "level": 1,
@@ -34,6 +19,21 @@
             "G1_town"
           ],
           "stage": 1
+        },
+        {
+          "id": "G1_town",
+          "name": "Clearfell Encampment",
+          "level": 15,
+          "town": true,
+          "waypoint": true,
+          "parent_town": null,
+          "bosses": [],
+          "connections": [
+            "G1_1",
+            "G1_2",
+            "G2_1"
+          ],
+          "stage": 2
         },
         {
           "id": "G1_2",
@@ -238,21 +238,6 @@
           "stage": 5
         },
         {
-          "id": "G1_10",
-          "name": "Root Hollow",
-          "level": 15,
-          "town": false,
-          "waypoint": false,
-          "parent_town": "G1_town",
-          "bosses": [
-            "The Rotten Druid"
-          ],
-          "connections": [
-            "G1_4"
-          ],
-          "stage": 6
-        },
-        {
           "id": "G1_15",
           "name": "Ogham Manor",
           "level": 15,
@@ -267,36 +252,27 @@
             "G1_14"
           ],
           "stage": 5
+        },
+        {
+          "id": "G1_10",
+          "name": "Root Hollow",
+          "level": 15,
+          "town": false,
+          "waypoint": false,
+          "parent_town": "G1_town",
+          "bosses": [
+            "The Rotten Druid"
+          ],
+          "connections": [
+            "G1_4"
+          ],
+          "stage": 6
         }
       ]
     },
     {
       "name": "Act 2",
       "zones": [
-        {
-          "id": "G2_town",
-          "name": "The Ardura Caravan",
-          "level": 32,
-          "town": true,
-          "waypoint": true,
-          "parent_town": null,
-          "bosses": [],
-          "connections": [
-            "G2_1",
-            "G2_2",
-            "G2_4_1",
-            "G2_5_1",
-            "G2_6",
-            "G2_8",
-            "G2_10_1",
-            "G2_11",
-            "G2_12",
-            "G2_13",
-            "G2_3a",
-            "G3_1"
-          ],
-          "stage": 0
-        },
         {
           "id": "G2_1",
           "name": "Vastiri Outskirts",
@@ -314,6 +290,42 @@
           "stage": 1
         },
         {
+          "id": "G2_town",
+          "name": "The Ardura Caravan",
+          "level": 32,
+          "town": true,
+          "waypoint": true,
+          "parent_town": null,
+          "bosses": [],
+          "connections": [
+            "G2_1",
+            "G2_2",
+            "G2_4_1",
+            "G2_5_1",
+            "G2_6",
+            "G2_8",
+            "G2_10_1",
+            "G2_12",
+            "G2_13",
+            "G2_3a",
+            "G3_1"
+          ],
+          "stage": 2
+        },
+        {
+          "id": "G2_3s",
+          "name": "The Halani Gates",
+          "level": 20,
+          "town": false,
+          "waypoint": false,
+          "parent_town": "G2_town",
+          "bosses": [],
+          "connections": [
+            "G2_town"
+          ],
+          "stage": 2
+        },
+        {
           "id": "G2_10_1",
           "name": "Mawdun Quarry",
           "level": 17,
@@ -325,7 +337,7 @@
             "G2_town",
             "G2_10_2"
           ],
-          "stage": 2
+          "stage": 3
         },
         {
           "id": "G2_10_2",
@@ -340,7 +352,20 @@
           "connections": [
             "G2_10_1"
           ],
-          "stage": 2
+          "stage": 3
+        },
+        {
+          "id": "G2_3a",
+          "name": "The Halani Gates",
+          "level": 20,
+          "town": false,
+          "waypoint": false,
+          "parent_town": "G2_town",
+          "bosses": [],
+          "connections": [
+            "G2_town"
+          ],
+          "stage": 3
         },
         {
           "id": "G2_2",
@@ -356,7 +381,7 @@
             "G2_town",
             "G2_3"
           ],
-          "stage": 3
+          "stage": 4
         },
         {
           "id": "G2_3",
@@ -370,32 +395,6 @@
           ],
           "connections": [
             "G2_2",
-            "G2_town"
-          ],
-          "stage": 3
-        },
-        {
-          "id": "G2_3a",
-          "name": "The Halani Gates",
-          "level": 20,
-          "town": false,
-          "waypoint": false,
-          "parent_town": "G2_town",
-          "bosses": [],
-          "connections": [
-            "G2_town"
-          ],
-          "stage": 2
-        },
-        {
-          "id": "G2_3s",
-          "name": "The Halani Gates",
-          "level": 20,
-          "town": false,
-          "waypoint": false,
-          "parent_town": "G2_town",
-          "bosses": [],
-          "connections": [
             "G2_town"
           ],
           "stage": 4
@@ -417,6 +416,35 @@
           "stage": 5
         },
         {
+          "id": "G2_4_2",
+          "name": "The Lost City",
+          "level": 22,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G2_town",
+          "bosses": [],
+          "connections": [
+            "G2_4_1",
+            "G2_4_3"
+          ],
+          "stage": 5
+        },
+        {
+          "id": "G2_4_3",
+          "name": "Buried Shrines",
+          "level": 23,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G2_town",
+          "bosses": [
+            "Azarian, the Forsaken Son"
+          ],
+          "connections": [
+            "G2_4_2"
+          ],
+          "stage": 5
+        },
+        {
           "id": "G2_5_1",
           "name": "Mastodon Badlands",
           "level": 21,
@@ -427,6 +455,21 @@
           "connections": [
             "G2_town",
             "G2_5_2"
+          ],
+          "stage": 5
+        },
+        {
+          "id": "G2_5_2",
+          "name": "The Bone Pits",
+          "level": 22,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G2_town",
+          "bosses": [
+            "Ekbab, Ancient Steed"
+          ],
+          "connections": [
+            "G2_5_1"
           ],
           "stage": 5
         },
@@ -458,35 +501,6 @@
           "stage": 6
         },
         {
-          "id": "G2_4_2",
-          "name": "The Lost City",
-          "level": 22,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G2_town",
-          "bosses": [],
-          "connections": [
-            "G2_4_1",
-            "G2_4_3"
-          ],
-          "stage": 5
-        },
-        {
-          "id": "G2_5_2",
-          "name": "The Bone Pits",
-          "level": 22,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G2_town",
-          "bosses": [
-            "Ekbab, Ancient Steed"
-          ],
-          "connections": [
-            "G2_5_1"
-          ],
-          "stage": 5
-        },
-        {
           "id": "G2_7",
           "name": "The Titan Grotto",
           "level": 22,
@@ -502,21 +516,6 @@
           "stage": 7
         },
         {
-          "id": "G2_4_3",
-          "name": "Buried Shrines",
-          "level": 23,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G2_town",
-          "bosses": [
-            "Azarian, the Forsaken Son"
-          ],
-          "connections": [
-            "G2_4_2"
-          ],
-          "stage": 5
-        },
-        {
           "id": "G2_8",
           "name": "Deshar",
           "level": 28,
@@ -528,17 +527,6 @@
             "G2_town",
             "G2_9_1"
           ],
-          "stage": 8
-        },
-        {
-          "id": "G2_8a",
-          "name": "Deshar",
-          "level": 28,
-          "town": false,
-          "waypoint": false,
-          "parent_town": "G2_town",
-          "bosses": [],
-          "connections": [],
           "stage": 8
         },
         {
@@ -556,19 +544,6 @@
           "stage": 8
         },
         {
-          "id": "G2_11",
-          "name": "The Dreadnought's Wake",
-          "level": 30,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G2_town",
-          "bosses": [],
-          "connections": [
-            "G2_town"
-          ],
-          "stage": null
-        },
-        {
           "id": "G2_9_2",
           "name": "The Spires of Deshar",
           "level": 30,
@@ -581,6 +556,17 @@
           "connections": [
             "G2_9_1"
           ],
+          "stage": 8
+        },
+        {
+          "id": "G2_8a",
+          "name": "Deshar",
+          "level": 28,
+          "town": false,
+          "waypoint": false,
+          "parent_town": "G2_town",
+          "bosses": [],
+          "connections": [],
           "stage": 8
         },
         {
@@ -604,6 +590,22 @@
       "name": "Act 3",
       "zones": [
         {
+          "id": "G3_1",
+          "name": "Sandswept Marsh",
+          "level": 33,
+          "town": false,
+          "waypoint": true,
+          "parent_town": null,
+          "bosses": [
+            "Rootdredge"
+          ],
+          "connections": [
+            "G2_town",
+            "G3_town"
+          ],
+          "stage": 1
+        },
+        {
           "id": "G3_town",
           "name": "Ziggurat Encampment",
           "level": 44,
@@ -617,22 +619,6 @@
             "G3_12",
             "G3_14",
             "G3_8"
-          ],
-          "stage": 0
-        },
-        {
-          "id": "G3_1",
-          "name": "Sandswept Marsh",
-          "level": 33,
-          "town": false,
-          "waypoint": true,
-          "parent_town": null,
-          "bosses": [
-            "Rootdredge"
-          ],
-          "connections": [
-            "G2_town",
-            "G3_town"
           ],
           "stage": 1
         },
@@ -665,19 +651,6 @@
           "connections": [
             "G3_3",
             "G3_5"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "G3_4",
-          "name": "The Venom Crypts",
-          "level": 35,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G3_town",
-          "bosses": [],
-          "connections": [
-            "G3_3"
           ],
           "stage": 1
         },
@@ -715,6 +688,20 @@
           "stage": 1
         },
         {
+          "id": "G3_10_Airlock",
+          "name": "The Temple of Chaos",
+          "level": 38,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G3_town",
+          "bosses": [],
+          "connections": [
+            "G3_5",
+            "G3_10"
+          ],
+          "stage": 1
+        },
+        {
           "id": "G3_10",
           "name": "The Trial of Chaos",
           "level": 38,
@@ -733,16 +720,30 @@
           "stage": 1
         },
         {
-          "id": "G3_10_Airlock",
-          "name": "The Temple of Chaos",
-          "level": 38,
+          "id": "G3_4",
+          "name": "The Venom Crypts",
+          "level": 35,
           "town": false,
           "waypoint": true,
           "parent_town": "G3_town",
           "bosses": [],
           "connections": [
-            "G3_5",
-            "G3_10"
+            "G3_3"
+          ],
+          "stage": 1
+        },
+        {
+          "id": "G3_7",
+          "name": "The Azak Bog",
+          "level": 40,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G3_town",
+          "bosses": [
+            "Ignagduk, the Bog Witch"
+          ],
+          "connections": [
+            "G3_2_2"
           ],
           "stage": 1
         },
@@ -774,21 +775,6 @@
             "G3_7"
           ],
           "stage": 3
-        },
-        {
-          "id": "G3_7",
-          "name": "The Azak Bog",
-          "level": 40,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G3_town",
-          "bosses": [
-            "Ignagduk, the Bog Witch"
-          ],
-          "connections": [
-            "G3_2_2"
-          ],
-          "stage": 1
         },
         {
           "id": "G3_8",
@@ -867,17 +853,6 @@
           "stage": 6
         },
         {
-          "id": "G3_15",
-          "name": "Library of Kamasa",
-          "level": 43,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G3_town",
-          "bosses": [],
-          "connections": [],
-          "stage": null
-        },
-        {
           "id": "G3_16",
           "name": "Aggorat",
           "level": 44,
@@ -936,7 +911,7 @@
             "G4_13",
             "G4_14"
           ],
-          "stage": 0
+          "stage": 1
         },
         {
           "id": "G4_1_1",
@@ -952,7 +927,22 @@
             "G4_town",
             "G4_1_2"
           ],
-          "stage": 1
+          "stage": 2
+        },
+        {
+          "id": "G4_1_2",
+          "name": "Volcanic Warrens",
+          "level": 47,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G4_town",
+          "bosses": [
+            "Krutog, Lord of Kin"
+          ],
+          "connections": [
+            "G4_1_1"
+          ],
+          "stage": 2
         },
         {
           "id": "G4_2_1",
@@ -966,7 +956,22 @@
             "G4_town",
             "G4_2_2"
           ],
-          "stage": 1
+          "stage": 2
+        },
+        {
+          "id": "G4_2_2",
+          "name": "Journey's End",
+          "level": 47,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G4_town",
+          "bosses": [
+            "Captain Hartlin"
+          ],
+          "connections": [
+            "G4_2_1"
+          ],
+          "stage": 2
         },
         {
           "id": "G4_3_1",
@@ -982,80 +987,7 @@
             "G4_town",
             "G4_3_2"
           ],
-          "stage": 1
-        },
-        {
-          "id": "G4_4_1",
-          "name": "Eye of Hinekora",
-          "level": 46,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G4_town",
-          "bosses": [],
-          "connections": [
-            "G4_town",
-            "G4_4_2"
-          ],
           "stage": 2
-        },
-        {
-          "id": "G4_5_1",
-          "name": "Abandoned Prison",
-          "level": 46,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G4_town",
-          "bosses": [],
-          "connections": [
-            "G4_town",
-            "G4_5_2"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "G4_7",
-          "name": "Shrike Island",
-          "level": 46,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G4_town",
-          "bosses": [
-            "Scourge of the Skies"
-          ],
-          "connections": [
-            "G4_town"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "G4_1_2",
-          "name": "Volcanic Warrens",
-          "level": 47,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G4_town",
-          "bosses": [
-            "Krutog, Lord of Kin"
-          ],
-          "connections": [
-            "G4_1_1"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "G4_2_2",
-          "name": "Journey's End",
-          "level": 47,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G4_town",
-          "bosses": [
-            "Captain Hartlin"
-          ],
-          "connections": [
-            "G4_2_1"
-          ],
-          "stage": 1
         },
         {
           "id": "G4_3_2",
@@ -1070,21 +1002,19 @@
           "connections": [
             "G4_3_1"
           ],
-          "stage": 1
+          "stage": 2
         },
         {
-          "id": "G4_4_2",
-          "name": "Halls of the Dead",
-          "level": 47,
+          "id": "G4_5_1",
+          "name": "Abandoned Prison",
+          "level": 46,
           "town": false,
           "waypoint": true,
           "parent_town": "G4_town",
-          "bosses": [
-            "Yama The White"
-          ],
+          "bosses": [],
           "connections": [
-            "G4_4_1",
-            "G4_4_3"
+            "G4_town",
+            "G4_5_2"
           ],
           "stage": 2
         },
@@ -1101,35 +1031,22 @@
           "connections": [
             "G4_5_1"
           ],
-          "stage": 1
-        },
-        {
-          "id": "G4_4_3",
-          "name": "Trial of the Ancestors",
-          "level": 51,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G4_town",
-          "bosses": [],
-          "connections": [
-            "G4_4_2"
-          ],
           "stage": 2
         },
         {
-          "id": "G4_10",
-          "name": "The Excavation",
-          "level": 52,
+          "id": "G4_7",
+          "name": "Shrike Island",
+          "level": 46,
           "town": false,
           "waypoint": true,
           "parent_town": "G4_town",
           "bosses": [
-            "Benedictus, First Herald of Utopia"
+            "Scourge of the Skies"
           ],
           "connections": [
-            "G4_8b"
+            "G4_town"
           ],
-          "stage": 3
+          "stage": 2
         },
         {
           "id": "G4_8a",
@@ -1142,7 +1059,89 @@
           "connections": [
             "G4_town"
           ],
-          "stage": 1
+          "stage": 2
+        },
+        {
+          "id": "G4_11_1a",
+          "name": "Ngakanu",
+          "level": 53,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G4_town",
+          "bosses": [],
+          "connections": [
+            "G4_town"
+          ],
+          "stage": 2
+        },
+        {
+          "id": "G4_14",
+          "name": "Brinerot Cove",
+          "level": 53,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G4_town",
+          "bosses": [],
+          "connections": [
+            "G4_town"
+          ],
+          "stage": 2
+        },
+        {
+          "id": "G4_9_",
+          "name": "Isle of Decay",
+          "level": 53,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G4_town",
+          "bosses": [],
+          "connections": [
+            "G4_town"
+          ],
+          "stage": 2
+        },
+        {
+          "id": "G4_4_1",
+          "name": "Eye of Hinekora",
+          "level": 46,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G4_town",
+          "bosses": [],
+          "connections": [
+            "G4_town",
+            "G4_4_2"
+          ],
+          "stage": 3
+        },
+        {
+          "id": "G4_4_2",
+          "name": "Halls of the Dead",
+          "level": 47,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G4_town",
+          "bosses": [
+            "Yama The White"
+          ],
+          "connections": [
+            "G4_4_1",
+            "G4_4_3"
+          ],
+          "stage": 3
+        },
+        {
+          "id": "G4_4_3",
+          "name": "Trial of the Ancestors",
+          "level": 51,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G4_town",
+          "bosses": [],
+          "connections": [
+            "G4_4_2"
+          ],
+          "stage": 3
         },
         {
           "id": "G4_8b",
@@ -1158,20 +1157,22 @@
             "G4_town",
             "G4_10"
           ],
-          "stage": 3
+          "stage": 4
         },
         {
-          "id": "G4_11_1a",
-          "name": "Ngakanu",
-          "level": 53,
+          "id": "G4_10",
+          "name": "The Excavation",
+          "level": 52,
           "town": false,
           "waypoint": true,
           "parent_town": "G4_town",
-          "bosses": [],
-          "connections": [
-            "G4_town"
+          "bosses": [
+            "Benedictus, First Herald of Utopia"
           ],
-          "stage": 1
+          "connections": [
+            "G4_8b"
+          ],
+          "stage": 4
         },
         {
           "id": "G4_11_1b",
@@ -1185,7 +1186,7 @@
             "G4_town",
             "G4_11_2"
           ],
-          "stage": 4
+          "stage": 5
         },
         {
           "id": "G4_11_2",
@@ -1200,7 +1201,7 @@
           "connections": [
             "G4_11_1b"
           ],
-          "stage": 4
+          "stage": 5
         },
         {
           "id": "G4_13",
@@ -1213,52 +1214,13 @@
           "connections": [
             "G4_town"
           ],
-          "stage": 5
-        },
-        {
-          "id": "G4_14",
-          "name": "Brinerot Cove",
-          "level": 53,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G4_town",
-          "bosses": [],
-          "connections": [
-            "G4_town"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "G4_9_",
-          "name": "Isle of Decay",
-          "level": 53,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "G4_town",
-          "bosses": [],
-          "connections": [
-            "G4_town"
-          ],
-          "stage": 1
+          "stage": 6
         }
       ]
     },
     {
       "name": "Interlude: The Curse of Holten",
       "zones": [
-        {
-          "id": "P1_Town",
-          "name": "The Refuge",
-          "level": 64,
-          "town": true,
-          "waypoint": true,
-          "parent_town": null,
-          "bosses": [],
-          "connections": [
-            "P1_1"
-          ],
-          "stage": 0
-        },
         {
           "id": "P1_1",
           "name": "Scorched Farmlands",
@@ -1274,6 +1236,19 @@
             "P1_Town",
             "P1_2",
             "P1_3"
+          ],
+          "stage": 1
+        },
+        {
+          "id": "P1_Town",
+          "name": "The Refuge",
+          "level": 64,
+          "town": true,
+          "waypoint": true,
+          "parent_town": null,
+          "bosses": [],
+          "connections": [
+            "P1_1"
           ],
           "stage": 1
         },
@@ -1361,19 +1336,6 @@
       "name": "Interlude: The Stolen Barya",
       "zones": [
         {
-          "id": "P2_Town",
-          "name": "The Khari Bazaar",
-          "level": 64,
-          "town": true,
-          "waypoint": true,
-          "parent_town": null,
-          "bosses": [],
-          "connections": [
-            "P2_1"
-          ],
-          "stage": 0
-        },
-        {
           "id": "P2_1",
           "name": "The Khari Crossing",
           "level": 54,
@@ -1388,6 +1350,19 @@
             "P2_Town",
             "P2_2",
             "P2_5"
+          ],
+          "stage": 1
+        },
+        {
+          "id": "P2_Town",
+          "name": "The Khari Bazaar",
+          "level": 64,
+          "town": true,
+          "waypoint": true,
+          "parent_town": null,
+          "bosses": [],
+          "connections": [
+            "P2_1"
           ],
           "stage": 1
         },
@@ -1471,19 +1446,6 @@
       "name": "Interlude: Doryani's Contingency",
       "zones": [
         {
-          "id": "P3_Town",
-          "name": "The Glade",
-          "level": 64,
-          "town": true,
-          "waypoint": true,
-          "parent_town": null,
-          "bosses": [],
-          "connections": [
-            "P3_1"
-          ],
-          "stage": 0
-        },
-        {
           "id": "P3_1",
           "name": "Ashen Forest",
           "level": 54,
@@ -1494,6 +1456,19 @@
           "connections": [
             "P3_Town",
             "P3_2"
+          ],
+          "stage": 1
+        },
+        {
+          "id": "P3_Town",
+          "name": "The Glade",
+          "level": 64,
+          "town": true,
+          "waypoint": true,
+          "parent_town": null,
+          "bosses": [],
+          "connections": [
+            "P3_1"
           ],
           "stage": 1
         },
@@ -1605,7 +1580,7 @@
           "parent_town": null,
           "bosses": [],
           "connections": [],
-          "stage": 0
+          "stage": 1
         }
       ]
     }
