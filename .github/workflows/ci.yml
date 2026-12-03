@@ -62,6 +62,7 @@ jobs:
         with:
           name: coverage-report
           path: coverage.xml
+          retention-days: 7
 
   # poetk targets Windows: test there too, and build the executable. Only
   # GitHub has Windows runners for this project, so this job is GitHub-only.
@@ -100,6 +101,7 @@ jobs:
         with:
           name: poetk-windows
           path: dist/poetk-*-windows.zip
+          retention-days: 7
 
       - name: Attach the build to the release
         if: startsWith(github.ref, 'refs/tags/v')
