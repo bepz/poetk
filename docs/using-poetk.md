@@ -101,6 +101,7 @@ Windows may hide new tray icons behind the arrow next to the clock.
 | --------------------------------- | ------------------------------------------------ |
 | `%APPDATA%\poetk\config.json`     | The options of poetk and all tools.              |
 | `%APPDATA%\poetk\layout.json`     | Where you moved panels, and which ones you hid. |
+| `%APPDATA%\poetk\poetk.log`       | What poetk did, and errors. Starts over at 1 MB; the two before are kept as `poetk.log.1` and `.2`. |
 
 If the saved options become invalid, for example after you edited
 `config.json` by hand or a tool changed its options, poetk tells you on
@@ -128,3 +129,7 @@ fullscreen mode. Exclusive fullscreen hides every other window.
 **The shortcut does nothing.**
 Another program may already use ++ctrl+shift+space++. Choose a different
 *Mode toggle* hotkey in the options.
+
+**Something else goes wrong.**
+Look into `%APPDATA%\poetk\poetk.log`: poetk writes its errors there, also
+when it runs without a console window.
