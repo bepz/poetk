@@ -111,6 +111,7 @@ class ToolManager:
             context.close()
             return
         self._running[tool_id] = (tool, context)
+        logger.info("Tool %r started.", tool_id)
 
     def _stop(self, tool_id: str) -> None:
         tool, context = self._running.pop(tool_id)

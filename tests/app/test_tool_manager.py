@@ -1,4 +1,5 @@
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +45,15 @@ def test_sync_starts_enabled_tools(manager: ToolManager, overlay: Overlay) -> No
 
     assert manager.running == {"counter"}
     assert [panel.title for panel in overlay.panels] == ["Counter"]
+
+
+def test_started_tools_are_logged(
+    manager: ToolManager, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO):
+        manager.sync(ALL_ENABLED)
+
+    assert "Tool 'counter' started." in caplog.text
 
 
 def test_finds_the_tool_of_a_panel(manager: ToolManager, overlay: Overlay) -> None:
