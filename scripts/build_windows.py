@@ -7,12 +7,15 @@ runs on Windows::
 
 It writes ``dist/poetk/`` and ``dist/poetk-<version>-windows.zip``. The
 built-in tools are found through their entry points, like poetk itself finds
-them; the example tool is left out. Then it starts the built ``poetk.exe``,
-with its own data folder and without showing anything, and checks that every
-tool started.
+them; the example tool is left out. Next to ``poetk.exe`` go poetk's license
+and the licenses of the software it bundles. Then it starts the built
+``poetk.exe``, with its own data folder and without showing anything, and
+checks that every tool started.
 """
 
 import os
+import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -20,13 +23,35 @@ import tempfile
 import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from importlib.metadata import EntryPoint, entry_points, version
+from importlib.metadata import (
+    Distribution,
+    EntryPoint,
+    distribution,
+    entry_points,
+    version,
+)
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 BUILD = ROOT / "build"
 DIST = ROOT / "dist"
 APP_ICON = ROOT / "src" / "poetk" / "app" / "icon.svg"
+LICENSES = Path(__file__).parent / "licenses"
+
+QT_DISTRIBUTIONS = frozenset({"pyside6-essentials", "shiboken6"})
+"""Qt for Python, which comes with Qt and is used under the LGPLv3."""
+
+QT_NOTICE = """\
+Qt and Qt for Python (PySide6 and Shiboken6) are used under the GNU Lesser
+General Public License version 3, whose text follows, after which comes the
+GNU General Public License version 3 that it builds on. poetk loads their
+libraries, the Qt6*, pyside6* and shiboken6* files in the _internal folder,
+at runtime, so you can replace them with your own build of the same version.
+
+Their source code:
+  Qt:             https://download.qt.io/official_releases/qt/
+  Qt for Python:  https://download.qt.io/official_releases/QtForPython/
+"""
 
 LEFT_OUT = frozenset({"example"})
 """Ids of tools that only show how to write a tool."""
@@ -68,6 +93,76 @@ def tools_to_bundle(tools: Iterable[EntryPoint]) -> list[BundledTool]:
 def missing_tools(log: str, tools: Sequence[BundledTool]) -> list[str]:
     """The ids of ``tools`` that poetk's ``log`` doesn't say started."""
     return [tool.id for tool in tools if f"Tool '{tool.id}' started." not in log]
+
+
+def _canonical(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def runtime_distributions(names: Iterable[str]) -> list[Distribution]:
+    """The distributions ``names`` need to run, themselves included, by name."""
+    found: dict[str, Distribution] = {}
+    pending = list(names)
+    while pending:
+        name = _canonical(pending.pop())
+        if name in found:
+            continue
+        found[name] = distribution(name)
+        for requirement in found[name].requires or []:
+            if "extra ==" not in requirement:
+                pending.append(re.split(r"[\s;<>=!~\[(]", requirement)[0])
+    return [found[name] for name in sorted(found)]
+
+
+def _license_texts(bundled: Distribution) -> list[str]:
+    """The license files that ``bundled`` comes with, but Qt's commercial one."""
+    texts = []
+    for name in bundled.metadata.get_all("License-File") or []:
+        if name.startswith("LicenseRef-Qt-Commercial"):
+            continue
+        text = bundled.read_text(f"licenses/{name}") or bundled.read_text(name)
+        if text:
+            texts.append(text)
+    return texts
+
+
+def _section(title: str, terms: str, text: str) -> str:
+    rule = "=" * 79
+    return f"{rule}\n{title}\nLicense: {terms}\n{rule}\n\n{text.strip()}\n\n"
+
+
+def third_party_notices(
+    distributions: Iterable[Distribution], own: Iterable[str], python_license: str
+) -> str:
+    """The licenses of Python and of the ``distributions`` that aren't ``own``.
+
+    Raises:
+        SystemExit: If a distribution comes without its license, as poetk may
+            then not be allowed to pass it on.
+    """
+    own = {_canonical(name) for name in own}
+    notices = [
+        "poetk bundles the following software, each under its own license.\n\n",
+        _section(f"Python {platform.python_version()}", "PSF-2.0", python_license),
+    ]
+    for bundled in distributions:
+        name = _canonical(bundled.metadata["Name"])
+        if name in own or name in QT_DISTRIBUTIONS:
+            continue
+        texts = _license_texts(bundled)
+        if not texts:
+            raise SystemExit(f"error: {name} comes without its license text.")
+        terms = bundled.metadata["License-Expression"] or bundled.metadata["License"]
+        notices.append(_section(f"{name} {bundled.version}", terms, "\n\n".join(texts)))
+    qt = "\n".join(
+        [
+            QT_NOTICE,
+            (LICENSES / "LGPL-3.0.txt").read_text(encoding="utf-8"),
+            (LICENSES / "GPL-3.0.txt").read_text(encoding="utf-8"),
+        ]
+    )
+    notices.append(_section(f"Qt {version('pyside6-essentials')}", "LGPL-3.0", qt))
+    return "".join(notices)
 
 
 def pyinstaller_arguments(
@@ -141,6 +236,23 @@ def _smoke_test(
         )
 
 
+def _write_licenses(
+    folder: Path, tools: Sequence[BundledTool]
+) -> None:  # pragma: no cover - reads the Python installation that builds
+    """Put poetk's license and the bundled software's licenses into ``folder``."""
+    python_license = Path(sys.base_prefix) / "LICENSE.txt"
+    if not python_license.exists():
+        raise SystemExit(f"error: Python's license {python_license} is missing.")
+    own = ["poetk", *(tool.distribution for tool in tools)]
+    notices = third_party_notices(
+        runtime_distributions(own),
+        own,
+        python_license.read_text(encoding="utf-8"),
+    )
+    shutil.copyfile(ROOT / "LICENSE", folder / "LICENSE.txt")
+    (folder / "THIRD-PARTY-NOTICES.txt").write_text(notices, encoding="utf-8")
+
+
 def main() -> None:  # pragma: no cover - builds with PyInstaller, on Windows
     """Build poetk and zip it."""
     if sys.platform != "win32":
@@ -158,6 +270,7 @@ def main() -> None:  # pragma: no cover - builds with PyInstaller, on Windows
     _icon(icon)
     PyInstaller.__main__.run(pyinstaller_arguments(tools, icon, launcher))
     _smoke_test(DIST / "poetk" / "poetk.exe", tools)
+    _write_licenses(DIST / "poetk", tools)
     archive = DIST / f"poetk-{version('poetk')}-windows"
     shutil.make_archive(str(archive), "zip", DIST, "poetk")
     names = ", ".join(tool.package for tool in tools)
