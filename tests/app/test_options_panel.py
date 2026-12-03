@@ -19,6 +19,8 @@ from poetk import Tool
 from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.app.options_panel import (
     ENABLE_HINT,
+    GGG_NOTICE,
+    LICENSE_NOTICE,
     LOCKED_HINT,
     NO_CLIENT_LOG,
     NO_OPTIONS,
@@ -260,6 +262,11 @@ def test_invalid_values_are_shown_and_nothing_is_saved(
 
 def test_about_shows_the_version(panel: OptionsPanel) -> None:
     assert f"poetk {version('poetk')}" in texts(panel.show_page("About"))
+
+
+@pytest.mark.parametrize("notice", [LICENSE_NOTICE, GGG_NOTICE])
+def test_about_shows_the_notices(panel: OptionsPanel, notice: str) -> None:
+    assert notice in texts(panel.show_page("About"))
 
 
 @pytest.fixture

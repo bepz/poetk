@@ -68,6 +68,18 @@ NO_OPTIONS = "This tool has no options."
 NO_CLIENT_LOG = "Not found: enter the path to Client.txt"
 """Shown in the empty client log path when auto-detect finds no log."""
 
+LICENSE_NOTICE = (
+    "poetk is free software under the MIT License. It uses Qt and Qt for "
+    "Python under the GNU LGPLv3, and other open-source software. The Windows "
+    "build lists them all, with their licenses and where to get their source, "
+    "in THIRD-PARTY-NOTICES.txt next to poetk.exe."
+)
+
+GGG_NOTICE = (
+    "This product isn't affiliated with or endorsed by Grinding Gear Games in any way."
+)
+"""The notice Grinding Gear Games asks every Path of Exile tool to show."""
+
 
 class _PageListDelegate(QStyledItemDelegate):
     """Draws the separator lines, and tool pages with a checkbox in front.
@@ -418,12 +430,15 @@ class OptionsPanel(QWidget):
     def _about_page(self) -> QWidget:
         page, layout = _page("About")
         layout.addWidget(QLabel(f"poetk {version('poetk')}"))
-        description = QLabel(
+        for text in (
             "Path of Exile Toolkit: an in-game overlay for Path of Exile 2, "
-            "and a framework for the tools that run in it."
-        )
-        description.setWordWrap(True)
-        layout.addWidget(description)
+            "and a framework for the tools that run in it.",
+            LICENSE_NOTICE,
+            GGG_NOTICE,
+        ):
+            label = QLabel(text)
+            label.setWordWrap(True)
+            layout.addWidget(label)
         layout.addStretch()
         return page
 

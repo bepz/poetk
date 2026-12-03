@@ -50,3 +50,8 @@ whenever the game is in front.
     the time spent in each zone, your level-ups and deaths.
 - [API reference](reference/index.md): everything the framework offers to
   tools.
+
+---
+
+poetk is free software under the MIT License. This product isn't affiliated
+with or endorsed by Grinding Gear Games in any way.

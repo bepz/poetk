@@ -135,7 +135,11 @@ uv run python scripts/build_windows.py
 
 It builds `dist/poetk/` with [PyInstaller](https://pyinstaller.org) and zips
 it as `dist/poetk-<version>-windows.zip`, with the built-in tools but the
-example tool. Then it starts the built `poetk.exe` once, with a data folder
+example tool. Next to `poetk.exe` it puts poetk's `LICENSE.txt` and
+`THIRD-PARTY-NOTICES.txt` with the licenses of everything bundled: Python,
+Qt (LGPLv3, with where to get its source), and the Python packages, whose
+license texts come from their installed metadata, the LGPL and GPL texts from
+`scripts/licenses/`. Then it starts the built `poetk.exe` once, with a data folder
 of its own and without showing anything, and fails unless every tool starts.
 PyInstaller only builds for the system it runs on, so this needs Windows.
 
@@ -160,7 +164,13 @@ The zones are listed in campaign order, which tools can rely on: each
 act's stages one after another, each stage along its paths. Zones the
 game never opens through quest progress are left out.
 
+## License
+
+poetk is free software under the [MIT License](LICENSE). The Windows build
+bundles Python, Qt, and other open-source software under their own licenses,
+listed in its `THIRD-PARTY-NOTICES.txt`.
+
 ## Disclaimer
 
-poetk is a fan project and is not affiliated with or endorsed by Grinding
-Gear Games. Path of Exile is a trademark of Grinding Gear Games.
+This product isn't affiliated with or endorsed by Grinding Gear Games in any
+way. Path of Exile is a trademark of Grinding Gear Games.

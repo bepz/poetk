@@ -85,7 +85,7 @@ One page per tool
     Names of disabled tools are dimmed, but you can still set their options.
 
 About
-:   The version of poetk.
+:   The version of poetk, its license, and the software it uses.
 
 **OK** saves your changes and closes the options, **Apply** saves them and
 keeps the options open, and **Cancel** discards them.
