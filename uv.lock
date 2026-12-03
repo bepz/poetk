@@ -11,7 +11,6 @@ members = [
     "poetk-heatmap",
     "poetk-notes",
     "poetk-speedrun-timer",
-    "poetk-wealth-tracker",
 ]
 
 [[package]]
@@ -398,7 +397,6 @@ dev = [
     { name = "poetk-heatmap" },
     { name = "poetk-notes" },
     { name = "poetk-speedrun-timer" },
-    { name = "poetk-wealth-tracker" },
     { name = "pytest" },
     { name = "pytest-cov" },
     { name = "pytest-qt" },
@@ -422,7 +420,6 @@ dev = [
     { name = "poetk-heatmap", editable = "tools/heatmap" },
     { name = "poetk-notes", editable = "tools/notes" },
     { name = "poetk-speedrun-timer", editable = "tools/speedrun-timer" },
-    { name = "poetk-wealth-tracker", editable = "tools/wealth-tracker" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-qt", specifier = ">=4.5.0" },
@@ -510,21 +507,6 @@ requires-dist = [
 name = "poetk-speedrun-timer"
 version = "0.1.0"
 source = { editable = "tools/speedrun-timer" }
-dependencies = [
-    { name = "poetk" },
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "poetk", editable = "." },
-    { name = "pydantic", specifier = ">=2.14.4" },
-]
-
-[[package]]
-name = "poetk-wealth-tracker"
-version = "0.1.0"
-source = { editable = "tools/wealth-tracker" }
 dependencies = [
     { name = "poetk" },
     { name = "pydantic" },
