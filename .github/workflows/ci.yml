@@ -1,6 +1,6 @@
 # GitHub runs the same checks as Forgejo (.forgejo/workflows/ci.yml), plus the
-# Windows build and, for releases, the documentation on GitHub Pages. Forgejo
-# ignores this folder, as it has its own workflows.
+# Windows build and, for tags, the release with its documentation on GitHub
+# Pages. Forgejo ignores this folder, as it has its own workflows.
 name: CI
 
 on:
@@ -33,6 +33,17 @@ jobs:
       - name: Install dependencies
         id: deps
         run: uv sync --locked
+
+      # A release's zips are named after the packages' version, so its tag must
+      # name the same one. scripts/release.py sets both.
+      - name: Check that the tag names the version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version=$(uv version --short)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME doesn't name poetk's version, $version."
+            exit 1
+          fi
 
       # The checks are independent of each other, so run them all (as long as the
       # dependencies installed) to report every failure in a single CI run.
@@ -70,8 +81,6 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
-    permissions:
-      contents: write # Attaching the build to a release.
 
     steps:
       - name: Checkout repository
@@ -104,12 +113,6 @@ jobs:
           path: dist/poetk-*-windows.zip
           retention-days: 7
 
-      - name: Attach the build to the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v3
-        with:
-          files: dist/poetk-*-windows.zip
-
   # A release's documentation goes to GitHub Pages, which so always shows the
   # latest release's, and as a zip onto the release, to keep every version's.
   docs:
@@ -118,7 +121,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write # Attaching the zip to the release.
+      contents: read
       pages: write
       id-token: write # Proves to Pages that the deployment comes from here.
     environment:
@@ -159,7 +162,48 @@ jobs:
         id: deploy
         uses: actions/deploy-pages@v5
 
-      - name: Attach the documentation to the release
+      - name: Upload documentation to download
+        uses: actions/upload-artifact@v7
+        with:
+          name: poetk-docs
+          path: build/poetk-*-docs.zip
+          retention-days: 7
+
+  # A tag becomes a GitHub release, in one go once everything is built: its
+  # section of the changelog as notes, and the Windows build and the
+  # documentation to download.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, docs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # Creating the release.
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # git-cliff reads the commits since the last release.
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+
+      - name: Write the release notes
+        run: uv run --locked git-cliff --current --strip header --output release-notes.md
+
+      - name: Download the build and the documentation
+        uses: actions/download-artifact@v8
+        with:
+          pattern: poetk-*
+          path: release-files
+          merge-multiple: true
+
+      - name: Create the release
         uses: softprops/action-gh-release@v3
         with:
-          files: build/poetk-*-docs.zip
+          name: poetk ${{ github.ref_name }}
+          body_path: release-notes.md
+          files: release-files/*.zip

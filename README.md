@@ -4,8 +4,8 @@
 Python framework for building the tools that run in it.
 
 > [!NOTE]
-> poetk is working towards its first release. Expect breaking changes in the
-> framework API.
+> poetk is in early development. Until version 1.0.0, a new minor version
+> may break the framework API: see the [changelog](CHANGELOG.md).
 
 ## What it does
 
@@ -35,7 +35,11 @@ it prints.
 
 ## Running poetk
 
-poetk is not packaged yet. To run it from source you need
+Download `poetk-<version>-windows.zip` from the latest release on GitHub,
+unzip it anywhere, and start `poetk.exe`. It needs no Python and no
+installation. The release also has the documentation to download.
+
+To run it from source instead, for example to write tools, you need
 [uv](https://docs.astral.sh/uv/):
 
 ```sh
@@ -146,13 +150,37 @@ PyInstaller only builds for the system it runs on, so this needs Windows.
 CI builds it too: the repository is mirrored to GitHub, whose workflow in
 `.github/workflows/` runs the same checks as Forgejo's, plus a Windows job
 that runs the tests on Windows and builds the zip. Forgejo only reads
-`.forgejo/workflows/`, so it skips the Windows job. Pushing a tag like
-`v0.1.0` attaches the zip to a GitHub release, and publishes that release's
-documentation on GitHub Pages and as `poetk-<version>-docs.zip` on the
-release, which opens without a web server.
+`.forgejo/workflows/`, so it skips the Windows job. Pushing a tag creates a
+release: see [Releasing](#releasing).
 
 The build isn't code-signed, so Windows shows a SmartScreen warning on its
 first start: *More info → Run anyway*.
+
+## Releasing
+
+poetk and its built-in tools are released together, under one version that
+follows [Semantic Versioning](https://semver.org/). Until 1.0.0, a breaking
+change raises the minor version. To release:
+
+1. On a clean, up-to-date `main`, run:
+
+   ```sh
+   uv run python scripts/release.py
+   ```
+
+   It picks the next version from the commits since the last release with
+   [git-cliff](https://git-cliff.org/), unless you give one, e.g.
+   `scripts/release.py 0.2.0`. It sets every package to that version, writes
+   `CHANGELOG.md`, commits both as `chore(release): <version>`, and tags the
+   commit `v<version>`.
+2. Read the new section of `CHANGELOG.md`. If it's wrong, undo with
+   `git tag -d v<version>` and `git reset --hard HEAD~1`, fix, and start over.
+3. Push the commit and the tag: `git push origin main v<version>`.
+4. The GitHub mirror then checks that the tag names the packages' version,
+   runs the checks, builds the Windows zip and the documentation, publishes
+   the documentation on GitHub Pages, and creates the release with its
+   changelog section as notes and both zips to download. The downloaded
+   documentation, `poetk-<version>-docs.zip`, opens without a web server.
 
 ## Zone data
 

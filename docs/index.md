@@ -13,12 +13,15 @@ poetk supports **Path of Exile 2 on Windows**.
 
 !!! note "Early development"
 
-    poetk is working towards its first release. Expect breaking changes in
-    the framework API.
+    Until version 1.0.0, a new minor version may break the framework API.
 
 ## Getting started
 
-poetk isn't packaged yet. To run it from source you need
+Download `poetk-<version>-windows.zip` from the latest release on GitHub,
+unzip it anywhere, and start `poetk.exe`. It needs no Python and no
+installation.
+
+To run poetk from source instead, for example to write tools, you need
 [uv](https://docs.astral.sh/uv/):
 
 ```sh
