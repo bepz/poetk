@@ -147,7 +147,9 @@ CI builds it too: the repository is mirrored to GitHub, whose workflow in
 `.github/workflows/` runs the same checks as Forgejo's, plus a Windows job
 that runs the tests on Windows and builds the zip. Forgejo only reads
 `.forgejo/workflows/`, so it skips the Windows job. Pushing a tag like
-`v0.1.0` attaches the zip to a GitHub release.
+`v0.1.0` attaches the zip to a GitHub release, and publishes that release's
+documentation on GitHub Pages and as `poetk-<version>-docs.zip` on the
+release, which opens without a web server.
 
 The build isn't code-signed, so Windows shows a SmartScreen warning on its
 first start: *More info → Run anyway*.
