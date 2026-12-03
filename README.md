@@ -124,6 +124,30 @@ commits (also for AI coding agents).
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 
+## Building for Windows
+
+poetk can be built as a folder with `poetk.exe`, for players without Python
+or uv. On Windows, run:
+
+```sh
+uv run python scripts/build_windows.py
+```
+
+It builds `dist/poetk/` with [PyInstaller](https://pyinstaller.org) and zips
+it as `dist/poetk-<version>-windows.zip`, with the built-in tools but the
+example tool. Then it starts the built `poetk.exe` once, with a data folder
+of its own and without showing anything, and fails unless every tool starts.
+PyInstaller only builds for the system it runs on, so this needs Windows.
+
+CI builds it too: the repository is mirrored to GitHub, whose workflow in
+`.github/workflows/` runs the same checks as Forgejo's, plus a Windows job
+that runs the tests on Windows and builds the zip. Forgejo only reads
+`.forgejo/workflows/`, so it skips the Windows job. Pushing a tag like
+`v0.1.0` attaches the zip to a GitHub release.
+
+The build isn't code-signed, so Windows shows a SmartScreen warning on its
+first start: *More info → Run anyway*.
+
 ## Zone data
 
 The list of campaign zones is in `src/poetk/zones.json`.

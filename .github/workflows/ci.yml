@@ -62,3 +62,47 @@ jobs:
         with:
           name: coverage-report
           path: coverage.xml
+
+  # poetk targets Windows: test there too, and build the executable. Only
+  # GitHub has Windows runners for this project, so this job is GitHub-only.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # Attaching the build to a release.
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Type check
+        run: uv run ty check
+
+      # pytest measures coverage and fails below 100%, see pyproject.toml.
+      - name: Tests
+        run: uv run pytest
+
+      # Builds dist/poetk-<version>-windows.zip and starts the built
+      # poetk.exe to check that every tool starts.
+      - name: Build poetk.exe
+        run: uv run python scripts/build_windows.py
+
+      - name: Upload the build
+        uses: actions/upload-artifact@v7
+        with:
+          name: poetk-windows
+          path: dist/poetk-*-windows.zip
+
+      - name: Attach the build to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: dist/poetk-*-windows.zip
