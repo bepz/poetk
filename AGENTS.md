@@ -137,3 +137,27 @@ so that `git-cliff` can generate the changelog.
   with git-cliff when releasing.
 - poetk and the built-in tools always share one version. Only
   `scripts/release.py` changes it.
+
+## Releasing
+
+When the user asks for a release, do all of it, including the push:
+
+1. Make sure you're on `main`, the working tree is clean, and `main` is in
+   sync with `origin/main` (`git fetch`, then nothing to pull or push other
+   than your own unpushed commits).
+2. Run all checks from [Before finishing a task](#before-finishing-a-task).
+   Don't release if one fails.
+3. Run `uv run python scripts/release.py`. git-cliff picks the version from
+   the commits; pass one (e.g. `scripts/release.py 0.3.0`) only if the user
+   names it. Never release 1.0.0 or higher unless the user asks for it.
+4. Read the new section of `CHANGELOG.md`. If it is wrong (e.g. a commit in
+   the wrong group), undo with `git tag -d v<version>` and
+   `git reset --hard HEAD~1`, fix the cause, and start over. Never edit the
+   changelog by hand.
+5. Push the commit and the tag together: `git push origin main v<version>`.
+   Forgejo mirrors both to GitHub, where CI builds and publishes the release.
+6. Tell the user the version, a short summary of the changelog section, and
+   to watch the release run in GitHub Actions.
+
+Never move, delete, or reuse a tag that has been pushed. If a release turns
+out broken, fix it and release the next patch version.
