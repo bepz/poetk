@@ -5,8 +5,10 @@ overlay, the options, and saving settings, so a tool only describes what it
 shows, which options it has, and which game events it reacts to.
 
 This guide walks through the example tool that ships with poetk, in
-`tools/example`. It greets the player by a configurable name, shows the
-character level they're working towards, and the area they're in:
+`tools/example`: Session Stats, which shows how long you've played, how often
+you died, how many levels you gained, how many areas you entered, and how long
+you've been in the current one. The session continues after a restart of
+poetk, until you reset it with a button or a hotkey:
 
 ```python
 --8<-- "tools/example/src/poetk_example/__init__.py"
@@ -37,29 +39,33 @@ builds the tool's tab in the options from it, validates what the user enters,
 and saves the values in `config.json`:
 
 ```python
-class ExampleConfig(BaseModel):
-    """Options of the example tool."""
+class SessionStatsConfig(BaseModel):
+    """Options of the Session Stats tool."""
 
-    name: str = Field(
-        default="Exile",
-        min_length=1,
-        title="Name",
-        description="Who to greet.",
+    character: Annotated[str | None, Placeholder("Every character")] = Field(
+        default=None,
+        title="Character",
+        description="Only count this character's deaths and level-ups. "
+        "Leave empty to count everyone's in your area, like party members'.",
     )
-    target_level: int = Field(
-        default=90,
-        ge=1,
-        le=100,
-        title="Target level",
-        description="The character level you're working towards.",
+    count_afk_time: bool = Field(
+        default=False,
+        title="Count AFK time",
+        description="Keep counting the time played while AFK mode is on.",
+    )
+    reset_hotkey: Hotkey | None = Field(
+        default=None,
+        title="Reset",
+        description="Starts a new session, even while you play.",
     )
 ```
 
 - `title` is the label in the options, and `description` its tooltip.
 - Every field needs a default, so the tool works before the user changes
   anything.
-- Validation rules like `min_length`, `ge`, and `le` are enforced. For
-  numbers, `ge` and `le` also limit the input field.
+- Validation rules are enforced, like a `Hotkey` that must be a shortcut, or
+  `min_length`, `ge`, and `le` on a `Field`. For numbers, `ge` and `le` also
+  limit the input field.
 
 If saved values break these rules, for example after the user edited
 `config.json` by hand or a new version of the tool tightened a rule, poetk
@@ -122,11 +128,11 @@ its panel and its tab in the options. A tool with options also passes its
 model as type parameter and sets it as `config_model`:
 
 ```python
-class ExampleTool(Tool[ExampleConfig]):
-    """Shows a greeting, the target level, and the current area in the overlay."""
+class SessionStatsTool(Tool[SessionStatsConfig]):
+    """Counts the time played, deaths, level-ups and areas of the session."""
 
-    name = "Hello World"
-    config_model = ExampleConfig
+    name = "Session Stats"
+    config_model = SessionStatsConfig
 ```
 
 A tool without options leaves both out:
@@ -159,18 +165,44 @@ a `ToolContext`:
 | `add_hotkey`             | React to a keyboard shortcut, even while the game has focus.       |
 | `add_layer`              | Draw over the whole screen, below the panels.                      |
 
-The example tool adds three labels to its panel and keeps them up to date:
+The example tool loads the saved session, adds a label per statistic and a
+reset button to its panel, subscribes to the game's events and the options,
+and starts a clock that counts the seconds played:
 
 ```python
     def start(self) -> None:
-        """Add the labels and keep them up to date."""
-        panel = self.context.panel
-        self._greeting = panel.add_label(greet(self.context.config))
-        self._target = panel.add_label(target(self.context.config))
-        self._area = panel.add_label("Area: unknown")
+        """Continue the saved session, and count what happens in the game."""
+        self._session_file = self.context.state_file(Session)
+        self.session = self._session_file.load()
+        self._afk = False
+        self._area: str | None = None
+        self._seconds_in_area = 0
+        self._remove_hotkey: Callable[[], None] | None = None
 
-        self.context.on_config_changed(self._update_options)
-        self.context.subscribe(AreaEntered, self._update_area)
+        panel = self.context.panel
+        panel.set_icon(ICONS / "session-stats.svg")
+        self._played = panel.add_label()
+        self._deaths = panel.add_label()
+        self._levels = panel.add_label()
+        self._areas = panel.add_label()
+        self._current_area = panel.add_label()
+        self._status = panel.add_label()
+        self.reset_button = icon_button(ICONS / "reset.svg", "Start a new session")
+        self.reset_button.clicked.connect(self.reset)
+        panel.add_widget(self.reset_button)
+        panel.set_interactive_only(self.reset_button)
+
+        self.context.subscribe(AreaEntered, self._enter_area)
+        self.context.subscribe(LevelUp, self._level_up)
+        self.context.subscribe(CharacterSlain, self._die)
+        self.context.subscribe(AfkModeChanged, self._set_afk)
+        self.context.on_config_changed(self._apply_config)
+        self._set_hotkey(self.context.config.reset_hotkey)
+
+        self._clock = QTimer()
+        self._clock.timeout.connect(self.tick)
+        self._clock.start(TICK_MS)
+        self._show()
 ```
 
 `add_label` returns a Qt `QLabel`, which the tool updates later with
@@ -189,7 +221,15 @@ currently shows.
 
     When a tool stops, poetk removes its panels and hotkeys and cancels every
     subscription made through the context. Override `stop` only to release resources the
-    tool created itself, like a thread or a network connection.
+    tool created itself, like a thread or a network connection, or to save
+    its state. The example stops its clock and saves the session:
+
+    ```python
+        def stop(self) -> None:
+            """Stop counting, and save the session for the next start."""
+            self._clock.stop()
+            self._save()
+    ```
 
 If `start` or `stop` raises an exception, poetk logs it and skips the tool,
 so a broken tool can't take poetk down.
@@ -209,10 +249,10 @@ the player can't click them. Mark them with `set_interactive_only`, and
 poetk shows them only in interactive mode:
 
 ```python
-panel = self.context.panel
-panel.add_widget(self._area)
-panel.add_widget(self._buttons)
-panel.set_interactive_only(self._buttons)
+self.reset_button = icon_button(ICONS / "reset.svg", "Start a new session")
+self.reset_button.clicked.connect(self.reset)
+panel.add_widget(self.reset_button)
+panel.set_interactive_only(self.reset_button)
 ```
 
 The widget can also sit inside another widget on the panel. A panel the
@@ -277,12 +317,32 @@ setting either way, and shows hidden panels faded in interactive mode.
 ## 4. React to the game
 
 `self.context.subscribe` calls a handler for every new event of a type. The
-example tool listens for `AreaEntered`:
+example tool counts the areas the player enters, and the deaths of the
+character chosen in its options:
 
 ```python
-    def _update_area(self, event: AreaEntered) -> None:
-        self._area.setText(f"Area: {event.name}")
+    def _enter_area(self, event: AreaEntered) -> None:
+        self.session.areas_entered += 1
+        self._area = event.name
+        self._seconds_in_area = 0
+        self._save()
+        self._show()
+
+    def _die(self, event: CharacterSlain) -> None:
+        if self._counts(event.character):
+            self.session.deaths += 1
+            self._save()
+            self._show()
+
+    def _counts(self, character: str) -> bool:
+        """Whether the options count what happens to ``character``."""
+        wanted = self.context.config.character
+        return wanted is None or character == wanted
 ```
+
+`LevelUp`, `CharacterSlain` and the chat events name any character in the
+player's area, also party members, so a tool that only cares about the
+player's own character lets the user name it, like the example does.
 
 These events are available:
 
@@ -335,10 +395,25 @@ class TimerConfig(BaseModel):
 
 Adding one fails with a `HotkeyError` if it is invalid or already in use,
 for example by another program or by the overlay's mode toggle, so show the
-error to the user. `add_hotkey`
-returns a function that removes the hotkey, for example before adding the
-newly chosen one when the options change. poetk removes the tool's hotkeys
-when it stops.
+error to the user. `add_hotkey` returns a function that removes the hotkey,
+for example before adding the newly chosen one when the options change.
+poetk removes the tool's hotkeys when it stops. The example tool does all of
+this for its reset hotkey, at the start and whenever the options change:
+
+```python
+    def _set_hotkey(self, shortcut: str | None) -> None:
+        """Replace the reset hotkey, and tell the user if it can't be used."""
+        if self._remove_hotkey is not None:
+            self._remove_hotkey()
+            self._remove_hotkey = None
+        self._show_status("")
+        if shortcut is None:
+            return
+        try:
+            self._remove_hotkey = self.context.add_hotkey(shortcut, self.reset)
+        except HotkeyError as error:
+            self._show_status(f"Reset hotkey: {error}")
+```
 
 ### Radial menus
 
@@ -394,16 +469,24 @@ like progress, is state. Describe it as a Pydantic model, like options, and
 keep it in a state file:
 
 ```python
-class Progress(BaseModel):
-    step: int = 0
+class Session(BaseModel):
+    """What the session counted so far, kept until the user resets it."""
+
+    seconds_played: int = 0
+    deaths: int = 0
+    levels_gained: int = 0
+    areas_entered: int = 0
 
 
-self._progress_file = self.context.state_file(Progress)
-self._progress = self._progress_file.load()
+self._session_file = self.context.state_file(Session)
+self.session = self._session_file.load()
 ...
-self._progress.step += 1
-self._progress_file.save(self._progress)
+self.session.deaths += 1
+self._session_file.save(self.session)
 ```
+
+The example saves the session whenever it counts something, when it stops,
+and every minute of play, so a crash loses little of the time played.
 
 `load` never fails: without a saved state, or with one that is no longer
 valid, it returns the model's defaults, so the tool starts fresh. `save`
@@ -424,7 +507,7 @@ subclass:
 
 ```toml
 [project.entry-points."poetk.tools"]
-example = "poetk_example:ExampleTool"
+example = "poetk_example:SessionStatsTool"
 ```
 
 The id names the tool's section in `config.json` (`"tools": {"example": …}`),
@@ -443,10 +526,11 @@ it like poetk does, with its own options, client log, overlay and data folder
 in a folder of the test. `tester.log` writes a line to the client log like
 the game does, `tester.config.update` changes the options, `tester.hotkeys`
 presses the tool's hotkeys, and `tester.start()` again restarts the tool.
-The example tool's tests:
+The example tool's tests start with these; the clock's ticks are called
+directly, so the tests don't have to wait:
 
 ```python
---8<-- "tools/example/tests/test_example_tool.py:1:61"
+--8<-- "tools/example/tests/test_example_tool.py:1:89"
 ```
 
 The tests need [pytest-qt](https://pytest-qt.readthedocs.io/) for the Qt

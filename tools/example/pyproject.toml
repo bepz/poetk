@@ -1,7 +1,7 @@
 [project]
 name = "poetk-example"
 version = "0.1.0"
-description = "Example poetk tool and reference for tool developers"
+description = "Example poetk tool: the statistics of your play session"
 readme = "README.md"
 authors = [
     { name = "bepz", email = "bepz@bepz.dev" }
@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.entry-points."poetk.tools"]
-example = "poetk_example:ExampleTool"
+example = "poetk_example:SessionStatsTool"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]

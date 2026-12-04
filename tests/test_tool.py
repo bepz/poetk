@@ -2,7 +2,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from poetk_example import ExampleTool
+from poetk_example import SessionStatsTool
 from pydantic import BaseModel
 from PySide6.QtWidgets import QWidget
 
@@ -70,7 +70,7 @@ def context(
 
 
 def test_discover_tools_finds_builtin_tools() -> None:
-    assert discover_tools()["example"] is ExampleTool
+    assert discover_tools()["example"] is SessionStatsTool
 
 
 class TestToolContext:

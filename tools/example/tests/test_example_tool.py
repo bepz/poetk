@@ -2,7 +2,13 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from poetk_example import ExampleConfig, ExampleTool
+from poetk_example import (
+    SAVE_EVERY,
+    Session,
+    SessionStatsConfig,
+    SessionStatsTool,
+    format_duration,
+)
 from pydantic import ValidationError
 from PySide6.QtWidgets import QLabel
 
@@ -10,59 +16,184 @@ from poetk.testing import ToolTester
 
 
 @pytest.fixture
-def tester(qapp: object, tmp_path: Path) -> Iterator[ToolTester[ExampleTool]]:
-    tester = ToolTester(ExampleTool, tmp_path, tool_id="example")
+def tester(qapp: object, tmp_path: Path) -> Iterator[ToolTester[SessionStatsTool]]:
+    tester = ToolTester(SessionStatsTool, tmp_path, tool_id="example")
     tester.start()
     yield tester
     tester.stop()
 
 
-def panel_texts(tester: ToolTester[ExampleTool]) -> list[str]:
+def tool(tester: ToolTester[SessionStatsTool]) -> SessionStatsTool:
     assert tester.tool is not None
-    widgets = tester.tool.context.panel.widgets
-    return [widget.text() for widget in widgets if isinstance(widget, QLabel)]
+    return tester.tool
 
 
-def test_shows_greeting_target_and_unknown_area(
-    tester: ToolTester[ExampleTool],
-) -> None:
+def panel_texts(tester: ToolTester[SessionStatsTool]) -> list[str]:
+    """The texts the panel shows, but empty ones."""
+    widgets = tool(tester).context.panel.widgets
+    labels = [widget for widget in widgets if isinstance(widget, QLabel)]
+    return [label.text() for label in labels if label.text()]
+
+
+def play(tester: ToolTester[SessionStatsTool], seconds: int) -> None:
+    for _ in range(seconds):
+        tool(tester).tick()
+
+
+def test_a_new_session_starts_at_zero(tester: ToolTester[SessionStatsTool]) -> None:
     assert panel_texts(tester) == [
-        "Hello, Exile!",
-        "Target level: 90",
-        "Area: unknown",
+        "Played: 0:00",
+        "Deaths: 0",
+        "Levels gained: 0",
+        "Areas entered: 0",
+        "Current area: unknown",
     ]
 
 
-def test_shows_changed_options(tester: ToolTester[ExampleTool]) -> None:
-    tester.config.update(ExampleConfig(name="Kitava", target_level=65))
+def test_counts_the_time_played(tester: ToolTester[SessionStatsTool]) -> None:
+    play(tester, 65)
 
-    assert panel_texts(tester)[:2] == ["Hello, Kitava!", "Target level: 65"]
-
-
-def test_shows_entered_area(tester: ToolTester[ExampleTool]) -> None:
-    tester.log("[SCENE] Set Source [Dreadnought Vanguard]")
-
-    assert panel_texts(tester)[2] == "Area: Dreadnought Vanguard"
+    assert panel_texts(tester)[0] == "Played: 1:05"
 
 
-def test_panel_is_titled_with_tool_name(tester: ToolTester[ExampleTool]) -> None:
-    assert tester.tool is not None
-    assert tester.tool.context.panel.title == "Hello World"
+def test_counts_areas_and_the_time_in_the_current_one(
+    tester: ToolTester[SessionStatsTool],
+) -> None:
+    tester.log("[SCENE] Set Source [The Riverbank]")
+    play(tester, 30)
+    tester.log("[SCENE] Set Source [Clearfell Encampment]")
+    play(tester, 5)
+
+    assert panel_texts(tester)[3:] == [
+        "Areas entered: 2",
+        "In Clearfell Encampment for 0:05",
+    ]
 
 
-def test_name_must_not_be_empty() -> None:
+@pytest.mark.parametrize(
+    ("character", "deaths", "levels"), [(None, 2, 2), ("Exile", 1, 1)]
+)
+def test_counts_the_chosen_characters_deaths_and_level_ups(
+    tester: ToolTester[SessionStatsTool],
+    character: str | None,
+    deaths: int,
+    levels: int,
+) -> None:
+    tester.config.update(SessionStatsConfig(character=character))
+
+    tester.log(": Exile has been slain.")
+    tester.log(": Friend has been slain.")
+    tester.log(": Exile (Oracle) is now level 2")
+    tester.log(": Friend (Warrior) is now level 7")
+
+    assert panel_texts(tester)[1:3] == [f"Deaths: {deaths}", f"Levels gained: {levels}"]
+
+
+def test_pauses_while_afk(tester: ToolTester[SessionStatsTool]) -> None:
+    tester.log(": AFK mode is now ON.")
+    play(tester, 10)
+
+    assert panel_texts(tester)[0] == "Played: 0:00 (paused while AFK)"
+
+    tester.log(": AFK mode is now OFF.")
+    play(tester, 10)
+
+    assert panel_texts(tester)[0] == "Played: 0:10"
+
+
+def test_counts_afk_time_if_the_options_say_so(
+    tester: ToolTester[SessionStatsTool],
+) -> None:
+    tester.config.update(SessionStatsConfig(count_afk_time=True))
+    tester.log(": AFK mode is now ON.")
+    play(tester, 10)
+
+    assert panel_texts(tester)[0] == "Played: 0:10"
+
+
+def test_continues_the_session_after_a_restart(
+    tester: ToolTester[SessionStatsTool],
+) -> None:
+    play(tester, 30)
+    tester.log(": Exile has been slain.")
+
+    tester.start()
+
+    assert panel_texts(tester)[:2] == ["Played: 0:30", "Deaths: 1"]
+
+
+def test_saves_the_time_played_now_and_then(
+    tester: ToolTester[SessionStatsTool],
+) -> None:
+    play(tester, SAVE_EVERY)
+
+    saved = tool(tester).context.state_file(Session).load()
+
+    assert saved.seconds_played == SAVE_EVERY
+
+
+def test_reset_button_starts_a_new_session(
+    tester: ToolTester[SessionStatsTool],
+) -> None:
+    play(tester, 30)
+    tester.log(": Exile has been slain.")
+
+    tool(tester).reset_button.click()
+
+    assert panel_texts(tester)[:2] == ["Played: 0:00", "Deaths: 0"]
+
+
+def test_reset_hotkey_starts_a_new_session(
+    tester: ToolTester[SessionStatsTool],
+) -> None:
+    tester.config.update(SessionStatsConfig(reset_hotkey="Ctrl+F5"))
+    play(tester, 30)
+
+    tester.hotkeys.press("Ctrl+F5")
+
+    assert panel_texts(tester)[0] == "Played: 0:00"
+
+
+def test_a_new_reset_hotkey_replaces_the_old_one(
+    tester: ToolTester[SessionStatsTool],
+) -> None:
+    tester.config.update(SessionStatsConfig(reset_hotkey="Ctrl+F5"))
+    tester.config.update(SessionStatsConfig(reset_hotkey="Ctrl+F6"))
+
+    assert list(tester.hotkeys.handlers) == ["Ctrl+F6"]
+
+
+def test_says_when_the_reset_hotkey_is_taken(
+    tester: ToolTester[SessionStatsTool],
+) -> None:
+    tester.config.update(SessionStatsConfig(reset_hotkey="Ctrl+Shift+Space"))
+
+    assert panel_texts(tester)[-1].startswith("Reset hotkey: ")
+
+
+def test_reset_button_shows_only_in_interactive_mode(
+    tester: ToolTester[SessionStatsTool],
+) -> None:
+    button = tool(tester).reset_button
+
+    assert tool(tester).context.panel.widgets[-1] is button
+    assert button.isHidden()
+
+
+@pytest.mark.parametrize(
+    ("seconds", "text"), [(0, "0:00"), (65, "1:05"), (3600 + 62, "1:01:02")]
+)
+def test_formats_durations_like_a_clock(seconds: int, text: str) -> None:
+    assert format_duration(seconds) == text
+
+
+def test_reset_hotkey_must_be_a_shortcut() -> None:
     with pytest.raises(ValidationError):
-        ExampleConfig(name="")
+        SessionStatsConfig(reset_hotkey="Ctrl+")
 
 
-@pytest.mark.parametrize("level", [0, 101])
-def test_target_level_must_be_a_character_level(level: int) -> None:
-    with pytest.raises(ValidationError):
-        ExampleConfig(target_level=level)
+def test_panel_has_its_icon(tester: ToolTester[SessionStatsTool]) -> None:
+    (panel,) = tester.overlay.panels
 
-
-def test_panels_have_their_icons(tester: ToolTester[ExampleTool]) -> None:
-    icons = [panel.icon for panel in tester.overlay.panels]
-
-    assert len(icons) == 1
-    assert all(icon is not None and icon.is_file() for icon in icons)
+    assert panel.icon is not None
+    assert panel.icon.is_file()
