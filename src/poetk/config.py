@@ -32,6 +32,8 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
+from poetk._handlers import Handlers
+
 type Table = dict[str, Any]
 
 
@@ -78,7 +80,7 @@ class ConfigSection[M: BaseModel]:
         self._value = model()
         self._persisted: Table = {}
         self._errors: list[FieldError] = []
-        self._handlers: list[Callable[[M], None]] = []
+        self._handlers = Handlers[M]()
 
     @property
     def value(self) -> M:
@@ -122,8 +124,7 @@ class ConfigSection[M: BaseModel]:
         self._errors = []
         self._persisted = value.model_dump(mode="json")
         self.store.save_section(self.name, self._persisted)
-        for handler in list(self._handlers):
-            handler(value)
+        self._handlers.call(value)
 
     def resolve(self, resolution: Resolution) -> None:
         """Resolve invalid persisted values.
@@ -145,8 +146,7 @@ class ConfigSection[M: BaseModel]:
         Returns:
             A function that removes the handler again.
         """
-        self._handlers.append(handler)
-        return lambda: self._handlers.remove(handler)
+        return self._handlers.add(handler)
 
     def load(self, persisted: Table) -> None:
         """Validate ``persisted`` values. Called by `ConfigStore.load`."""

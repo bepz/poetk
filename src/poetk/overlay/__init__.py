@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import theme
+from poetk._handlers import Handlers
 from poetk.overlay._bar import IconBarDirection, _IconBar
 from poetk.overlay._menu import _PanelMenu
 from poetk.overlay._panel import OverlayPanel, _keep_inside
@@ -125,9 +126,9 @@ class Overlay:
         self._shown = False
         self._game_focused = True
         self._mode = OverlayMode.PASSIVE
-        self._mode_handlers: list[Callable[[OverlayMode], None]] = []
-        self._focus_handlers: list[Callable[[bool], None]] = []
-        self._menu_closed_handlers: list[Callable[[], None]] = []
+        self._mode_handlers = Handlers[OverlayMode]()
+        self._focus_handlers = Handlers[bool]()
+        self._menu_closed_handlers = Handlers[()]()
         self._layers: list[QWidget] = []
         self._cover: QWidget | None = None
         self._panels: list[OverlayPanel] = []
@@ -135,15 +136,15 @@ class Overlay:
         self._options_open = False
         self._panel_options: PanelOptions = lambda panel: None
         self._positions: dict[str, QPoint] = {}
-        self._position_handlers: list[Callable[[Mapping[str, Position]], None]] = []
+        self._position_handlers = Handlers[Mapping[str, Position]]()
         self._sizes: dict[str, QSize] = {}
-        self._size_handlers: list[Callable[[Mapping[str, Size]], None]] = []
+        self._size_handlers = Handlers[Mapping[str, Size]]()
         self._resize_start: QSize | None = None
         self._hidden_when_passive: set[str] = set()
-        self._visibility_handlers: list[Callable[[Set[str]], None]] = []
+        self._visibility_handlers = Handlers[Set[str]]()
         self._minimized: set[str] = set()
-        self._minimize_handlers: list[Callable[[Set[str]], None]] = []
-        self._icon_bar_handlers: list[Callable[[], None]] = []
+        self._minimize_handlers = Handlers[Set[str]]()
+        self._icon_bar_handlers = Handlers[()]()
         self._panel_menu = _PanelMenu(self)
         self._panel_menu.watch(self._options_panel)
         _set_click_through(self.window, True)
@@ -178,8 +179,7 @@ class Overlay:
             self.mode = OverlayMode.PASSIVE
         self._update_visibility()
         if changed:
-            for handler in list(self._focus_handlers):
-                handler(focused)
+            self._focus_handlers.call(focused)
 
     def on_game_focus_changed(
         self, handler: Callable[[bool], None]
@@ -189,8 +189,7 @@ class Overlay:
         Returns:
             A function that removes the handler again.
         """
-        self._focus_handlers.append(handler)
-        return lambda: self._focus_handlers.remove(handler)
+        return self._focus_handlers.add(handler)
 
     def _update_visibility(self) -> None:
         self.window.setVisible(self._shown and self._game_focused)
@@ -284,8 +283,7 @@ class Overlay:
         if interactive:
             self.window.activateWindow()
 
-        for handler in list(self._mode_handlers):
-            handler(mode)
+        self._mode_handlers.call(mode)
         # Tools may show more in interactive mode, which a resized panel must
         # still fit.
         for panel in self._all_panels():
@@ -310,8 +308,7 @@ class Overlay:
         Returns:
             A function that removes the handler again.
         """
-        self._mode_handlers.append(handler)
-        return lambda: self._mode_handlers.remove(handler)
+        return self._mode_handlers.add(handler)
 
     @property
     def layers(self) -> Sequence[QWidget]:
@@ -380,12 +377,10 @@ class Overlay:
         Returns:
             A function that removes the handler again.
         """
-        self._menu_closed_handlers.append(handler)
-        return lambda: self._menu_closed_handlers.remove(handler)
+        return self._menu_closed_handlers.add(handler)
 
     def _report_menu_closed(self) -> None:
-        for handler in list(self._menu_closed_handlers):
-            handler()
+        self._menu_closed_handlers.call()
 
     @property
     def panels(self) -> Sequence[OverlayPanel]:
@@ -527,8 +522,7 @@ class Overlay:
         Returns:
             A function that removes the handler again.
         """
-        self._size_handlers.append(handler)
-        return lambda: self._size_handlers.remove(handler)
+        return self._size_handlers.add(handler)
 
     def is_moved(self, panel: OverlayPanel) -> bool:
         """Whether the user moved ``panel`` away from its automatic place."""
@@ -600,9 +594,7 @@ class Overlay:
         else:
             self._hidden_when_passive.discard(panel.id)
         self._update_panel_visibility(panel)
-        hidden_panels = self.hidden_panels
-        for handler in list(self._visibility_handlers):
-            handler(hidden_panels)
+        self._visibility_handlers.call(self.hidden_panels)
 
     def restore_hidden_panels(self, panel_ids: Iterable[str]) -> None:
         """Hide panels in passive mode, e.g. like in an earlier session.
@@ -621,8 +613,7 @@ class Overlay:
         Returns:
             A function that removes the handler again.
         """
-        self._visibility_handlers.append(handler)
-        return lambda: self._visibility_handlers.remove(handler)
+        return self._visibility_handlers.add(handler)
 
     @property
     def minimized_panels(self) -> Set[str]:
@@ -647,9 +638,7 @@ class Overlay:
             self._minimized.discard(panel.id)
         self._update_panel_visibility(panel)
         self._update_dock()
-        minimized_panels = self.minimized_panels
-        for handler in list(self._minimize_handlers):
-            handler(minimized_panels)
+        self._minimize_handlers.call(self.minimized_panels)
 
     def restore_minimized_panels(self, panel_ids: Iterable[str]) -> None:
         """Minimize panels, e.g. like in an earlier session.
@@ -669,8 +658,7 @@ class Overlay:
         Returns:
             A function that removes the handler again.
         """
-        self._minimize_handlers.append(handler)
-        return lambda: self._minimize_handlers.remove(handler)
+        return self._minimize_handlers.add(handler)
 
     @property
     def dock_buttons(self) -> Sequence[QPushButton]:
@@ -716,16 +704,14 @@ class Overlay:
         Returns:
             A function that removes the handler again.
         """
-        self._icon_bar_handlers.append(handler)
-        return lambda: self._icon_bar_handlers.remove(handler)
+        return self._icon_bar_handlers.add(handler)
 
     def _icon_bar_moving(self) -> None:
         self._panel_menu.close_menu()
         self._place(self._options_panel)  # It opens next to the options icon.
 
     def _report_icon_bar_moved(self) -> None:
-        for handler in list(self._icon_bar_handlers):
-            handler()
+        self._icon_bar_handlers.call()
 
     def _dock_button(self, panel: OverlayPanel) -> QPushButton:
         if panel.icon is None:
@@ -762,8 +748,7 @@ class Overlay:
         Returns:
             A function that removes the handler again.
         """
-        self._position_handlers.append(handler)
-        return lambda: self._position_handlers.remove(handler)
+        return self._position_handlers.add(handler)
 
     def _all_panels(self) -> list[OverlayPanel]:
         return [*self._panels, self._options_panel]
@@ -843,9 +828,7 @@ class Overlay:
             self._panel_menu.reopen(panel)
 
     def _report_positions(self) -> None:
-        positions = self.panel_positions
-        for handler in list(self._position_handlers):
-            handler(positions)
+        self._position_handlers.call(self.panel_positions)
 
     def _apply_size(self, panel: OverlayPanel) -> None:
         """Give ``panel`` the size the user chose for it, if they did."""
@@ -878,6 +861,4 @@ class Overlay:
         self._report_sizes()
 
     def _report_sizes(self) -> None:
-        sizes = self.panel_sizes
-        for handler in list(self._size_handlers):
-            handler(sizes)
+        self._size_handlers.call(self.panel_sizes)

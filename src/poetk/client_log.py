@@ -20,7 +20,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any
+
+from poetk._handlers import Handlers
 
 CLIENT_LOG_CANDIDATES: tuple[Path, ...] = (
     Path(
@@ -243,9 +244,6 @@ def _parse_message(timestamp: datetime, message: str) -> LogEvent | None:
     return None
 
 
-type _Subscription = tuple[type[LogEvent], Callable[[Any], None]]
-
-
 class ClientLog:
     """Follows the client log and publishes new lines as events.
 
@@ -255,7 +253,7 @@ class ClientLog:
 
     def __init__(self, path: Path | None = None) -> None:
         """Follow the client log at ``path``. See `follow`."""
-        self._subscriptions: list[_Subscription] = []
+        self._handlers = Handlers[LogEvent]()
         self.follow(path)
 
     @property
@@ -281,9 +279,12 @@ class ClientLog:
         Returns:
             A function that cancels the subscription.
         """
-        subscription: _Subscription = (event_type, handler)
-        self._subscriptions.append(subscription)
-        return lambda: self._subscriptions.remove(subscription)
+
+        def handle_matching(event: LogEvent) -> None:
+            if isinstance(event, event_type):
+                handler(event)
+
+        return self._handlers.add(handle_matching)
 
     def poll(self) -> None:
         """Read lines appended since the last poll and publish them."""
@@ -292,9 +293,9 @@ class ClientLog:
             if entry is None:
                 continue
             timestamp, message = entry
-            self._publish(LogLine(timestamp=timestamp, message=message))
+            self._handlers.call(LogLine(timestamp=timestamp, message=message))
             if event := _parse_message(*entry):
-                self._publish(event)
+                self._handlers.call(event)
 
     def _read_new_lines(self) -> list[str]:
         if self._path is None or not self._path.exists():
@@ -309,8 +310,3 @@ class ClientLog:
 
         *lines, self._partial_line = data.split(b"\n")
         return [line.decode("utf-8", errors="replace") for line in lines]
-
-    def _publish(self, event: LogEvent) -> None:
-        for event_type, handler in list(self._subscriptions):
-            if isinstance(event, event_type):
-                handler(event)
