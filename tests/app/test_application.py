@@ -21,7 +21,8 @@ from poetk.app.global_config import GlobalConfig
 from poetk.app.updates import UpdateCheck
 from poetk.config import Resolution
 from poetk.hotkeys import parse_shortcut
-from poetk.overlay import IconBarDirection, OverlayMode, _PanelMenu
+from poetk.overlay import IconBarDirection, OverlayMode
+from poetk.overlay._menu import _PanelMenu
 from poetk.radial_menu import RadialItem
 from poetk.theme import ThemeName
 from tests.app.conftest import FakeHotkeyBackend, FakeReleases

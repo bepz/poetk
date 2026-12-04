@@ -38,7 +38,6 @@ __all__ = [
     "PanelOptions",
     "Position",
     "Size",
-    "_PanelMenu",
 ]
 
 type Position = tuple[int, int]

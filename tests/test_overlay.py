@@ -19,8 +19,8 @@ from poetk.overlay import (
     OverlayPanel,
     Position,
     Size,
-    _PanelMenu,
 )
+from poetk.overlay._menu import _PanelMenu
 from poetk.overlay._style import _ICONS
 from poetk.radial_menu import RadialItem
 
