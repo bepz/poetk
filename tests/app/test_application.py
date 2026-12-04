@@ -1,8 +1,10 @@
 import json
+from collections.abc import Set
 from pathlib import Path
 from typing import Any
 
 import pytest
+import velopack
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
@@ -592,10 +594,14 @@ class TestUpdates:
         config_path: Path,
         client_log_path: Path,
         releases: FakeReleases,
+        sample_tools: dict[str, type[Tool[Any]]],
     ) -> Application:
         """An app installed from a release, so it offers releases."""
         return Application(
-            config_path, {}, log_candidates=[client_log_path], releases=releases
+            config_path,
+            sample_tools,
+            log_candidates=[client_log_path],
+            releases=releases,
         )
 
     def test_run_from_source_has_no_updater(self, app: Application) -> None:
@@ -668,6 +674,35 @@ class TestUpdates:
 
         assert releases.installed == "0.3.0"
         assert exits == [None]
+
+    def test_stops_the_tools_before_the_installer_starts(
+        self,
+        updating_app: Application,
+        qtbot: QtBot,
+        releases: FakeReleases,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        # The installer doesn't always wait for poetk to exit, and stops what
+        # still runs, so the tools save their state first.
+        monkeypatch.setattr(QApplication, "quit", lambda: None)
+        running_at_install: list[Set[str]] = []
+        install = releases.wait_exit_then_apply_updates
+
+        def record_running(update: velopack.UpdateInfo, silent: bool) -> None:
+            running_at_install.append(updating_app.tools.running)
+            install(update, silent=silent)
+
+        monkeypatch.setattr(releases, "wait_exit_then_apply_updates", record_running)
+        assert updating_app.updater is not None
+        with qtbot.waitSignal(updating_app.updater.found):
+            updating_app.start()
+        assert updating_app.tools.running == {"counter"}
+
+        with qtbot.waitSignal(updating_app.updater.downloaded):
+            assert updating_app.update_prompt.screen is not None
+            updating_app.update_prompt.screen.update_button.click()
+
+        assert running_at_install == [set()]
 
 
 class TestTheme:

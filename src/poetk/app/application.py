@@ -229,6 +229,9 @@ class Application:
         theme.set_current(theme.THEMES[self.global_config.value_with_defaults.theme])
 
     def _install_update(self, updater: Updater) -> None:
+        # The installer doesn't always manage to wait for poetk to exit, and
+        # then stops it, so the tools save their state first.
+        self.tools.stop_all()
         updater.install()
         self.quit()
 
