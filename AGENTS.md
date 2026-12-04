@@ -14,6 +14,28 @@ Guidance for AI coding agents working in this repository.
 - Fully type-annotate all code, including tests.
 - Public functions, classes, and modules get docstrings (Google style).
 
+## API design
+
+poetk follows Python's conventions, not Qt's, also where it wraps Qt. Only
+Qt's own API, which tools use for their widgets, keeps its style. So does a
+widget that stands in for a Qt widget: `MarkdownView.text()` reads like
+`QLabel.text()`, so that code can treat both alike.
+
+- State that can be read is a property, also to change it:
+  `panel.title = "Act 2"`, not `panel.set_title("Act 2")`. The setter may
+  update the screen or save something.
+- Actions are methods named with a verb: `open()`, `clear()`,
+  `add_widget()`. So is reading what touches the disk, like `load()`.
+- Options of an action are its keyword arguments:
+  `add_panel("editor", "Route editor", on_demand=True)`.
+- State that belongs to something passed in is set with a method that
+  takes it: `overlay.set_minimized(panel, True)`.
+- Events are `on_<event>(handler)`, which returns a function that removes
+  the handler.
+- Use Python types where Qt's add nothing, like `(x, y)` for a point.
+- Don't enable PySide's `__feature__` switches (`snake_case`,
+  `true_property`): they change Qt's API away from its documentation.
+
 ## Project layout
 
 The repository is a [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/).
