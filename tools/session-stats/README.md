@@ -1,4 +1,4 @@
-# poetk-example
+# poetk-session-stats
 
 The example tool of [poetk](../../README.md): Session Stats. It shows how
 long you've played, how often you died, how many levels you gained, how many

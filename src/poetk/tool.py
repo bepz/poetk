@@ -4,7 +4,7 @@ A tool is a `Tool` subclass registered in the ``poetk.tools`` entry point
 group. The entry point's name is the tool's id::
 
     [project.entry-points."poetk.tools"]
-    example = "poetk_example:SessionStatsTool"
+    session-stats = "poetk_session_stats:SessionStatsTool"
 
 poetk creates one `ToolContext` per tool, which gives the tool access to its
 configuration, the client log, its own overlay panel, a folder for its

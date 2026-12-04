@@ -5,14 +5,14 @@ overlay, the options, and saving settings, so a tool only describes what it
 shows, which options it has, and which game events it reacts to.
 
 This guide walks through the example tool that ships with poetk, in
-`tools/example`: Session Stats, which shows how long you've played, how often
+`tools/session-stats`: Session Stats, which shows how long you've played, how often
 you died, how many levels you gained, how many areas you entered, and how long
 you've been in the current one. Time counts only while the game has focus.
 The session continues after a restart of poetk, until you reset it with a
 button or a hotkey:
 
 ```python
---8<-- "tools/example/src/poetk_example/__init__.py"
+--8<-- "tools/session-stats/src/poetk_session_stats/__init__.py"
 ```
 
 ## 1. Create the package
@@ -21,10 +21,10 @@ poetk isn't published on PyPI yet, so for now tools live in the poetk
 repository as packages of its [uv workspace][workspace], one folder per tool:
 
 ```text
-tools/example/
+tools/session-stats/
   pyproject.toml
-  src/poetk_example/__init__.py
-  tests/test_example_tool.py
+  src/poetk_session_stats/__init__.py
+  tests/test_tool.py
 ```
 
 The package depends on `poetk` and on Pydantic, which defines the tool's
@@ -535,10 +535,10 @@ subclass:
 
 ```toml
 [project.entry-points."poetk.tools"]
-example = "poetk_example:SessionStatsTool"
+session-stats = "poetk_session_stats:SessionStatsTool"
 ```
 
-The id names the tool's section in `config.json` (`"tools": {"example": …}`),
+The id names the tool's section in `config.json` (`"tools": {"session-stats": …}`),
 and identifies its panel in `layout.json`. Keep it stable: changing it loses the
 user's settings.
 
@@ -558,7 +558,7 @@ The example tool's tests start with these; the clock's ticks are called
 directly, so the tests don't have to wait:
 
 ```python
---8<-- "tools/example/tests/test_example_tool.py:1:89"
+--8<-- "tools/session-stats/tests/test_tool.py:1:89"
 ```
 
 The tests need [pytest-qt](https://pytest-qt.readthedocs.io/) for the Qt

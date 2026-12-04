@@ -7,10 +7,10 @@ runs on Windows::
 
 It writes ``dist/poetk/`` and ``dist/poetk-<version>-windows.zip``. The
 built-in tools are found through their entry points, like poetk itself finds
-them; the example tool is left out. Next to ``poetk.exe`` go poetk's license
-and the licenses of the software it bundles. Then it starts the built
-``poetk.exe``, with its own data folder and without showing anything, and
-checks that every tool started.
+them; the example tool, Session Stats, is left out. Next to ``poetk.exe`` go
+poetk's license and the licenses of the software it bundles. Then it starts
+the built ``poetk.exe``, with its own data folder and without showing
+anything, and checks that every tool started.
 """
 
 import os
@@ -53,7 +53,7 @@ Their source code:
   Qt for Python:  https://download.qt.io/official_releases/QtForPython/
 """
 
-LEFT_OUT = frozenset({"example"})
+LEFT_OUT = frozenset({"session-stats"})
 """Ids of tools that only show how to write a tool."""
 
 LAUNCHER = "from poetk.app import main\n\nmain()\n"

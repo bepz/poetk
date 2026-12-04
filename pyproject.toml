@@ -27,8 +27,8 @@ dev = [
     "mkdocstrings[python]>=1.0.8",
     "poetk-campaign-buddy",
     "poetk-clipboard",
-    "poetk-example",
     "poetk-notes",
+    "poetk-session-stats",
     "poetk-speedrun-timer",
     "pyinstaller>=6.22.3",
     "pytest>=9.2.0",
@@ -75,7 +75,7 @@ pythonpath = ["scripts"]
 addopts = ["--import-mode=importlib", "--cov", "--cov-report=term-missing", "--strict-markers"]
 
 [tool.coverage.run]
-source = ["poetk", "poetk_campaign_buddy", "poetk_clipboard", "poetk_example", "poetk_notes", "poetk_speedrun_timer"]
+source = ["poetk", "poetk_campaign_buddy", "poetk_clipboard", "poetk_notes", "poetk_session_stats", "poetk_speedrun_timer"]
 branch = true
 
 [tool.coverage.report]
@@ -87,8 +87,8 @@ skip_covered = true
 members = ["tools/*"]
 
 [tool.uv.sources]
-poetk-example = { workspace = true }
 poetk-campaign-buddy = { workspace = true }
 poetk-speedrun-timer = { workspace = true }
 poetk-notes = { workspace = true }
 poetk-clipboard = { workspace = true }
+poetk-session-stats = { workspace = true }

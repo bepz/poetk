@@ -1,4 +1,4 @@
-"""Example poetk tool: the statistics of your current play session.
+"""Session Stats, poetk's example tool: the statistics of your play session.
 
 Shows how long you've played, how often you died, how many levels you gained,
 how many areas you entered, and how long you've been in the current one. Time

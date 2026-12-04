@@ -10,8 +10,8 @@ options, and each tool gets a ``tools.<tool id>`` section:
     "overlay_opacity": 0.8
   },
   "tools": {
-    "example": {
-      "name": "Kitava"
+    "session-stats": {
+      "character": "Kitava"
     }
   }
 }

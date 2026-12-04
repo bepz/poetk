@@ -21,7 +21,7 @@ def test_bundles_the_built_in_tools_but_the_example() -> None:
     tools = tools_to_bundle(entry_points(group="poetk.tools"))
 
     assert NOTES in tools
-    assert "example" not in [tool.id for tool in tools]
+    assert "session-stats" not in [tool.id for tool in tools]
     assert [tool.id for tool in tools] == sorted(tool.id for tool in tools)
 
 

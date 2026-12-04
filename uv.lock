@@ -7,8 +7,8 @@ members = [
     "poetk",
     "poetk-campaign-buddy",
     "poetk-clipboard",
-    "poetk-example",
     "poetk-notes",
+    "poetk-session-stats",
     "poetk-speedrun-timer",
 ]
 
@@ -443,8 +443,8 @@ dev = [
     { name = "mkdocstrings", extra = ["python"] },
     { name = "poetk-campaign-buddy" },
     { name = "poetk-clipboard" },
-    { name = "poetk-example" },
     { name = "poetk-notes" },
+    { name = "poetk-session-stats" },
     { name = "poetk-speedrun-timer" },
     { name = "pyinstaller" },
     { name = "pytest" },
@@ -467,8 +467,8 @@ dev = [
     { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0.8" },
     { name = "poetk-campaign-buddy", editable = "tools/campaign-buddy" },
     { name = "poetk-clipboard", editable = "tools/clipboard" },
-    { name = "poetk-example", editable = "tools/example" },
     { name = "poetk-notes", editable = "tools/notes" },
+    { name = "poetk-session-stats", editable = "tools/session-stats" },
     { name = "poetk-speedrun-timer", editable = "tools/speedrun-timer" },
     { name = "pyinstaller", specifier = ">=6.22.3" },
     { name = "pytest", specifier = ">=9.2.0" },
@@ -510,9 +510,9 @@ requires-dist = [
 ]
 
 [[package]]
-name = "poetk-example"
+name = "poetk-notes"
 version = "0.1.0"
-source = { editable = "tools/example" }
+source = { editable = "tools/notes" }
 dependencies = [
     { name = "poetk" },
     { name = "pydantic" },
@@ -525,9 +525,9 @@ requires-dist = [
 ]
 
 [[package]]
-name = "poetk-notes"
+name = "poetk-session-stats"
 version = "0.1.0"
-source = { editable = "tools/notes" }
+source = { editable = "tools/session-stats" }
 dependencies = [
     { name = "poetk" },
     { name = "pydantic" },

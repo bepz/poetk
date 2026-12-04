@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from poetk_example import (
+from poetk_session_stats import (
     SAVE_EVERY,
     Session,
     SessionStatsConfig,
@@ -17,7 +17,7 @@ from poetk.testing import ToolTester
 
 @pytest.fixture
 def tester(qapp: object, tmp_path: Path) -> Iterator[ToolTester[SessionStatsTool]]:
-    tester = ToolTester(SessionStatsTool, tmp_path, tool_id="example")
+    tester = ToolTester(SessionStatsTool, tmp_path, tool_id="session-stats")
     tester.start()
     yield tester
     tester.stop()
