@@ -1,15 +1,16 @@
-"""Build poetk for Windows: a folder with ``poetk.exe``, zipped.
+"""Build poetk for Windows: a folder with ``poetk.exe``.
 
 Builds with PyInstaller, which only builds for the system it runs on, so this
 runs on Windows::
 
     uv run python scripts/build_windows.py
 
-It writes ``dist/poetk/`` and ``dist/poetk-<version>-windows.zip``. The
-built-in tools are found through their entry points, like poetk itself finds
-them. Next to ``poetk.exe`` go poetk's license and the licenses of the
-software it bundles. Then it starts the built ``poetk.exe``, with its own
-data folder and without showing anything, and checks that every tool started.
+It writes ``dist/poetk/``, which CI packs with Velopack into the installer
+and the portable zip. The built-in tools are found through their entry
+points, like poetk itself finds them. Then it starts the built ``poetk.exe``,
+with its own data folder and without showing anything, and checks that
+every tool started. Next to ``poetk.exe`` go poetk's license and the licenses
+of the software it bundles.
 """
 
 import os
@@ -109,7 +110,10 @@ def runtime_distributions(names: Iterable[str]) -> list[Distribution]:
 
 
 def _license_texts(bundled: Distribution) -> list[str]:
-    """The license files that ``bundled`` comes with, but Qt's commercial one."""
+    """The license files that ``bundled`` comes with, but Qt's commercial one.
+
+    For a distribution that comes without, ``scripts/licenses/<name>.txt``.
+    """
     texts = []
     for name in bundled.metadata.get_all("License-File") or []:
         if name.startswith("LicenseRef-Qt-Commercial"):
@@ -117,6 +121,9 @@ def _license_texts(bundled: Distribution) -> list[str]:
         text = bundled.read_text(f"licenses/{name}") or bundled.read_text(name)
         if text:
             texts.append(text)
+    supplied = LICENSES / f"{_canonical(bundled.metadata['Name'])}.txt"
+    if not texts and supplied.exists():
+        texts.append(supplied.read_text(encoding="utf-8"))
     return texts
 
 
@@ -146,7 +153,10 @@ def third_party_notices(
         texts = _license_texts(bundled)
         if not texts:
             raise SystemExit(f"error: {name} comes without its license text.")
-        terms = bundled.metadata["License-Expression"] or bundled.metadata["License"]
+        metadata = bundled.metadata
+        terms = metadata.get("License-Expression") or metadata.get(
+            "License", "see below"
+        )
         notices.append(_section(f"{name} {bundled.version}", terms, "\n\n".join(texts)))
     qt = "\n".join(
         [
@@ -248,7 +258,7 @@ def _write_licenses(
 
 
 def main() -> None:  # pragma: no cover - builds with PyInstaller, on Windows
-    """Build poetk and zip it."""
+    """Build poetk into ``dist/poetk/``."""
     if sys.platform != "win32":
         raise SystemExit(
             "error: PyInstaller builds for the system it runs on; build poetk "
@@ -265,10 +275,8 @@ def main() -> None:  # pragma: no cover - builds with PyInstaller, on Windows
     PyInstaller.__main__.run(pyinstaller_arguments(tools, icon, launcher))
     _smoke_test(DIST / "poetk" / "poetk.exe", tools)
     _write_licenses(DIST / "poetk", tools)
-    archive = DIST / f"poetk-{version('poetk')}-windows"
-    shutil.make_archive(str(archive), "zip", DIST, "poetk")
     names = ", ".join(tool.package for tool in tools)
-    print(f"Built {archive}.zip with {names}.")
+    print(f"Built {DIST / 'poetk'} with {names}.")
 
 
 if __name__ == "__main__":  # pragma: no cover - script entry point

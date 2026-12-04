@@ -1,10 +1,11 @@
 """Sample tools and fakes for the application tests."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Annotated, Any
 
 import pytest
+import velopack
 from pydantic import BaseModel, Field
 
 from poetk import NoConfig, Placeholder, Tool
@@ -124,3 +125,61 @@ def broken_tool() -> type[BrokenTool]:
 @pytest.fixture
 def hotkey_tool() -> type[HotkeyTool]:
     return HotkeyTool
+
+
+def release(version: str) -> velopack.UpdateInfo:
+    asset = velopack.VelopackAsset(
+        PackageId="poetk",
+        Version=version,
+        Type="Full",
+        FileName=f"poetk-{version}-full.nupkg",
+        SHA1="",
+        SHA256="",
+        Size=0,
+        NotesMarkdown="",
+        NotesHtml="",
+    )
+    return velopack.UpdateInfo(
+        TargetFullRelease=asset, DeltasToTarget=[], IsDowngrade=False
+    )
+
+
+class FakeReleases:
+    """Stands in for Velopack and GitHub: the test sets the newest release."""
+
+    def __init__(self) -> None:
+        self.newest: str | None = "0.3.0"
+        self.check_error: Exception | None = None
+        self.download_error: Exception | None = None
+        self.checks = 0
+        self.installed: str | None = None
+
+    def check_for_updates(self) -> velopack.UpdateInfo | None:
+        self.checks += 1
+        if self.check_error is not None:
+            raise self.check_error
+        return None if self.newest is None else release(self.newest)
+
+    def download_updates(
+        self,
+        update_info: velopack.UpdateInfo,
+        progress_callback: Callable[[int], None] | None = None,
+    ) -> None:
+        if self.download_error is not None:
+            raise self.download_error
+        if progress_callback is not None:
+            progress_callback(50)
+
+    def wait_exit_then_apply_updates(
+        self,
+        update: velopack.UpdateInfo,
+        silent: bool = False,
+        restart: bool = True,
+        restart_args: Sequence[str] | None = None,
+    ) -> None:
+        self.installed = update.TargetFullRelease.Version
+
+
+@pytest.fixture
+def releases() -> FakeReleases:
+    return FakeReleases()

@@ -28,6 +28,11 @@ class GlobalConfig(BaseModel):
         le=1.0,
         title="Overlay opacity",
     )
+    check_for_updates: bool = Field(
+        default=True,
+        title="Check for updates",
+        description="Look for new poetk releases on GitHub and offer to install them.",
+    )
     enabled_tools: dict[str, bool] = Field(
         default_factory=dict,
         title="Enabled tools",

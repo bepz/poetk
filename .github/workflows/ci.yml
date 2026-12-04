@@ -101,16 +101,42 @@ jobs:
       - name: Tests
         run: uv run pytest
 
-      # Builds dist/poetk-<version>-windows.zip and starts the built
-      # poetk.exe to check that every tool starts.
+      # Builds dist/poetk/ and starts the built poetk.exe to check that every
+      # tool starts.
       - name: Build poetk.exe
         run: uv run python scripts/build_windows.py
+
+      # vpk must be the version of the velopack package poetk updates with.
+      - name: Install Velopack
+        shell: bash
+        run: |
+          version=$(uv run --locked python -c "from importlib.metadata import version; print(version('velopack'))")
+          dotnet tool install vpk --version "$version" --tool-path .vpk
+
+      # With the previous release at hand, vpk adds a delta package, so that
+      # updates download only what changed. Without one, vpk only warns.
+      - name: Download the previous release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          .vpk/vpk download github --outputDir releases \
+            --repoUrl "https://github.com/${{ github.repository }}" \
+            --token "${{ secrets.GITHUB_TOKEN }}"
+
+      # The installer, the portable zip, and the packages and feed that
+      # installed poetk updates from.
+      - name: Pack with Velopack
+        shell: bash
+        run: |
+          .vpk/vpk pack --outputDir releases \
+            --packId poetk --packTitle poetk --packVersion "$(uv version --short)" \
+            --packDir dist/poetk --mainExe poetk.exe --icon build/poetk.ico
 
       - name: Upload the build
         uses: actions/upload-artifact@v7
         with:
           name: poetk-windows
-          path: dist/poetk-*-windows.zip
+          path: releases/
           retention-days: 7
 
   # A release's documentation goes to GitHub Pages, which so always shows the
@@ -169,9 +195,9 @@ jobs:
           path: build/poetk-*-docs.zip
           retention-days: 7
 
-  # A tag becomes a GitHub release, in one go once everything is built: its
-  # section of the changelog as notes, and the Windows build and the
-  # documentation to download.
+  # A tag becomes a GitHub release once everything is built: its section of
+  # the changelog as notes, the documentation, and Velopack's files, from
+  # which installed poetk updates itself.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [windows, docs]
@@ -194,16 +220,38 @@ jobs:
       - name: Write the release notes
         run: uv run --locked git-cliff --current --strip header --output release-notes.md
 
-      - name: Download the build and the documentation
+      - name: Download the build
         uses: actions/download-artifact@v8
         with:
-          pattern: poetk-*
-          path: release-files
-          merge-multiple: true
+          name: poetk-windows
+          path: releases
 
+      - name: Download the documentation
+        uses: actions/download-artifact@v8
+        with:
+          name: poetk-docs
+          path: docs-zip
+
+      # A draft, so that the release only shows once it has all its files.
       - name: Create the release
         uses: softprops/action-gh-release@v3
         with:
           name: poetk ${{ github.ref_name }}
           body_path: release-notes.md
-          files: release-files/*.zip
+          files: docs-zip/*.zip
+          draft: true
+
+      - name: Install Velopack
+        run: |
+          version=$(uv run --locked python -c "from importlib.metadata import version; print(version('velopack'))")
+          dotnet tool install vpk --version "$version" --tool-path .vpk
+
+      # Adds the installer, the portable zip, the packages, and the feed
+      # (releases.win.json) to the draft, and publishes it.
+      - name: Add the Windows build and publish the release
+        run: |
+          .vpk/vpk upload github --outputDir releases --channel win \
+            --repoUrl "https://github.com/${{ github.repository }}" \
+            --token "${{ secrets.GITHUB_TOKEN }}" \
+            --tag "${{ github.ref_name }}" --releaseName "poetk ${{ github.ref_name }}" \
+            --merge --publish

@@ -72,6 +72,7 @@ General
     | ------------------------ | -------------------------------------------------------------------------- |
     | **Client log path**      | Where the game's `Client.txt` is. Leave it empty to detect it automatically; the empty field shows the file found, or that none was. |
     | **Overlay opacity**      | How opaque the overlay is, from 0.1 to 1.                                  |
+    | **Check for updates**    | Look for new poetk releases on GitHub and offer to install them, see [Updates](#updates). |
 
     Under *Hotkeys*, **Mode toggle** is the shortcut that switches between
     passive and interactive mode. Click the field and press the keys you
@@ -90,6 +91,25 @@ About
 **OK** saves your changes and closes the options, **Apply** saves them and
 keeps the options open, and **Cancel** discards them.
 
+## Updates
+
+poetk looks for a new release on GitHub when it starts, and every six hours
+while it runs. When there is one, a panel on the overlay says so, with a
+link to what's new. Switch to interactive mode to choose:
+
+- **Update** downloads the new version. Then poetk closes, the new version
+  replaces it, and poetk starts again. Your options, panel layout and the
+  tools' data stay as they are.
+- **Later** closes the panel until poetk looks again.
+- **Skip this version** doesn't offer this version again, only newer ones.
+
+To stop looking, untick *Check for updates* in the options.
+
+Only poetk installed with `poetk-win-Setup.exe` or unzipped from
+`poetk-win-Portable.zip` updates itself. poetk 0.2.0 and older came as a zip
+that can't: download one of the two once, see [Getting started](index.md#getting-started).
+Run from source, poetk doesn't look for releases either.
+
 ## Closing poetk
 
 Right-click the poetk icon in the system tray and choose *Quit poetk*.
@@ -101,6 +121,7 @@ Windows may hide new tray icons behind the arrow next to the clock.
 | --------------------------------- | ------------------------------------------------ |
 | `%APPDATA%\poetk\config.json`     | The options of poetk and all tools.              |
 | `%APPDATA%\poetk\layout.json`     | Where you moved panels, and which ones you hid. |
+| `%APPDATA%\poetk\updates.json`    | The version you chose to skip, if any.           |
 | `%APPDATA%\poetk\poetk.log`       | What poetk did, and errors. Starts over at 1 MB; the two before are kept as `poetk.log.1` and `.2`. |
 
 If the saved options become invalid, for example after you edited

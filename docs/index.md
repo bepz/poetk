@@ -17,9 +17,17 @@ poetk supports **Path of Exile 2 on Windows**.
 
 ## Getting started
 
-Download `poetk-<version>-windows.zip` from the latest release in Releases,
-unzip it anywhere, and start `poetk.exe`. It needs no Python and no
-installation.
+Download one of these from the
+[latest release](https://github.com/bepz/poetk/releases/latest):
+
+- `poetk-win-Setup.exe` installs poetk for your Windows user, into
+  `%LOCALAPPDATA%\poetk`, with a shortcut on the desktop and in the Start
+  menu. It needs no admin rights. Uninstall it in Windows' settings, under
+  *Apps*.
+- `poetk-win-Portable.zip` needs no installation: unzip it anywhere and start
+  `poetk.exe`.
+
+Neither needs Python, and both [keep poetk up to date](using-poetk.md#updates).
 
 To run poetk from source instead, for example to write tools, you need
 [uv](https://docs.astral.sh/uv/):

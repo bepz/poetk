@@ -3,11 +3,13 @@
 import signal
 import sys
 
+import velopack
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
 from poetk.app.application import Application
 from poetk.app.logs import LOG_FILE_NAME, setup_logging
+from poetk.app.updates import find_releases
 from poetk.config import default_config_path
 from poetk.tool import discover_tools
 
@@ -16,10 +18,15 @@ __all__ = ["Application", "main"]
 
 def main() -> None:  # pragma: no cover - runs the Qt event loop until the user quits
     """Run poetk until the user quits it from the tray icon."""
+    if getattr(sys, "frozen", False):
+        # Velopack's installer and updater start poetk.exe to let it set
+        # itself up, and then this exits. Run from source, there's nothing
+        # to set up.
+        velopack.App().run()
     setup_logging(default_config_path().with_name(LOG_FILE_NAME))
     qt_app = QApplication(sys.argv)
     qt_app.setQuitOnLastWindowClosed(False)
-    app = Application(default_config_path(), discover_tools())
+    app = Application(default_config_path(), discover_tools(), releases=find_releases())
     app.start()
     _quit_on_ctrl_c(qt_app, app)
     sys.exit(qt_app.exec())

@@ -36,9 +36,15 @@ release.
 
 ## Running poetk
 
-Download `poetk-<version>-windows.zip` from the latest release in Releases,
-unzip it anywhere, and start `poetk.exe`. It needs no Python and no
-installation. The release also has the documentation to download.
+Download one of these from the latest release in Releases:
+
+- `poetk-win-Setup.exe` installs poetk for your Windows user, without admin
+  rights, with shortcuts on the desktop and in the Start menu.
+- `poetk-win-Portable.zip` needs no installation: unzip it anywhere and start
+  `poetk.exe`.
+
+Neither needs Python, and both update themselves: poetk offers new releases
+on its overlay. The release also has the documentation to download.
 
 To run it from source instead, for example to write tools, you need
 [uv](https://docs.astral.sh/uv/):
@@ -139,19 +145,22 @@ or uv. On Windows, run:
 uv run python scripts/build_windows.py
 ```
 
-It builds `dist/poetk/` with [PyInstaller](https://pyinstaller.org) and zips
-it as `dist/poetk-<version>-windows.zip`, with all built-in tools. Next to
-`poetk.exe` it puts poetk's `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt` with
-the licenses of everything bundled: Python, Qt (LGPLv3, with where to get its
-source), and the Python packages, whose license texts come from their
-installed metadata, the LGPL and GPL texts from `scripts/licenses/`. Then it
+It builds `dist/poetk/` with [PyInstaller](https://pyinstaller.org), with
+all built-in tools. Next to `poetk.exe` it puts poetk's `LICENSE.txt` and
+`THIRD-PARTY-NOTICES.txt` with the licenses of everything bundled: Python, Qt
+(LGPLv3, with where to get its source), and the Python packages, whose
+license texts come from their installed metadata. The LGPL and GPL texts, and
+those of packages that come without one, are in `scripts/licenses/`. Then it
 starts the built `poetk.exe` once, with a data folder of its own and without
 showing anything, and fails unless every tool starts.
 PyInstaller only builds for the system it runs on, so this needs Windows.
 
 CI builds it too: the repository is mirrored to GitHub, whose workflow in
 `.github/workflows/` runs the same checks as Forgejo's, plus a Windows job
-that runs the tests on Windows and builds the zip. Forgejo only reads
+that runs the tests on Windows and builds `dist/poetk/`. It then packs the
+folder with [Velopack](https://velopack.io/)'s `vpk` into the installer, the
+portable zip, and the packages that installed poetk updates itself from.
+Packing needs the .NET SDK, so it only happens in CI. Forgejo only reads
 `.forgejo/workflows/`, so it skips the Windows job. Pushing a tag creates a
 release: see [Releasing](#releasing).
 
@@ -179,10 +188,12 @@ change raises the minor version. To release:
    `git tag -d v<version>` and `git reset --hard HEAD~1`, fix, and start over.
 3. Push the commit and the tag: `git push origin main v<version>`.
 4. The GitHub mirror then checks that the tag names the packages' version,
-   runs the checks, builds the Windows zip and the documentation, publishes
-   the documentation on GitHub Pages, and creates the release with its
-   changelog section as notes and both zips to download. The downloaded
-   documentation, `poetk-<version>-docs.zip`, opens without a web server.
+   runs the checks, builds poetk and the documentation, and publishes the
+   documentation on GitHub Pages. It creates the release with its changelog
+   section as notes, the documentation, the installer, the portable zip, and
+   Velopack's packages and `releases.win.json`, from which installed poetk
+   finds and downloads the release. The downloaded documentation,
+   `poetk-<version>-docs.zip`, opens without a web server.
 
 ## Zone data
 

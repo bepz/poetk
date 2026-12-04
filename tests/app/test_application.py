@@ -21,7 +21,7 @@ from poetk.config import Resolution
 from poetk.hotkeys import parse_shortcut
 from poetk.overlay import OverlayMode, _PanelMenu
 from poetk.radial_menu import RadialItem
-from tests.app.conftest import FakeHotkeyBackend
+from tests.app.conftest import FakeHotkeyBackend, FakeReleases
 
 
 @pytest.fixture
@@ -547,3 +547,60 @@ class TestPanelOptions:
         hover(interactive.options.parentWidget())
 
         assert panel_menu(interactive).options_button.isHidden()
+
+
+class TestUpdates:
+    @pytest.fixture
+    def updating_app(
+        self,
+        qtbot: QtBot,
+        config_path: Path,
+        client_log_path: Path,
+        releases: FakeReleases,
+    ) -> Application:
+        """An app installed from a release, so it offers releases."""
+        return Application(
+            config_path, {}, log_candidates=[client_log_path], releases=releases
+        )
+
+    def test_run_from_source_has_no_updater(self, app: Application) -> None:
+        assert app.updater is None
+
+    def test_offers_a_new_release_on_the_overlay_when_started(
+        self, updating_app: Application, qtbot: QtBot
+    ) -> None:
+        assert updating_app.updater is not None
+        with qtbot.waitSignal(updating_app.updater.found):
+            updating_app.start()
+
+        assert updating_app.update_prompt.panel in updating_app.overlay.panels
+
+    def test_stops_checking_when_the_user_turns_it_off(
+        self, updating_app: Application, qtbot: QtBot
+    ) -> None:
+        assert updating_app.updater is not None
+        with qtbot.waitSignal(updating_app.updater.found):
+            updating_app.start()
+
+        updating_app.global_config.update(GlobalConfig(check_for_updates=False))
+
+        assert not updating_app.updater.is_checking
+
+    def test_installs_the_downloaded_release_and_quits(
+        self,
+        updating_app: Application,
+        qtbot: QtBot,
+        releases: FakeReleases,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        exits: list[None] = []
+        monkeypatch.setattr(QApplication, "quit", lambda: exits.append(None))
+        assert updating_app.updater is not None
+        with qtbot.waitSignal(updating_app.updater.found):
+            updating_app.start()
+
+        with qtbot.waitSignal(updating_app.updater.downloaded):
+            updating_app.update_prompt.update_button.click()
+
+        assert releases.installed == "0.3.0"
+        assert exits == [None]

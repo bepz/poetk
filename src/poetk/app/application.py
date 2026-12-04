@@ -16,6 +16,13 @@ from poetk.app.hotkey import GlobalHotkeys
 from poetk.app.options_panel import OptionsPanel
 from poetk.app.tool_manager import ToolManager
 from poetk.app.tray import TrayIcon
+from poetk.app.updates import (
+    UPDATES_FILE_NAME,
+    Releases,
+    UpdatePrompt,
+    Updater,
+    UpdateState,
+)
 from poetk.client_log import CLIENT_LOG_CANDIDATES, ClientLog, find_client_log
 from poetk.config import (
     ConfigSection,
@@ -24,6 +31,7 @@ from poetk.config import (
 )
 from poetk.hotkeys import HotkeyError
 from poetk.overlay import Overlay, OverlayMode, OverlayPanel, Position, Size
+from poetk.state import StateFile
 from poetk.tool import Tool
 
 POLL_INTERVAL_MS = 250
@@ -65,8 +73,17 @@ class Application:
         tools: Mapping[str, type[Tool[Any]]],
         *,
         log_candidates: Iterable[Path] = CLIENT_LOG_CANDIDATES,
+        releases: Releases | None = None,
     ) -> None:
-        """Create all components. Call `start` to load options and show them."""
+        """Create all components. Call `start` to load options and show them.
+
+        Args:
+            config_path: The options file. poetk's other files go next to it.
+            tools: The tools to run, by id.
+            log_candidates: Where to look for the game's client log.
+            releases: poetk's releases to update from, if this poetk was
+                installed from one, see `find_releases`.
+        """
         self._log_candidates = list(log_candidates)
 
         self.store = ConfigStore(config_path)
@@ -96,6 +113,14 @@ class Application:
         self.tray = TrayIcon(on_quit=self.quit)
         self.poll_timer = QTimer()
         self.poll_timer.setInterval(POLL_INTERVAL_MS)
+        self.updater: Updater | None = None
+        if releases is not None:
+            updates_file = config_path.with_name(UPDATES_FILE_NAME)
+            updater = Updater(releases, StateFile(updates_file, UpdateState))
+            self.update_prompt = UpdatePrompt(
+                self.overlay, updater, lambda: self._install_update(updater)
+            )
+            self.updater = updater
 
         self.poll_timer.timeout.connect(self.client_log.poll)
         self.overlay.set_game_focused(self.game_focus.focused)
@@ -172,6 +197,10 @@ class Application:
         self.tools.stop_all()
         QApplication.quit()
 
+    def _install_update(self, updater: Updater) -> None:
+        updater.install()
+        self.quit()
+
     def _panel_options(self, panel: OverlayPanel) -> Callable[[], None] | None:
         tool_id = self.tools.tool_of_panel(panel)
         if tool_id is None or not self.tools.sections[tool_id].model.model_fields:
@@ -230,3 +259,5 @@ class Application:
         if log_path != self.client_log.path:
             self.client_log.follow(log_path)
         self.tools.sync(config)
+        if self.updater is not None:
+            self.updater.set_checking(config.check_for_updates)

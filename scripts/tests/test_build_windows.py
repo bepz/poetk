@@ -92,6 +92,7 @@ def test_runtime_distributions_follow_the_requirements() -> None:
     [
         "PYTHON LICENSE",
         "pydantic 2.",
+        "Velopack Ltd.",
         "License: MIT",
         "GNU LESSER GENERAL PUBLIC LICENSE",
         "GNU GENERAL PUBLIC LICENSE",
