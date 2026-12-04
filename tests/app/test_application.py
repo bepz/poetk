@@ -200,7 +200,7 @@ class TestPanelLayout:
     def test_moved_panel_is_saved(
         self, app: Application, layout_path: Path, qtbot: QtBot
     ) -> None:
-        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        app.overlay.mode = OverlayMode.INTERACTIVE
         qtbot.waitExposed(app.overlay.window)
         frame = app.overlay.panels[0].frame
         title = frame.findChild(QLabel, "title")
@@ -228,7 +228,7 @@ class TestPanelLayout:
     def test_resized_panel_is_saved(
         self, app: Application, layout_path: Path, qtbot: QtBot
     ) -> None:
-        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        app.overlay.mode = OverlayMode.INTERACTIVE
         qtbot.waitExposed(app.overlay.window)
         panel = app.overlay.panels[0]
         QApplication.sendEvent(panel.frame, QEvent(QEvent.Type.Enter))
@@ -397,7 +397,7 @@ class TestWhileRunning:
     def test_options_icon_opens_options_on_the_overlay(
         self, app: Application, qtbot: QtBot
     ) -> None:
-        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        app.overlay.mode = OverlayMode.INTERACTIVE
         icon = next(
             button
             for button in app.overlay.window.findChildren(QPushButton)
@@ -416,7 +416,7 @@ class TestWhileRunning:
         qtbot: QtBot,
         hotkey_backends: list[FakeHotkeyBackend],
     ) -> None:
-        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        app.overlay.mode = OverlayMode.INTERACTIVE
         app.open_options()
         qtbot.waitExposed(app.overlay.window)
         field = app.options.findChild(QKeySequenceEdit)
@@ -435,7 +435,7 @@ class TestWhileRunning:
         config_path.write_text(json.dumps({"tools": {"counter": {"step": 99}}}))
         app = make_app()
         app.start()
-        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        app.overlay.mode = OverlayMode.INTERACTIVE
         app.open_options()
         page = app.options.show_page("Counter")
         keep = next(
@@ -447,7 +447,7 @@ class TestWhileRunning:
         assert app.tools.running == {"counter"}
 
     def test_closing_options_hides_them(self, app: Application) -> None:
-        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        app.overlay.mode = OverlayMode.INTERACTIVE
         app.open_options()
 
         app.options.closed.emit()
@@ -461,10 +461,10 @@ class TestWhileRunning:
         monkeypatch.setattr(
             app.game_focus, "return_to_game", lambda: returned.append(True)
         )
-        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        app.overlay.mode = OverlayMode.INTERACTIVE
         assert returned == []
 
-        app.overlay.set_mode(OverlayMode.PASSIVE)
+        app.overlay.mode = OverlayMode.PASSIVE
 
         assert returned == [True]
 
@@ -524,7 +524,7 @@ def hover(frame: QWidget | None) -> None:
 class TestPanelOptions:
     @pytest.fixture
     def interactive(self, app: Application, qtbot: QtBot) -> Application:
-        app.overlay.set_mode(OverlayMode.INTERACTIVE)
+        app.overlay.mode = OverlayMode.INTERACTIVE
         qtbot.waitExposed(app.overlay.window)
         return app
 

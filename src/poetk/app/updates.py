@@ -315,7 +315,7 @@ class UpdatePrompt:
         screen.update_button.clicked.connect(self.download)
         screen.later_button.clicked.connect(lambda: self._close(skip=False))
         screen.skip_button.clicked.connect(lambda: self._close(skip=True))
-        self._overlay.set_cover(screen)
+        self._overlay.cover = screen
         self.screen = screen
 
     def download(self) -> None:
@@ -338,7 +338,7 @@ class UpdatePrompt:
         self.screen.show_failure(error)
 
     def _close(self, *, skip: bool) -> None:
-        self._overlay.set_cover(None)
+        self._overlay.cover = None
         self.screen = None
         if skip:
             self._updater.skip()

@@ -1,4 +1,4 @@
-from collections.abc import Mapping, Set
+from collections.abc import Callable, Mapping, Set
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt
@@ -41,7 +41,7 @@ def ignores_input(overlay: Overlay) -> bool:
 def background_alpha(overlay: Overlay) -> float:
     """How opaque the empty overlay background ends up on screen, of 255."""
     background = overlay.window.grab().toImage().pixelColor(QPoint(1, 1))
-    return background.alpha() * overlay.window.windowOpacity()
+    return background.alpha() * overlay.window.opacity
 
 
 class TestMode:
@@ -59,7 +59,7 @@ class TestMode:
         modes: list[OverlayMode] = []
         overlay.on_mode_changed(modes.append)
 
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
 
         assert modes == [OverlayMode.INTERACTIVE]
 
@@ -67,7 +67,7 @@ class TestMode:
         modes: list[OverlayMode] = []
         overlay.on_mode_changed(modes.append)
 
-        overlay.set_mode(OverlayMode.PASSIVE)
+        overlay.mode = OverlayMode.PASSIVE
 
         assert modes == []
 
@@ -77,16 +77,16 @@ class TestMode:
     def test_interactive_mode_accepts_input(self, overlay: Overlay) -> None:
         overlay.show()
 
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
 
         assert not ignores_input(overlay)
         assert overlay.window.isVisible()
 
     def test_passive_mode_lets_input_through_again(self, overlay: Overlay) -> None:
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
 
-        overlay.set_mode(OverlayMode.PASSIVE)
+        overlay.mode = OverlayMode.PASSIVE
 
         assert ignores_input(overlay)
 
@@ -114,7 +114,7 @@ class TestMode:
         qtbot.waitExposed(overlay.window)
         passive_position = panel.frame.pos()
 
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         qtbot.wait(10)
 
         assert panel.frame.pos() == passive_position
@@ -195,17 +195,17 @@ class TestWindow:
         assert overlay.window.geometry() == screen
 
     def test_opacity_applies_to_the_window(self, overlay: Overlay) -> None:
-        overlay.set_opacity(0.5)
+        overlay.opacity = 0.5
 
         # Qt stores opacity in steps of 1/255.
-        assert overlay.window.windowOpacity() == pytest.approx(0.5, abs=0.01)
+        assert overlay.window.opacity == pytest.approx(0.5, abs=0.01)
 
     @pytest.mark.parametrize("opacity", [0.1, 0.37, 1.0])
     def test_background_is_never_fully_transparent(
         self, overlay: Overlay, opacity: float
     ) -> None:
         # Windows lets clicks on fully transparent pixels fall through.
-        overlay.set_opacity(opacity)
+        overlay.opacity = opacity
 
         assert background_alpha(overlay) >= 1
 
@@ -213,18 +213,18 @@ class TestWindow:
     def test_interactive_mode_darkens_the_game(
         self, overlay: Overlay, opacity: float
     ) -> None:
-        overlay.set_opacity(opacity)
+        overlay.opacity = opacity
         passive = background_alpha(overlay)
 
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
 
         assert passive < 2
         assert background_alpha(overlay) == pytest.approx(110, abs=3)
 
     def test_passive_mode_stops_darkening(self, overlay: Overlay) -> None:
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
 
-        overlay.set_mode(OverlayMode.PASSIVE)
+        overlay.mode = OverlayMode.PASSIVE
 
         assert background_alpha(overlay) < 2
 
@@ -233,14 +233,14 @@ class TestGameFocus:
     def test_hides_while_game_is_not_focused(self, overlay: Overlay) -> None:
         overlay.show()
 
-        overlay.set_game_focused(False)
+        overlay.game_focused = False
         assert not overlay.window.isVisible()
 
-        overlay.set_game_focused(True)
+        overlay.game_focused = True
         assert overlay.window.isVisible()
 
     def test_show_waits_for_game_focus(self, overlay: Overlay) -> None:
-        overlay.set_game_focused(False)
+        overlay.game_focused = False
 
         overlay.show()
 
@@ -250,23 +250,23 @@ class TestGameFocus:
     def test_regained_focus_does_not_show_an_unshown_overlay(
         self, overlay: Overlay
     ) -> None:
-        overlay.set_game_focused(False)
+        overlay.game_focused = False
 
-        overlay.set_game_focused(True)
+        overlay.game_focused = True
 
         assert not overlay.window.isVisible()
 
     def test_losing_focus_returns_to_passive_mode(self, overlay: Overlay) -> None:
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
 
-        overlay.set_game_focused(False)
+        overlay.game_focused = False
 
         assert overlay.mode is OverlayMode.PASSIVE
 
     def test_no_interactive_mode_without_focus(self, overlay: Overlay) -> None:
         overlay.show()
-        overlay.set_game_focused(False)
+        overlay.game_focused = False
 
         overlay.toggle_mode()
 
@@ -277,7 +277,7 @@ class TestBackgroundClick:
     @pytest.fixture
     def interactive(self, overlay: Overlay, qtbot: QtBot) -> Overlay:
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         qtbot.waitExposed(overlay.window)
         return overlay
 
@@ -312,7 +312,7 @@ class TestOptionsIcon:
         button = options_button(overlay)
 
         assert not button.isVisible()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         assert button.isVisible()
 
     def test_shows_the_gear_icon(self, overlay: Overlay) -> None:
@@ -331,7 +331,7 @@ class TestOptionsIcon:
 
         overlay.on_options_requested(handler)
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
 
         qtbot.mouseClick(options_button(overlay), Qt.MouseButton.LeftButton)
 
@@ -341,7 +341,7 @@ class TestOptionsIcon:
         requests: list[None] = []
         overlay.on_options_requested(lambda: requests.append(None))
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
 
         qtbot.mouseClick(options_button(overlay), Qt.MouseButton.LeftButton)
 
@@ -369,7 +369,7 @@ class TestDragging:
         panel = overlay.add_panel("Area")
         panel.add_label("G1_4")
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         qtbot.waitExposed(overlay.window)
         return panel
 
@@ -439,7 +439,7 @@ class TestRememberedPositions:
     @pytest.fixture
     def interactive(self, overlay: Overlay, qtbot: QtBot) -> Overlay:
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         qtbot.waitExposed(overlay.window)
         return overlay
 
@@ -558,7 +558,7 @@ class TestPanelMenu:
     @pytest.fixture
     def interactive(self, overlay: Overlay, qtbot: QtBot) -> Overlay:
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         qtbot.waitExposed(overlay.window)
         return overlay
 
@@ -594,17 +594,22 @@ class TestPanelMenu:
         self, interactive: Overlay, panel: OverlayPanel, menu: _PanelMenu
     ) -> None:
         opened: list[OverlayPanel] = []
-        interactive.set_panel_options(lambda shown: lambda: opened.append(shown))
+
+        def options_for(shown: OverlayPanel) -> Callable[[], None]:
+            return lambda: opened.append(shown)
+
+        interactive.panel_options = options_for
         hover(panel.frame)
 
         menu.options_button.click()
 
         assert opened == [panel]
+        assert interactive.panel_options is options_for
 
     def test_options_button_is_the_topmost(
         self, interactive: Overlay, panel: OverlayPanel, menu: _PanelMenu
     ) -> None:
-        interactive.set_panel_options(lambda shown: lambda: None)
+        interactive.panel_options = lambda shown: lambda: None
 
         hover(panel.frame)
 
@@ -613,7 +618,7 @@ class TestPanelMenu:
     def test_buttons_show_icons(
         self, interactive: Overlay, panel: OverlayPanel, menu: _PanelMenu
     ) -> None:
-        interactive.set_panel_options(lambda shown: lambda: None)
+        interactive.panel_options = lambda shown: lambda: None
 
         hover(panel.frame)
 
@@ -717,9 +722,9 @@ class TestPanelMenu:
         assert panel.frame.isVisible()
         assert is_faded(panel)
         assert menu.panel is panel
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
         assert not panel.frame.isVisible()
-        interactive.set_mode(OverlayMode.INTERACTIVE)
+        interactive.mode = OverlayMode.INTERACTIVE
         assert panel.frame.isVisible()
 
     def test_showing_a_hidden_panel_again(
@@ -737,7 +742,7 @@ class TestPanelMenu:
         assert not is_faded(panel)
         assert "Click to hide it" in menu.hide_button.toolTip()
         assert not menu.hide_button.icon().isNull()
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
         assert panel.frame.isVisible()
 
     def test_removed_hide_handler_is_not_called(
@@ -817,7 +822,7 @@ class TestPanelMenu:
     ) -> None:
         hover(panel.frame)
 
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
 
         assert menu.panel is None
 
@@ -870,7 +875,7 @@ class TestOptionsPanel:
     @pytest.fixture
     def interactive(self, overlay: Overlay) -> Overlay:
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         return overlay
 
     def test_starts_hidden(self, overlay: Overlay) -> None:
@@ -915,15 +920,15 @@ class TestOptionsPanel:
     def test_passive_mode_hides_the_panel(self, interactive: Overlay) -> None:
         interactive.show_options(QLabel("options"))
 
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
 
         assert not interactive.options_visible
 
     def test_interactive_mode_shows_the_panel_again(self, interactive: Overlay) -> None:
         interactive.show_options(QLabel("options"))
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
 
-        interactive.set_mode(OverlayMode.INTERACTIVE)
+        interactive.mode = OverlayMode.INTERACTIVE
 
         assert interactive.options_visible
 
@@ -932,37 +937,38 @@ class TestOptionsPanel:
     ) -> None:
         interactive.show_options(QLabel("options"))
         interactive.hide_options()
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
 
-        interactive.set_mode(OverlayMode.INTERACTIVE)
+        interactive.mode = OverlayMode.INTERACTIVE
 
         assert not interactive.options_visible
 
     def test_overlay_keeps_its_opacity_while_the_panel_is_hidden(
         self, interactive: Overlay
     ) -> None:
-        interactive.set_opacity(0.5)
+        interactive.opacity = 0.5
         interactive.show_options(QLabel("options"))
 
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
 
-        assert interactive.window.windowOpacity() == pytest.approx(0.5, abs=0.01)
+        assert interactive.window.opacity == pytest.approx(0.5, abs=0.01)
 
     def test_overlay_is_opaque_while_shown(self, interactive: Overlay) -> None:
-        interactive.set_opacity(0.5)
+        interactive.opacity = 0.5
 
         interactive.show_options(QLabel("options"))
-        assert interactive.window.windowOpacity() == 1.0
+        assert interactive.window.opacity == 1.0
+        assert interactive.opacity == 0.5
 
         interactive.hide_options()
-        assert interactive.window.windowOpacity() == pytest.approx(0.5, abs=0.01)
+        assert interactive.window.opacity == pytest.approx(0.5, abs=0.01)
 
 
 class TestOnDemandPanels:
     @pytest.fixture
     def interactive(self, overlay: Overlay, qtbot: QtBot) -> Overlay:
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         qtbot.waitExposed(overlay.window)
         return overlay
 
@@ -999,7 +1005,7 @@ class TestOnDemandPanels:
     ) -> None:
         interactive.open_panel(editor)
 
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
 
         assert interactive.is_open(editor)
         assert editor.frame.isHidden()
@@ -1008,9 +1014,9 @@ class TestOnDemandPanels:
         self, editor: OverlayPanel, interactive: Overlay
     ) -> None:
         interactive.open_panel(editor)
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
 
-        interactive.set_mode(OverlayMode.INTERACTIVE)
+        interactive.mode = OverlayMode.INTERACTIVE
 
         assert editor.frame.isVisible()
 
@@ -1019,21 +1025,21 @@ class TestOnDemandPanels:
     ) -> None:
         interactive.open_panel(editor)
         interactive.close_panel(editor)
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
 
-        interactive.set_mode(OverlayMode.INTERACTIVE)
+        interactive.mode = OverlayMode.INTERACTIVE
 
         assert editor.frame.isHidden()
 
     def test_opened_in_passive_mode_shows_in_interactive_mode(
         self, editor: OverlayPanel, interactive: Overlay
     ) -> None:
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
 
         interactive.open_panel(editor)
         assert editor.frame.isHidden()
 
-        interactive.set_mode(OverlayMode.INTERACTIVE)
+        interactive.mode = OverlayMode.INTERACTIVE
         assert editor.frame.isVisible()
 
     def test_cannot_be_hidden_by_the_user(
@@ -1102,7 +1108,7 @@ class TestResizing:
     @pytest.fixture
     def interactive(self, overlay: Overlay, qtbot: QtBot) -> Overlay:
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         qtbot.waitExposed(overlay.window)
         return overlay
 
@@ -1286,11 +1292,11 @@ class TestResizing:
         interactive.on_mode_changed(
             lambda mode: extra.setVisible(mode is OverlayMode.INTERACTIVE)
         )
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
         interactive.restore_panel_sizes({"Area": (200, 100)})
         assert panel.frame.width() < 400
 
-        interactive.set_mode(OverlayMode.INTERACTIVE)
+        interactive.mode = OverlayMode.INTERACTIVE
 
         qtbot.waitUntil(lambda: panel.frame.width() >= 400)
 
@@ -1308,7 +1314,7 @@ class TestResizing:
         panel.set_interactive_only(side)
         interactive.restore_panel_sizes({"Area": (500, 300)})
 
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
 
         qtbot.waitUntil(lambda: panel.frame.size() == QSize(500 - 150 - 6, 300))
 
@@ -1325,10 +1331,10 @@ class TestResizing:
         assert layout is not None
         spacing = layout.spacing()
 
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
 
         qtbot.waitUntil(lambda: panel.frame.size() == QSize(500, 300 - 80 - spacing))
-        interactive.set_mode(OverlayMode.INTERACTIVE)
+        interactive.mode = OverlayMode.INTERACTIVE
         qtbot.waitUntil(lambda: panel.frame.size() == QSize(500, 300))
 
 
@@ -1339,7 +1345,7 @@ def test_interactive_only_widgets_show_in_interactive_mode(
     panel = overlay.add_panel("Area")
     controls = QPushButton("Start")
     panel.add_widget(controls)
-    overlay.set_mode(mode)
+    overlay.mode = mode
 
     panel.set_interactive_only(controls)
 
@@ -1370,7 +1376,7 @@ class TestTitleButtons:
         panel = overlay.add_panel("Area")
         assert panel.minimize_button.isHidden()
 
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
 
         assert not panel.minimize_button.isHidden()
         assert panel.close_button.isHidden()
@@ -1379,7 +1385,7 @@ class TestTitleButtons:
         panel = overlay.add_panel("Area")
         closes: list[None] = []
         panel.close_handler = lambda: closes.append(None)
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
 
         panel.close_button.click()
 
@@ -1392,7 +1398,7 @@ class TestTitleButtons:
         panel.close_handler = lambda: None
         passive = panel.frame.sizeHint()
 
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
 
         assert panel.frame.sizeHint() == passive
 
@@ -1400,7 +1406,7 @@ class TestTitleButtons:
         self, overlay: Overlay, qtbot: QtBot
     ) -> None:
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         options = QLabel("Options")
         overlay.show_options(options)
         frame = options.parentWidget()
@@ -1434,7 +1440,7 @@ class TestTitleButtons:
 class TestMinimizing:
     @pytest.fixture
     def interactive(self, overlay: Overlay) -> Overlay:
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         return overlay
 
     @pytest.fixture
@@ -1470,7 +1476,7 @@ class TestMinimizing:
         dock = interactive.dock_buttons[0].parentWidget()
         assert dock is not None
 
-        interactive.set_mode(OverlayMode.PASSIVE)
+        interactive.mode = OverlayMode.PASSIVE
 
         assert panel.frame.isHidden()
         assert dock.isHidden()
@@ -1572,7 +1578,7 @@ class TestLayers:
     def test_clicks_go_through_the_layer(self, overlay: Overlay, qtbot: QtBot) -> None:
         overlay.show()
         overlay.add_layer(QWidget())
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         qtbot.waitExposed(overlay.window)
         center = overlay.window.rect().center()
 
@@ -1596,12 +1602,12 @@ class TestCover:
         panel = overlay.add_panel("Area")
         cover = QWidget()
 
-        overlay.set_cover(cover)
+        overlay.cover = cover
         overlay.show()
 
         assert overlay.cover is cover
         assert cover.isHidden()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         assert not cover.isHidden()
         assert cover.geometry() == overlay.window.rect()
         siblings = overlay.window.children()
@@ -1611,20 +1617,20 @@ class TestCover:
         self, overlay: Overlay
     ) -> None:
         cover = QWidget()
-        overlay.set_cover(cover)
+        overlay.cover = cover
 
         for _ in range(2):
-            overlay.set_mode(OverlayMode.INTERACTIVE)
+            overlay.mode = OverlayMode.INTERACTIVE
             assert not cover.isHidden()
-            overlay.set_mode(OverlayMode.PASSIVE)
+            overlay.mode = OverlayMode.PASSIVE
             assert cover.isHidden()
 
     def test_clicks_on_the_cover_stay_in_interactive_mode(
         self, overlay: Overlay, qtbot: QtBot
     ) -> None:
         overlay.show()
-        overlay.set_cover(QWidget())
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.cover = QWidget()
+        overlay.mode = OverlayMode.INTERACTIVE
         qtbot.waitExposed(overlay.window)
         center = overlay.window.rect().center()
 
@@ -1633,22 +1639,22 @@ class TestCover:
         assert overlay.mode is OverlayMode.INTERACTIVE
 
     def test_overlay_is_opaque_while_covered(self, overlay: Overlay) -> None:
-        overlay.set_opacity(0.5)
-        overlay.set_cover(QWidget())
+        overlay.opacity = 0.5
+        overlay.cover = QWidget()
 
-        overlay.set_mode(OverlayMode.INTERACTIVE)
-        assert overlay.window.windowOpacity() == 1.0
+        overlay.mode = OverlayMode.INTERACTIVE
+        assert overlay.window.opacity == 1.0
 
-        overlay.set_mode(OverlayMode.PASSIVE)
-        assert overlay.window.windowOpacity() == pytest.approx(0.5, abs=0.01)
+        overlay.mode = OverlayMode.PASSIVE
+        assert overlay.window.opacity == pytest.approx(0.5, abs=0.01)
 
     def test_a_new_cover_deletes_the_one_before(
         self, overlay: Overlay, qtbot: QtBot
     ) -> None:
         first = QWidget()
-        overlay.set_cover(first)
+        overlay.cover = first
 
         with qtbot.waitSignal(first.destroyed):
-            overlay.set_cover(None)
+            overlay.cover = None
 
         assert overlay.cover is None

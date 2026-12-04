@@ -115,9 +115,9 @@ def test_counts_only_while_the_game_has_focus(
     tester: ToolTester[SessionStatsTool],
 ) -> None:
     tester.log("[SCENE] Set Source [The Riverbank]")
-    tester.overlay.set_game_focused(False)
+    tester.overlay.game_focused = False
     play(tester, 10)
-    tester.overlay.set_game_focused(True)
+    tester.overlay.game_focused = True
     play(tester, 5)
 
     assert panel_texts(tester)[0] == "Played: 0:05"
@@ -129,7 +129,7 @@ def test_saves_the_session_when_the_game_loses_focus(
 ) -> None:
     play(tester, 30)
 
-    tester.overlay.set_game_focused(False)
+    tester.overlay.game_focused = False
 
     saved = tool(tester).context.state_file(Session).load()
     assert saved.seconds_played == 30

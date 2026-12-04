@@ -246,11 +246,11 @@ class TestToolContext:
         context.on_game_focus_changed(focus.append)
         assert context.game_focused
 
-        overlay.set_game_focused(False)
-        overlay.set_game_focused(False)
-        overlay.set_game_focused(True)
+        overlay.game_focused = False
+        overlay.game_focused = False
+        overlay.game_focused = True
         context.close()
-        overlay.set_game_focused(False)
+        overlay.game_focused = False
 
         assert focus == [False, True]
 

@@ -161,7 +161,7 @@ class TestPanel:
     ) -> None:
         assert tool.controls.isHidden()
 
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
 
         assert not tool.controls.isHidden()
 
@@ -178,7 +178,7 @@ class TestPanel:
         overlay.show()
         qtbot.waitExposed(overlay.window)
 
-        overlay.set_mode(mode)
+        overlay.mode = mode
 
         frame = overlay.panels[0].frame
         qtbot.waitUntil(lambda: frame.width() == frame.sizeHint().width())
@@ -192,7 +192,7 @@ class TestPanel:
     ) -> None:
         enter(log, "G1_1", "The Riverbank")
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         qtbot.waitExposed(overlay.window)
         default_controls = tool.controls.y()
 

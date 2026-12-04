@@ -52,7 +52,7 @@ def test_can_be_hidden_in_passive_mode(panel: Panel, overlay: Overlay) -> None:
     assert overlay.hidden_panels == {"Sample"}
     assert overlay.panels[0].frame.isHidden()
 
-    overlay.set_mode(OverlayMode.INTERACTIVE)
+    overlay.mode = OverlayMode.INTERACTIVE
     panel.hidden_when_passive = False
     assert not panel.hidden_when_passive
     assert overlay.hidden_panels == set()
@@ -60,7 +60,7 @@ def test_can_be_hidden_in_passive_mode(panel: Panel, overlay: Overlay) -> None:
 
 def test_close_handler_shows_a_close_button(panel: Panel, overlay: Overlay) -> None:
     closes: list[None] = []
-    overlay.set_mode(OverlayMode.INTERACTIVE)
+    overlay.mode = OverlayMode.INTERACTIVE
 
     panel.close_handler = lambda: closes.append(None)
     overlay.panels[0].close_button.click()

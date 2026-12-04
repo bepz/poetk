@@ -148,4 +148,4 @@ class ToolTester[T: Tool[Any]]:
 
     @mode.setter
     def mode(self, mode: OverlayMode) -> None:
-        self.overlay.set_mode(mode)
+        self.overlay.mode = mode

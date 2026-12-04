@@ -84,7 +84,7 @@ def start_tool(tester: ToolTester[Notes]) -> StartTool:
 @pytest.fixture
 def tool(start_tool: StartTool, overlay: Overlay) -> Notes:
     tool = start_tool()
-    overlay.set_mode(OverlayMode.INTERACTIVE)
+    overlay.mode = OverlayMode.INTERACTIVE
     return tool
 
 
@@ -94,7 +94,7 @@ def two_notes(
 ) -> Notes:
     add_notes(Act_1="One", Act_2="Two")
     tool = start_tool()
-    overlay.set_mode(OverlayMode.INTERACTIVE)
+    overlay.mode = OverlayMode.INTERACTIVE
     return tool
 
 
@@ -111,6 +111,10 @@ def listed(tool: Notes) -> list[str]:
 def choose(tool: Notes, title: str) -> None:
     """Open the note ``title`` in the editor."""
     tool.controls.notes.setCurrentRow(listed(tool).index(title))
+
+
+def switch_to_passive(overlay: Overlay) -> None:
+    overlay.mode = OverlayMode.PASSIVE
 
 
 def type_text(tool: Notes, markdown: str) -> None:
@@ -197,7 +201,7 @@ class TestNotePanel:
         chooser = two_notes.note_panels[0].chooser
         assert not chooser.isHidden()
 
-        overlay.set_mode(OverlayMode.PASSIVE)
+        overlay.mode = OverlayMode.PASSIVE
 
         assert chooser.isHidden()
 
@@ -243,7 +247,7 @@ class TestNotePanel:
         add_notes(Long="\n".join(f"- Line {n}" for n in range(40)))
         tool = start_tool()
         overlay.show()
-        overlay.set_mode(mode)
+        overlay.mode = mode
         qtbot.waitExposed(overlay.window)
 
         view = tool.note_panels[0].view
@@ -263,7 +267,7 @@ class TestNotePanel:
         overlay.show()
         qtbot.waitExposed(overlay.window)
 
-        overlay.set_mode(mode)
+        overlay.mode = mode
 
         note = frame(overlay, "notes.note-1")
         qtbot.waitUntil(lambda: note.size() == note.sizeHint())
@@ -433,7 +437,7 @@ class TestEditing:
         "leave",
         [
             lambda tool, overlay: choose(tool, "Act 2"),
-            lambda tool, overlay: overlay.set_mode(OverlayMode.PASSIVE),
+            lambda tool, overlay: switch_to_passive(overlay),
             lambda tool, overlay: tool.stop(),
         ],
         ids=["other note", "passive mode", "stop"],
@@ -458,7 +462,7 @@ class TestEditing:
         (folder.path / "Act 1.md").mkdir()
         type_text(two_notes, "One, edited")
 
-        overlay.set_mode(OverlayMode.PASSIVE)
+        overlay.mode = OverlayMode.PASSIVE
 
         assert two_notes.controls.status.text().startswith("Can't save Act 1:")
         assert two_notes.editor.toPlainText() == "One, edited"
@@ -629,7 +633,7 @@ class TestManaging:
         click(qtbot, two_notes.controls.rename)
         click(qtbot, two_notes.controls.delete)
 
-        overlay.set_mode(OverlayMode.PASSIVE)
+        overlay.mode = OverlayMode.PASSIVE
 
         assert not two_notes.controls.renaming
         assert not two_notes.controls.deleting
@@ -709,7 +713,7 @@ class TestChecklists:
         add_notes(Act_1=self.NOTE, Act_2="Two")
         tool = start_tool()
         overlay.show()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         qtbot.waitExposed(overlay.window)
         return tool
 
@@ -818,7 +822,7 @@ class TestSearch:
     ) -> Notes:
         add_notes(Act_1="Kill the Devourer", Act_2="Find the caravan", Bosses="")
         tool = start_tool()
-        overlay.set_mode(OverlayMode.INTERACTIVE)
+        overlay.mode = OverlayMode.INTERACTIVE
         return tool
 
     def search(self, tool: Notes, query: str) -> None:
@@ -915,7 +919,7 @@ class TestChangesOutside:
         qtbot.waitUntil(lambda: "Act 3" in listed(two_notes))
         assert two_notes.editor.toPlainText() == "One, edited here"
         assert shown(two_notes) == ["One, edited here"]
-        overlay.set_mode(OverlayMode.PASSIVE)
+        overlay.mode = OverlayMode.PASSIVE
         assert folder.read("Act 1") == "One, edited here"
 
     def test_added_note_is_listed_and_offered(

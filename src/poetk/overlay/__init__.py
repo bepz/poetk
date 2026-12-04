@@ -57,7 +57,7 @@ class OverlayMode(Enum):
 
 
 type PanelOptions = Callable[[OverlayPanel], Callable[[], None] | None]
-"""Finds the function that opens a panel's options, see `Overlay.set_panel_options`."""
+"""Finds the function that opens a panel's options, see `Overlay.panel_options`."""
 
 
 class Overlay:
@@ -65,7 +65,7 @@ class Overlay:
 
     The overlay covers the primary screen and starts in passive mode. In
     interactive mode, clicking anywhere outside the panels returns to passive
-    mode. It is only visible while the game has focus, see `set_game_focused`.
+    mode. It is only visible while the game has focus, see `game_focused`.
 
     In interactive mode, the user can minimize a panel with the button in its
     title. It is then hidden in both modes, and a button left of the options
@@ -74,9 +74,7 @@ class Overlay:
 
     def __init__(self) -> None:
         """Create the overlay window. Call `show` to display it."""
-        self.window = _OverlayWindow(
-            on_background_clicked=lambda: self.set_mode(OverlayMode.PASSIVE)
-        )
+        self.window = _OverlayWindow(on_background_clicked=self._return_to_passive)
         self.window.setWindowTitle("poetk overlay")
         self.window.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.window.setWindowFlags(
@@ -178,18 +176,18 @@ class Overlay:
 
     @property
     def game_focused(self) -> bool:
-        """Whether the game has focus. The overlay is hidden while it doesn't."""
-        return self._game_focused
-
-    def set_game_focused(self, focused: bool) -> None:
-        """Hide the overlay while the game doesn't have focus, and show it again.
+        """Whether the game has focus. The overlay is hidden while it doesn't.
 
         Losing focus also returns the overlay to passive mode.
         """
+        return self._game_focused
+
+    @game_focused.setter
+    def game_focused(self, focused: bool) -> None:
         changed = focused != self._game_focused
         self._game_focused = focused
         if not focused:
-            self.set_mode(OverlayMode.PASSIVE)
+            self.mode = OverlayMode.PASSIVE
         self._update_visibility()
         if changed:
             for handler in list(self._focus_handlers):
@@ -209,12 +207,17 @@ class Overlay:
     def _update_visibility(self) -> None:
         self.window.setVisible(self._shown and self._game_focused)
 
-    def set_opacity(self, opacity: float) -> None:
-        """Set the opacity of the whole overlay, from 0 (invisible) to 1.
+    @property
+    def opacity(self) -> float:
+        """The opacity of the whole overlay, from 0 (invisible) to 1.
 
         While the options or a cover are shown, the overlay stays fully opaque
         so they remain readable at any opacity.
         """
+        return self._opacity
+
+    @opacity.setter
+    def opacity(self, opacity: float) -> None:
         self._opacity = opacity
         self._update_opacity()
 
@@ -258,19 +261,20 @@ class Overlay:
     def _update_opacity(self) -> None:
         covered = self._cover is not None and not self._cover.isHidden()
         opaque = self.options_visible or covered
-        self.window.set_opacity(1.0 if opaque else self._opacity)
+        self.window.opacity = 1.0 if opaque else self._opacity
 
     @property
     def mode(self) -> OverlayMode:
-        """The current interaction mode."""
-        return self._mode
+        """The current interaction mode.
 
-    def set_mode(self, mode: OverlayMode) -> None:
-        """Switch to ``mode`` and notify mode change handlers.
-
+        Setting it switches modes and notifies mode change handlers.
         Interactive mode is only possible while the game has focus, because the
         overlay is hidden otherwise.
         """
+        return self._mode
+
+    @mode.setter
+    def mode(self, mode: OverlayMode) -> None:
         if mode is self._mode:
             return
         if mode is OverlayMode.INTERACTIVE and not self._game_focused:
@@ -279,7 +283,7 @@ class Overlay:
         self._mode = mode
         interactive = mode is OverlayMode.INTERACTIVE
         _set_click_through(self.window, not interactive)
-        self.window.set_dimmed(interactive)
+        self.window.dimmed = interactive
         self._options_button.setVisible(interactive)
         self._dock.setVisible(interactive)
         if not interactive:
@@ -302,9 +306,12 @@ class Overlay:
     def toggle_mode(self) -> None:
         """Switch between passive and interactive mode."""
         if self._mode is OverlayMode.PASSIVE:
-            self.set_mode(OverlayMode.INTERACTIVE)
+            self.mode = OverlayMode.INTERACTIVE
         else:
-            self.set_mode(OverlayMode.PASSIVE)
+            self.mode = OverlayMode.PASSIVE
+
+    def _return_to_passive(self) -> None:
+        self.mode = OverlayMode.PASSIVE
 
     def on_mode_changed(
         self, handler: Callable[[OverlayMode], None]
@@ -342,17 +349,17 @@ class Overlay:
 
     @property
     def cover(self) -> QWidget | None:
-        """The widget that covers the overlay in interactive mode, see `set_cover`."""
-        return self._cover
-
-    def set_cover(self, widget: QWidget | None) -> None:
-        """Cover the whole overlay with ``widget`` in interactive mode, or stop.
+        """The widget that covers the whole overlay in interactive mode, if any.
 
         The cover is above the panels and takes every click, so that the user
         deals with it before anything else, e.g. with a question that can't
         wait. It shows each time the overlay becomes interactive, until it is
         set to `None`. A cover set before is deleted.
         """
+        return self._cover
+
+    @cover.setter
+    def cover(self, widget: QWidget | None) -> None:
         if self._cover is not None:
             self._cover.deleteLater()
         self._cover = widget
@@ -568,13 +575,16 @@ class Overlay:
         """Whether ``panel``, added with ``on_demand=True``, is open."""
         return panel in self._open_panels
 
-    def set_panel_options(self, options_for: PanelOptions) -> None:
-        """Offer an options button in the menu of panels that have options.
+    @property
+    def panel_options(self) -> PanelOptions:
+        """Finds the function that opens a panel's options, or `None`.
 
-        Args:
-            options_for: Returns a function that opens the options of a
-                panel, or `None` if the panel has none.
+        The menu of a panel offers an options button if it finds one.
         """
+        return self._panel_options
+
+    @panel_options.setter
+    def panel_options(self, options_for: PanelOptions) -> None:
         self._panel_options = options_for
 
     def options_for(self, panel: OverlayPanel) -> Callable[[], None] | None:

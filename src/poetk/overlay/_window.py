@@ -36,13 +36,23 @@ class _OverlayWindow(QWidget):
         self._on_background_clicked = on_background_clicked
         self._dimmed = False
 
-    def set_opacity(self, opacity: float) -> None:
-        """Set the window opacity, from 0 (invisible) to 1."""
+    @property
+    def opacity(self) -> float:
+        """The window opacity, from 0 (invisible) to 1."""
+        return self.windowOpacity()
+
+    @opacity.setter
+    def opacity(self, opacity: float) -> None:
         self.setWindowOpacity(opacity)
         self.update()
 
-    def set_dimmed(self, dimmed: bool) -> None:
-        """Darken the game below the overlay, or stop darkening it."""
+    @property
+    def dimmed(self) -> bool:
+        """Whether the game below the overlay is darkened."""
+        return self._dimmed
+
+    @dimmed.setter
+    def dimmed(self, dimmed: bool) -> None:
         self._dimmed = dimmed
         self.update()
 
@@ -53,8 +63,8 @@ class _OverlayWindow(QWidget):
     def _background(self) -> QColor:
         # The window opacity fades the background too, so compensate for it.
         # Qt rounds the opacity, so use the value it actually applies.
-        opacity = max(self.windowOpacity(), 1 / 255)
-        alpha = _DIM_ALPHA if self._dimmed else _TINT_ALPHA
+        opacity = max(self.opacity, 1 / 255)
+        alpha = _DIM_ALPHA if self.dimmed else _TINT_ALPHA
         return QColor(0, 0, 0, min(math.ceil(alpha / opacity), 255))
 
     @override

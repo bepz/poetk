@@ -134,13 +134,13 @@ class Application:
         self.poll_timer.setInterval(POLL_INTERVAL_MS)
 
         self.poll_timer.timeout.connect(self.client_log.poll)
-        self.overlay.set_game_focused(self.game_focus.focused)
-        self.game_focus.changed.connect(self.overlay.set_game_focused)
+        self.overlay.game_focused = self.game_focus.focused
+        self.game_focus.changed.connect(self._game_focus_changed)
         self.overlay.on_mode_changed(self._return_to_game_when_passive)
         # A radial menu takes the foreground while it shows.
         self.overlay.on_menu_closed(self.game_focus.return_to_game)
         self.overlay.on_options_requested(self.open_options)
-        self.overlay.set_panel_options(self._panel_options)
+        self.overlay.panel_options = self._panel_options
         self.options.closed.connect(self.overlay.hide_options)
         # A theme the user chose shows right away; Cancel goes back to the
         # saved one, OK or Apply saves it.
@@ -226,6 +226,9 @@ class Application:
             return None
         return lambda: self.open_options(self.tools.name(tool_id))
 
+    def _game_focus_changed(self, focused: bool) -> None:
+        self.overlay.game_focused = focused
+
     def _return_to_game_when_passive(self, mode: OverlayMode) -> None:
         # A click on the overlay's background takes the foreground from the
         # game, so the next click would only bring the game back.
@@ -273,7 +276,7 @@ class Application:
 
     def _apply_global_config(self, config: GlobalConfig) -> None:
         theme.set_current(theme.THEMES[config.theme])
-        self.overlay.set_opacity(config.overlay_opacity)
+        self.overlay.opacity = config.overlay_opacity
         self._set_toggle_shortcut(config.toggle_shortcut)
         log_path = config.client_log_path or find_client_log(self._log_candidates)
         if log_path != self.client_log.path:
