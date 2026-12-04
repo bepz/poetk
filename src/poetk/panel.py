@@ -34,10 +34,11 @@ class Panel:
     def icon(self) -> Path | None:
         """An image file, shown on the button of the minimized panel.
 
-        While the user minimizes the panel, a button left of the options icon
-        shows it again. Without an icon, the button shows the first letters
-        of the title's first two words, such as RE for *Route editor*. An
-        SVG icon shows in the theme's accent, see `poetk.theme.icon`.
+        While the user minimizes the panel, a button in the icon bar, next to
+        the options icon, shows it again. Without an icon, the button shows
+        the first letters of the title's first two words, such as RE for
+        *Route editor*. An SVG icon shows in the theme's accent, see
+        `poetk.theme.icon`.
         """
         return self._panel.icon
 

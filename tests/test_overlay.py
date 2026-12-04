@@ -26,7 +26,7 @@ from poetk.radial_menu import RadialItem
 
 
 def options_button(overlay: Overlay) -> QPushButton:
-    button = overlay.window.findChild(QPushButton)
+    button = overlay.window.findChild(QPushButton, "optionsButton")
     assert button is not None
     return button
 

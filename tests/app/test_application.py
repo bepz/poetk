@@ -21,7 +21,7 @@ from poetk.app.global_config import GlobalConfig
 from poetk.app.updates import UpdateCheck
 from poetk.config import Resolution
 from poetk.hotkeys import parse_shortcut
-from poetk.overlay import OverlayMode, _PanelMenu
+from poetk.overlay import IconBarDirection, OverlayMode, _PanelMenu
 from poetk.radial_menu import RadialItem
 from poetk.theme import ThemeName
 from tests.app.conftest import FakeHotkeyBackend, FakeReleases
@@ -290,6 +290,40 @@ class TestPanelLayout:
 
         assert app.overlay.is_minimized(app.overlay.panels[0])
 
+    def test_turned_icon_bar_is_saved(
+        self, app: Application, layout_path: Path, qtbot: QtBot
+    ) -> None:
+        app.overlay.mode = OverlayMode.INTERACTIVE
+        qtbot.waitExposed(app.overlay.window)
+        bar_menu = app.overlay.window.findChild(QWidget, "iconBarMenu")
+        assert bar_menu is not None
+        turn_button = bar_menu.findChild(QPushButton)
+        assert turn_button is not None
+
+        turn_button.click()
+
+        saved = json.loads(layout_path.read_text())
+        assert saved["overlay"]["icon_bar_direction"] == "down"
+        assert saved["overlay"]["icon_bar_position"] is None
+
+    def test_icon_bar_is_restored(self, make_app: Any, layout_path: Path) -> None:
+        layout_path.write_text(
+            json.dumps(
+                {
+                    "overlay": {
+                        "icon_bar_position": [40, 300],
+                        "icon_bar_direction": "up",
+                    }
+                }
+            )
+        )
+        app = make_app()
+
+        app.start()
+
+        assert app.overlay.icon_bar_position == (40, 300)
+        assert app.overlay.icon_bar_direction is IconBarDirection.UP
+
     def test_reset_from_the_options_clears_saved_positions(
         self, make_app: Any, layout_path: Path
     ) -> None:
@@ -398,11 +432,8 @@ class TestWhileRunning:
         self, app: Application, qtbot: QtBot
     ) -> None:
         app.overlay.mode = OverlayMode.INTERACTIVE
-        icon = next(
-            button
-            for button in app.overlay.window.findChildren(QPushButton)
-            if button.parentWidget() is app.overlay.window
-        )
+        icon = app.overlay.window.findChild(QPushButton, "optionsButton")
+        assert icon is not None
 
         qtbot.mouseClick(icon, Qt.MouseButton.LeftButton)
 

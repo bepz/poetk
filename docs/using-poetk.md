@@ -29,10 +29,10 @@ In interactive mode:
 - **Move a panel** by dragging its title. poetk remembers where you put it,
   also across restarts.
 - **Minimize a panel** with the line button at the right of its title. It
-  then disappears in both modes, and a button for it appears left of the
-  cogwheel, with the panel's icon or the first letters of its title, such
-  as *NE* for *Notes editor*. Click that button to bring the panel back.
-  poetk remembers minimized panels, also across restarts.
+  then disappears in both modes, and a button for it appears in the icon
+  bar next to the cogwheel, with the panel's icon or the first letters of
+  its title, such as *NE* for *Notes editor*. Click that button to bring
+  the panel back. poetk remembers minimized panels, also across restarts.
 - **Close a panel** with the × at the right of its title, if it has one.
   Only panels you can open again have it, such as the options, the Route
   editor and note panels.
@@ -50,7 +50,27 @@ In interactive mode:
       resizes the panel while you drag it. A panel can't get smaller than
       its content needs. poetk remembers the size, also across restarts.
 - **Reset all panels** with *Reset panel positions* on the *General* page of
-  the options. This also gives them their automatic size again.
+  the options. This also gives them their automatic size again, and puts
+  the icon bar back in its corner.
+
+## The icon bar
+
+In interactive mode, the icon bar holds the cogwheel, which opens the
+options, and the buttons of minimized panels. It starts in the top right
+corner and grows to the left as you minimize panels.
+
+- **Move the bar** by dragging the dotted grip at its far end. The cogwheel
+  stays where you drop it, also when buttons come and go.
+- **Hover over the bar** to show its menu, past the grip:
+    - The circular arrow turns the bar, so that it grows down, to the
+      right, up, or to the left again from the cogwheel. Each click turns
+      it once more.
+    - The back arrow puts the bar back in the top right corner, growing to
+      the left.
+
+The options open next to the cogwheel, on the side with room, unless you
+moved them yourself. poetk remembers where you put the bar and how you
+turned it, also across restarts.
 
 ## Radial menus
 
@@ -62,8 +82,8 @@ and the game gets the focus back.
 
 ## Options
 
-Click the cogwheel in the top right corner of the overlay in interactive
-mode. The options open on the overlay, with a list of pages on the left:
+Click the cogwheel in the [icon bar](#the-icon-bar), in the top right
+corner of the overlay unless you moved it, in interactive mode. The options open on the overlay, with a list of pages on the left:
 
 General
 :   poetk's own options:
@@ -139,7 +159,7 @@ tells you so.
 | File                              | Contents                                         |
 | --------------------------------- | ------------------------------------------------ |
 | `%APPDATA%\poetk\config.json`     | The options of poetk and all tools.              |
-| `%APPDATA%\poetk\layout.json`     | Where you moved panels, and which ones you hid. |
+| `%APPDATA%\poetk\layout.json`     | Where you moved panels and the icon bar, and which panels you hid. |
 | `%APPDATA%\poetk\updates.json`    | The version you chose to skip, if any.           |
 | `%APPDATA%\poetk\poetk.lock`      | Shows that poetk runs, so that it doesn't start twice. |
 | `%APPDATA%\poetk\poetk.log`       | What poetk did, and errors. Starts over at 1 MB; the two before are kept as `poetk.log.1` and `.2`. |

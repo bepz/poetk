@@ -34,7 +34,14 @@ from poetk.config import (
     Resolution,
 )
 from poetk.hotkeys import HotkeyError
-from poetk.overlay import Overlay, OverlayMode, OverlayPanel, Position, Size
+from poetk.overlay import (
+    IconBarDirection,
+    Overlay,
+    OverlayMode,
+    OverlayPanel,
+    Position,
+    Size,
+)
 from poetk.state import StateFile
 from poetk.tool import Tool
 
@@ -66,6 +73,10 @@ class OverlayLayout(BaseModel):
     minimized_panels: list[str] = Field(
         default_factory=list, description="Panels the user minimized."
     )
+    icon_bar_position: Position | None = Field(
+        default=None, description="Where the user moved the options icon to."
+    )
+    icon_bar_direction: IconBarDirection = IconBarDirection.LEFT
 
 
 class Application:
@@ -150,6 +161,7 @@ class Application:
         self.overlay.on_panels_resized(lambda sizes: self._save_layout())
         self.overlay.on_panels_hidden(lambda hidden: self._save_layout())
         self.overlay.on_panels_minimized(lambda minimized: self._save_layout())
+        self.overlay.on_icon_bar_moved(self._save_layout)
         self.options.reset_positions_requested.connect(
             self.overlay.reset_panel_positions
         )
@@ -256,6 +268,8 @@ class Application:
             self.overlay.restore_panel_sizes(layout.panel_sizes)
             self.overlay.restore_hidden_panels(layout.hidden_panels)
             self.overlay.restore_minimized_panels(layout.minimized_panels)
+            self.overlay.icon_bar_direction = layout.icon_bar_direction
+            self.overlay.icon_bar_position = layout.icon_bar_position
 
     def _save_layout(self) -> None:
         self.layout.update(
@@ -264,6 +278,8 @@ class Application:
                 panel_sizes=dict(self.overlay.panel_sizes),
                 hidden_panels=sorted(self.overlay.hidden_panels),
                 minimized_panels=sorted(self.overlay.minimized_panels),
+                icon_bar_position=self.overlay.icon_bar_position,
+                icon_bar_direction=self.overlay.icon_bar_direction,
             )
         )
 

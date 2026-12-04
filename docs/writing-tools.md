@@ -315,8 +315,8 @@ self.editor.close_handler = self.editor.close
 
 ### Minimized panels
 
-The user can minimize any panel with the button in its title. A button left
-of the options icon then brings it back. It shows the first letters of the
+The user can minimize any panel with the button in its title. A button in
+the overlay's icon bar, next to the options icon, then brings it back. It shows the first letters of the
 panel's title, such as *RE* for *Route editor*, or an icon the tool gives
 the panel:
 

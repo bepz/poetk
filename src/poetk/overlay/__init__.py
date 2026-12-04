@@ -16,20 +16,21 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import theme
+from poetk.overlay._bar import IconBarDirection, _IconBar
 from poetk.overlay._menu import _PanelMenu
 from poetk.overlay._panel import OverlayPanel, _keep_inside
 from poetk.overlay._style import (
-    _ICONS,
+    _OVERLAY_MARGIN,
     _PANEL_MENU_BUTTON_SIZE,
     _PANEL_MENU_GAP,
     _dock_button_style,
-    _options_button_style,
 )
 from poetk.overlay._window import _OverlayWindow, _set_click_through
 from poetk.radial_menu import RadialItem, RadialMenu
 from poetk.theme import ICON_SIZE
 
 __all__ = [
+    "IconBarDirection",
     "Overlay",
     "OverlayMode",
     "OverlayPanel",
@@ -67,9 +68,10 @@ class Overlay:
     interactive mode, clicking anywhere outside the panels returns to passive
     mode. It is only visible while the game has focus, see `game_focused`.
 
-    In interactive mode, the user can minimize a panel with the button in its
-    title. It is then hidden in both modes, and a button left of the options
-    icon brings it back.
+    In interactive mode, the icon bar shows the options icon. The user can
+    minimize a panel with the button in its title. It is then hidden in both
+    modes, and a button in the icon bar brings it back. The user can move the
+    icon bar by its grip, and turn it with the menu that shows next to it.
     """
 
     def __init__(self) -> None:
@@ -83,18 +85,11 @@ class Overlay:
             | Qt.WindowType.Tool
         )
 
-        self._options_button = QPushButton(theme.icon(_ICONS / "gear.svg"), "")
-        self._options_button.setIconSize(ICON_SIZE)
-        self._options_button.setFixedSize(
-            _PANEL_MENU_BUTTON_SIZE, _PANEL_MENU_BUTTON_SIZE
+        self._bar = _IconBar(
+            self.window, self._icon_bar_moving, self._report_icon_bar_moved
         )
-        self._options_button.setToolTip("Options")
-        theme.style(self._options_button, _options_button_style)
-        # Keep its space while hidden, or the panels below move with the mode.
-        size_policy = self._options_button.sizePolicy()
-        size_policy.setRetainSizeWhenHidden(True)
-        self._options_button.setSizePolicy(size_policy)
-        self._options_button.hide()
+        self._bar.hide()
+        self._options_button = self._bar.options_button
 
         self._panel_column = QVBoxLayout()
         self._panel_column.addStretch()
@@ -110,22 +105,13 @@ class Overlay:
         )
         self._options_panel.frame.hide()
 
-        self._dock = QWidget()
-        """Buttons that restore minimized panels, left of the options icon."""
-        self._dock_layout = QHBoxLayout(self._dock)
-        self._dock_layout.setContentsMargins(0, 0, 0, 0)
-        self._dock_layout.setSpacing(_PANEL_MENU_GAP)
-        self._dock_buttons: list[QPushButton] = []
-        self._dock.hide()
-
-        top_bar = QHBoxLayout()
-        top_bar.addStretch()
-        top_bar.addWidget(self._dock)
-        top_bar.addWidget(self._options_button)
-
         layout = QVBoxLayout(self.window)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.addLayout(top_bar)
+        layout.setContentsMargins(
+            _OVERLAY_MARGIN, _OVERLAY_MARGIN, _OVERLAY_MARGIN, _OVERLAY_MARGIN
+        )
+        # The icon bar's place by default. Panels stay below it, also when the
+        # user moves the bar, so that they don't move with it.
+        layout.addSpacing(_PANEL_MENU_BUTTON_SIZE)
         self._content = QHBoxLayout()
         self._content.addLayout(self._panel_column)
         self._content.addStretch()
@@ -157,6 +143,7 @@ class Overlay:
         self._visibility_handlers: list[Callable[[Set[str]], None]] = []
         self._minimized: set[str] = set()
         self._minimize_handlers: list[Callable[[Set[str]], None]] = []
+        self._icon_bar_handlers: list[Callable[[], None]] = []
         self._panel_menu = _PanelMenu(self)
         self._panel_menu.watch(self._options_panel)
         _set_click_through(self.window, True)
@@ -166,6 +153,7 @@ class Overlay:
         screen = QGuiApplication.primaryScreen()
         self.window.setGeometry(screen.geometry())
         self._shown = True
+        self._bar.place()
         for panel in self._all_panels():
             self._place(panel)  # The screen may be smaller than when it was moved.
         for layer in self._layers:
@@ -233,7 +221,7 @@ class Overlay:
         return not self._options_panel.frame.isHidden()
 
     def show_options(self, widget: QWidget) -> None:
-        """Show ``widget`` in the options panel below the options icon.
+        """Show ``widget`` in the options panel next to the options icon.
 
         A different widget shown before is removed and deleted. The panel
         stays open until `hide_options`, but is hidden while the overlay is
@@ -244,6 +232,7 @@ class Overlay:
             self._options_panel.add_widget(widget)
         self._options_open = True
         self._update_options_visibility()
+        self._place(self._options_panel)  # Next to the options icon, by its size.
 
     def hide_options(self) -> None:
         """Close the options panel."""
@@ -284,10 +273,10 @@ class Overlay:
         interactive = mode is OverlayMode.INTERACTIVE
         _set_click_through(self.window, not interactive)
         self.window.dimmed = interactive
-        self._options_button.setVisible(interactive)
-        self._dock.setVisible(interactive)
+        self._bar.setVisible(interactive)
         if not interactive:
             self._panel_menu.close_menu()
+            self._bar.menu.close_menu()
         self._update_options_visibility()
         self._update_cover_visibility()
         for panel in self._panels:
@@ -479,7 +468,12 @@ class Overlay:
             self._place(panel)
 
     def reset_panel_positions(self) -> None:
-        """Put all panels back where, and as large as, the overlay makes them."""
+        """Put all panels back where, and as large as, the overlay makes them.
+
+        This also puts the icon bar back in the top right corner.
+        """
+        if not self._bar.at_default:
+            self._bar.reset()
         self._sizes.clear()
         for panel in self._all_panels():
             panel._size = None
@@ -643,7 +637,7 @@ class Overlay:
         """Minimize ``panel``, or show it again.
 
         A minimized panel is hidden in both modes. In interactive mode, a
-        button left of the options icon shows it again.
+        button in the icon bar shows it again.
         """
         if minimized:
             self._minimized.add(panel.id)
@@ -680,21 +674,58 @@ class Overlay:
 
     @property
     def dock_buttons(self) -> Sequence[QPushButton]:
-        """The buttons that show minimized panels again, from left to right."""
-        return list(self._dock_buttons)
+        """The buttons that show minimized panels again, from the options icon on."""
+        return self._bar.dock_buttons
 
     def _update_dock(self) -> None:
         """Offer a button for each minimized panel that would show otherwise."""
-        for button in self._dock_buttons:
-            self._dock_layout.removeWidget(button)
-            button.deleteLater()
-        self._dock_buttons = [
+        self._bar.dock_buttons = [
             self._dock_button(panel)
             for panel in self._panels
             if self.is_minimized(panel) and (not panel.on_demand or self.is_open(panel))
         ]
-        for button in self._dock_buttons:
-            self._dock_layout.addWidget(button)
+
+    @property
+    def icon_bar_position(self) -> Position | None:
+        """Where the user moved the icon bar to, or `None` for the top right corner.
+
+        It is the top left corner of the options icon, which stays in place
+        while the bar turns, and while buttons of minimized panels come and go.
+        """
+        position = self._bar.position
+        return None if position is None else (position.x(), position.y())
+
+    @icon_bar_position.setter
+    def icon_bar_position(self, position: Position | None) -> None:
+        self._bar.position = None if position is None else QPoint(*position)
+        self._place(self._options_panel)
+
+    @property
+    def icon_bar_direction(self) -> IconBarDirection:
+        """Which way the icon bar grows from the options icon."""
+        return self._bar.direction
+
+    @icon_bar_direction.setter
+    def icon_bar_direction(self, direction: IconBarDirection) -> None:
+        self._bar.direction = direction
+        self._place(self._options_panel)
+
+    def on_icon_bar_moved(self, handler: Callable[[], None]) -> Callable[[], None]:
+        """Call ``handler`` whenever the user moves, turns or resets the icon bar.
+
+        Returns:
+            A function that removes the handler again.
+        """
+        self._icon_bar_handlers.append(handler)
+        return lambda: self._icon_bar_handlers.remove(handler)
+
+    def _icon_bar_moving(self) -> None:
+        self._panel_menu.close_menu()
+        self._place(self._options_panel)  # It opens next to the options icon.
+
+    def _report_icon_bar_moved(self) -> None:
+        for handler in list(self._icon_bar_handlers):
+            handler()
 
     def _dock_button(self, panel: OverlayPanel) -> QPushButton:
         if panel.icon is None:
@@ -741,11 +772,40 @@ class Overlay:
         """Move ``panel`` to its remembered position, if it has one."""
         position = self._positions.get(panel.id)
         if position is None:
+            if panel is self._options_panel:
+                self._place_options_next_to_icon()
             return
         self._release_from_layout(panel)
         if self._shown:
             position = _keep_inside(position, panel.frame, self.window)
         panel.frame.move(position)
+
+    def _place_options_next_to_icon(self) -> None:
+        """Open the options next to the options icon, on the side with room."""
+        options = self._options_panel.frame
+        if self._bar.at_default:
+            # Below the icon, beside the panels opened on demand.
+            self._content.removeWidget(options)
+            self._content.addWidget(options, alignment=Qt.AlignmentFlag.AlignTop)
+            return
+        self._release_from_layout(self._options_panel)
+        icon = self._bar.options_icon_geometry()
+        screen = self.window.rect()
+        on_the_right = icon.center().x() > screen.center().x()
+        at_the_top = icon.center().y() < screen.center().y()
+        if self._bar.direction.is_horizontal:
+            x = icon.right() + 1 - options.width() if on_the_right else icon.left()
+            if at_the_top:
+                y = icon.bottom() + 1 + _PANEL_MENU_GAP
+            else:
+                y = icon.top() - _PANEL_MENU_GAP - options.height()
+        else:
+            if on_the_right:
+                x = icon.left() - _PANEL_MENU_GAP - options.width()
+            else:
+                x = icon.right() + 1 + _PANEL_MENU_GAP
+            y = icon.top() if at_the_top else icon.bottom() + 1 - options.height()
+        options.move(_keep_inside(QPoint(x, y), options, self.window))
 
     def _release_from_layout(self, panel: OverlayPanel) -> None:
         """Let a moved panel stay where the user puts it."""
@@ -761,8 +821,7 @@ class Overlay:
     def _return_to_layout(self, panel: OverlayPanel) -> None:
         self._positions.pop(panel.id, None)
         if panel is self._options_panel:
-            self._content.removeWidget(panel.frame)
-            self._content.addWidget(panel.frame, alignment=Qt.AlignmentFlag.AlignTop)
+            self._place_options_next_to_icon()
         else:
             # Keep the order in which the panels were added.
             column = self._on_demand_column if panel.on_demand else self._panel_column
@@ -777,6 +836,7 @@ class Overlay:
         panel._fit_size()
 
     def _finish_drag(self, panel: OverlayPanel, mouse_over_panel: bool) -> None:
+        self._bar.raise_()  # The panel was raised to move above the others.
         self._positions[panel.id] = panel.frame.pos()
         self._report_positions()
         if mouse_over_panel:

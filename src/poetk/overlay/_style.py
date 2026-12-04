@@ -100,6 +100,9 @@ QPushButton {{
 """
 
 
+_OVERLAY_MARGIN = 16
+"""Space between the screen's edges and what the overlay places, in pixels."""
+
 _PANEL_MENU_HIDE_DELAY_MS = 300
 """Leaves time to move the mouse from a panel to its menu."""
 
