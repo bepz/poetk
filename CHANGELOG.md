@@ -4,6 +4,27 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.4.0 (2026-12-04)
+
+> [!WARNING]
+> This release has 1 breaking change. Read what to do about it before you update.
+
+### Breaking changes
+
+- **Theme: Let the user choose the overlay's theme**\
+poetk.theme no longer has GOLD, TEXT, DIM, HEADING_STYLE and DIM_STYLE, as fixed colors can't follow the theme. Replace label.setStyleSheet(theme.HEADING_STYLE) with theme.style_heading(label), DIM_STYLE likewise with theme.style_dim, and colors in your own style sheets with theme.style(widget, lambda colors: f"color: {colors.accent};"), using colors.accent, colors.text and colors.dim for GOLD, TEXT and DIM. Where you painted with them, read theme.current() while painting. Load SVG icons with theme.icon(path) rather than QIcon.
+
+### Features
+
+- **Theme:** Let the user choose the overlay's theme *(breaking)*
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **Changelog:** Keep migration notes as their author wrote them
+
+</details>
+
 ## 0.3.0 (2026-12-04)
 
 ### Features
@@ -55,31 +76,31 @@ The Heatmap tool is gone. Its recording stays in %APPDATA%\poetk\tools\heatmap a
 ### Breaking changes
 
 - **Campaign Buddy: Open the route editor from the campaign buddy**\
-The Campaign Buddy Editor tool is gone. Open the editor with "Edit route" on the Campaign Buddy's panel instead.
+the Campaign Buddy Editor tool is gone. Open the editor with "Edit route" on the Campaign Buddy's panel instead.
 
 - **Campaign Buddy: Write notes in Markdown**\
-Notes in route files are a Markdown string. Routes with a list of notes still load, with each note as a bullet, and are saved in the new form.
+notes in route files are a Markdown string. Routes with a list of notes still load, with each note as a bullet, and are saved in the new form.
 
 - **Client Log: Create log events with keyword arguments**\
-Create events with keywords, e.g. AreaGenerated(timestamp=now, area_id="G1_1", level=1, seed=0).
+create events with keywords, e.g. AreaGenerated(timestamp=now, area_id="G1_1", level=1, seed=0).
 
 - **Config: Store options and the panel layout as json**\
-Config.toml and layout.toml are no longer read. Options and panel positions start from their defaults, or can be copied to config.json and layout.json by hand.
+config.toml and layout.toml are no longer read. Options and panel positions start from their defaults, or can be copied to config.json and layout.json by hand.
 
 - **Hotkeys: Keep the hotkey rules in one framework module**\
-Import Hotkey and HotkeyError from poetk (or poetk.hotkeys) instead of poetk.config and poetk.tool. Global hotkeys reject letters, digits and Space without a modifier.
+import Hotkey and HotkeyError from poetk (or poetk.hotkeys) instead of poetk.config and poetk.tool. Global hotkeys reject letters, digits and Space without a modifier.
 
 - **Notes: Fill resized panels**\
-The Notes option Max height is gone. Resize the panel instead; until then, notes grow up to 400 pixels as before.
+the Notes option Max height is gone. Resize the panel instead; until then, notes grow up to 400 pixels as before.
 
 - **Notes: Split notes into an editor and note panels**\
-The Next note and Previous note hotkeys are gone; choose the note on each note panel instead. Show/hide now hides or shows all note panels. Note panels start at the default place once, as the old panel's saved position and size don't carry over.
+the Next note and Previous note hotkeys are gone; choose the note on each note panel instead. Show/hide now hides or shows all note panels. Note panels start at the default place once, as the old panel's saved position and size don't carry over.
 
 - **poetk: Make poetk the only import for tools**\
-Import tool API names from poetk, not from its modules. MIN_TEXT_WIDTH and MIN_TEXT_HEIGHT moved to poetk.theme.
+import tool API names from poetk, not from its modules. MIN_TEXT_WIDTH and MIN_TEXT_HEIGHT moved to poetk.theme.
 
 - **Speedrun Timer: Remove the comparison with a saved run**\
-The Compare with option is gone. poetk keeps the saved value in the configuration file until the tool's options are saved again.
+the Compare with option is gone. poetk keeps the saved value in the configuration file until the tool's options are saved again.
 
 - **Tool: Give each tool a data folder**\
 ToolContext takes a required keyword argument data_dir. Tests that create a context must pass a folder, e.g. a temporary one.
