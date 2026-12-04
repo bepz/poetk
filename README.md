@@ -30,8 +30,9 @@ just happened, whatever a tool decides is useful.
 poetk supports **Path of Exile 2 on Windows**. Path of Exile 1 support is
 planned for later.
 
-To read the documentation, run `uv run zensical serve` and open the address
-it prints.
+The documentation, for players and tool authors, is at
+[bepz.github.io/poetk](https://bepz.github.io/poetk/). It shows the latest
+release.
 
 ## Running poetk
 
