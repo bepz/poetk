@@ -4,6 +4,13 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.5.0 (2026-12-04)
+
+### Features
+
+- **App:** Offer new releases over the whole overlay
+- **Overlay:** Let a widget cover the whole overlay in interactive mode
+
 ## 0.4.0 (2026-12-04)
 
 > [!WARNING]
