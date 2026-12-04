@@ -59,9 +59,9 @@ In interactive mode, the icon bar holds the cogwheel, which opens the
 options, and the buttons of minimized panels. It starts in the top right
 corner and grows to the left as you minimize panels.
 
-- **Move the bar** by dragging the dotted grip at its far end. The cogwheel
-  stays where you drop it, also when buttons come and go.
-- **Hover over the bar** to show its menu, past the grip:
+- **Move the bar** by dragging the dotted grip next to the cogwheel. The
+  cogwheel stays where you drop it, also when buttons come and go.
+- **Hover over the bar** to show its menu, past the bar's far end:
     - The circular arrow turns the bar, so that it grows down, to the
       right, up, or to the left again from the cogwheel. Each click turns
       it once more.

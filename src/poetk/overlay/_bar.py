@@ -60,6 +60,13 @@ _BOX_DIRECTIONS = {
 _GRIP_THICKNESS = 16
 """How wide the grip is along the bar, in pixels."""
 
+_HEAD = _GRIP_THICKNESS + _PANEL_MENU_GAP
+"""The space of the grip before the options icon, in pixels."""
+
+_MENU_DISTANCE = 3 * _PANEL_MENU_GAP
+"""Between the bar's far end and its menu, so the menu doesn't look like
+part of the bar."""
+
 
 class _BarGrip(QPushButton):
     """Moves the bar while dragged with the left mouse button."""
@@ -112,9 +119,9 @@ class _BarGrip(QPushButton):
 class _IconBar(QFrame):
     """The options icon and the buttons of minimized panels, in a movable row.
 
-    Its grip at the far end moves it, and hovering it shows a menu that
-    turns it or puts it back. The options icon stays in place while buttons
-    come and go.
+    Its grip, before the options icon, moves it, and hovering it shows a
+    menu past its far end that turns it or puts it back. The options icon
+    stays in place while buttons come and go.
     """
 
     def __init__(
@@ -155,8 +162,8 @@ class _IconBar(QFrame):
         self._layout = QBoxLayout(_BOX_DIRECTIONS[self._direction], self)
         self._layout.setContentsMargins(0, 0, 0, 0)
         self._layout.setSpacing(_PANEL_MENU_GAP)
-        self._layout.addWidget(self.options_button)
         self._layout.addWidget(self.grip)
+        self._layout.addWidget(self.options_button)
         self.grip.turn(self._direction)
 
         self.menu = _IconBarMenu(overlay, self.turn, self.reset)
@@ -166,7 +173,7 @@ class _IconBar(QFrame):
     def position(self) -> QPoint | None:
         """Where the user put the options icon's top left corner.
 
-        `None` puts it in the overlay's top right corner.
+        `None` puts the bar in the overlay's top right corner.
         """
         return self._position
 
@@ -204,7 +211,7 @@ class _IconBar(QFrame):
             button.hide()  # Until Qt deletes it, it would show where it was.
             button.deleteLater()
         self._dock_buttons = list(buttons)
-        for index, button in enumerate(self._dock_buttons, start=1):
+        for index, button in enumerate(self._dock_buttons, start=2):
             self._layout.insertWidget(index, button)
             # Qt would show it only later, so the bar would grow later,
             # without keeping the options icon in place.
@@ -219,22 +226,42 @@ class _IconBar(QFrame):
         """Size the bar to its buttons and keep the options icon in place."""
         self._layout.activate()  # Where the buttons are is needed right away.
         self.adjustSize()
-        anchor = self._position or QPoint(
-            self._overlay.width() - _OVERLAY_MARGIN - _PANEL_MENU_BUTTON_SIZE,
-            _OVERLAY_MARGIN,
-        )
-        icon_in_bar = QPoint(0, 0)
-        if self._direction is IconBarDirection.LEFT:
-            icon_in_bar = QPoint(self.width() - _PANEL_MENU_BUTTON_SIZE, 0)
-        elif self._direction is IconBarDirection.UP:
-            icon_in_bar = QPoint(0, self.height() - _PANEL_MENU_BUTTON_SIZE)
+        anchor = self._position
+        if anchor is None:
+            anchor = self._corner()
+        icon_in_bar = {
+            IconBarDirection.LEFT: QPoint(
+                self.width() - _HEAD - _PANEL_MENU_BUTTON_SIZE, 0
+            ),
+            IconBarDirection.DOWN: QPoint(0, _HEAD),
+            IconBarDirection.RIGHT: QPoint(_HEAD, 0),
+            IconBarDirection.UP: QPoint(
+                0, self.height() - _HEAD - _PANEL_MENU_BUTTON_SIZE
+            ),
+        }[self._direction]
         self.move(_keep_inside(anchor - icon_in_bar, self, self._overlay))
         self.raise_()
         if self.menu.isVisible():
             self.menu.place_next_to(self)
 
+    def _corner(self) -> QPoint:
+        """Where the options icon goes for a bar in the top right corner."""
+        corner = QPoint(
+            self._overlay.width() - _OVERLAY_MARGIN - _PANEL_MENU_BUTTON_SIZE,
+            _OVERLAY_MARGIN,
+        )
+        if self._direction is IconBarDirection.LEFT:
+            return corner - QPoint(_HEAD, 0)  # The grip goes into the corner.
+        if self._direction is IconBarDirection.DOWN:
+            return corner + QPoint(0, _HEAD)
+        return corner  # Such a bar grows out of the corner, so it moves.
+
     def turn(self) -> None:
-        """Turn the bar to the next direction, keeping the options icon in place."""
+        """Turn the bar to the next direction.
+
+        The options icon stays in place, unless the bar is in the corner: it
+        stays there.
+        """
         if self._position is not None:
             # Where it is, which may differ from where the user put it.
             self._position = self.options_icon_geometry().topLeft()
@@ -331,10 +358,10 @@ class _IconBarMenu(QFrame):
         return False
 
     def place_next_to(self, bar: _IconBar) -> None:
-        """Past the bar's grip, as if it continued the bar.
+        """Past the bar's far end, as if it continued the bar.
 
         There, it can't cover the options, which open beside the options
-        icon. Without room past the grip, it goes beside the grip.
+        icon. Without room past the end, it goes beside the end.
         """
         direction = bar.direction
         self._layout.setDirection(
@@ -346,35 +373,35 @@ class _IconBarMenu(QFrame):
         frame = bar.geometry()
         overlay = self.parentWidget()
         assert overlay is not None, "The menu is on the overlay."
-        past_the_grip = {
+        past_the_end = {
             IconBarDirection.LEFT: QPoint(
-                frame.left() - _PANEL_MENU_GAP - self.width(), frame.top()
+                frame.left() - _MENU_DISTANCE - self.width(), frame.top()
             ),
             IconBarDirection.DOWN: QPoint(
-                frame.left(), frame.bottom() + 1 + _PANEL_MENU_GAP
+                frame.left(), frame.bottom() + 1 + _MENU_DISTANCE
             ),
             IconBarDirection.RIGHT: QPoint(
-                frame.right() + 1 + _PANEL_MENU_GAP, frame.top()
+                frame.right() + 1 + _MENU_DISTANCE, frame.top()
             ),
             IconBarDirection.UP: QPoint(
-                frame.left(), frame.top() - _PANEL_MENU_GAP - self.height()
+                frame.left(), frame.top() - _MENU_DISTANCE - self.height()
             ),
         }[direction]
-        if overlay.rect().contains(QRect(past_the_grip, self.size())):
-            self.move(past_the_grip)
+        if overlay.rect().contains(QRect(past_the_end, self.size())):
+            self.move(past_the_end)
             return
         if direction.is_horizontal:
             y = frame.bottom() + 1 + _PANEL_MENU_GAP
             if y + self.height() > overlay.height():
                 y = frame.top() - _PANEL_MENU_GAP - self.height()
-            grip_left = direction is IconBarDirection.LEFT
-            x = frame.left() if grip_left else frame.right() + 1 - self.width()
+            end_left = direction is IconBarDirection.LEFT
+            x = frame.left() if end_left else frame.right() + 1 - self.width()
         else:
             x = frame.right() + 1 + _PANEL_MENU_GAP
             if x + self.width() > overlay.width():
                 x = frame.left() - _PANEL_MENU_GAP - self.width()
-            grip_below = direction is IconBarDirection.DOWN
-            y = frame.bottom() + 1 - self.height() if grip_below else frame.top()
+            end_below = direction is IconBarDirection.DOWN
+            y = frame.bottom() + 1 - self.height() if end_below else frame.top()
         self.move(_keep_inside(QPoint(x, y), self, overlay))
 
     def _hide_unless_hovered(self) -> None:

@@ -86,11 +86,15 @@ def minimized_panel(overlay: Overlay, title: str = "Notes editor") -> OverlayPan
     return panel
 
 
-def test_starts_in_the_top_right_corner(interactive: Overlay) -> None:
-    icon = options_icon(interactive)
+def in_the_corner(overlay: Overlay) -> bool:
+    """Whether the bar's top right corner is in the overlay's, with margins."""
+    frame = bar(overlay).geometry()
+    width = overlay.window.width()
+    return frame.right() + 1 == width - MARGIN and frame.top() == MARGIN
 
-    assert icon.right() + 1 == interactive.window.width() - MARGIN
-    assert icon.top() == MARGIN
+
+def test_starts_in_the_top_right_corner(interactive: Overlay) -> None:
+    assert in_the_corner(interactive)
     assert interactive.icon_bar_position is None
     assert interactive.icon_bar_direction is IconBarDirection.LEFT
 
@@ -120,6 +124,39 @@ def test_stays_on_the_screen(interactive: Overlay, qtbot: QtBot) -> None:
     assert interactive.window.rect().contains(bar(interactive).geometry())
     icon = options_icon(interactive)
     assert interactive.icon_bar_position == (icon.x(), icon.y())
+
+
+@pytest.mark.parametrize(
+    ("direction", "before_the_icon"),
+    [
+        (IconBarDirection.LEFT, lambda icon, grip: grip.left() > icon.right()),
+        (IconBarDirection.DOWN, lambda icon, grip: grip.bottom() < icon.top()),
+        (IconBarDirection.RIGHT, lambda icon, grip: grip.right() < icon.left()),
+        (IconBarDirection.UP, lambda icon, grip: grip.top() > icon.bottom()),
+    ],
+    ids=["left", "down", "right", "up"],
+)
+def test_grip_is_before_the_options_icon(
+    interactive: Overlay,
+    direction: IconBarDirection,
+    before_the_icon: Callable[[QRect, QRect], bool],
+) -> None:
+    interactive.icon_bar_position = (400, 300)
+    interactive.icon_bar_direction = direction
+    minimized_panel(interactive)
+
+    handle = grip(interactive)
+    position = handle.mapTo(interactive.window, QPoint(0, 0))
+    assert before_the_icon(options_icon(interactive), QRect(position, handle.size()))
+
+
+def test_stays_in_the_screens_corner(interactive: Overlay) -> None:
+    interactive.icon_bar_direction = IconBarDirection.RIGHT
+
+    interactive.icon_bar_position = (0, 0)
+
+    assert interactive.icon_bar_position == (0, 0)
+    assert not in_the_corner(interactive)
 
 
 def test_other_buttons_dont_move_it(interactive: Overlay, qtbot: QtBot) -> None:
@@ -293,13 +330,13 @@ class TestMenu:
         assert moves == [None] * 4
 
     def test_turning_in_the_corner_keeps_it_there(self, interactive: Overlay) -> None:
-        icon = options_icon(interactive)
         hover(bar(interactive))
 
         menu_button(interactive, "Turn the bar").click()
 
         assert interactive.icon_bar_position is None
-        assert options_icon(interactive) == icon
+        assert interactive.icon_bar_direction is IconBarDirection.DOWN
+        assert in_the_corner(interactive)
 
     def test_reset_button_puts_it_back_in_the_corner(
         self, interactive: Overlay, moves: list[None], qtbot: QtBot
@@ -340,9 +377,8 @@ class TestOptions:
     ) -> None:
         qtbot.wait(10)
 
-        icon = options_icon(interactive)
-        assert options.geometry().top() > icon.bottom()
-        assert options.geometry().right() == icon.right()
+        assert options.geometry().top() > options_icon(interactive).bottom()
+        assert options.geometry().right() == bar(interactive).geometry().right()
 
     @pytest.mark.parametrize(
         ("position", "direction", "where"),
