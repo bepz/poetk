@@ -177,6 +177,14 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
+      # The header then says which release the documentation is for, also in
+      # the documentation to download. A local preview just says poetk.
+      - name: Name the release in the documentation
+        run: |
+          version=$(uv version --short)
+          sed -i "s|^site_name = \"poetk\"$|site_name = \"poetk $version\"|" zensical.toml
+          grep -q "^site_name = \"poetk $version\"$" zensical.toml
+
       - name: Build documentation
         run: uv run zensical build --strict
 
