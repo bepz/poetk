@@ -139,14 +139,13 @@ uv run python scripts/build_windows.py
 ```
 
 It builds `dist/poetk/` with [PyInstaller](https://pyinstaller.org) and zips
-it as `dist/poetk-<version>-windows.zip`, with the built-in tools but the
-example tool, Session Stats. Next to `poetk.exe` it puts poetk's
-`LICENSE.txt` and `THIRD-PARTY-NOTICES.txt` with the licenses of everything
-bundled: Python,
-Qt (LGPLv3, with where to get its source), and the Python packages, whose
-license texts come from their installed metadata, the LGPL and GPL texts from
-`scripts/licenses/`. Then it starts the built `poetk.exe` once, with a data folder
-of its own and without showing anything, and fails unless every tool starts.
+it as `dist/poetk-<version>-windows.zip`, with all built-in tools. Next to
+`poetk.exe` it puts poetk's `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt` with
+the licenses of everything bundled: Python, Qt (LGPLv3, with where to get its
+source), and the Python packages, whose license texts come from their
+installed metadata, the LGPL and GPL texts from `scripts/licenses/`. Then it
+starts the built `poetk.exe` once, with a data folder of its own and without
+showing anything, and fails unless every tool starts.
 PyInstaller only builds for the system it runs on, so this needs Windows.
 
 CI builds it too: the repository is mirrored to GitHub, whose workflow in

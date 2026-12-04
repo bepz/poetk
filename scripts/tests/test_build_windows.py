@@ -17,12 +17,17 @@ NOTES = BundledTool("notes", "poetk-notes", "poetk_notes")
 CLIPBOARD = BundledTool("clipboard", "poetk-clipboard", "poetk_clipboard")
 
 
-def test_bundles_the_built_in_tools_but_the_example() -> None:
+def test_bundles_every_built_in_tool() -> None:
     tools = tools_to_bundle(entry_points(group="poetk.tools"))
 
+    assert [tool.id for tool in tools] == [
+        "campaign-buddy",
+        "clipboard",
+        "notes",
+        "session-stats",
+        "speedrun-timer",
+    ]
     assert NOTES in tools
-    assert "session-stats" not in [tool.id for tool in tools]
-    assert [tool.id for tool in tools] == sorted(tool.id for tool in tools)
 
 
 def test_a_tool_without_distribution_stops_the_build() -> None:

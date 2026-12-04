@@ -11,6 +11,7 @@ nav = [
     { "Campaign Buddy" = "tools/campaign-buddy.md" },
     { "Clipboard" = "tools/clipboard.md" },
     { "Notes" = "tools/notes.md" },
+    { "Session Stats" = "tools/session-stats.md" },
     { "Speedrun Timer" = "tools/speedrun-timer.md" },
   ] },
   { "API reference" = [

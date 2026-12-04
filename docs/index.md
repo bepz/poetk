@@ -47,6 +47,8 @@ whenever the game is in front.
     into the game from a radial menu.
   - [Notes](tools/notes.md): read your Markdown notes while you play, and
     write them on the overlay.
+  - [Session Stats](tools/session-stats.md): see how long you've played this
+    session, your deaths, levels gained and areas entered.
   - [Speedrun Timer](tools/speedrun-timer.md): time your campaign runs, with
     the time spent in each zone, your level-ups and deaths.
 - [API reference](reference/index.md): everything the framework offers to

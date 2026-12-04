@@ -7,10 +7,9 @@ runs on Windows::
 
 It writes ``dist/poetk/`` and ``dist/poetk-<version>-windows.zip``. The
 built-in tools are found through their entry points, like poetk itself finds
-them; the example tool, Session Stats, is left out. Next to ``poetk.exe`` go
-poetk's license and the licenses of the software it bundles. Then it starts
-the built ``poetk.exe``, with its own data folder and without showing
-anything, and checks that every tool started.
+them. Next to ``poetk.exe`` go poetk's license and the licenses of the
+software it bundles. Then it starts the built ``poetk.exe``, with its own
+data folder and without showing anything, and checks that every tool started.
 """
 
 import os
@@ -53,9 +52,6 @@ Their source code:
   Qt for Python:  https://download.qt.io/official_releases/QtForPython/
 """
 
-LEFT_OUT = frozenset({"session-stats"})
-"""Ids of tools that only show how to write a tool."""
-
 LAUNCHER = "from poetk.app import main\n\nmain()\n"
 
 SMOKE_TEST_SECONDS = 60
@@ -80,8 +76,6 @@ def tools_to_bundle(tools: Iterable[EntryPoint]) -> list[BundledTool]:
     """
     bundled = []
     for tool in sorted(tools, key=lambda entry: entry.name):
-        if tool.name in LEFT_OUT:
-            continue
         if tool.dist is None:
             raise SystemExit(f"error: The tool {tool.name} has no distribution.")
         bundled.append(
