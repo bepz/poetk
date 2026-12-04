@@ -4,6 +4,43 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.6.0 (2026-12-04)
+
+> [!WARNING]
+> This release has 2 breaking changes. Read what to do about them before you update.
+
+### Breaking changes
+
+- **Overlay: Set the overlay's state through properties**\
+Tests that drive the overlay set its state by assignment. Write `overlay.mode = mode` instead of `overlay.set_mode(mode)`, and likewise `overlay.game_focused`, `overlay.opacity`, `overlay.cover` and `overlay.panel_options`.
+
+- **poetk: Follow python's conventions in the tool api**\
+Tools set state by assignment rather than with set_ methods. Write `panel.title = title` instead of `panel.set_title(title)`, and likewise `panel.icon`, `panel.close_handler`, `menu.items`, `view.max_height` and `tester.mode`. `ZonePicker.zone` is a property that replaces `zone()` and `set_zone()`. Open a radial menu at a point with `menu.open((x, y))` instead of a `QPoint`, and remove it with `context.remove_radial_menu(menu)` instead of `menu.delete()`.
+
+### Features
+
+- **App:** Check for updates at a set interval, or right away
+- **Tool:** Add timers and file watchers to the tool context
+
+### Refactoring
+
+- **Overlay:** Set the overlay's state through properties *(breaking)*
+- **poetk:** Follow python's conventions in the tool api *(breaking)*
+- **poetk:** Use properties for readable state inside poetk and its tools
+- **Radial Menu:** Give an item's center as an (x, y) tuple
+- **Tools:** Use the context's timers and file watchers
+
+### Documentation
+
+- **Agents:** Follow python's conventions rather than qt's in the api
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **Docs:** Name the release in the documentation's header
+
+</details>
+
 ## 0.5.1 (2026-12-04)
 
 ### Fixes

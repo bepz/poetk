@@ -1,6 +1,6 @@
 [project]
 name = "poetk-session-stats"
-version = "0.5.1"
+version = "0.6.0"
 description = "Example poetk tool: the statistics of your play session"
 readme = "README.md"
 authors = [
