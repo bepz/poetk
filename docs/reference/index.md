@@ -26,5 +26,7 @@ can change without breaking your tool.
 | [Zones](zones.md)                 | The campaign's zones by act, and a picker to choose one.        |
 | [Widgets](widgets.md)             | Widgets for tools' panels: Markdown text, lists with headers.   |
 | [State](state.md)                 | State a tool keeps between sessions.                            |
+| [Timers](timer.md)                | Calling the tool back after a while, once or repeatedly.        |
+| [File watchers](file-watcher.md)  | Following changes of files and folders, also outside poetk.     |
 | [Theme](theme.md)                 | The overlay's colors and text styles, for matching widgets.     |
 | [Testing](testing.md)             | Running a tool in tests, like poetk does.                       |

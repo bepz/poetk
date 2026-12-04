@@ -5,6 +5,7 @@ import pytest
 from poetk_session_stats import SessionStatsTool
 from pydantic import BaseModel
 from PySide6.QtWidgets import QWidget
+from pytestqt.qtbot import QtBot
 
 from poetk.client_log import AreaGenerated, ClientLog
 from poetk.config import ConfigSection, ConfigStore
@@ -301,6 +302,29 @@ class TestToolContext:
         context.close()
 
         assert not menu.is_open
+
+    def test_close_stops_timers(self, context: ToolContext[SampleConfig]) -> None:
+        timer = context.add_timer(60, lambda: None)
+        timer.start()
+
+        context.close()
+
+        assert not timer.is_running
+
+    def test_close_stops_file_watchers(
+        self, context: ToolContext[SampleConfig], tmp_path: Path, qtbot: QtBot
+    ) -> None:
+        changes: list[None] = []
+        note = tmp_path / "note.md"
+        note.write_text("first", encoding="utf-8")
+        watcher = context.add_file_watcher(lambda: changes.append(None))
+        watcher.paths = [note]
+
+        context.close()
+        note.write_text("second", encoding="utf-8")
+
+        qtbot.wait(300)
+        assert changes == []
 
     def test_radial_menus_can_be_removed_before_closing(
         self, context: ToolContext[SampleConfig]

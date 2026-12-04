@@ -165,6 +165,8 @@ a `ToolContext`:
 | `data_dir`               | Keep the tool's own files.                                         |
 | `add_hotkey`             | React to a keyboard shortcut, even while the game has focus.       |
 | `add_layer`              | Draw over the whole screen, below the panels.                      |
+| `add_timer`              | Do something after a while, once or repeatedly, like a clock.      |
+| `add_file_watcher`       | React when files or folders change, also outside poetk.            |
 
 The example tool loads the saved session, adds a label per statistic and a
 reset button to its panel, subscribes to the game's events and the options,
@@ -198,11 +200,10 @@ and starts a clock that counts the seconds played:
         self.context.subscribe(CharacterSlain, self._die)
         self.context.subscribe(AfkModeChanged, self._set_afk)
         self.context.on_config_changed(self._apply_config)
+        self.context.on_game_focus_changed(self._follow_focus)
         self._set_hotkey(self.context.config.reset_hotkey)
 
-        self._clock = QTimer()
-        self._clock.timeout.connect(self.tick)
-        self._clock.start(TICK_MS)
+        self.context.add_timer(TICK_SECONDS, self.tick).start()
         self._show()
 ```
 
@@ -238,15 +239,15 @@ currently shows.
 
 !!! tip "No cleanup needed"
 
-    When a tool stops, poetk removes its panels and hotkeys and cancels every
-    subscription made through the context. Override `stop` only to release resources the
-    tool created itself, like a thread or a network connection, or to save
-    its state. The example stops its clock and saves the session:
+    When a tool stops, poetk removes its panels and hotkeys, stops its
+    timers and file watchers, and cancels every subscription made through
+    the context. Override `stop` only to release resources the tool created
+    itself, like a thread or a network connection, or to save its state.
+    The example saves the session:
 
     ```python
         def stop(self) -> None:
-            """Stop counting, and save the session for the next start."""
-            self._clock.stop()
+            """Save the session for the next start."""
             self._save()
     ```
 
@@ -509,6 +510,28 @@ self.heatmap.hide()  # Until the player turns it on.
 
 The layer is removed when the tool stops.
 
+### Timers
+
+To do something after a while, or again and again, like updating a clock,
+add a timer. It calls its handler `seconds` after `start`, and then every
+`seconds` until `stop`:
+
+```python
+self.context.add_timer(1, self.tick).start()
+```
+
+With `repeat=False`, it calls the handler only once. Starting a running
+timer starts it over, so such a timer can wait for a pause, like the Notes
+tool does to save a note once the user stopped typing:
+
+```python
+self._autosave = self.context.add_timer(1, self._save_note, repeat=False)
+...
+self._autosave.start()  # On every keystroke.
+```
+
+Timers stop when the tool stops.
+
 ## 5. Keep files
 
 Options are for what the user sets. Anything else a tool wants to remember,
@@ -546,6 +569,23 @@ also takes any other files the tool keeps, like notes or saved runs. Each
 tool has its own folder, `%APPDATA%/poetk/tools/<tool id>/` next to
 `config.json`. poetk creates it the first time the tool accesses
 `data_dir`, and keeps it when the tool stops or is disabled.
+
+### Watching files
+
+Files a tool reads may change outside poetk, like a note the user edits in
+another editor. A file watcher calls its handler when one of its `paths`
+changes:
+
+```python
+self._watcher = self.context.add_file_watcher(self._reload)
+self._watcher.paths = [route_file]
+```
+
+Setting `paths` again watches the new paths instead. A watched folder
+changes when a file in it is added, renamed or deleted. A file's folder is
+watched too, as editors often save a file by replacing it, so changes of
+other files there call the handler as well. A file that doesn't exist yet
+is watched once it appears. Watchers stop when the tool stops.
 
 ## 6. Register the tool
 

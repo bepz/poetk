@@ -8,7 +8,7 @@ group. The entry point's name is the tool's id::
 
 poetk creates one `ToolContext` per tool, which gives the tool access to its
 configuration, the client log, its own overlay panel, a folder for its
-files, and global hotkeys.
+files, global hotkeys, timers, and file watchers.
 """
 
 from abc import ABC, abstractmethod
@@ -22,11 +22,13 @@ from PySide6.QtWidgets import QWidget
 
 from poetk.client_log import ClientLog, LogEvent
 from poetk.config import ConfigSection, NoConfig
+from poetk.file_watcher import FileWatcher
 from poetk.hotkeys import HotkeyError
 from poetk.overlay import Overlay, OverlayMode, OverlayPanel
 from poetk.panel import Panel
 from poetk.radial_menu import RadialItem, RadialMenu
 from poetk.state import StateFile
+from poetk.timer import Timer
 
 TOOL_ENTRY_POINT_GROUP = "poetk.tools"
 
@@ -54,8 +56,8 @@ class _NoHotkeys:
 class ToolContext[C: BaseModel]:
     """Everything a running tool can access.
 
-    Subscriptions and the panels made through the context are cleaned up
-    automatically when the tool stops.
+    Subscriptions, panels, timers and everything else made through the
+    context are cleaned up automatically when the tool stops.
     """
 
     def __init__(
@@ -95,6 +97,8 @@ class ToolContext[C: BaseModel]:
         self._overlay_panels: dict[Panel, OverlayPanel] = {}
         self._menus: list[RadialMenu] = []
         self._layers: list[QWidget] = []
+        self._timers: list[Timer] = []
+        self._file_watchers: list[FileWatcher] = []
         self._cancellations: list[Callable[[], None]] = []
 
     @property
@@ -199,6 +203,36 @@ class ToolContext[C: BaseModel]:
         self._overlay.add_layer(widget)
         self._layers.append(widget)
 
+    def add_timer(
+        self, seconds: float, handler: Callable[[], None], *, repeat: bool = True
+    ) -> Timer:
+        """Create a timer that calls ``handler`` ``seconds`` after it starts.
+
+        Args:
+            seconds: How long the timer waits, e.g. ``1`` to update a clock.
+            handler: Called when the time is up.
+            repeat: Call ``handler`` every ``seconds`` until the timer stops,
+                rather than once.
+
+        Returns:
+            The timer, stopped: call `Timer.start`. It stops when the tool
+            stops.
+        """
+        timer = Timer(seconds, handler, repeat=repeat)
+        self._timers.append(timer)
+        return timer
+
+    def add_file_watcher(self, handler: Callable[[], None]) -> FileWatcher:
+        """Create a watcher that calls ``handler`` when files or folders change.
+
+        Returns:
+            The watcher. Set `FileWatcher.paths` to what it watches. It stops
+            when the tool stops.
+        """
+        watcher = FileWatcher(handler)
+        self._file_watchers.append(watcher)
+        return watcher
+
     def owns(self, panel: OverlayPanel) -> bool:
         """Whether the overlay's ``panel`` is one of this tool's panels."""
         return panel in self._overlay_panels.values()
@@ -296,7 +330,7 @@ class ToolContext[C: BaseModel]:
         return cancel_once
 
     def close(self) -> None:
-        """Remove the panels, hotkeys and subscriptions made through this context."""
+        """Remove everything made through this context, like panels and hotkeys."""
         for cancel in self._cancellations:
             cancel()
         self._cancellations.clear()
@@ -309,6 +343,12 @@ class ToolContext[C: BaseModel]:
         for layer in self._layers:
             self._overlay.remove_layer(layer)
         self._layers.clear()
+        for timer in self._timers:
+            timer.stop()
+        self._timers.clear()
+        for watcher in self._file_watchers:
+            watcher._delete()
+        self._file_watchers.clear()
         self._panel = None
         self._extra_panels.clear()
 

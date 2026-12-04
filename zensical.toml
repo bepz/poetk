@@ -28,6 +28,8 @@ nav = [
     { "Zones" = "reference/zones.md" },
     { "Widgets" = "reference/widgets.md" },
     { "State" = "reference/state.md" },
+    { "Timers" = "reference/timer.md" },
+    { "File watchers" = "reference/file-watcher.md" },
     { "Theme" = "reference/theme.md" },
     { "Testing" = "reference/testing.md" },
   ] },

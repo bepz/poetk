@@ -22,12 +22,14 @@ from poetk.client_log import (
     PlayerLeftArea,
 )
 from poetk.config import NoConfig
+from poetk.file_watcher import FileWatcher
 from poetk.hotkeys import Hotkey, HotkeyError
 from poetk.options import Editor, EditorContext, OptionEditor, Placeholder
 from poetk.overlay import OverlayMode
 from poetk.panel import Panel
 from poetk.radial_menu import RadialItem, RadialMenu
 from poetk.state import StateFile
+from poetk.timer import Timer
 from poetk.tool import Tool, ToolContext
 from poetk.widgets import GroupedComboBox, MarkdownView, icon_button
 from poetk.zones import Zone, ZoneGroup, ZoneId, ZoneList, ZonePicker, bundled_zones
@@ -41,6 +43,7 @@ __all__ = [
     "ChatMessage",
     "Editor",
     "EditorContext",
+    "FileWatcher",
     "GameFocusChanged",
     "GroupedComboBox",
     "Hotkey",
@@ -59,6 +62,7 @@ __all__ = [
     "RadialItem",
     "RadialMenu",
     "StateFile",
+    "Timer",
     "Tool",
     "ToolContext",
     "Zone",
