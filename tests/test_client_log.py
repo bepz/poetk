@@ -3,6 +3,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+from pytestqt.qtbot import QtBot
 
 from poetk.client_log import (
     AfkModeChanged,
@@ -213,6 +214,27 @@ class TestClientLog:
         client_log.poll()
 
         assert lines == []
+
+    def test_failing_subscriber_does_not_stop_the_others(
+        self, client_log: ClientLog, write_log: Callable[[str], None], qtbot: QtBot
+    ) -> None:
+        def fail(line: LogLine) -> None:
+            raise RuntimeError("broken tool")
+
+        lines: list[LogLine] = []
+        client_log.subscribe(LogLine, fail)
+        client_log.subscribe(LogLine, lines.append)
+
+        write_log("Connecting to instance server")
+        write_log("Connected to instance server")
+        with qtbot.capture_exceptions() as errors:
+            client_log.poll()
+
+        assert [line.message for line in lines] == [
+            "Connecting to instance server",
+            "Connected to instance server",
+        ]
+        assert len(errors) == 2
 
 
 class TestFindClientLog:

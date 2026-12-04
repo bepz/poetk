@@ -252,7 +252,9 @@ currently shows.
     ```
 
 If `start` or `stop` raises an exception, poetk logs it and skips the tool,
-so a broken tool can't take poetk down.
+so a broken tool can't take poetk down. An exception in a handler, e.g. of a
+client log event, is logged too, and the other tools still get the event.
+In tests with pytest-qt, such an exception fails the test.
 
 ### Panel sizes
 
