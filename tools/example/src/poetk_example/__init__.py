@@ -1,8 +1,9 @@
 """Example poetk tool: the statistics of your current play session.
 
 Shows how long you've played, how often you died, how many levels you gained,
-how many areas you entered, and how long you've been in the current one. The
-session continues after a restart of poetk, until you reset it.
+how many areas you entered, and how long you've been in the current one. Time
+counts only while the game has focus. The session continues after a restart
+of poetk, until you reset it.
 """
 
 from collections.abc import Callable
@@ -96,6 +97,7 @@ class SessionStatsTool(Tool[SessionStatsConfig]):
         self.context.subscribe(CharacterSlain, self._die)
         self.context.subscribe(AfkModeChanged, self._set_afk)
         self.context.on_config_changed(self._apply_config)
+        self.context.on_game_focus_changed(self._follow_focus)
         self._set_hotkey(self.context.config.reset_hotkey)
 
         self._clock = QTimer()
@@ -109,8 +111,10 @@ class SessionStatsTool(Tool[SessionStatsConfig]):
         self._save()
 
     def tick(self) -> None:
-        """Count a second of play: poetk calls it every second."""
-        if not self._paused:
+        """Count a second if the player is playing: poetk calls it every second."""
+        if not self.context.game_focused:
+            return
+        if not self._paused_while_afk:
             self.session.seconds_played += 1
             if self.session.seconds_played % SAVE_EVERY == 0:
                 self._save()
@@ -124,7 +128,7 @@ class SessionStatsTool(Tool[SessionStatsConfig]):
         self._show()
 
     @property
-    def _paused(self) -> bool:
+    def _paused_while_afk(self) -> bool:
         return self._afk and not self.context.config.count_afk_time
 
     def _enter_area(self, event: AreaEntered) -> None:
@@ -149,6 +153,10 @@ class SessionStatsTool(Tool[SessionStatsConfig]):
     def _set_afk(self, event: AfkModeChanged) -> None:
         self._afk = event.afk
         self._show()
+
+    def _follow_focus(self, focused: bool) -> None:
+        if not focused:
+            self._save()  # The player may be about to close the game.
 
     def _counts(self, character: str) -> bool:
         """Whether the options count what happens to ``character``."""
@@ -181,7 +189,7 @@ class SessionStatsTool(Tool[SessionStatsConfig]):
 
     def _show(self) -> None:
         played = format_duration(self.session.seconds_played)
-        if self._paused:
+        if self._paused_while_afk:
             played += " (paused while AFK)"
         self._played.setText(f"Played: {played}")
         self._deaths.setText(f"Deaths: {self.session.deaths}")

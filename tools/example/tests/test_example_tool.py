@@ -111,6 +111,30 @@ def test_counts_afk_time_if_the_options_say_so(
     assert panel_texts(tester)[0] == "Played: 0:10"
 
 
+def test_counts_only_while_the_game_has_focus(
+    tester: ToolTester[SessionStatsTool],
+) -> None:
+    tester.log("[SCENE] Set Source [The Riverbank]")
+    tester.overlay.set_game_focused(False)
+    play(tester, 10)
+    tester.overlay.set_game_focused(True)
+    play(tester, 5)
+
+    assert panel_texts(tester)[0] == "Played: 0:05"
+    assert panel_texts(tester)[-1] == "In The Riverbank for 0:05"
+
+
+def test_saves_the_session_when_the_game_loses_focus(
+    tester: ToolTester[SessionStatsTool],
+) -> None:
+    play(tester, 30)
+
+    tester.overlay.set_game_focused(False)
+
+    saved = tool(tester).context.state_file(Session).load()
+    assert saved.seconds_played == 30
+
+
 def test_continues_the_session_after_a_restart(
     tester: ToolTester[SessionStatsTool],
 ) -> None:

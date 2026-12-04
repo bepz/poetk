@@ -7,8 +7,9 @@ shows, which options it has, and which game events it reacts to.
 This guide walks through the example tool that ships with poetk, in
 `tools/example`: Session Stats, which shows how long you've played, how often
 you died, how many levels you gained, how many areas you entered, and how long
-you've been in the current one. The session continues after a restart of
-poetk, until you reset it with a button or a hotkey:
+you've been in the current one. Time counts only while the game has focus.
+The session continues after a restart of poetk, until you reset it with a
+button or a hotkey:
 
 ```python
 --8<-- "tools/example/src/poetk_example/__init__.py"
@@ -366,6 +367,32 @@ Only lines the game writes while poetk runs become events.
 `bundled_zones().name(area_id)` looks up the zone's name, and `ZonePicker`
 lets the user choose a zone by name. See the [zones reference](reference/zones.md).
 
+### Game focus
+
+`self.context.game_focused` tells whether the game has focus, so the player
+is playing. poetk's own windows, like the overlay in interactive mode, don't
+take the focus from the game. Unlike `GameFocusChanged` from the client log,
+it changes right away, and `self.context.on_game_focus_changed` calls a
+handler when it does. The example counts time only while the game has focus,
+and saves the session as soon as the game loses it:
+
+```python
+    def tick(self) -> None:
+        """Count a second if the player is playing: poetk calls it every second."""
+        if not self.context.game_focused:
+            return
+        if not self._paused_while_afk:
+            self.session.seconds_played += 1
+            if self.session.seconds_played % SAVE_EVERY == 0:
+                self._save()
+        self._seconds_in_area += 1
+        self._show()
+
+    def _follow_focus(self, focused: bool) -> None:
+        if not focused:
+            self._save()  # The player may be about to close the game.
+```
+
 ### Hotkeys
 
 `self.context.add_hotkey` calls a handler whenever a shortcut is pressed,
@@ -485,8 +512,9 @@ self.session.deaths += 1
 self._session_file.save(self.session)
 ```
 
-The example saves the session whenever it counts something, when it stops,
-and every minute of play, so a crash loses little of the time played.
+The example saves the session whenever it counts something, when the game
+loses focus, when the tool stops, and every minute of play, so a crash loses
+little of the time played.
 
 `load` never fails: without a saved state, or with one that is no longer
 valid, it returns the model's defaults, so the tool starts fresh. `save`

@@ -2,9 +2,10 @@
 
 The example tool of [poetk](../../README.md): Session Stats. It shows how
 long you've played, how often you died, how many levels you gained, how many
-areas you entered, and how long you've been in the current one. The session
-continues after a restart of poetk, until you reset it with the button in
-interactive mode or a hotkey of your choice.
+areas you entered, and how long you've been in the current one. Time counts
+only while the game has focus. The session continues after a restart of
+poetk, until you reset it with the button in interactive mode or a hotkey of
+your choice.
 
 Its options:
 
@@ -15,5 +16,5 @@ Its options:
 
 It's the reference for tool developers: the
 [tool guide](../../docs/writing-tools.md) walks through its code step by
-step. It uses options, game events, a state file, a hotkey, and a button for
-interactive mode.
+step. It uses options, game events, the game's focus, a state file, a
+hotkey, and a button for interactive mode.
