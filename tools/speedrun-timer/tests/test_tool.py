@@ -139,7 +139,7 @@ class TestPanel:
         clock.now += 10
         log(": Exile (Witch) is now level 2")
 
-        assert tool.events.rows() == [
+        assert tool.events.rows == [
             ("1:35", "Clearfell Encampment", "0:10"),
             ("1:45", "Level 2", ""),
         ]
@@ -154,7 +154,7 @@ class TestPanel:
 
         enter(log, "G1_1", "The Riverbank")
 
-        assert tool.events.rows() == []
+        assert tool.events.rows == []
 
     def test_controls_only_show_in_interactive_mode(
         self, tool: SpeedrunTimer, overlay: Overlay
@@ -210,7 +210,7 @@ class TestRun:
         enter(log, "G1_1", "The Riverbank")
 
         assert tool.timer.state is TimerState.RUNNING
-        assert tool.events.rows() == [("0:00", "The Riverbank", "0:00")]
+        assert tool.events.rows == [("0:00", "The Riverbank", "0:00")]
 
     def test_finish_zone_finishes_it(
         self,
@@ -226,7 +226,7 @@ class TestRun:
         enter(log, "G1_2", "Clearfell")
 
         assert tool.timer.state is TimerState.FINISHED
-        assert tool.events.rows()[-1] == ("0:30", "Clearfell", "")
+        assert tool.events.rows[-1] == ("0:30", "Clearfell", "")
 
     def test_buttons_pause_finish_and_reset(
         self, tool: SpeedrunTimer, clock: FakeClock, qtbot: QtBot
@@ -304,7 +304,7 @@ class TestPersistence:
 
         assert restarted.timer.state is TimerState.PAUSED
         assert restarted.time_label.text() == "0:42.0"
-        assert restarted.events.rows() == [("0:00", "The Riverbank", "0:42")]
+        assert restarted.events.rows == [("0:00", "The Riverbank", "0:42")]
 
 
 class TestSaving:

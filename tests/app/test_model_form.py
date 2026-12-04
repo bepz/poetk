@@ -89,13 +89,13 @@ def editor_widget[W](name: str, widget_type: type[W], value: object = None) -> W
 def test_values_round_trip_unchanged(qtbot: QtBot) -> None:
     form = ModelForm(Options, Options())
 
-    assert Options.model_validate(form.values()) == Options()
+    assert Options.model_validate(form.values) == Options()
 
 
 def test_excluded_fields_have_no_editor(qtbot: QtBot) -> None:
     form = ModelForm(Options, Options(), exclude={"tags"})
 
-    assert "tags" not in form.values()
+    assert "tags" not in form.values
 
 
 def test_a_row_shows_below_its_field(qtbot: QtBot) -> None:

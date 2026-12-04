@@ -81,12 +81,14 @@ class TestPausing:
         presses: list[None] = []
         hotkeys.add("Ctrl+F1", lambda: presses.append(None))
 
-        hotkeys.set_paused(True)
-        hotkeys.set_paused(True)
+        hotkeys.paused = True
+        hotkeys.paused = True
+        assert hotkeys.paused
         assert backend.shortcuts == {}
 
-        hotkeys.set_paused(False)
-        hotkeys.set_paused(False)
+        hotkeys.paused = False
+        hotkeys.paused = False
+        assert not hotkeys.paused
         backend.press("Ctrl+F1")
         assert presses == [None]
 
@@ -94,20 +96,20 @@ class TestPausing:
         self, hotkeys: GlobalHotkeys, backend: FakeHotkeyBackend
     ) -> None:
         remove = hotkeys.add("Ctrl+F1", lambda: None)
-        hotkeys.set_paused(True)
+        hotkeys.paused = True
 
         remove()
-        hotkeys.set_paused(False)
+        hotkeys.paused = False
 
         assert backend.shortcuts == {}
 
     def test_hotkey_added_while_paused_isnt_added_twice(
         self, hotkeys: GlobalHotkeys, backend: FakeHotkeyBackend
     ) -> None:
-        hotkeys.set_paused(True)
+        hotkeys.paused = True
         hotkeys.add("Ctrl+F1", lambda: None)
 
-        hotkeys.set_paused(False)
+        hotkeys.paused = False
 
         assert list(backend.shortcuts.values()) == [parse_shortcut("Ctrl+F1")]
 
@@ -118,10 +120,10 @@ class TestPausing:
         caplog: pytest.LogCaptureFixture,
     ) -> None:
         hotkeys.add("Ctrl+F1", lambda: None)
-        hotkeys.set_paused(True)
+        hotkeys.paused = True
         backend.register(999, parse_shortcut("Ctrl+F1"))  # Another program.
 
-        hotkeys.set_paused(False)
+        hotkeys.paused = False
 
         assert "taken while poetk paused it" in caplog.text
 
@@ -130,4 +132,8 @@ class TestPausing:
     ) -> None:
         monkeypatch.setattr(hotkey, "_create_backend", lambda on_activated: None)
 
-        GlobalHotkeys().set_paused(True)
+        hotkeys = GlobalHotkeys()
+
+        hotkeys.paused = True
+
+        assert hotkeys.paused

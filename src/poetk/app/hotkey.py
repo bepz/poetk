@@ -30,6 +30,7 @@ class GlobalHotkeys:
         self._hotkeys: dict[int, tuple[Shortcut, Callable[[], None]]] = {}
         self._registered: set[int] = set()
         self._next_id = 1
+        self._paused = False
 
     def add(self, shortcut: str, handler: Callable[[], None]) -> Callable[[], None]:
         """Call ``handler`` whenever ``shortcut``, e.g. ``"Ctrl+F1"``, is pressed.
@@ -52,12 +53,18 @@ class GlobalHotkeys:
         self._registered.add(hotkey_id)
         return lambda: self._remove(hotkey_id)
 
-    def set_paused(self, paused: bool) -> None:
-        """Let go of all shortcuts while ``paused``, and take them back after.
+    @property
+    def paused(self) -> bool:
+        """Whether the hotkeys let go of their shortcuts, to take them back after.
 
         While the user records a hotkey in the options, the keys they press
         must reach the options rather than trigger a hotkey.
         """
+        return self._paused
+
+    @paused.setter
+    def paused(self, paused: bool) -> None:
+        self._paused = paused
         if self._backend is None:
             return
         if paused:

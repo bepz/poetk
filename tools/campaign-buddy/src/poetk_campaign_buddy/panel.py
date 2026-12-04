@@ -62,7 +62,7 @@ class StepView(QWidget):
         self, route: Route, index: int, upcoming_steps: int, zones: ZoneList
     ) -> None:
         """Show the step at ``index`` and the titles of the next ``upcoming_steps``."""
-        steps = route.steps()
+        steps = route.steps
         current = steps[index]
         following = steps[index + 1 : index + 1 + upcoming_steps]
         self.breadcrumbs.setText(

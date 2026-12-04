@@ -114,7 +114,7 @@ class StepControls(QWidget):
     ) -> None:
         """List the route's steps grouped by section, with ``step`` selected."""
         self._step = step
-        steps = route.steps()
+        steps = route.steps
         self.steps.clear()
         section = None
         for index, route_step in enumerate(steps):
@@ -284,7 +284,7 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
             self.level_view.show_note(None)
             self.controls.show_no_route()
             return
-        if route.steps():
+        if route.steps:
             self.step_view.show_step(
                 route,
                 self._progress.step,

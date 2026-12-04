@@ -116,7 +116,7 @@ class TestEventList:
 
         events.show_events(rows)
 
-        assert events.rows() == rows
+        assert events.rows == rows
         assert events.message.isHidden()
 
     def test_fewer_rows_hide_the_rest(self, events: EventList) -> None:
@@ -124,14 +124,14 @@ class TestEventList:
 
         events.show_events([("0:02", "C", "")])
 
-        assert events.rows() == [("0:02", "C", "")]
+        assert events.rows == [("0:02", "C", "")]
 
     def test_message_shows_without_rows(self, events: EventList) -> None:
         events.show_events([("0:00", "A", "")])
 
         events.show_events([], "Press Start.")
 
-        assert events.rows() == []
+        assert events.rows == []
         assert not events.message.isHidden()
         assert events.message.text() == "Press Start."
 

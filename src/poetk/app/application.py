@@ -123,7 +123,7 @@ class Application:
             self.global_config,
             self.tools,
             self.resolve,
-            on_recording=self.hotkeys.set_paused,
+            on_recording=self._pause_hotkeys,
             detect_client_log=lambda: find_client_log(self._log_candidates),
             update_check=(
                 None if self.updater is None else partial(UpdateCheck, self.updater)
@@ -226,6 +226,9 @@ class Application:
             return None
         return lambda: self.open_options(self.tools.name(tool_id))
 
+    def _pause_hotkeys(self, paused: bool) -> None:
+        self.hotkeys.paused = paused
+
     def _game_focus_changed(self, focused: bool) -> None:
         self.overlay.game_focused = focused
 
@@ -283,6 +286,5 @@ class Application:
             self.client_log.follow(log_path)
         self.tools.sync(config)
         if self.updater is not None:
-            self.updater.set_checking(
-                config.check_for_updates, config.update_check_interval
-            )
+            self.updater.check_interval_minutes = config.update_check_interval
+            self.updater.checks_regularly = config.check_for_updates

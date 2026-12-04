@@ -55,7 +55,7 @@ def test_grouped_options_come_last_under_their_heading(qtbot: QtBot) -> None:
     ]
 
     assert labels == ["Name", "Loud", "Greeting", "Farewell"]
-    assert form.values()["greeting"] == "HELLO"
+    assert form.values["greeting"] == "HELLO"
 
 
 def test_context_ignores_recording_by_default() -> None:

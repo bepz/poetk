@@ -549,11 +549,6 @@ def unhover(widget: QWidget) -> None:
     QApplication.sendEvent(widget, QEvent(QEvent.Type.Leave))
 
 
-def is_faded(panel: OverlayPanel) -> bool:
-    effect = panel.frame.graphicsEffect()
-    return effect is not None and effect.isEnabled()
-
-
 class TestPanelMenu:
     @pytest.fixture
     def interactive(self, overlay: Overlay, qtbot: QtBot) -> Overlay:
@@ -720,7 +715,7 @@ class TestPanelMenu:
 
         assert reports == [{"Area"}]
         assert panel.frame.isVisible()
-        assert is_faded(panel)
+        assert panel.faded
         assert menu.panel is panel
         interactive.mode = OverlayMode.PASSIVE
         assert not panel.frame.isVisible()
@@ -739,7 +734,7 @@ class TestPanelMenu:
         menu.hide_button.click()
 
         assert interactive.hidden_panels == set()
-        assert not is_faded(panel)
+        assert not panel.faded
         assert "Click to hide it" in menu.hide_button.toolTip()
         assert not menu.hide_button.icon().isNull()
         interactive.mode = OverlayMode.PASSIVE
@@ -1169,7 +1164,7 @@ class TestResizing:
         resize_with(qtbot, menu, QPoint(-5000, -5000))
         qtbot.wait(10)
 
-        assert panel.frame.size() == panel.minimum_size()
+        assert panel.frame.size() == panel.minimum_size
 
     def test_panel_stays_on_the_overlay(
         self,
@@ -1252,7 +1247,7 @@ class TestResizing:
         interactive.restore_panel_sizes({"Area": (1, 1)})
         qtbot.wait(10)
 
-        assert panel.frame.size() == panel.minimum_size()
+        assert panel.frame.size() == panel.minimum_size
 
     def test_other_buttons_dont_resize(
         self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot

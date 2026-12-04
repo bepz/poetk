@@ -320,6 +320,7 @@ class RouteEditor(QWidget):
     def _position(self, row: int) -> Position:
         return self.outline.item(row).data(Qt.ItemDataRole.UserRole)
 
+    @property
     def selected(self) -> Position | None:
         """The section or step selected in the outline."""
         row = self.outline.currentRow()
@@ -328,7 +329,7 @@ class RouteEditor(QWidget):
     def _show_selection(self) -> None:
         if self._loading:
             return
-        at = self.selected()
+        at = self.selected
         self._loading = True
         if at is None:
             self.details.setCurrentIndex(0)
@@ -366,20 +367,20 @@ class RouteEditor(QWidget):
         self._changed()
 
     def _add_section(self) -> None:
-        self._apply(add_section(self.route, self.selected()))
+        self._apply(add_section(self.route, self.selected))
 
     def _add_step(self) -> None:
-        at = self.selected()
+        at = self.selected
         assert at is not None  # The button is disabled without a selection.
         self._apply(add_step(self.route, at, self._first_zone()))
 
     def _remove(self) -> None:
-        at = self.selected()
+        at = self.selected
         assert at is not None  # The button is disabled without a selection.
         self._apply(remove(self.route, at))
 
     def _move(self, offset: int) -> None:
-        at = self.selected()
+        at = self.selected
         assert at is not None  # The button is disabled without a selection.
         self._apply(move(self.route, at, offset))
 
@@ -392,7 +393,7 @@ class RouteEditor(QWidget):
 
     def _rename_section(self, name: str) -> None:
         # Only typing renames, and the field is only shown for a section.
-        at = self.selected()
+        at = self.selected
         assert at is not None
         self.route.sections[at.section].name = name
         self.outline.currentItem().setText(name)
@@ -402,7 +403,7 @@ class RouteEditor(QWidget):
         if self._loading:
             return
         # The step's fields are only shown while a step is selected.
-        at = self.selected()
+        at = self.selected
         assert at is not None and at.step is not None
         step = self.route.sections[at.section].steps[at.step]
         step.zone = self.zone.zone
@@ -422,6 +423,7 @@ class RouteEditor(QWidget):
         self.level_list.setCurrentRow(-1 if select is None else select)
         self._show_level()
 
+    @property
     def selected_level_note(self) -> LevelNote | None:
         """The level note selected in the list."""
         row = self.level_list.currentRow()
@@ -430,7 +432,7 @@ class RouteEditor(QWidget):
     def _show_level(self) -> None:
         if self._loading:
             return
-        note = self.selected_level_note()
+        note = self.selected_level_note
         self._loading = True
         self.level.setValue(note.level if note else 1)
         self.level_notes.setPlainText(note.notes if note else "")
@@ -453,7 +455,7 @@ class RouteEditor(QWidget):
         if self._loading:
             return
         # The field is disabled while no level note is selected.
-        note = self.selected_level_note()
+        note = self.selected_level_note
         assert note is not None
         note.level = level
         self._changed()
@@ -463,7 +465,7 @@ class RouteEditor(QWidget):
         if self._loading:
             return
         # The field is disabled while no level note is selected.
-        note = self.selected_level_note()
+        note = self.selected_level_note
         assert note is not None
         note.notes = self.level_notes.toPlainText()
         self._changed()

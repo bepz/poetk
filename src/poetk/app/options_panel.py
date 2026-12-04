@@ -302,6 +302,7 @@ class OptionsPanel(QWidget):
         self._add_page("About", self._about_page())
         self.navigation.setCurrentRow(0)
 
+    @property
     def page_titles(self) -> list[str]:
         """The titles of the pages the user can choose, in order."""
         return [item.text() for item in self._page_items()]
@@ -332,7 +333,7 @@ class OptionsPanel(QWidget):
         for tool_id, form in self._tool_forms.items():
             section = self._tools.sections[tool_id]
             value = _validate(
-                section.model, form.values(), self._tools.name(tool_id), errors
+                section.model, form.values, self._tools.name(tool_id), errors
             )
             if value is not None:
                 tool_values[tool_id] = value
@@ -389,7 +390,7 @@ class OptionsPanel(QWidget):
             checked = item.checkState() is Qt.CheckState.Checked
             if checked != self._global_config.value.is_tool_enabled(tool_id):
                 enabled_tools[tool_id] = checked
-        return {**form.values(), "enabled_tools": enabled_tools}
+        return {**form.values, "enabled_tools": enabled_tools}
 
     def _preview_themes(self, form: ModelForm) -> None:
         choice = form.editor("theme").widget

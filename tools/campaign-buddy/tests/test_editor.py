@@ -139,7 +139,7 @@ class TestFiles:
             "    The Burrow",
             "Act 4",
         ]
-        assert opened.selected() == Position(0)
+        assert opened.selected == Position(0)
 
     def test_opening_a_missing_file_keeps_the_route(
         self, editor: RouteEditor, tmp_path: Path
@@ -340,7 +340,7 @@ class TestSteps:
         editor.add_step_button.click()
 
         assert outline(editor) == ["Section 1", "    The Riverbank"]
-        assert editor.selected() == Position(0, 0)
+        assert editor.selected == Position(0, 0)
         assert editor.file_label.text() == "Unsaved route *"
 
     def test_removing_and_moving(self, opened: RouteEditor) -> None:
@@ -363,7 +363,7 @@ class TestSteps:
 
         editor.remove_button.click()
 
-        assert editor.selected() is None
+        assert editor.selected is None
         assert editor.details.currentIndex() == 0
         assert not editor.remove_button.isEnabled()
 
@@ -397,7 +397,7 @@ class TestLevelNotes:
         opened.level.setValue(20)
 
         assert [note.level for note in opened.route.levels] == [12, 20]
-        assert opened.selected_level_note() == LevelNote(level=20, notes="Second skill")
+        assert opened.selected_level_note == LevelNote(level=20, notes="Second skill")
 
     def test_removing_a_level_note(self, opened: RouteEditor) -> None:
         opened.remove_level_button.click()

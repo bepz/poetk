@@ -408,7 +408,7 @@ class TestWhileRunning:
 
         assert app.overlay.options_visible
         assert app.options.window() is app.overlay.window
-        assert app.options.page_titles() == ["General", "Counter", "About"]
+        assert app.options.page_titles == ["General", "Counter", "About"]
 
     def test_recording_a_hotkey_pauses_the_hotkeys(
         self,
@@ -615,7 +615,7 @@ class TestUpdates:
 
         updating_app.global_config.update(GlobalConfig(check_for_updates=False))
 
-        assert not updating_app.updater.is_checking
+        assert not updating_app.updater.checks_regularly
 
     def test_installs_the_downloaded_release_and_quits(
         self,

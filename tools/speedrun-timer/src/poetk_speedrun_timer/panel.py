@@ -111,6 +111,7 @@ class EventList(QWidget):
         self.message.setText(message)
         self.message.setVisible(not rows and bool(message))
 
+    @property
     def rows(self) -> list[EventRow]:
         """The rows shown."""
         return [

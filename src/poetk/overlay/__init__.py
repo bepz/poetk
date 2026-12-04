@@ -254,7 +254,7 @@ class Overlay:
 
     def _update_options_visibility(self) -> None:
         interactive = self._mode is OverlayMode.INTERACTIVE
-        self._options_panel._set_interactive(interactive)
+        self._options_panel.interactive = interactive
         self._options_panel.frame.setVisible(self._options_open and interactive)
         self._update_opacity()
 
@@ -710,7 +710,7 @@ class Overlay:
 
     def _update_panel_visibility(self, panel: OverlayPanel) -> None:
         interactive = self._mode is OverlayMode.INTERACTIVE
-        panel._set_interactive(interactive)
+        panel.interactive = interactive
         minimized = self.is_minimized(panel)
         if panel.on_demand:
             panel.frame.setVisible(
@@ -719,7 +719,7 @@ class Overlay:
             return
         hidden = self.is_hidden_when_passive(panel)
         panel.frame.setVisible((interactive or not hidden) and not minimized)
-        panel._set_faded(interactive and hidden)
+        panel.faded = interactive and hidden
 
     def on_panels_moved(
         self, handler: Callable[[Mapping[str, Position]], None]
@@ -808,7 +808,7 @@ class Overlay:
                 self._resize_start.height() + moved.y(),
             )
             .boundedTo(largest)
-            .expandedTo(panel.minimum_size())
+            .expandedTo(panel.minimum_size)
         )
         self._sizes[panel.id] = size
         self._apply_size(panel)

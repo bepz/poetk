@@ -93,6 +93,7 @@ class Route(_Strict):
             seen.add(note.level)
         return levels
 
+    @property
     def steps(self) -> Sequence[RouteStep]:
         """All steps in route order, across sections."""
         return [

@@ -127,7 +127,7 @@ def texts(page: QWidget) -> str:
 
 
 def test_has_general_tool_and_about_pages(panel: OptionsPanel) -> None:
-    assert panel.page_titles() == ["General", "Counter", "About"]
+    assert panel.page_titles == ["General", "Counter", "About"]
 
 
 def test_only_tool_pages_are_marked_as_such(panel: OptionsPanel) -> None:
@@ -205,7 +205,7 @@ def test_disabling_a_tool_keeps_its_page_and_is_saved(
 ) -> None:
     set_enabled(panel, "counter", False)
 
-    assert "Counter" in panel.page_titles()
+    assert "Counter" in panel.page_titles
     panel.apply()
     assert global_config.value.enabled_tools == {"counter": False}
 
@@ -423,7 +423,7 @@ def test_tool_without_options_says_so(
 
     set_enabled(panel, "plain", False)
 
-    assert panel.page_titles() == ["General", "Without options", "About"]
+    assert panel.page_titles == ["General", "Without options", "About"]
     assert NO_OPTIONS in texts(panel.show_page("Without options"))
     assert panel.apply()
 

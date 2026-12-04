@@ -2,7 +2,6 @@ from importlib.metadata import version
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QTimer
 from PySide6.QtGui import QAction
 from pytestqt.qtbot import QtBot
 
@@ -151,35 +150,31 @@ def test_a_failed_check_is_only_logged(
     assert "GitHub is unreachable" in caplog.text
 
 
-def check_interval_minutes(updater: Updater) -> int:
-    timer = updater.findChild(QTimer)
-    assert timer is not None
-    return timer.interval() // (60 * 1000)
-
-
-def test_checks_now_and_regularly_while_checking(
+def test_checks_now_and_then_every_hour(
     qtbot: QtBot, updater: Updater, releases: FakeReleases
 ) -> None:
     with qtbot.waitSignal(updater.found):
-        updater.set_checking(True, 60)
-    updater.set_checking(True, 60)
+        updater.checks_regularly = True
+    updater.checks_regularly = True
 
-    assert updater.is_checking
-    assert check_interval_minutes(updater) == 60
+    assert updater.checks_regularly
+    assert updater.check_interval_minutes == 60
     assert releases.checks == 1
-    updater.set_checking(False, 60)
-    assert not updater.is_checking
+    updater.checks_regularly = False
+    assert not updater.checks_regularly
 
 
+@pytest.mark.parametrize("minutes", [5, 60])
 def test_a_new_interval_applies_without_checking_now(
-    qtbot: QtBot, updater: Updater, releases: FakeReleases
+    qtbot: QtBot, updater: Updater, releases: FakeReleases, minutes: int
 ) -> None:
     with qtbot.waitSignal(updater.found):
-        updater.set_checking(True, 60)
+        updater.checks_regularly = True
 
-    updater.set_checking(True, 5)
+    updater.check_interval_minutes = minutes
 
-    assert check_interval_minutes(updater) == 5
+    assert updater.check_interval_minutes == minutes
+    assert updater.checks_regularly
     assert releases.checks == 1
 
 

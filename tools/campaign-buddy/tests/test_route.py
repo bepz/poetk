@@ -35,7 +35,7 @@ ROUTE = Route(
 def test_steps_run_through_all_sections_in_order() -> None:
     act_1, act_2 = ROUTE.sections
 
-    assert ROUTE.steps() == [
+    assert ROUTE.steps == [
         RouteStep(act_1, act_1.steps[0]),
         RouteStep(act_1, act_1.steps[1]),
         RouteStep(act_2, act_2.steps[0]),
@@ -45,7 +45,7 @@ def test_steps_run_through_all_sections_in_order() -> None:
 def test_minimal_route_has_no_steps_or_levels() -> None:
     route = Route.model_validate({"name": "Empty"})
 
-    assert route.steps() == []
+    assert route.steps == []
     assert route.levels == []
 
 

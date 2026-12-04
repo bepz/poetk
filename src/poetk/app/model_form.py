@@ -119,6 +119,7 @@ class ModelForm(QWidget):
         )
         self._layout.insertRow(row + 1, "", widget)
 
+    @property
     def values(self) -> dict[str, Any]:
         """The current values of all editors, by field name."""
         return {name: editor.value() for name, editor in self._editors.items()}

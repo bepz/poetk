@@ -37,6 +37,8 @@ from poetk.widgets import MarkdownView
 REPOSITORY_URL = "https://github.com/bepz/poetk"
 
 UPDATES_FILE_NAME = "updates.json"
+
+_MINUTE_MS = 60 * 1000
 """Stored next to the configuration file."""
 
 
@@ -123,13 +125,41 @@ class Updater(QObject):
         """Whether the running check reports to the user, see `check_now`."""
         self._downloading = False
         self._timer = QTimer(self)
+        self._timer.setInterval(60 * _MINUTE_MS)
         self._timer.timeout.connect(self.check)
         self._call_soon.connect(self._call)
 
     @property
-    def is_checking(self) -> bool:
-        """Whether it checks for new releases regularly."""
+    def checks_regularly(self) -> bool:
+        """Whether it checks every `check_interval_minutes`.
+
+        When it starts checking, it checks right away.
+        """
         return self._timer.isActive()
+
+    @checks_regularly.setter
+    def checks_regularly(self, checks: bool) -> None:
+        if checks == self.checks_regularly:
+            return
+        if not checks:
+            self._timer.stop()
+            return
+        self._timer.start()
+        self.check()
+
+    @property
+    def check_interval_minutes(self) -> int:
+        """How long it waits between two regular checks, at first an hour.
+
+        A new interval applies without checking right away.
+        """
+        return self._timer.interval() // _MINUTE_MS
+
+    @check_interval_minutes.setter
+    def check_interval_minutes(self, minutes: int) -> None:
+        # Qt restarts a running timer even with the interval it has.
+        if minutes != self.check_interval_minutes:
+            self._timer.setInterval(minutes * _MINUTE_MS)
 
     @property
     def is_check_running(self) -> bool:
@@ -147,21 +177,6 @@ class Updater(QObject):
         if self._offered is None:
             return None
         return self._offered.TargetFullRelease.Version
-
-    def set_checking(self, checking: bool, interval_minutes: int) -> None:
-        """Check for new releases every ``interval_minutes``, or stop checking.
-
-        When it starts checking, it checks right away.
-        """
-        if not checking:
-            self._timer.stop()
-            return
-        started = not self.is_checking
-        interval = interval_minutes * 60 * 1000
-        if started or interval != self._timer.interval():
-            self._timer.start(interval)
-        if started:
-            self.check()
 
     def check(self) -> None:
         """Look for a new release, and emit `found` if there is one.

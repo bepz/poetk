@@ -30,7 +30,7 @@ class Progress(BaseModel):
 
 def advance(route: Route, step: int, area_id: str) -> int:
     """The step after entering the area ``area_id`` while on ``step``."""
-    steps = route.steps()
+    steps = route.steps
     following = step + 1
     if following < len(steps) and steps[following].step.zone == area_id:
         return following
@@ -39,7 +39,7 @@ def advance(route: Route, step: int, area_id: str) -> int:
 
 def clamp(route: Route, step: int) -> int:
     """Limit ``step`` to the route's steps, e.g. after the route got shorter."""
-    return max(0, min(step, len(route.steps()) - 1))
+    return max(0, min(step, len(route.steps) - 1))
 
 
 def active_level_note(

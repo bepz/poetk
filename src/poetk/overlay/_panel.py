@@ -244,6 +244,7 @@ class OverlayPanel:
             button.setSizePolicy(size_policy)
             button.setVisible(wanted and self._interactive)
 
+    @property
     def minimum_size(self) -> QSize:
         """The smallest size that still fits the panel's content."""
         return self._layout.totalMinimumSize()
@@ -262,19 +263,25 @@ class OverlayPanel:
         self._layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         self.frame.adjustSize()
 
-    def _set_faded(self, faded: bool) -> None:
+    @property
+    def faded(self) -> bool:
+        """Whether the panel shows faded, as the overlay does with hidden panels."""
+        return self._fade.isEnabled()
+
+    @faded.setter
+    def faded(self, faded: bool) -> None:
         self._fade.setEnabled(faded)
 
     def _use_chosen_size(self) -> None:
         assert self._size is not None
         size = self._size
-        if not self._interactive:
+        if not self.interactive:
             # Give back the space of what only shows in interactive mode, as a
             # panel that keeps its own size does.
             for widget in self._interactive_only:
                 size = size - _space_taken(widget)
         self._layout.setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
-        self.frame.setFixedSize(size.expandedTo(self.minimum_size()))
+        self.frame.setFixedSize(size.expandedTo(self.minimum_size))
 
     def set_interactive_only(self, widget: QWidget) -> None:
         """Show ``widget``, which is on this panel, only in interactive mode."""
@@ -282,7 +289,13 @@ class OverlayPanel:
         widget.setVisible(self._interactive)
         self._fit_size()
 
-    def _set_interactive(self, interactive: bool) -> None:
+    @property
+    def interactive(self) -> bool:
+        """Whether the panel shows as in interactive mode; the overlay sets it."""
+        return self._interactive
+
+    @interactive.setter
+    def interactive(self, interactive: bool) -> None:
         self._interactive = interactive
         self._show_title_buttons()
         for widget in self._interactive_only:
