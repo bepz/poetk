@@ -28,7 +28,6 @@ dev = [
     "poetk-campaign-buddy",
     "poetk-clipboard",
     "poetk-example",
-    "poetk-heatmap",
     "poetk-notes",
     "poetk-speedrun-timer",
     "pyinstaller>=6.22.3",
@@ -76,7 +75,7 @@ pythonpath = ["scripts"]
 addopts = ["--import-mode=importlib", "--cov", "--cov-report=term-missing", "--strict-markers"]
 
 [tool.coverage.run]
-source = ["poetk", "poetk_campaign_buddy", "poetk_clipboard", "poetk_example", "poetk_heatmap", "poetk_notes", "poetk_speedrun_timer"]
+source = ["poetk", "poetk_campaign_buddy", "poetk_clipboard", "poetk_example", "poetk_notes", "poetk_speedrun_timer"]
 branch = true
 
 [tool.coverage.report]
@@ -93,4 +92,3 @@ poetk-campaign-buddy = { workspace = true }
 poetk-speedrun-timer = { workspace = true }
 poetk-notes = { workspace = true }
 poetk-clipboard = { workspace = true }
-poetk-heatmap = { workspace = true }
