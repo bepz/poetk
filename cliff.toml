@@ -8,24 +8,61 @@ header = """
 All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
-
 """
+# Each release starts with its breaking changes and what to do about them,
+# then lists all changes by type, with the parts they touch in the same order
+# within each type. Maintenance is folded away, as it doesn't change poetk.
 body = """
-{% if version %}\
+{%- macro part(commit) -%}
+{%- if commit.scope == "poetk" -%}poetk\
+{%- else -%}{{ commit.scope | replace(from="-", to=" ") | replace(from="_", to=" ") | title }}\
+{%- endif -%}
+{%- endmacro part -%}
+
+{%- macro entry(commit) -%}
+- **{{ self::part(commit=commit) }}:** {{ commit.message | upper_first }}\
+{% if commit.breaking %} *(breaking)*{% endif %}
+{%- endmacro entry -%}
+
+{% if version -%}
 ## {{ version | trim_start_matches(pat="v") }} ({{ timestamp | date(format="%Y-%m-%d") }})
-{% else %}\
+{%- else -%}
 ## Unreleased
-{% endif %}\
-{% for group, commits in commits | group_by(attribute="group") %}
+{%- endif %}
+{% set breaking = commits | filter(attribute="breaking", value=true) %}
+{%- if breaking %}
+> [!WARNING]
+> This release has {{ breaking | length }} breaking \
+{% if breaking | length == 1 %}change{% else %}changes{% endif %}. \
+Read what to do about {% if breaking | length == 1 %}it{% else %}them{% endif %} \
+before you update.
+
+### Breaking changes
+{% for commit in breaking | sort(attribute="scope") %}
+- **{{ self::part(commit=commit) }}: {{ commit.message | upper_first }}**\\
+{{ commit.breaking_description | replace(from="\n", to=" ") | upper_first }}
+{% endfor %}
+{%- endif %}
+{%- for group, commits in commits | group_by(attribute="group") %}
+{%- if group is containing("Maintenance") %}
+<details>
+<summary>Maintenance ({{ commits | length }})</summary>
+
+{% for commit in commits | sort(attribute="scope") -%}
+{{ self::entry(commit=commit) }}
+{% endfor %}
+</details>
+{% else %}
 ### {{ group | striptags | trim }}
-{% for commit in commits %}
-- {% if commit.breaking %}**Breaking:** {% endif %}\
-{% if commit.scope %}**{{ commit.scope }}:** {% endif %}\
-{{ commit.message | upper_first }}\
+
+{% for commit in commits | sort(attribute="scope") -%}
+{{ self::entry(commit=commit) }}
 {% endfor %}
-{% endfor %}
+{%- endif %}
+{%- endfor %}
 """
-trim = true
+# The template places the blank lines itself, also between releases.
+trim = false
 
 [git]
 conventional_commits = true
@@ -34,15 +71,16 @@ protect_breaking_commits = true
 tag_pattern = "v[0-9].*"
 sort_commits = "oldest"
 # The comments only sort the groups; they don't show in the changelog.
+# Commits without a scope concern poetk as a whole.
 commit_parsers = [
-  { message = "^feat", group = "<!-- 0 -->Features" },
-  { message = "^fix", group = "<!-- 1 -->Fixes" },
-  { message = "^perf", group = "<!-- 2 -->Performance" },
-  { message = "^refactor", group = "<!-- 3 -->Refactoring" },
-  { message = "^docs", group = "<!-- 4 -->Documentation" },
-  { message = "^revert", group = "<!-- 5 -->Reverted" },
+  { message = "^feat", group = "<!-- 0 -->Features", default_scope = "poetk" },
+  { message = "^fix", group = "<!-- 1 -->Fixes", default_scope = "poetk" },
+  { message = "^perf", group = "<!-- 2 -->Performance", default_scope = "poetk" },
+  { message = "^refactor", group = "<!-- 3 -->Refactoring", default_scope = "poetk" },
+  { message = "^docs", group = "<!-- 4 -->Documentation", default_scope = "poetk" },
+  { message = "^revert", group = "<!-- 5 -->Reverted", default_scope = "poetk" },
   { message = "^chore\\(release\\)", skip = true },
-  { message = "^(build|ci|test|style|chore)", group = "<!-- 6 -->Maintenance" },
+  { message = "^(build|ci|test|style|chore)", group = "<!-- 6 -->Maintenance", default_scope = "poetk" },
 ]
 
 [bump]
