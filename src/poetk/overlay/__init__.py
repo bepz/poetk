@@ -145,6 +145,7 @@ class Overlay:
         self._focus_handlers: list[Callable[[bool], None]] = []
         self._menu_closed_handlers: list[Callable[[], None]] = []
         self._layers: list[QWidget] = []
+        self._cover: QWidget | None = None
         self._panels: list[OverlayPanel] = []
         self._open_panels: set[OverlayPanel] = set()
         self._options_open = False
@@ -171,6 +172,8 @@ class Overlay:
             self._place(panel)  # The screen may be smaller than when it was moved.
         for layer in self._layers:
             layer.setGeometry(self.window.rect())
+        if self._cover is not None:
+            self._cover.setGeometry(self.window.rect())
         self._update_visibility()
 
     @property
@@ -209,8 +212,8 @@ class Overlay:
     def set_opacity(self, opacity: float) -> None:
         """Set the opacity of the whole overlay, from 0 (invisible) to 1.
 
-        While the options are shown, the overlay stays fully opaque so they
-        remain readable at any opacity.
+        While the options or a cover are shown, the overlay stays fully opaque
+        so they remain readable at any opacity.
         """
         self._opacity = opacity
         self._update_opacity()
@@ -253,7 +256,9 @@ class Overlay:
         self._update_opacity()
 
     def _update_opacity(self) -> None:
-        self.window.set_opacity(1.0 if self.options_visible else self._opacity)
+        covered = self._cover is not None and not self._cover.isHidden()
+        opaque = self.options_visible or covered
+        self.window.set_opacity(1.0 if opaque else self._opacity)
 
     @property
     def mode(self) -> OverlayMode:
@@ -280,6 +285,7 @@ class Overlay:
         if not interactive:
             self._panel_menu.close_menu()
         self._update_options_visibility()
+        self._update_cover_visibility()
         for panel in self._panels:
             self._update_panel_visibility(panel)
         if interactive:
@@ -333,6 +339,34 @@ class Overlay:
         """Remove ``widget``, added with `add_layer`, and delete it."""
         self._layers.remove(widget)
         widget.deleteLater()
+
+    @property
+    def cover(self) -> QWidget | None:
+        """The widget that covers the overlay in interactive mode, see `set_cover`."""
+        return self._cover
+
+    def set_cover(self, widget: QWidget | None) -> None:
+        """Cover the whole overlay with ``widget`` in interactive mode, or stop.
+
+        The cover is above the panels and takes every click, so that the user
+        deals with it before anything else, e.g. with a question that can't
+        wait. It shows each time the overlay becomes interactive, until it is
+        set to `None`. A cover set before is deleted.
+        """
+        if self._cover is not None:
+            self._cover.deleteLater()
+        self._cover = widget
+        if widget is not None:
+            self._panel_menu.close_menu()
+            widget.setParent(self.window)
+            widget.setGeometry(self.window.rect())
+            widget.raise_()
+        self._update_cover_visibility()
+
+    def _update_cover_visibility(self) -> None:
+        if self._cover is not None:
+            self._cover.setVisible(self._mode is OverlayMode.INTERACTIVE)
+        self._update_opacity()
 
     def add_radial_menu(
         self, items: Sequence[RadialItem], on_chosen: Callable[[RadialItem], None]

@@ -1587,3 +1587,68 @@ class TestLayers:
         overlay.remove_layer(layer)
 
         assert overlay.layers == []
+
+
+class TestCover:
+    def test_covers_the_overlay_above_the_panels_in_interactive_mode(
+        self, overlay: Overlay
+    ) -> None:
+        panel = overlay.add_panel("Area")
+        cover = QWidget()
+
+        overlay.set_cover(cover)
+        overlay.show()
+
+        assert overlay.cover is cover
+        assert cover.isHidden()
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        assert not cover.isHidden()
+        assert cover.geometry() == overlay.window.rect()
+        siblings = overlay.window.children()
+        assert siblings.index(cover) > siblings.index(panel.frame)
+
+    def test_shows_each_time_the_overlay_becomes_interactive(
+        self, overlay: Overlay
+    ) -> None:
+        cover = QWidget()
+        overlay.set_cover(cover)
+
+        for _ in range(2):
+            overlay.set_mode(OverlayMode.INTERACTIVE)
+            assert not cover.isHidden()
+            overlay.set_mode(OverlayMode.PASSIVE)
+            assert cover.isHidden()
+
+    def test_clicks_on_the_cover_stay_in_interactive_mode(
+        self, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        overlay.show()
+        overlay.set_cover(QWidget())
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        qtbot.waitExposed(overlay.window)
+        center = overlay.window.rect().center()
+
+        qtbot.mouseClick(overlay.window, Qt.MouseButton.LeftButton, pos=center)
+
+        assert overlay.mode is OverlayMode.INTERACTIVE
+
+    def test_overlay_is_opaque_while_covered(self, overlay: Overlay) -> None:
+        overlay.set_opacity(0.5)
+        overlay.set_cover(QWidget())
+
+        overlay.set_mode(OverlayMode.INTERACTIVE)
+        assert overlay.window.windowOpacity() == 1.0
+
+        overlay.set_mode(OverlayMode.PASSIVE)
+        assert overlay.window.windowOpacity() == pytest.approx(0.5, abs=0.01)
+
+    def test_a_new_cover_deletes_the_one_before(
+        self, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        first = QWidget()
+        overlay.set_cover(first)
+
+        with qtbot.waitSignal(first.destroyed):
+            overlay.set_cover(None)
+
+        assert overlay.cover is None
