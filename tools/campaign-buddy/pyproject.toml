@@ -1,6 +1,6 @@
 [project]
 name = "poetk-campaign-buddy"
-version = "0.5.0"
+version = "0.5.1"
 description = "Campaign companion for poetk: follows your route and shows its notes"
 readme = "README.md"
 authors = [
