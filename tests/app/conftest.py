@@ -164,6 +164,7 @@ class FakeReleases:
         self.download_error: Exception | None = None
         self.checks = 0
         self.installed: str | None = None
+        self.installed_silently = False
 
     def check_for_updates(self) -> velopack.UpdateInfo | None:
         self.checks += 1
@@ -191,6 +192,7 @@ class FakeReleases:
         restart_args: Sequence[str] | None = None,
     ) -> None:
         self.installed = update.TargetFullRelease.Version
+        self.installed_silently = silent and restart
 
 
 @pytest.fixture

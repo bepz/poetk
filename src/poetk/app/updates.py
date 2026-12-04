@@ -222,10 +222,11 @@ class Updater(QObject):
     def install(self) -> None:
         """Install the downloaded release once poetk quits, and restart it.
 
-        Call it just before quitting poetk.
+        Call it just before quitting poetk. The installer shows no window:
+        the update screen already said that poetk restarts.
         """
         if self._offered is not None:
-            self._releases.wait_exit_then_apply_updates(self._offered)
+            self._releases.wait_exit_then_apply_updates(self._offered, silent=True)
 
     def _start_check(self, *, asked: bool) -> None:
         if self._downloading:

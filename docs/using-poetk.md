@@ -102,8 +102,9 @@ the whole overlay with what's new in the release. Your panels come back
 once you choose:
 
 - **Update and restart** downloads the new version and shows how far it
-  got. Then poetk closes, the new version replaces it, and poetk starts
-  again. Your options, panel layout and the tools' data stay as they are.
+  got. Then poetk closes, the new version replaces it in the background,
+  and poetk starts again. Your options, panel layout and the tools' data
+  stay as they are.
 - **Later** brings your panels back. poetk offers the release again when it
   looks the next time.
 - **Skip this version** doesn't offer this version again, only newer ones.

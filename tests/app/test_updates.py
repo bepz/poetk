@@ -310,6 +310,7 @@ def test_update_downloads_then_installs_and_restarts(
     assert screen.status.text() == "Restarting…"
     assert installs == [None]
     assert releases.installed == "0.3.0"
+    assert releases.installed_silently
 
 
 def test_shows_the_download_progress(
