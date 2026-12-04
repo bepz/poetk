@@ -4,6 +4,18 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.3.0 (2026-12-04)
+
+### Features
+
+- **App:** Update poetk from its github releases with velopack
+- **Session Stats:** Bundle session stats with the windows build
+
+### Documentation
+
+- **poetk:** Set the site url to the github pages address
+- **Readme:** Link the documentation on github pages
+
 ## 0.2.0 (2026-12-04)
 
 > [!WARNING]

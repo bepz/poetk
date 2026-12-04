@@ -430,7 +430,7 @@ wheels = [
 
 [[package]]
 name = "poetk"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "pydantic" },
@@ -483,7 +483,7 @@ dev = [
 
 [[package]]
 name = "poetk-campaign-buddy"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "tools/campaign-buddy" }
 dependencies = [
     { name = "poetk" },
@@ -498,7 +498,7 @@ requires-dist = [
 
 [[package]]
 name = "poetk-clipboard"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "tools/clipboard" }
 dependencies = [
     { name = "poetk" },
@@ -513,7 +513,7 @@ requires-dist = [
 
 [[package]]
 name = "poetk-notes"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "tools/notes" }
 dependencies = [
     { name = "poetk" },
@@ -528,7 +528,7 @@ requires-dist = [
 
 [[package]]
 name = "poetk-session-stats"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "tools/session-stats" }
 dependencies = [
     { name = "poetk" },
@@ -543,7 +543,7 @@ requires-dist = [
 
 [[package]]
 name = "poetk-speedrun-timer"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "tools/speedrun-timer" }
 dependencies = [
     { name = "poetk" },
