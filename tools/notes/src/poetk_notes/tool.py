@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Annotated
 
 from pydantic import BaseModel, Field
-from PySide6.QtCore import QFileSystemWatcher, QTimer
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from poetk import Hotkey, HotkeyError, OverlayMode, Panel, Placeholder, Tool
@@ -23,7 +22,7 @@ from poetk_notes.panel import (
 NOTES_FOLDER_NAME = "notes"
 """Where notes are kept unless the options say otherwise, in the data folder."""
 
-AUTOSAVE_DELAY_MS = 1000
+AUTOSAVE_DELAY_SECONDS = 1
 """Edits are saved this long after the last keystroke."""
 
 NO_NOTES_MESSAGE = "No notes yet. Create one in interactive mode."
@@ -112,14 +111,10 @@ class Notes(Tool[NotesConfig]):
         self.editor_panel.open()
         self.note_panels: list[NotePanel] = []
 
-        self._autosave = QTimer()
-        self._autosave.setSingleShot(True)
-        self._autosave.setInterval(AUTOSAVE_DELAY_MS)
-        self._autosave.timeout.connect(self._save_note)
-
-        self._watcher = QFileSystemWatcher()
-        self._watcher.fileChanged.connect(self._changed_outside)
-        self._watcher.directoryChanged.connect(self._changed_outside)
+        self._autosave = self.context.add_timer(
+            AUTOSAVE_DELAY_SECONDS, self._save_note, repeat=False
+        )
+        self._watcher = self.context.add_file_watcher(self._changed_outside)
 
         controls = self.controls
         controls.notes.currentTextChanged.connect(self._open)
@@ -146,10 +141,8 @@ class Notes(Tool[NotesConfig]):
         self._edit(self._state.editing)
 
     def stop(self) -> None:
-        """Save unsaved edits, and stop watching the notes folder."""
+        """Save unsaved edits."""
         self._save_note()
-        self._watcher.blockSignals(True)
-        self._watcher.deleteLater()
 
     @property
     def editing(self) -> str | None:
@@ -390,15 +383,9 @@ class Notes(Tool[NotesConfig]):
 
     def _watch(self) -> None:
         """Watch the notes folder, and the files of the notes shown or edited."""
-        watched = self._watcher.files() + self._watcher.directories()
-        if watched:
-            self._watcher.removePaths(watched)
         notes = {self.editing} | {shown.note for shown in self._state.panels}
-        paths = [self.folder.path]
-        paths += [self.folder.file(title) for title in notes if title is not None]
-        existing = [str(path) for path in paths if path.exists()]
-        if existing:
-            self._watcher.addPaths(existing)
+        files = [self.folder.file(title) for title in notes if title is not None]
+        self._watcher.paths = [self.folder.path, *files]
 
     def _changed_outside(self) -> None:
         """Follow notes added, edited, renamed or deleted outside poetk."""

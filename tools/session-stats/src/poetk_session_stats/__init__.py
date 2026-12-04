@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Annotated
 
 from pydantic import BaseModel, Field
-from PySide6.QtCore import QTimer
 
 from poetk import (
     AfkModeChanged,
@@ -27,7 +26,7 @@ from poetk import (
 
 ICONS = Path(__file__).with_name("icons")
 
-TICK_MS = 1000
+TICK_SECONDS = 1
 """How often a second of play is counted."""
 
 SAVE_EVERY = 60
@@ -100,14 +99,11 @@ class SessionStatsTool(Tool[SessionStatsConfig]):
         self.context.on_game_focus_changed(self._follow_focus)
         self._set_hotkey(self.context.config.reset_hotkey)
 
-        self._clock = QTimer()
-        self._clock.timeout.connect(self.tick)
-        self._clock.start(TICK_MS)
+        self.context.add_timer(TICK_SECONDS, self.tick).start()
         self._show()
 
     def stop(self) -> None:
-        """Stop counting, and save the session for the next start."""
-        self._clock.stop()
+        """Save the session for the next start."""
         self._save()
 
     def tick(self) -> None:

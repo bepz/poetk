@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Annotated, override
 
 from pydantic import BaseModel, Field, ValidationError
-from PySide6.QtCore import QFileSystemWatcher, QSize
+from PySide6.QtCore import QSize
 from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from poetk import (
@@ -173,23 +173,16 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
         self._editor_panel.close_handler = self._close_editor
         self._editor_panel.icon = EDITOR_ICON
 
-        self._watcher = QFileSystemWatcher()
-        self._watcher.fileChanged.connect(self._reload)
-        self._watcher.directoryChanged.connect(self._reload)
+        self._watcher = self.context.add_file_watcher(self._reload)
 
         self.context.subscribe(AreaGenerated, self._enter_area)
         self.context.subscribe(LevelUp, self._level_up)
         self.context.on_config_changed(self._apply_config)
         self._open_route(self.context.config.route_file)
 
-    def stop(self) -> None:
-        """Stop watching the route file."""
-        self._watcher.blockSignals(True)
-        self._watcher.deleteLater()
-
     def _open_route(self, path: Path | None) -> None:
         self._route_file = path
-        self._watch(path)
+        self._watcher.paths = [] if path is None else [path]
         self._route = None
         if path is None:
             self._problem = NO_ROUTE_MESSAGE
@@ -211,17 +204,6 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
             self._progress = Progress(route_file=path, level=self._progress.level)
         self._progress.step = clamp(route, self._progress.step)
         self._save()
-
-    def _watch(self, path: Path | None) -> None:
-        # Editors often replace a file when saving, which ends watching it,
-        # so watch its folder as well and start over on every change.
-        watched = self._watcher.files() + self._watcher.directories()
-        if watched:
-            self._watcher.removePaths(watched)
-        if path is not None:
-            existing = [str(p) for p in (path, path.parent) if p.exists()]
-            if existing:
-                self._watcher.addPaths(existing)
 
     def _reload(self) -> None:
         self._open_route(self._route_file)

@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Annotated
 
 from pydantic import BaseModel, Field, ValidationError
-from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QFileDialog, QLabel
 
 from poetk import (
@@ -38,7 +37,7 @@ RUNS_FOLDER_NAME = "runs"
 
 FILE_FILTER = "Runs (*.json)"
 
-TICK_MS = 100
+TICK_SECONDS = 0.1
 """How often the shown time is updated while the run is running."""
 
 clock = time.monotonic
@@ -122,9 +121,7 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
             self.context.panel.add_widget(widget)
         self.context.panel.set_interactive_only(self.controls)
 
-        self._ticker = QTimer()
-        self._ticker.setInterval(TICK_MS)
-        self._ticker.timeout.connect(self._render)
+        self._ticker = self.context.add_timer(TICK_SECONDS, self._render)
 
         self.context.subscribe(AreaGenerated, self._enter_area)
         self.context.subscribe(AreaEntered, self._name_area)
@@ -137,8 +134,7 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
         self._changed()
 
     def stop(self) -> None:
-        """Stop updating the time, and remember where the run is."""
-        self._ticker.stop()
+        """Remember where the run is."""
         self._save()
 
     def _apply_config(self, config: SpeedrunTimerConfig) -> None:
