@@ -150,7 +150,7 @@ def test_picker_shows_levels_at_the_right_of_zones(qapp: object, qtbot: QtBot) -
 def test_picker_keeps_unknown_zones(qapp: object) -> None:
     picker = ZonePicker(ZONES)
 
-    picker.set_zone("G9_1")
+    picker.zone = "G9_1"
 
     assert picker.currentText() == "G9_1 (unknown zone)"
-    assert picker.zone() == "G9_1"
+    assert picker.zone == "G9_1"

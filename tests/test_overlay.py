@@ -170,7 +170,7 @@ class TestPanels:
     def test_title_can_be_changed(self, overlay: Overlay) -> None:
         panel = overlay.add_panel("Area")
 
-        panel.set_title("Area (Clearfell)")
+        panel.title = "Area (Clearfell)"
 
         title = panel.frame.findChild(QLabel, "title")
         assert title is not None
@@ -1354,12 +1354,12 @@ def test_closed_radial_menus_are_reported(overlay: Overlay) -> None:
     chosen: list[RadialItem] = []
     menu = overlay.add_radial_menu([RadialItem("Town")], chosen.append)
 
-    menu.open(QPoint(400, 400))
+    menu.open((400, 400))
     menu.close()
     stop()
-    menu.open(QPoint(400, 400))
+    menu.open((400, 400))
     menu.close()
-    menu.delete()
+    overlay.remove_radial_menu(menu)
 
     assert closed == [None]
     assert chosen == []
@@ -1378,18 +1378,18 @@ class TestTitleButtons:
     def test_close_shows_with_a_handler_and_calls_it(self, overlay: Overlay) -> None:
         panel = overlay.add_panel("Area")
         closes: list[None] = []
-        panel.set_close_handler(lambda: closes.append(None))
+        panel.close_handler = lambda: closes.append(None)
         overlay.set_mode(OverlayMode.INTERACTIVE)
 
         panel.close_button.click()
 
         assert closes == [None]
-        panel.set_close_handler(None)
+        panel.close_handler = None
         assert panel.close_button.isHidden()
 
     def test_panel_keeps_its_size_between_modes(self, overlay: Overlay) -> None:
         panel = overlay.add_panel("Area")
-        panel.set_close_handler(lambda: None)
+        panel.close_handler = lambda: None
         passive = panel.frame.sizeHint()
 
         overlay.set_mode(OverlayMode.INTERACTIVE)
@@ -1480,7 +1480,7 @@ class TestMinimizing:
     ) -> None:
         interactive.set_minimized(panel, True)
 
-        panel.set_icon(_ICONS / "gear.svg")
+        panel.icon = _ICONS / "gear.svg"
 
         [button] = interactive.dock_buttons
         assert button.text() == ""
@@ -1491,7 +1491,7 @@ class TestMinimizing:
     ) -> None:
         interactive.set_minimized(panel, True)
 
-        panel.set_title("Route editor")
+        panel.title = "Route editor"
 
         assert interactive.dock_buttons[0].text() == "RE"
 

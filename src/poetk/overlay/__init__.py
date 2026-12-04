@@ -104,7 +104,7 @@ class Overlay:
         self._options_panel = OverlayPanel(
             "Options", "options", self._start_drag, self._finish_drag, on_demand=True
         )
-        self._options_panel.set_close_handler(self.hide_options)
+        self._options_panel.close_handler = self.hide_options
         self._on_demand_column = QVBoxLayout()
         self._on_demand_column.addStretch()
         self._options_panel.frame.setSizePolicy(
@@ -373,6 +373,10 @@ class Overlay:
     ) -> RadialMenu:
         """Create a closed radial menu with ``items``, see `RadialMenu`."""
         return RadialMenu(items, on_chosen, on_closed=self._report_menu_closed)
+
+    def remove_radial_menu(self, menu: RadialMenu) -> None:
+        """Remove ``menu``, added with `add_radial_menu`, and delete it."""
+        menu._delete()
 
     def on_menu_closed(self, handler: Callable[[], None]) -> Callable[[], None]:
         """Call ``handler`` whenever a radial menu closes, chosen or not.

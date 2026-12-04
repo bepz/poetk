@@ -141,6 +141,11 @@ class ToolTester[T: Tool[Any]]:
             log.write(line)
         self.client_log.poll()
 
-    def set_mode(self, mode: OverlayMode) -> None:
-        """Switch the overlay to ``mode``, like the user does."""
+    @property
+    def mode(self) -> OverlayMode:
+        """The overlay's mode; setting it switches modes like the user does."""
+        return self.overlay.mode
+
+    @mode.setter
+    def mode(self, mode: OverlayMode) -> None:
         self.overlay.set_mode(mode)

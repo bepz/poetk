@@ -299,7 +299,7 @@ class TestSteps:
     ) -> None:
         select(opened, Position(0, 1))
 
-        assert opened.zone.zone() == "G1_3"
+        assert opened.zone.zone == "G1_3"
         assert opened.step_title.text() == "The Burrow"
         assert opened.step_title.placeholderText() == "Mud Burrow"
         assert opened.step_notes.toPlainText() == "Kill the **Devourer**"

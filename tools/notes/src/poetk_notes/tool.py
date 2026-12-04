@@ -81,7 +81,7 @@ class NotePanel:
         panel.add_widget(self.chooser)
         panel.add_widget(self.view)
         panel.set_interactive_only(self.chooser)
-        panel.set_icon(NOTE_ICON)
+        panel.icon = NOTE_ICON
 
 
 class Notes(Tool[NotesConfig]):
@@ -108,7 +108,7 @@ class Notes(Tool[NotesConfig]):
             "editor", f"{self.name} editor", on_demand=True
         )
         self.editor_panel.add_widget(columns)
-        self.editor_panel.set_icon(EDITOR_ICON)
+        self.editor_panel.icon = EDITOR_ICON
         self.editor_panel.open()
         self.note_panels: list[NotePanel] = []
 
@@ -205,7 +205,7 @@ class Notes(Tool[NotesConfig]):
         note_panel.chooser.notes.currentTextChanged.connect(
             lambda title: self._choose(note_panel, title)
         )
-        panel.set_close_handler(lambda: self._close_note_panel(note_panel))
+        panel.close_handler = lambda: self._close_note_panel(note_panel)
         note_panel.view.task_clicked.connect(
             lambda task: self._toggle_task(note_panel, task)
         )
@@ -233,7 +233,7 @@ class Notes(Tool[NotesConfig]):
 
     def _show_note_on(self, note_panel: NotePanel) -> None:
         title = note_panel.shown.note
-        note_panel.panel.set_title(
+        note_panel.panel.title = (
             self.name if title is None else f"{self.name} ({title})"
         )
         if title is None:

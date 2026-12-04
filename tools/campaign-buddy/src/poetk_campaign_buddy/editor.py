@@ -341,7 +341,7 @@ class RouteEditor(QWidget):
         else:
             step = self.route.sections[at.section].steps[at.step]
             self.details.setCurrentIndex(2)
-            self.zone.set_zone(step.zone)
+            self.zone.zone = step.zone
             self.step_title.setText(step.title or "")
             self.step_title.setPlaceholderText(self._zones.name(step.zone) or "")
             self.step_notes.setPlainText(step.notes)
@@ -405,7 +405,7 @@ class RouteEditor(QWidget):
         at = self.selected()
         assert at is not None and at.step is not None
         step = self.route.sections[at.section].steps[at.step]
-        step.zone = self.zone.zone()
+        step.zone = self.zone.zone
         step.title = self.step_title.text() or None
         step.notes = self.step_notes.toPlainText()
         self.step_title.setPlaceholderText(self._zones.name(step.zone) or "")

@@ -181,7 +181,7 @@ and starts a clock that counts the seconds played:
         self._remove_hotkey: Callable[[], None] | None = None
 
         panel = self.context.panel
-        panel.set_icon(ICONS / "session-stats.svg")
+        panel.icon = ICONS / "session-stats.svg"
         self._played = panel.add_label()
         self._deaths = panel.add_label()
         self._levels = panel.add_label()
@@ -213,7 +213,7 @@ poetk adds a few widgets of its own: `MarkdownView` shows Markdown text,
 `GroupedComboBox` is a drop-down list with group headers, and `icon_button`
 makes a button that shows only an icon, like the overlay's own; see the
 [widgets reference](reference/widgets.md).
-`panel.set_title` changes the title, for example to name what the panel
+Setting `panel.title` changes the title, for example to name what the panel
 currently shows.
 
 !!! tip "Follow the theme"
@@ -230,7 +230,7 @@ currently shows.
     - `theme.follow(widget, apply)` calls `apply` with the theme now and on
       each change, e.g. to color what a style sheet can't reach.
     - Draw SVG icons in `theme.ICON_COLOR` (`#c8aa6e`). `icon_button`,
-      `panel.set_icon` and radial menus show them in the theme's accent, and
+      `panel.icon` and radial menus show them in the theme's accent, and
       `theme.icon(path)` makes such an icon for any other Qt widget.
 
     A style sheet with fixed colors stays the same in every theme. See the
@@ -309,7 +309,7 @@ its title in interactive mode, and calls the handler, which does the
 closing:
 
 ```python
-self.editor.set_close_handler(self.editor.close)
+self.editor.close_handler = self.editor.close
 ```
 
 ### Minimized panels
@@ -320,7 +320,7 @@ panel's title, such as *RE* for *Route editor*, or an icon the tool gives
 the panel:
 
 ```python
-self.editor.set_icon(Path(__file__).with_name("icons") / "route.svg")
+self.editor.icon = Path(__file__).with_name("icons") / "route.svg"
 ```
 
 A tool's own `open` doesn't show a minimized panel; the user does, with its
@@ -489,8 +489,10 @@ sub-items, which open as a new ring with a click; its center then goes back.
 Disabled items show dimmed and can't be chosen. A click in the center or
 outside the ring, Esc, or switching to another window closes the menu
 without a choice. `on_chosen` gets the chosen item after the menu closed and
-the game has the focus again. `menu.set_items` changes the items, and poetk
-removes the menu when the tool stops.
+the game has the focus again. `menu.open` opens the menu around the mouse,
+or around a point given as `menu.open((x, y))`. Setting `menu.items` changes
+the items. poetk removes the menu when the tool stops, or before with
+`self.context.remove_radial_menu(menu)`.
 
 ### Layers
 

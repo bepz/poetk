@@ -117,7 +117,7 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
             self._save_run,
             self._has_unsaved_changes,
         )
-        self.context.panel.set_icon(PANEL_ICON)
+        self.context.panel.icon = PANEL_ICON
         for widget in (self.time_label, self.events, self.controls):
             self.context.panel.add_widget(widget)
         self.context.panel.set_interactive_only(self.controls)

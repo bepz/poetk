@@ -81,11 +81,12 @@ def recorder() -> Recorder:
 def menu(qtbot: QtBot, recorder: Recorder) -> Iterator[RadialMenu]:
     menu = RadialMenu(ITEMS, recorder.chosen, recorder.closed)
     yield menu
-    menu.delete()
+    menu._delete()
 
 
-def screen_center() -> QPoint:
-    return QGuiApplication.primaryScreen().geometry().center()
+def screen_center() -> tuple[int, int]:
+    center = QGuiApplication.primaryScreen().geometry().center()
+    return (center.x(), center.y())
 
 
 def click_item(menu: RadialMenu, qtbot: QtBot, index: int | None) -> None:
@@ -108,7 +109,7 @@ class TestMenu:
         menu.open(at)
 
         assert menu.is_open
-        assert menu._window.geometry().center() == at
+        assert menu._window.geometry().center() == QPoint(*at)
 
     def test_opens_around_the_mouse(self, menu: RadialMenu) -> None:
         menu.open()
@@ -118,7 +119,7 @@ class TestMenu:
     def test_stays_on_the_screen(self, menu: RadialMenu) -> None:
         screen = QGuiApplication.primaryScreen().geometry()
 
-        menu.open(screen.topLeft())
+        menu.open((screen.left(), screen.top()))
 
         assert screen.contains(menu._window.geometry())
 
@@ -225,12 +226,12 @@ class TestMenu:
         assert window.hovered == 0
         assert not window.grab().isNull()
 
-    def test_close_and_set_items(self, menu: RadialMenu, recorder: Recorder) -> None:
+    def test_close_and_change_items(self, menu: RadialMenu, recorder: Recorder) -> None:
         menu.close()
         assert recorder.events == []
 
         menu.open(screen_center())
-        menu.set_items([RadialItem("Only")])
+        menu.items = [RadialItem("Only")]
         assert [item.label for item in menu.items] == ["Only"]
 
         menu.close()

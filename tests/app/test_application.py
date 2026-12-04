@@ -345,7 +345,7 @@ class TestWhileRunning:
 
         menu.open()
         menu.close()
-        menu.delete()
+        app.overlay.remove_radial_menu(menu)
 
         assert returns == [None]
 

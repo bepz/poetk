@@ -18,7 +18,7 @@ def on_demand(overlay: Overlay) -> Panel:
 
 
 def test_title_can_change(panel: Panel, overlay: Overlay) -> None:
-    panel.set_title("Sample (route)")
+    panel.title = "Sample (route)"
 
     assert panel.title == "Sample (route)"
     assert overlay.panels[0].title == "Sample (route)"
@@ -62,10 +62,21 @@ def test_close_handler_shows_a_close_button(panel: Panel, overlay: Overlay) -> N
     closes: list[None] = []
     overlay.set_mode(OverlayMode.INTERACTIVE)
 
-    panel.set_close_handler(lambda: closes.append(None))
+    panel.close_handler = lambda: closes.append(None)
     overlay.panels[0].close_button.click()
 
     assert closes == [None]
+
+
+def test_close_handler_can_be_removed(panel: Panel) -> None:
+    def close() -> None:
+        pass
+
+    panel.close_handler = close
+    assert panel.close_handler is close
+
+    panel.close_handler = None
+    assert panel.close_handler is None
 
 
 def test_icon_shows_on_the_button_of_the_minimized_panel(
@@ -73,6 +84,7 @@ def test_icon_shows_on_the_button_of_the_minimized_panel(
 ) -> None:
     icon = tmp_path / "icon.svg"
 
-    panel.set_icon(icon)
+    panel.icon = icon
 
     assert overlay.panels[0].icon == icon
+    assert panel.icon == icon

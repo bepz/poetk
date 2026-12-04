@@ -23,31 +23,41 @@ class Panel:
 
     @property
     def title(self) -> str:
-        """Shown at the top of the panel."""
+        """Shown at the top of the panel; change it e.g. to name what it shows."""
         return self._panel.title
 
-    def set_title(self, title: str) -> None:
-        """Show ``title`` at the top of the panel, e.g. to name what it shows."""
-        self._panel.set_title(title)
+    @title.setter
+    def title(self, title: str) -> None:
+        self._panel.title = title
 
-    def set_icon(self, icon: Path | None) -> None:
-        """Show ``icon``, an image file, on the button of the minimized panel.
+    @property
+    def icon(self) -> Path | None:
+        """An image file, shown on the button of the minimized panel.
 
         While the user minimizes the panel, a button left of the options icon
         shows it again. Without an icon, the button shows the first letters
         of the title's first two words, such as RE for *Route editor*. An
         SVG icon shows in the theme's accent, see `poetk.theme.icon`.
         """
-        self._panel.set_icon(icon)
+        return self._panel.icon
 
-    def set_close_handler(self, handler: Callable[[], None] | None) -> None:
-        """Show a close button in the panel's title that calls ``handler``.
+    @icon.setter
+    def icon(self, icon: Path | None) -> None:
+        self._panel.icon = icon
+
+    @property
+    def close_handler(self) -> Callable[[], None] | None:
+        """Called by a close button in the panel's title, which shows if set.
 
         For panels the user can close, like an editor opened on demand or a
         panel the user added. The handler does the closing, e.g. with `close`
         or `ToolContext.remove_panel`. `None` removes the button again.
         """
-        self._panel.set_close_handler(handler)
+        return self._panel.close_handler
+
+    @close_handler.setter
+    def close_handler(self, handler: Callable[[], None] | None) -> None:
+        self._panel.close_handler = handler
 
     @property
     def widgets(self) -> Sequence[QWidget]:

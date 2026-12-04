@@ -171,16 +171,22 @@ class ToolContext[C: BaseModel]:
         """Create a radial menu, which the tool opens, e.g. from a hotkey.
 
         Args:
-            items: The items of the ring; `RadialMenu.set_items` changes them.
+            items: The items of the ring; `RadialMenu.items` changes them.
             on_chosen: Called with the item the player chose.
 
         Returns:
             The menu, closed. Call `RadialMenu.open` to open it around the
-            mouse. It is removed when the tool stops.
+            mouse. It is removed when the tool stops, or with
+            `remove_radial_menu`.
         """
         menu = self._overlay.add_radial_menu(items, on_chosen)
         self._menus.append(menu)
         return menu
+
+    def remove_radial_menu(self, menu: RadialMenu) -> None:
+        """Remove ``menu``, added with `add_radial_menu`, before the tool stops."""
+        self._menus.remove(menu)
+        self._overlay.remove_radial_menu(menu)
 
     def add_layer(self, widget: QWidget) -> None:
         """Show ``widget`` over the whole screen, below the panels.
@@ -298,7 +304,7 @@ class ToolContext[C: BaseModel]:
             self._overlay.remove_panel(panel)
         self._overlay_panels.clear()
         for menu in self._menus:
-            menu.delete()
+            self._overlay.remove_radial_menu(menu)
         self._menus.clear()
         for layer in self._layers:
             self._overlay.remove_layer(layer)

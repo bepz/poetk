@@ -147,11 +147,10 @@ class OverlayPanel:
                 minimize button. Without it, the panel has none.
             on_changed: Called with the panel when its title or icon changes.
         """
-        self.title = title
+        self._title = title
         self.id = panel_id or title
         self.on_demand = on_demand
-        self.icon: Path | None = None
-        """Shown on the button that restores the panel while it is minimized."""
+        self._icon: Path | None = None
         self._on_changed = on_changed
         self.frame = QFrame()
         self.frame.setObjectName("panel")
@@ -189,18 +188,28 @@ class OverlayPanel:
         self._interactive_only: list[QWidget] = []
         self._show_title_buttons()
 
-    def set_title(self, title: str) -> None:
-        """Show ``title`` at the top of the panel. The panel's `id` stays the same."""
-        self.title = title
+    @property
+    def title(self) -> str:
+        """Shown at the top of the panel. Changing it keeps the panel's `id`."""
+        return self._title
+
+    @title.setter
+    def title(self, title: str) -> None:
+        self._title = title
         self._title_bar.setText(title)
         self._on_changed(self)
 
-    def set_icon(self, icon: Path | None) -> None:
-        """Show ``icon``, an image file, on the button of the minimized panel.
+    @property
+    def icon(self) -> Path | None:
+        """An image file, shown on the button that restores the minimized panel.
 
         Without an icon, the button shows the `initials` of the title.
         """
-        self.icon = icon
+        return self._icon
+
+    @icon.setter
+    def icon(self, icon: Path | None) -> None:
+        self._icon = icon
         self._on_changed(self)
 
     @property
@@ -209,8 +218,13 @@ class OverlayPanel:
         words = re.findall(r"[^\W_]+", self.title)
         return "".join(word[0] for word in words[:2]).upper()
 
-    def set_close_handler(self, handler: Callable[[], None] | None) -> None:
-        """Show a close button in the title that calls ``handler``, or none."""
+    @property
+    def close_handler(self) -> Callable[[], None] | None:
+        """Called by a close button in the title, which shows only if set."""
+        return self._close_handler
+
+    @close_handler.setter
+    def close_handler(self, handler: Callable[[], None] | None) -> None:
         self._close_handler = handler
         self._show_title_buttons()
 

@@ -117,8 +117,9 @@ class TestMarkdownView:
         view = MarkdownView(WIDTH, max_height=50)
         view.show_markdown(TWENTY_LINES)
 
-        view.set_max_height(None)
+        view.max_height = None
 
+        assert view.max_height is None
         assert view.sizeHint().height() > 50
 
     def test_can_shrink_to_a_small_box(self, qapp: object) -> None:

@@ -41,7 +41,7 @@ class Clipboard(Tool[ClipboardConfig]):
         self.editor.changed.connect(self._changed)
         # Shown in interactive mode only, where the texts can be edited.
         self.panel = self.context.add_panel("texts", self.name, on_demand=True)
-        self.panel.set_icon(PANEL_ICON)
+        self.panel.icon = PANEL_ICON
         self.panel.add_widget(self.editor)
         self.panel.open()
 
@@ -58,7 +58,7 @@ class Clipboard(Tool[ClipboardConfig]):
 
     def _changed(self) -> None:
         self._state_file.save(Entries(entries=self.editor.entries))
-        self.menu.set_items(self._menu_items())
+        self.menu.items = self._menu_items()
 
     def _chosen(self, item: RadialItem) -> None:
         entry: Entry = item.value

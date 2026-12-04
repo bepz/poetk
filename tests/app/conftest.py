@@ -91,7 +91,7 @@ class HotkeyTool(Tool):
 
     def _count(self) -> None:
         self.presses += 1
-        self.context.panel.set_title(f"Pressed {self.presses}")
+        self.context.panel.title = f"Pressed {self.presses}"
 
 
 class DataTool(Tool):

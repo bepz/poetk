@@ -156,7 +156,7 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
         self._level_note: LevelNote | None = None
 
         panel = self.context.panel
-        panel.set_icon(PANEL_ICON)
+        panel.icon = PANEL_ICON
         self.step_view = StepView()
         self.level_view = LevelNoteView()
         self.controls = StepControls(
@@ -170,8 +170,8 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
             "editor", "Route editor", on_demand=True
         )
         self._editor_panel.add_widget(self.editor)
-        self._editor_panel.set_close_handler(self._close_editor)
-        self._editor_panel.set_icon(EDITOR_ICON)
+        self._editor_panel.close_handler = self._close_editor
+        self._editor_panel.icon = EDITOR_ICON
 
         self._watcher = QFileSystemWatcher()
         self._watcher.fileChanged.connect(self._reload)
@@ -275,7 +275,7 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
 
     def _render(self) -> None:
         route = self._route
-        self.context.panel.set_title(
+        self.context.panel.title = (
             self.name if route is None else f"{self.name} ({route.name})"
         )
         if route is None:

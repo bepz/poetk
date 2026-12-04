@@ -105,10 +105,10 @@ class ZoneEditor(OptionEditor):
         picker = ZonePicker(bundled_zones())
         if optional:
             picker.insertItem(0, _no_icon(), "None", "")
-        picker.set_zone(current or "")
+        picker.zone = current or ""
 
         def value() -> str | None:
-            zone = picker.zone()
+            zone = picker.zone
             return None if optional and not zone else zone
 
         return Editor(picker, value)
@@ -147,12 +147,13 @@ class ZonePicker(GroupedComboBox):
                 self.addItem(town if zone.town else other, text, zone.id)
                 self.setItemData(self.count() - 1, zone.level, LEVEL_ROLE)
 
+    @property
     def zone(self) -> str:
-        """The id of the chosen zone."""
+        """The id of the chosen zone. A zone the list doesn't know is added."""
         return self.currentData()
 
-    def set_zone(self, zone_id: str) -> None:
-        """Choose ``zone_id``, adding it first if the zone list doesn't know it."""
+    @zone.setter
+    def zone(self, zone_id: str) -> None:
         if self.findData(zone_id) < 0:
             self.insertItem(0, _no_icon(), f"{zone_id} (unknown zone)", zone_id)
         self.setCurrentIndex(self.findData(zone_id))

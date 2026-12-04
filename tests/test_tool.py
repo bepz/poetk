@@ -302,6 +302,17 @@ class TestToolContext:
 
         assert not menu.is_open
 
+    def test_radial_menus_can_be_removed_before_closing(
+        self, context: ToolContext[SampleConfig]
+    ) -> None:
+        menu = context.add_radial_menu([RadialItem("Town")], lambda item: None)
+        menu.open()
+
+        context.remove_radial_menu(menu)
+        context.close()
+
+        assert not menu.is_open
+
     def test_close_removes_layers(
         self, context: ToolContext[SampleConfig], overlay: Overlay
     ) -> None:

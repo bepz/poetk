@@ -80,7 +80,7 @@ class SessionStatsTool(Tool[SessionStatsConfig]):
         self._remove_hotkey: Callable[[], None] | None = None
 
         panel = self.context.panel
-        panel.set_icon(ICONS / "session-stats.svg")
+        panel.icon = ICONS / "session-stats.svg"
         self._played = panel.add_label()
         self._deaths = panel.add_label()
         self._levels = panel.add_label()

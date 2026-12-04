@@ -304,7 +304,7 @@ class TestEditors:
         assert isinstance(picker, ZonePicker)
         assert picker.currentText() == "The Riverbank"
 
-        picker.set_zone("G1_2")
+        picker.zone = "G1_2"
 
         assert editor.value() == "G1_2"
 
@@ -315,7 +315,7 @@ class TestEditors:
         assert picker.currentText() == "None"
         assert editor.value() is None
 
-        picker.set_zone("G_Endgame_Town")
+        picker.zone = "G_Endgame_Town"
 
         assert editor.value() == "G_Endgame_Town"
 

@@ -80,8 +80,9 @@ def test_hotkeys_are_pressed_by_the_test(tester: ToolTester[Recorder]) -> None:
 def test_mode_changes_reach_the_tool(tester: ToolTester[Recorder]) -> None:
     tool = tester.start()
 
-    tester.set_mode(OverlayMode.INTERACTIVE)
+    tester.mode = OverlayMode.INTERACTIVE
 
+    assert tester.mode is OverlayMode.INTERACTIVE
     assert tool.modes == [OverlayMode.INTERACTIVE]
 
 

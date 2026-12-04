@@ -122,11 +122,19 @@ class MarkdownView(QTextBrowser):
         self._measure()
 
     def text(self) -> str:
-        """The text shown, without Markdown syntax."""
+        """The text shown, without Markdown syntax, like `QLabel.text`."""
         return self.toPlainText()
 
-    def set_max_height(self, max_height: int | None) -> None:
-        """Want to be at most ``max_height`` tall; taller text scrolls."""
+    @property
+    def max_height(self) -> int | None:
+        """The tallest it wants to be, or `None`: as tall as the text.
+
+        Taller text scrolls.
+        """
+        return self._max_height
+
+    @max_height.setter
+    def max_height(self, max_height: int | None) -> None:
         self._max_height = max_height
         self.updateGeometry()
 

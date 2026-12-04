@@ -137,15 +137,15 @@ class RadialMenu:
             on_closed: Called whenever the menu closes, before ``on_chosen``.
         """
         self._window = _RadialMenuWindow(on_chosen, on_closed)
-        self.set_items(items)
+        self.items = items
 
     @property
     def items(self) -> Sequence[RadialItem]:
-        """The items of the ring."""
+        """The items of the ring. New ones show right away, also if it's open."""
         return self._items
 
-    def set_items(self, items: Sequence[RadialItem]) -> None:
-        """Show ``items`` from now on, also if the menu is open."""
+    @items.setter
+    def items(self, items: Sequence[RadialItem]) -> None:
         self._items = tuple(items)
         self._window.show_items(self._items)
 
@@ -154,17 +154,17 @@ class RadialMenu:
         """Whether the menu shows."""
         return self._window.isVisible()
 
-    def open(self, at: QPoint | None = None) -> None:
-        """Open the menu around ``at`` on the screen, or around the mouse."""
-        self._window.open(QCursor.pos() if at is None else at, self._items)
+    def open(self, at: tuple[int, int] | None = None) -> None:
+        """Open the menu around ``at``, ``(x, y)`` on the screen, or the mouse."""
+        self._window.open(QCursor.pos() if at is None else QPoint(*at), self._items)
 
     def close(self) -> None:
         """Close the menu without a choice."""
         if self.is_open:
             self._window.cancel()
 
-    def delete(self) -> None:
-        """Let go of the menu's window, e.g. when the tool stops."""
+    def _delete(self) -> None:
+        """Let go of the menu's window. `Overlay.remove_radial_menu` does this."""
         self._window.hide()
         self._window.deleteLater()
 

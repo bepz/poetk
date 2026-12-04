@@ -94,7 +94,7 @@ def test_panel_shows_in_interactive_mode_only(
     [frame] = [panel.frame for panel in tester.overlay.panels]
     assert frame.isHidden()
 
-    tester.set_mode(OverlayMode.INTERACTIVE)
+    tester.mode = OverlayMode.INTERACTIVE
 
     assert not frame.isHidden()
 
@@ -241,7 +241,7 @@ def test_label_comes_before_the_text(
 ) -> None:
     editor = clipboard.editor
     tester.overlay.show()
-    tester.set_mode(OverlayMode.INTERACTIVE)
+    tester.mode = OverlayMode.INTERACTIVE
     qtbot.waitExposed(tester.overlay.window)
 
     qtbot.waitUntil(lambda: editor.label.y() < editor.text.y())
