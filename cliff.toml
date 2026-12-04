@@ -86,3 +86,6 @@ commit_parsers = [
 [bump]
 # The version of the first release, as there is no earlier one to bump.
 initial_tag = "v0.1.0"
+# Until 1.0.0, breaking changes and features raise the minor version.
+breaking_always_bump_major = false
+features_always_bump_minor = true
