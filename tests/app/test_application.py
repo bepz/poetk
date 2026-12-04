@@ -575,7 +575,8 @@ class TestUpdates:
         with qtbot.waitSignal(updating_app.updater.found):
             updating_app.start()
 
-        assert updating_app.update_prompt.panel in updating_app.overlay.panels
+        assert updating_app.update_prompt.screen is not None
+        assert updating_app.overlay.cover is updating_app.update_prompt.screen
 
     def test_stops_checking_when_the_user_turns_it_off(
         self, updating_app: Application, qtbot: QtBot
@@ -602,7 +603,8 @@ class TestUpdates:
             updating_app.start()
 
         with qtbot.waitSignal(updating_app.updater.downloaded):
-            updating_app.update_prompt.update_button.click()
+            assert updating_app.update_prompt.screen is not None
+            updating_app.update_prompt.screen.update_button.click()
 
         assert releases.installed == "0.3.0"
         assert exits == [None]

@@ -159,8 +159,9 @@ CI builds it too: the repository is mirrored to GitHub, whose workflow in
 `.github/workflows/` runs the same checks as Forgejo's, plus a Windows job
 that runs the tests on Windows and builds `dist/poetk/`. It then packs the
 folder with [Velopack](https://velopack.io/)'s `vpk` into the installer, the
-portable zip, and the packages that installed poetk updates itself from.
-Packing needs the .NET SDK, so it only happens in CI. Forgejo only reads
+portable zip, and the packages that installed poetk updates itself from,
+with the release's section of the changelog, which poetk shows when it
+offers the release. Packing needs the .NET SDK, so it only happens in CI. Forgejo only reads
 `.forgejo/workflows/`, so it skips the Windows job. Pushing a tag creates a
 release: see [Releasing](#releasing).
 

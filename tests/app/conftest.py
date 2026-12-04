@@ -127,7 +127,7 @@ def hotkey_tool() -> type[HotkeyTool]:
     return HotkeyTool
 
 
-def release(version: str) -> velopack.UpdateInfo:
+def release(version: str, notes: str = "") -> velopack.UpdateInfo:
     asset = velopack.VelopackAsset(
         PackageId="poetk",
         Version=version,
@@ -136,7 +136,7 @@ def release(version: str) -> velopack.UpdateInfo:
         SHA1="",
         SHA256="",
         Size=0,
-        NotesMarkdown="",
+        NotesMarkdown=notes,
         NotesHtml="",
     )
     return velopack.UpdateInfo(
@@ -149,6 +149,7 @@ class FakeReleases:
 
     def __init__(self) -> None:
         self.newest: str | None = "0.3.0"
+        self.notes = "## 0.3.0\n\n### Features\n\n- **Notes:** Search the notes\n"
         self.check_error: Exception | None = None
         self.download_error: Exception | None = None
         self.checks = 0
@@ -158,7 +159,7 @@ class FakeReleases:
         self.checks += 1
         if self.check_error is not None:
             raise self.check_error
-        return None if self.newest is None else release(self.newest)
+        return None if self.newest is None else release(self.newest, self.notes)
 
     def download_updates(
         self,

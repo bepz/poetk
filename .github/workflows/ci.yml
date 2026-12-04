@@ -85,6 +85,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # git-cliff reads the commits since the last release.
 
       - name: Install uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -123,6 +125,14 @@ jobs:
             --repoUrl "https://github.com/${{ github.repository }}" \
             --token "${{ secrets.GITHUB_TOKEN }}"
 
+      # Installed poetk shows them when it offers the release. A build that
+      # isn't released gets what would be in the next release.
+      - name: Write the release notes
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then release=--current; else release=--unreleased; fi
+          uv run --locked git-cliff "$release" --strip header --output release-notes.md
+
       # The installer, the portable zip, and the packages and feed that
       # installed poetk updates from.
       - name: Pack with Velopack
@@ -130,7 +140,8 @@ jobs:
         run: |
           .vpk/vpk pack --outputDir releases \
             --packId poetk --packTitle poetk --packVersion "$(uv version --short)" \
-            --packDir dist/poetk --mainExe poetk.exe --icon build/poetk.ico
+            --packDir dist/poetk --mainExe poetk.exe --icon build/poetk.ico \
+            --releaseNotes release-notes.md
 
       - name: Upload the build
         uses: actions/upload-artifact@v7

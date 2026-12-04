@@ -1,12 +1,13 @@
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
-from PySide6.QtWidgets import QLabel
 from pytestqt.qtbot import QtBot
 
 from poetk.app.updates import (
     UpdatePrompt,
     Updater,
+    UpdateScreen,
     UpdateState,
     find_releases,
 )
@@ -49,26 +50,70 @@ def check_finds_nothing(qtbot: QtBot, updater: Updater) -> None:
         updater.check()
 
 
-def texts(prompt: UpdatePrompt) -> list[str]:
-    assert prompt.panel is not None
-    return [
-        widget.text() for widget in prompt.panel.widgets if isinstance(widget, QLabel)
-    ]
+def screen_of(prompt: UpdatePrompt) -> UpdateScreen:
+    assert prompt.screen is not None, "A release is offered."
+    return prompt.screen
+
+
+def is_choosing(screen: UpdateScreen) -> bool:
+    """Whether the screen offers the choice, rather than showing the download."""
+    return not screen.buttons.isHidden() and screen.progress_bar.isHidden()
 
 
 def test_run_from_source_there_are_no_releases_to_update_from() -> None:
     assert find_releases() is None
 
 
-def test_offers_a_newer_release(
-    qtbot: QtBot, updater: Updater, prompt: UpdatePrompt
+def test_offers_a_newer_release_over_the_whole_overlay(
+    qtbot: QtBot,
+    updater: Updater,
+    prompt: UpdatePrompt,
+    overlay: Overlay,
+    releases: FakeReleases,
 ) -> None:
     with qtbot.waitSignal(updater.found) as found:
         updater.check()
 
-    assert found.args == ["0.3.0"]
-    assert "poetk 0.3.0 is available." in texts(prompt)
-    assert "releases/tag/v0.3.0" in texts(prompt)[1]
+    assert found.args == ["0.3.0", releases.notes]
+    screen = screen_of(prompt)
+    assert overlay.cover is screen
+    assert screen.status.text() == f"Version 0.3.0 · you have {version('poetk')}"
+    assert screen.notes.text().startswith("Features")
+    assert "releases/tag/v0.3.0" in screen.release_link.text()
+    assert is_choosing(screen)
+
+
+def test_release_notes_leave_out_what_doesnt_concern_the_user(qapp: object) -> None:
+    notes = """## 0.5.0 (2026-12-24)
+
+> [!WARNING]
+> This release has 1 breaking change.
+
+### Features
+
+- **Notes:** Search the notes
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **Changelog:** Group the commits
+
+</details>
+"""
+
+    screen = UpdateScreen("0.5.0", notes)
+
+    text = screen.notes.text()
+    assert text.startswith("This release has 1 breaking change.")
+    assert "Search the notes" in text
+    assert "Maintenance" not in text
+
+
+def test_without_release_notes_links_only_the_release(qapp: object) -> None:
+    screen = UpdateScreen("0.3.0", "")
+
+    assert screen.notes_box.isHidden()
+    assert not screen.release_link.isHidden()
 
 
 def test_offers_nothing_without_a_newer_release(
@@ -121,10 +166,10 @@ def test_later_closes_the_offer_until_the_next_check(
 ) -> None:
     check(qtbot, updater)
 
-    prompt.later_button.click()
+    screen_of(prompt).later_button.click()
 
-    assert prompt.panel is None
-    assert overlay.panels == []
+    assert prompt.screen is None
+    assert overlay.cover is None
     check(qtbot, updater)
 
 
@@ -137,9 +182,9 @@ def test_a_skipped_version_isnt_offered_again(
 ) -> None:
     check(qtbot, updater)
 
-    prompt.skip_button.click()
+    screen_of(prompt).skip_button.click()
 
-    assert prompt.panel is None
+    assert prompt.screen is None
     check_finds_nothing(qtbot, Updater(releases, state))
     releases.newest = "0.4.0"
     check(qtbot, Updater(releases, state))
@@ -164,13 +209,16 @@ def test_update_downloads_then_installs_and_restarts(
     progress: list[int] = []
     updater.progress.connect(progress.append)
 
+    screen = screen_of(prompt)
+
     with qtbot.waitSignal(updater.downloaded):
-        prompt.update_button.click()
-        assert not prompt.later_button.isEnabled()
+        screen.update_button.click()
+        assert not is_choosing(screen)
+        assert screen.heading.text() == "Updating to poetk 0.3.0"
     updater.install()
 
     assert progress == [50]
-    assert "Restarting with poetk 0.3.0…" in texts(prompt)
+    assert screen.status.text() == "Restarting…"
     assert installs == [None]
     assert releases.installed == "0.3.0"
 
@@ -182,7 +230,8 @@ def test_shows_the_download_progress(
 
     updater.progress.emit(42)
 
-    assert "Downloading poetk 0.3.0: 42%" in texts(prompt)
+    assert screen_of(prompt).status.text() == "Downloading… 42%"
+    assert screen_of(prompt).progress_bar.value() == 42
 
 
 def test_a_failed_download_can_be_tried_again(
@@ -191,14 +240,18 @@ def test_a_failed_download_can_be_tried_again(
     check(qtbot, updater)
     releases.download_error = RuntimeError("disk full")
 
-    with qtbot.waitSignal(updater.failed):
-        prompt.update_button.click()
+    screen = screen_of(prompt)
 
-    assert "The download of poetk 0.3.0 failed: disk full" in texts(prompt)
-    assert prompt.update_button.isEnabled()
+    with qtbot.waitSignal(updater.failed):
+        screen.update_button.click()
+
+    assert screen.error.text() == "The download failed: disk full"
+    assert not screen.error.isHidden()
+    assert is_choosing(screen)
     releases.download_error = None
     with qtbot.waitSignal(updater.downloaded):
-        prompt.update_button.click()
+        screen.update_button.click()
+    assert screen.error.isHidden()
 
 
 def test_without_an_offer_nothing_downloads_or_installs(

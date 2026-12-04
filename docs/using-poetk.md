@@ -95,14 +95,19 @@ keeps the options open, and **Cancel** discards them.
 ## Updates
 
 poetk looks for a new release on GitHub when it starts, and every six hours
-while it runs. When there is one, a panel on the overlay says so, with a
-link to what's new. Switch to interactive mode to choose:
+while it runs. When there is one, the next time you switch to interactive
+mode, it covers the whole overlay with what's new in the release. Your
+panels come back once you choose:
 
-- **Update** downloads the new version. Then poetk closes, the new version
-  replaces it, and poetk starts again. Your options, panel layout and the
-  tools' data stay as they are.
-- **Later** closes the panel until poetk looks again.
+- **Update and restart** downloads the new version and shows how far it
+  got. Then poetk closes, the new version replaces it, and poetk starts
+  again. Your options, panel layout and the tools' data stay as they are.
+- **Later** brings your panels back. poetk offers the release again when it
+  looks the next time.
 - **Skip this version** doesn't offer this version again, only newer ones.
+
+Until you choose, the offer shows each time you switch to interactive mode.
+Passive mode stays as it is, so it never gets in the way of playing.
 
 To stop looking, untick *Check for updates* in the options.
 
