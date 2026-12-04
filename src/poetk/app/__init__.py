@@ -5,10 +5,11 @@ import sys
 
 import velopack
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from poetk.app.application import Application
 from poetk.app.logs import LOG_FILE_NAME, setup_logging
+from poetk.app.single_instance import ALREADY_RUNNING, LOCK_FILE_NAME, claim
 from poetk.app.updates import find_releases
 from poetk.config import default_config_path
 from poetk.tool import discover_tools
@@ -23,10 +24,16 @@ def main() -> None:  # pragma: no cover - runs the Qt event loop until the user 
         # itself up, and then this exits. Run from source, there's nothing
         # to set up.
         velopack.App().run()
-    setup_logging(default_config_path().with_name(LOG_FILE_NAME))
+    config_path = default_config_path()
     qt_app = QApplication(sys.argv)
+    # Before logging, so that the poetk that runs has its log to itself.
+    lock = claim(config_path.with_name(LOCK_FILE_NAME))
+    if lock is None:
+        QMessageBox.information(None, "poetk", ALREADY_RUNNING)
+        return
+    setup_logging(config_path.with_name(LOG_FILE_NAME))
     qt_app.setQuitOnLastWindowClosed(False)
-    app = Application(default_config_path(), discover_tools(), releases=find_releases())
+    app = Application(config_path, discover_tools(), releases=find_releases())
     app.start()
     _quit_on_ctrl_c(qt_app, app)
     sys.exit(qt_app.exec())

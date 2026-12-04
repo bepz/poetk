@@ -121,6 +121,9 @@ Run from source, poetk doesn't look for releases either.
 Right-click the poetk icon in the system tray and choose *Quit poetk*.
 Windows may hide new tray icons behind the arrow next to the clock.
 
+poetk runs only once at a time. If you start it while it runs, it only
+tells you so.
+
 ## Where poetk keeps its files
 
 | File                              | Contents                                         |
@@ -128,6 +131,7 @@ Windows may hide new tray icons behind the arrow next to the clock.
 | `%APPDATA%\poetk\config.json`     | The options of poetk and all tools.              |
 | `%APPDATA%\poetk\layout.json`     | Where you moved panels, and which ones you hid. |
 | `%APPDATA%\poetk\updates.json`    | The version you chose to skip, if any.           |
+| `%APPDATA%\poetk\poetk.lock`      | Shows that poetk runs, so that it doesn't start twice. |
 | `%APPDATA%\poetk\poetk.log`       | What poetk did, and errors. Starts over at 1 MB; the two before are kept as `poetk.log.1` and `.2`. |
 
 If the saved options become invalid, for example after you edited
