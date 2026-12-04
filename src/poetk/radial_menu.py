@@ -28,7 +28,6 @@ from PySide6.QtGui import (
     QColor,
     QCursor,
     QGuiApplication,
-    QIcon,
     QKeyEvent,
     QMouseEvent,
     QPainter,
@@ -38,7 +37,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
-from poetk.theme import DIM, GOLD, TEXT
+from poetk import theme
 
 INNER_RADIUS = 44
 """The center, which goes back or closes the menu."""
@@ -57,9 +56,23 @@ _CENTER_MARK_SIZE = 26
 _SUBMENU_MARK = "\u203a"  # A single right-pointing angle: the item has sub-items.
 _BACK_MARK = "\u2039"  # A single left-pointing angle: back to the items above.
 _CLOSE_MARK = "\u00d7"  # A multiplication sign: close the menu.
-_BACKGROUND = QColor(20, 20, 20, 225)
-_HOVER = QColor(200, 170, 110, 80)
-_LINE = QColor(200, 170, 110, 140)
+
+
+def _translucent(color: str, alpha: int) -> QColor:
+    translucent = QColor(color)
+    translucent.setAlpha(alpha)
+    return translucent
+
+
+def _slice_pen() -> QPen:
+    return QPen(_translucent(theme.current().accent, 140), 1)
+
+
+def _slice_brush(hovered: bool) -> QBrush:
+    colors = theme.current()
+    if hovered:
+        return QBrush(_translucent(colors.accent, 80))
+    return QBrush(_translucent(colors.background, 225))
 
 
 @dataclass(frozen=True)
@@ -303,19 +316,19 @@ class _RadialMenuWindow(QWidget):
         path.arcTo(outer, start, -step)
         path.arcTo(inner, start - step, step)
         path.closeSubpath()
-        hovered = index == self.hovered and item.enabled
-        painter.setPen(QPen(_LINE, 1))
-        painter.setBrush(QBrush(_HOVER if hovered else _BACKGROUND))
+        painter.setPen(_slice_pen())
+        painter.setBrush(_slice_brush(index == self.hovered and item.enabled))
         painter.drawPath(path)
 
         center = item_center(index, count)
         label = item.label + (f" {_SUBMENU_MARK}" if item.items else "")
-        color = QColor(TEXT if item.enabled else DIM)
+        colors = theme.current()
+        color = QColor(colors.text if item.enabled else colors.dim)
         if not item.enabled:
             color.setAlpha(140)
         text_top = center.y() - 10
         if item.icon is not None:
-            pixmap = QIcon(str(item.icon)).pixmap(QSize(ICON_SIZE, ICON_SIZE))
+            pixmap = theme.icon(item.icon).pixmap(QSize(ICON_SIZE, ICON_SIZE))
             if not item.enabled:
                 painter.setOpacity(0.4)
             painter.drawPixmap(
@@ -336,12 +349,11 @@ class _RadialMenuWindow(QWidget):
         )
 
     def _paint_center(self, painter: QPainter) -> None:
-        hovered = self.hovered == CENTER
-        painter.setPen(QPen(_LINE, 1))
-        painter.setBrush(QBrush(_HOVER if hovered else _BACKGROUND))
+        painter.setPen(_slice_pen())
+        painter.setBrush(_slice_brush(self.hovered == CENTER))
         radius = INNER_RADIUS - 4
         painter.drawEllipse(QPointF(0, 0), radius, radius)
-        painter.setPen(QColor(GOLD))
+        painter.setPen(QColor(theme.current().accent))
         font = painter.font()
         font.setPixelSize(_CENTER_MARK_SIZE)
         painter.setFont(font)

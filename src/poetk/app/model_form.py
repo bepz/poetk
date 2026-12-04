@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from poetk import theme
 from poetk.options import (
     Editor,
     EditorContext,
@@ -40,7 +41,6 @@ from poetk.options import (
     placeholder,
     unwrap_optional,
 )
-from poetk.theme import HEADING_STYLE
 
 _INT_LIMIT = 2**31 - 1
 _FLOAT_LIMIT = 1e9
@@ -98,15 +98,23 @@ class ModelForm(QWidget):
     def _add_heading(self, text: str) -> None:
         line = QFrame()
         line.setFrameShape(QFrame.Shape.HLine)
-        line.setStyleSheet("color: rgba(200, 170, 110, 100);")
+        theme.style(line, _separator_style)
         heading = QLabel(text)
-        heading.setStyleSheet(HEADING_STYLE)
+        theme.style_heading(heading)
         self._layout.addRow(line)
         self._layout.addRow(heading)
+
+    def editor(self, name: str) -> Editor:
+        """The editor of the field ``name``."""
+        return self._editors[name]
 
     def values(self) -> dict[str, Any]:
         """The current values of all editors, by field name."""
         return {name: editor.value() for name, editor in self._editors.items()}
+
+
+def _separator_style(colors: theme.Theme) -> str:
+    return f"color: {theme.translucent(colors.accent, 100)};"
 
 
 def create_editor(

@@ -19,8 +19,8 @@ from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QStyledItemDelegate, QStyleOptionViewItem
 
+from poetk import theme
 from poetk.options import Editor, EditorContext, OptionEditor
-from poetk.theme import DIM
 from poetk.widgets import GroupedComboBox
 
 ZONES_FILE_NAME = "zones.json"
@@ -136,7 +136,7 @@ class ZonePicker(GroupedComboBox):
         super().__init__()
         self.setIconSize(_ZONE_ICON_SIZE)
         self.setItemDelegate(_LevelDelegate(self))
-        town, other = QIcon(str(TOWN_ICON)), _no_icon()
+        town, other = theme.icon(TOWN_ICON), _no_icon()
         names = Counter(zone.name for group in zones.groups for zone in group.zones)
         for group in zones.groups:
             self.add_header(group.name)
@@ -180,7 +180,7 @@ class _LevelDelegate(QStyledItemDelegate):
         if level is None:
             return
         painter.save()
-        painter.setPen(QColor(DIM))
+        painter.setPen(QColor(theme.current().dim))
         area = option.rect.adjusted(0, 0, -_LEVEL_MARGIN, 0)
         alignment = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         painter.drawText(area, alignment, str(level))

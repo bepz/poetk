@@ -284,7 +284,7 @@ class _NoteList(QListWidget):
 
 def _dim_label() -> QLabel:
     label = QLabel()
-    label.setStyleSheet(theme.DIM_STYLE)
+    theme.style_dim(label)
     label.setWordWrap(True)
     return label
 

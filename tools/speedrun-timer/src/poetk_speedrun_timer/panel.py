@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import override
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
@@ -24,7 +23,7 @@ PANEL_WIDTH = 280
 """Wide enough for long zone names, so the panel doesn't change size. The
 widgets grow into a panel the user made wider."""
 
-TIME_STYLE = f"color: {theme.TEXT}; font-size: 26px; font-weight: bold;"
+TIME_STYLE = "font-size: 26px; font-weight: bold;"
 
 
 _ICONS = Path(__file__).with_name("icons")
@@ -83,7 +82,7 @@ class EventList(QWidget):
         self._grid.setColumnStretch(1, 1)
         self._rows: list[tuple[QLabel, QLabel, QLabel]] = []
         self.message = QLabel()
-        self.message.setStyleSheet(theme.DIM_STYLE)
+        theme.style_dim(self.message)
         self.message.setWordWrap(True)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -122,7 +121,7 @@ class EventList(QWidget):
 
     def _add_row(self) -> None:
         when, what, took = QLabel(), QLabel(), QLabel()
-        when.setStyleSheet(theme.DIM_STYLE)
+        theme.style_dim(when)
         took.setAlignment(Qt.AlignmentFlag.AlignRight)
         row = len(self._rows)
         for column, label in enumerate((when, what, took)):
@@ -156,7 +155,7 @@ class TimerControls(QWidget):
         self.confirm_reset = QPushButton("Discard run")
         self.cancel_reset = QPushButton("Keep it")
         self.status = QLabel()
-        self.status.setStyleSheet(theme.DIM_STYLE)
+        theme.style_dim(self.status)
         self.status.setWordWrap(True)
         self.status.setVisible(False)
 
@@ -199,7 +198,7 @@ class TimerControls(QWidget):
         icon, tooltip = ("pause.svg", "Pause") if running else ("start.svg", "Start")
         if state is TimerState.PAUSED:
             tooltip = "Resume"
-        self.toggle.setIcon(QIcon(str(_ICONS / icon)))
+        self.toggle.setIcon(theme.icon(_ICONS / icon))
         self.toggle.setToolTip(tooltip)
         self.toggle.setEnabled(state is not TimerState.FINISHED)
         self.finish.setEnabled(state in (TimerState.RUNNING, TimerState.PAUSED))

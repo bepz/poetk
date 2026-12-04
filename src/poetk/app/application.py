@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
+from poetk import theme
 from poetk.app.game_focus import GameFocus
 from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.app.hotkey import GlobalHotkeys
@@ -131,6 +132,10 @@ class Application:
         self.overlay.on_options_requested(self.open_options)
         self.overlay.set_panel_options(self._panel_options)
         self.options.closed.connect(self.overlay.hide_options)
+        # A theme the user chose shows right away; Cancel goes back to the
+        # saved one, OK or Apply saves it.
+        self.options.theme_previewed.connect(theme.set_current)
+        self.options.closed.connect(self._show_saved_theme)
         self.overlay.on_panels_moved(lambda positions: self._save_layout())
         self.overlay.on_panels_resized(lambda sizes: self._save_layout())
         self.overlay.on_panels_hidden(lambda hidden: self._save_layout())
@@ -187,6 +192,7 @@ class Application:
             page: The title of the page to show, e.g. a tool's name. Defaults
                 to the first page.
         """
+        self._show_saved_theme()
         self.options.refresh()
         if page is not None:
             self.options.show_page(page)
@@ -196,6 +202,9 @@ class Application:
         """Stop all tools and exit poetk."""
         self.tools.stop_all()
         QApplication.quit()
+
+    def _show_saved_theme(self) -> None:
+        theme.set_current(theme.THEMES[self.global_config.value_with_defaults.theme])
 
     def _install_update(self, updater: Updater) -> None:
         updater.install()
@@ -253,6 +262,7 @@ class Application:
             logger.warning("Could not set the mode toggle shortcut: %s", error)
 
     def _apply_global_config(self, config: GlobalConfig) -> None:
+        theme.set_current(theme.THEMES[config.theme])
         self.overlay.set_opacity(config.overlay_opacity)
         self._set_toggle_shortcut(config.toggle_shortcut)
         log_path = config.client_log_path or find_client_log(self._log_candidates)

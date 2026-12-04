@@ -212,11 +212,29 @@ The panel's style applies to the widgets on it, so they match the overlay.
 poetk adds a few widgets of its own: `MarkdownView` shows Markdown text,
 `GroupedComboBox` is a drop-down list with group headers, and `icon_button`
 makes a button that shows only an icon, like the overlay's own; see the
-[widgets reference](reference/widgets.md). For widgets that should match the
-overlay's look, `theme` has its colors and text styles, such as
-`theme.HEADING_STYLE`: `from poetk import theme`.
+[widgets reference](reference/widgets.md).
 `panel.set_title` changes the title, for example to name what the panel
 currently shows.
+
+!!! tip "Follow the theme"
+
+    The user picks the overlay's theme in the options, and it changes right
+    away. The panel's style follows it by itself. For what the style can't
+    know, use `theme` (`from poetk import theme`), whose functions follow the
+    theme too:
+
+    - `theme.style_heading(label)` and `theme.style_dim(label)` make a label
+      look like a heading or a hint.
+    - `theme.style(widget, lambda colors: f"color: {colors.accent};")` gives
+      a widget a style sheet made from the theme's colors.
+    - `theme.follow(widget, apply)` calls `apply` with the theme now and on
+      each change, e.g. to color what a style sheet can't reach.
+    - Draw SVG icons in `theme.ICON_COLOR` (`#c8aa6e`). `icon_button`,
+      `panel.set_icon` and radial menus show them in the theme's accent, and
+      `theme.icon(path)` makes such an icon for any other Qt widget.
+
+    A style sheet with fixed colors stays the same in every theme. See the
+    [theme reference](reference/theme.md).
 
 !!! tip "No cleanup needed"
 

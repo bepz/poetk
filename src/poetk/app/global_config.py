@@ -5,6 +5,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from poetk.hotkeys import Hotkey
+from poetk.theme import ThemeName
 
 GLOBAL_SECTION = "poetk"
 
@@ -27,6 +28,11 @@ class GlobalConfig(BaseModel):
         ge=0.1,
         le=1.0,
         title="Overlay opacity",
+    )
+    theme: ThemeName = Field(
+        default=ThemeName.GOLD,
+        title="Theme",
+        description="How the overlay looks. Applies as soon as you choose one.",
     )
     check_for_updates: bool = Field(
         default=True,

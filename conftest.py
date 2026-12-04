@@ -1,14 +1,18 @@
 """Fixtures shared by the tests of poetk and its built-in tools."""
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+import shiboken6
+from PySide6.QtWidgets import QApplication
 
+from poetk import theme
 from poetk.client_log import ClientLog
 from poetk.config import ConfigStore
 from poetk.overlay import Overlay
+from poetk.overlay._window import _OverlayWindow
 
 # Render Qt widgets without a display, e.g. in CI or WSL.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -50,6 +54,27 @@ def write_log(client_log_path: Path) -> Callable[[str], None]:
 def client_log(client_log_path: Path) -> ClientLog:
     """A client log following the file of the ``client_log_path`` fixture."""
     return ClientLog(client_log_path)
+
+
+@pytest.fixture(autouse=True)
+def default_theme() -> Iterator[None]:
+    """Leave the default theme for the next test, as the theme is poetk's own."""
+    yield
+    theme.set_current(theme.DEFAULT_THEME)
+
+
+@pytest.fixture(autouse=True)
+def delete_overlays() -> Iterator[None]:
+    """Delete the overlay windows a test leaves, with all their widgets.
+
+    Signal connections to Python code keep overlays from being freed, so they
+    would pile up, and each of their widgets would follow every change of the
+    theme in later tests.
+    """
+    yield
+    for window in QApplication.topLevelWidgets():
+        if isinstance(window, _OverlayWindow):
+            shiboken6.delete(window)
 
 
 @pytest.fixture

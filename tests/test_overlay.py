@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 from pytestqt.qtbot import QtBot
 
+from poetk import theme
 from poetk.overlay import (
     Overlay,
     OverlayMode,
@@ -129,6 +130,14 @@ class TestMode:
 
 
 class TestPanels:
+    def test_panels_take_the_themes_colors(self, overlay: Overlay) -> None:
+        panel = overlay.add_panel("Area")
+        azure = theme.THEMES[theme.ThemeName.AZURE]
+
+        theme.set_current(azure)
+
+        assert theme.translucent(azure.accent, 160) in panel.frame.styleSheet()
+
     def test_added_panels_are_listed_in_order(self, overlay: Overlay) -> None:
         first = overlay.add_panel("First")
         second = overlay.add_panel("Second")

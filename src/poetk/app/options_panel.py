@@ -20,6 +20,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QDialogButtonBox,
     QHBoxLayout,
     QLabel,
@@ -34,6 +35,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from poetk import theme
 from poetk.app.global_config import GlobalConfig
 from poetk.app.model_form import ModelForm
 from poetk.app.tool_manager import ToolManager
@@ -41,7 +43,6 @@ from poetk.config import ConfigSection, Resolution
 
 type Resolve = Callable[[ConfigSection[Any], Resolution], None]
 
-_ERROR_STYLE = "color: #d9534f;"
 _NAVIGATION_WIDTH = 180
 
 TOOL_PAGE_ROLE = Qt.ItemDataRole.UserRole
@@ -196,6 +197,9 @@ class OptionsPanel(QWidget):
     reset_positions_requested = Signal()
     """Emitted when the user wants all panels back in their default places."""
 
+    theme_previewed = Signal(object)
+    """Emitted with the `Theme` the user chose, to show it before it's saved."""
+
     def __init__(
         self,
         global_config: ConfigSection[GlobalConfig],
@@ -228,7 +232,7 @@ class OptionsPanel(QWidget):
         )
 
         self.error_label = QLabel()
-        self.error_label.setStyleSheet(_ERROR_STYLE)
+        _style_error(self.error_label)
         self.error_label.setWordWrap(True)
         self.error_label.hide()
 
@@ -378,6 +382,13 @@ class OptionsPanel(QWidget):
                 enabled_tools[tool_id] = checked
         return {**form.values(), "enabled_tools": enabled_tools}
 
+    def _preview_themes(self, form: ModelForm) -> None:
+        choice = form.editor("theme").widget
+        assert isinstance(choice, QComboBox)  # The editor of an Enum
+        choice.currentIndexChanged.connect(
+            lambda: self.theme_previewed.emit(theme.THEMES[choice.currentData()])
+        )
+
     def _general_page(self) -> QWidget:
         page, layout = _page("General")
         if self._global_config.is_valid:
@@ -389,6 +400,7 @@ class OptionsPanel(QWidget):
                 placeholders={"client_log_path": self._detected_client_log()},
             )
             layout.addWidget(self._general_form)
+            self._preview_themes(self._general_form)
         else:
             layout.addWidget(self._resolution(self._global_config))
 
@@ -452,7 +464,7 @@ class OptionsPanel(QWidget):
             f"• {error.field}: {error.message}" for error in section.errors
         )
         summary = QLabel(f"The saved options are invalid:\n{problems}")
-        summary.setStyleSheet(_ERROR_STYLE)
+        _style_error(summary)
         summary.setWordWrap(True)
         layout.addWidget(summary)
         layout.addWidget(QLabel("A backup of the options file is made first."))
@@ -496,6 +508,10 @@ def _is_checked(index: QModelIndex | QPersistentModelIndex) -> bool:
     """Whether a tool's entry in the page list is ticked."""
     state = index.data(Qt.ItemDataRole.CheckStateRole)
     return Qt.CheckState(state) is Qt.CheckState.Checked
+
+
+def _style_error(label: QLabel) -> None:
+    theme.style(label, lambda colors: f"color: {colors.error};")
 
 
 def _page(title: str) -> tuple[QWidget, QVBoxLayout]:

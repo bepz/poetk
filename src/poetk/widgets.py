@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import override
 
 from PySide6.QtCore import QEvent, QObject, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QMouseEvent, QStandardItemModel
+from PySide6.QtGui import QColor, QMouseEvent, QStandardItemModel
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -14,13 +14,12 @@ from PySide6.QtWidgets import (
     QTextBrowser,
 )
 
+from poetk import theme
 from poetk.theme import (
-    GOLD,
     ICON_BUTTON_WIDTH,
     ICON_SIZE,
     MIN_TEXT_HEIGHT,
     MIN_TEXT_WIDTH,
-    TEXT,
 )
 
 LIST_INDENT = 14
@@ -43,6 +42,7 @@ class GroupedComboBox(QComboBox):
         """Create an empty list."""
         super().__init__()
         self.view().viewport().installEventFilter(self)
+        theme.follow(self, self._color_headers)
 
     def add_header(self, text: str) -> None:
         """Add ``text`` as a header for the items added after it."""
@@ -51,10 +51,20 @@ class GroupedComboBox(QComboBox):
         assert isinstance(model, QStandardItemModel)  # QComboBox's default model
         header = model.item(self.count() - 1)
         header.setFlags(Qt.ItemFlag.NoItemFlags)
-        header.setForeground(QColor(GOLD))
+        header.setForeground(QColor(theme.current().accent))
         font = header.font()
         font.setBold(True)
         header.setFont(font)
+
+    def _color_headers(self, colors: theme.Theme) -> None:
+        # Headers are the items that can't be chosen. Qt deletes items, so
+        # they are looked up rather than kept.
+        model = self.model()
+        assert isinstance(model, QStandardItemModel)  # QComboBox's default model
+        for row in range(model.rowCount()):
+            item = model.item(row)
+            if item.flags() == Qt.ItemFlag.NoItemFlags:
+                item.setForeground(QColor(colors.accent))
 
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
@@ -95,7 +105,9 @@ class MarkdownView(QTextBrowser):
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse)
         self.setOpenExternalLinks(True)
-        self.setStyleSheet(f"background: transparent; color: {TEXT};")
+        theme.style(
+            self, lambda colors: f"background: transparent; color: {colors.text};"
+        )
         self.document().setDocumentMargin(0)
 
     def show_markdown(self, markdown: str) -> None:
@@ -145,9 +157,10 @@ class MarkdownView(QTextBrowser):
 def icon_button(icon: Path, tooltip: str) -> QPushButton:
     """A button that shows only ``icon``, an image file, like the overlay's own.
 
-    The ``tooltip`` says what it does, as there is no text.
+    The ``tooltip`` says what it does, as there is no text. An SVG icon
+    shows in the theme's accent, see `poetk.theme.icon`.
     """
-    button = QPushButton(QIcon(str(icon)), "")
+    button = QPushButton(theme.icon(icon), "")
     button.setIconSize(ICON_SIZE)
     button.setToolTip(tooltip)
     button.setFixedWidth(ICON_BUTTON_WIDTH)

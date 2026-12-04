@@ -66,7 +66,7 @@ class RouteEditor(QWidget):
 
         self.file_label = QLabel()
         self.status = QLabel()
-        self.status.setStyleSheet(theme.DIM_STYLE)
+        theme.style_dim(self.status)
         self.status.setWordWrap(True)
         self.name = QLineEdit()
         self.tabs = QTabWidget()

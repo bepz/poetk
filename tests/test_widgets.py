@@ -2,6 +2,7 @@ import pytest
 from PySide6.QtCore import QModelIndex, QSize, Qt
 from pytestqt.qtbot import QtBot
 
+from poetk import theme
 from poetk.theme import MIN_TEXT_HEIGHT, MIN_TEXT_WIDTH
 from poetk.widgets import GroupedComboBox, MarkdownView
 
@@ -43,6 +44,16 @@ def test_headers_cant_be_chosen(combo: GroupedComboBox) -> None:
 def test_headers_are_bold(combo: GroupedComboBox) -> None:
     assert row(combo, "Act 1").data(Qt.ItemDataRole.FontRole).bold()
     assert row(combo, "  The Riverbank").data(Qt.ItemDataRole.FontRole) is None
+
+
+def test_headers_take_the_themes_accent(combo: GroupedComboBox) -> None:
+    azure = theme.THEMES[theme.ThemeName.AZURE]
+
+    theme.set_current(azure)
+
+    header = row(combo, "Act 1").data(Qt.ItemDataRole.ForegroundRole)
+    assert header.color().name() == azure.accent
+    assert row(combo, "  The Riverbank").data(Qt.ItemDataRole.ForegroundRole) is None
 
 
 def test_clicking_a_header_keeps_the_list_open(

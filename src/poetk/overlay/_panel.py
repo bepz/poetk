@@ -7,7 +7,6 @@ from typing import override
 
 from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtGui import (
-    QIcon,
     QMouseEvent,
 )
 from PySide6.QtWidgets import (
@@ -22,12 +21,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from poetk import theme
 from poetk.overlay._style import (
     _HIDDEN_PANEL_OPACITY,
     _ICONS,
-    _PANEL_STYLE,
     _TITLE_BUTTON_SIZE,
-    _TITLE_BUTTON_STYLE,
+    _panel_style,
+    _title_button_style,
 )
 from poetk.theme import ICON_SIZE
 
@@ -96,11 +96,11 @@ def _space_taken(widget: QWidget) -> QSize:
 
 
 def _title_button(icon: str, tooltip: str) -> QPushButton:
-    button = QPushButton(QIcon(str(_ICONS / icon)), "")
+    button = QPushButton(theme.icon(_ICONS / icon), "")
     button.setIconSize(ICON_SIZE)
     button.setFixedSize(_TITLE_BUTTON_SIZE, _TITLE_BUTTON_SIZE)
     button.setToolTip(tooltip)
-    button.setStyleSheet(_TITLE_BUTTON_STYLE)
+    theme.style(button, _title_button_style)
     return button
 
 
@@ -155,7 +155,7 @@ class OverlayPanel:
         self._on_changed = on_changed
         self.frame = QFrame()
         self.frame.setObjectName("panel")
-        self.frame.setStyleSheet(_PANEL_STYLE)
+        theme.style(self.frame, _panel_style)
         self._fade = QGraphicsOpacityEffect(self.frame)
         self._fade.setOpacity(_HIDDEN_PANEL_OPACITY)
         self._fade.setEnabled(False)

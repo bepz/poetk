@@ -15,8 +15,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFocusEvent, QKeySequence
 from PySide6.QtWidgets import QKeySequenceEdit, QLabel, QVBoxLayout, QWidget
 
+from poetk import theme
 from poetk.options import Editor, EditorContext, OptionEditor
-from poetk.theme import DIM_STYLE
 
 # Modifier flags of the Win32 RegisterHotKey function.
 MOD_ALT = 0x1
@@ -132,7 +132,7 @@ class HotkeyEditor(OptionEditor):
         warning = QLabel()
         warning.setObjectName("hotkeyWarning")
         warning.setWordWrap(True)
-        warning.setStyleSheet(DIM_STYLE)
+        theme.style_dim(warning)
         accepted = current or ""
 
         def warn() -> None:

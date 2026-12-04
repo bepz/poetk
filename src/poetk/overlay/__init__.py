@@ -6,7 +6,6 @@ from enum import Enum, auto
 from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtGui import (
     QGuiApplication,
-    QIcon,
 )
 from PySide6.QtWidgets import (
     QHBoxLayout,
@@ -16,14 +15,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from poetk import theme
 from poetk.overlay._menu import _PanelMenu
 from poetk.overlay._panel import OverlayPanel, _keep_inside
 from poetk.overlay._style import (
-    _DOCK_BUTTON_STYLE,
     _ICONS,
-    _OPTIONS_BUTTON_STYLE,
     _PANEL_MENU_BUTTON_SIZE,
     _PANEL_MENU_GAP,
+    _dock_button_style,
+    _options_button_style,
 )
 from poetk.overlay._window import _OverlayWindow, _set_click_through
 from poetk.radial_menu import RadialItem, RadialMenu
@@ -85,13 +85,13 @@ class Overlay:
             | Qt.WindowType.Tool
         )
 
-        self._options_button = QPushButton(QIcon(str(_ICONS / "gear.svg")), "")
+        self._options_button = QPushButton(theme.icon(_ICONS / "gear.svg"), "")
         self._options_button.setIconSize(ICON_SIZE)
         self._options_button.setFixedSize(
             _PANEL_MENU_BUTTON_SIZE, _PANEL_MENU_BUTTON_SIZE
         )
         self._options_button.setToolTip("Options")
-        self._options_button.setStyleSheet(_OPTIONS_BUTTON_STYLE)
+        theme.style(self._options_button, _options_button_style)
         # Keep its space while hidden, or the panels below move with the mode.
         size_policy = self._options_button.sizePolicy()
         size_policy.setRetainSizeWhenHidden(True)
@@ -652,11 +652,11 @@ class Overlay:
         if panel.icon is None:
             button = QPushButton(panel.initials)
         else:
-            button = QPushButton(QIcon(str(panel.icon)), "")
+            button = QPushButton(theme.icon(panel.icon), "")
             button.setIconSize(ICON_SIZE)
         button.setFixedSize(_PANEL_MENU_BUTTON_SIZE, _PANEL_MENU_BUTTON_SIZE)
         button.setToolTip(f"Show {panel.title}")
-        button.setStyleSheet(_DOCK_BUTTON_STYLE)
+        theme.style(button, _dock_button_style)
         button.clicked.connect(lambda: self.set_minimized(panel, False))
         return button
 

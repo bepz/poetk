@@ -3,7 +3,7 @@ from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QListView
 from pytestqt.qtbot import QtBot
 
-from poetk.theme import DIM
+from poetk import theme
 from poetk.zones import (
     LEVEL_ROLE,
     Zone,
@@ -109,7 +109,7 @@ def test_picker_marks_towns(qapp: object) -> None:
 
 
 def is_dim(color: QColor) -> bool:
-    expected = QColor(DIM)
+    expected = QColor(theme.current().dim)
     return all(
         abs(a - b) < 60
         for a, b in [

@@ -1,5 +1,6 @@
 """Widgets shared by the companion and the editor's preview."""
 
+from collections.abc import Callable
 from typing import override
 
 from PySide6.QtCore import QSize
@@ -23,10 +24,11 @@ def step_title(step: Step, zones: ZoneList) -> str:
     return step.title or zones.name(step.zone) or step.zone
 
 
-def _label(style: str = "") -> QLabel:
+def _label(style: Callable[[QLabel], None]) -> QLabel:
+    """A wrapping label, styled by ``style``, e.g. `theme.style_dim`."""
     label = QLabel()
     label.setWordWrap(True)
-    label.setStyleSheet(style)
+    style(label)
     return label
 
 
@@ -36,9 +38,9 @@ class StepView(QWidget):
     def __init__(self) -> None:
         """Create an empty view."""
         super().__init__()
-        self.breadcrumbs = _label(theme.HEADING_STYLE)
+        self.breadcrumbs = _label(theme.style_heading)
         self.notes = MarkdownView(PANEL_WIDTH)
-        self.upcoming = _label(theme.DIM_STYLE)
+        self.upcoming = _label(theme.style_dim)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         for part in self._parts():
@@ -86,7 +88,7 @@ class LevelNoteView(QWidget):
     def __init__(self) -> None:
         """Create an empty, hidden view."""
         super().__init__()
-        self.heading = _label(theme.HEADING_STYLE)
+        self.heading = _label(theme.style_heading)
         self.notes = MarkdownView(PANEL_WIDTH)
         # A panel the user made taller gives the room to the step's notes.
         self.notes.setSizePolicy(

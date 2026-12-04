@@ -6,6 +6,7 @@ import pytest
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QKeySequenceEdit,
     QLabel,
     QPushButton,
@@ -13,7 +14,7 @@ from PySide6.QtWidgets import (
 )
 from pytestqt.qtbot import QtBot
 
-from poetk import Tool
+from poetk import Tool, theme
 from poetk.app.application import Application
 from poetk.app.game_focus import GameFocus
 from poetk.app.global_config import GlobalConfig
@@ -21,6 +22,7 @@ from poetk.config import Resolution
 from poetk.hotkeys import parse_shortcut
 from poetk.overlay import OverlayMode, _PanelMenu
 from poetk.radial_menu import RadialItem
+from poetk.theme import ThemeName
 from tests.app.conftest import FakeHotkeyBackend, FakeReleases
 
 
@@ -604,3 +606,56 @@ class TestUpdates:
 
         assert releases.installed == "0.3.0"
         assert exits == [None]
+
+
+class TestTheme:
+    @pytest.fixture
+    def theme_choice(self, app: Application) -> QComboBox:
+        """The theme's drop-down in the open options."""
+        app.open_options()
+        choices = app.options.show_page("General").findChildren(QComboBox)
+        return next(choice for choice in choices if choice.findText("Azure") >= 0)
+
+    def choose_azure(self, theme_choice: QComboBox) -> None:
+        theme_choice.setCurrentIndex(theme_choice.findText("Azure"))
+
+    def test_shows_the_saved_theme(self, app: Application) -> None:
+        app.global_config.update(GlobalConfig(theme=ThemeName.AZURE))
+
+        assert theme.current() == theme.THEMES[ThemeName.AZURE]
+
+    def test_a_chosen_theme_shows_right_away(
+        self, app: Application, theme_choice: QComboBox
+    ) -> None:
+        self.choose_azure(theme_choice)
+
+        assert theme.current() == theme.THEMES[ThemeName.AZURE]
+        assert app.global_config.value_with_defaults.theme is ThemeName.GOLD
+
+    def test_ok_saves_the_chosen_theme(
+        self, app: Application, theme_choice: QComboBox
+    ) -> None:
+        self.choose_azure(theme_choice)
+
+        app.options.accept()
+
+        assert theme.current() == theme.THEMES[ThemeName.AZURE]
+        assert app.global_config.value_with_defaults.theme is ThemeName.AZURE
+
+    def test_cancel_goes_back_to_the_saved_theme(
+        self, app: Application, theme_choice: QComboBox
+    ) -> None:
+        self.choose_azure(theme_choice)
+
+        app.options.closed.emit()
+
+        assert theme.current() == theme.DEFAULT_THEME
+
+    def test_reopened_options_show_the_saved_theme(
+        self, app: Application, theme_choice: QComboBox
+    ) -> None:
+        self.choose_azure(theme_choice)
+
+        app.open_options()
+
+        assert theme.current() == theme.DEFAULT_THEME

@@ -4,7 +4,6 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QCheckBox,
     QFormLayout,
@@ -58,7 +57,7 @@ class EntriesEditor(QWidget):
         form.addRow(self.send)
 
         self.status = QLabel()
-        self.status.setStyleSheet(theme.DIM_STYLE)
+        theme.style_dim(self.status)
         self.status.setWordWrap(True)
 
         buttons = QHBoxLayout()
@@ -151,5 +150,5 @@ def _show_entry(item: QListWidgetItem, entry: Entry) -> None:
     item.setData(_ENTRY_ROLE, entry)
     item.setText(entry.title or "(empty)")
     icon = "send.svg" if entry.send else "text.svg"
-    item.setIcon(QIcon(str(_ICONS / icon)))
+    item.setIcon(theme.icon(_ICONS / icon))
     item.setToolTip(SEND_HINT if entry.send else TEXT_HINT)

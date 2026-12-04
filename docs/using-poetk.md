@@ -72,6 +72,7 @@ General
     | ------------------------ | -------------------------------------------------------------------------- |
     | **Client log path**      | Where the game's `Client.txt` is. Leave it empty to detect it automatically; the empty field shows the file found, or that none was. |
     | **Overlay opacity**      | How opaque the overlay is, from 0.1 to 1.                                  |
+    | **Theme**                | The overlay's colors: *Gold*, *Crimson*, *Azure*, *Jade* or *Ash*. The theme you choose shows right away; **Cancel** goes back to the saved one. |
     | **Check for updates**    | Look for new poetk releases on GitHub and offer to install them, see [Updates](#updates). |
 
     Under *Hotkeys*, **Mode toggle** is the shortcut that switches between
