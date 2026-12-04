@@ -13,6 +13,13 @@ def test_quit_action_calls_handler(qtbot: QtBot) -> None:
     assert tray.toolTip() == "poetk"
 
 
+def test_offers_updates_only_when_poetk_can_update_itself(qtbot: QtBot) -> None:
+    tray = TrayIcon(on_quit=lambda: None)
+
+    assert not tray.update_action.isVisible()
+    tray.notify("poetk 0.6.0 is available.")
+
+
 def test_shows_poetk_icon(qtbot: QtBot) -> None:
     tray = TrayIcon(on_quit=lambda: None)
 

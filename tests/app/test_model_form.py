@@ -98,6 +98,22 @@ def test_excluded_fields_have_no_editor(qtbot: QtBot) -> None:
     assert "tags" not in form.values()
 
 
+def test_a_row_shows_below_its_field(qtbot: QtBot) -> None:
+    form = ModelForm(Options, Options())
+    layout = form.layout()
+    assert isinstance(layout, QFormLayout)
+    extra = QLabel("More about the count")
+
+    form.add_row_below("count", extra)
+
+    fields = [
+        item.widget()
+        for row in range(layout.rowCount())
+        if (item := layout.itemAt(row, QFormLayout.ItemRole.FieldRole))
+    ]
+    assert fields.index(extra) == fields.index(form.editor("count").widget) + 1
+
+
 def test_labels_use_title_or_field_name(qtbot: QtBot) -> None:
     form = ModelForm(Options, Options())
     labels = [label.text() for label in form.findChildren(QLabel)]

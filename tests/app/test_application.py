@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QSize, Qt
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -18,6 +18,7 @@ from poetk import Tool, theme
 from poetk.app.application import Application
 from poetk.app.game_focus import GameFocus
 from poetk.app.global_config import GlobalConfig
+from poetk.app.updates import UpdateCheck
 from poetk.config import Resolution
 from poetk.hotkeys import parse_shortcut
 from poetk.overlay import OverlayMode, _PanelMenu
@@ -567,6 +568,33 @@ class TestUpdates:
 
     def test_run_from_source_has_no_updater(self, app: Application) -> None:
         assert app.updater is None
+        assert not app.tray.update_action.isVisible()
+        app.options.refresh()
+        assert app.options.show_page("General").findChild(UpdateCheck) is None
+
+    def test_offers_to_check_in_the_tray_and_the_options(
+        self, updating_app: Application
+    ) -> None:
+        updating_app.tray.menu.aboutToShow.emit()
+
+        assert updating_app.tray.update_action.isVisible()
+        assert updating_app.tray.update_action.text() == "Check for updates"
+        updating_app.options.refresh()
+        general = updating_app.options.show_page("General")
+        assert general.findChild(UpdateCheck) is not None
+
+    def test_checks_as_often_as_the_user_wants(
+        self, updating_app: Application, qtbot: QtBot
+    ) -> None:
+        assert updating_app.updater is not None
+        with qtbot.waitSignal(updating_app.updater.found):
+            updating_app.start()
+
+        updating_app.global_config.update(GlobalConfig(update_check_interval=5))
+
+        timer = updating_app.updater.findChild(QTimer)
+        assert timer is not None
+        assert timer.interval() == 5 * 60 * 1000
 
     def test_offers_a_new_release_on_the_overlay_when_started(
         self, updating_app: Application, qtbot: QtBot

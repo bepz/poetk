@@ -16,7 +16,7 @@ from typing import Protocol
 import velopack
 from pydantic import BaseModel
 from PySide6.QtCore import QObject, QSize, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -35,9 +35,6 @@ from poetk.theme import Theme, translucent
 from poetk.widgets import MarkdownView
 
 REPOSITORY_URL = "https://github.com/bepz/poetk"
-
-CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
-"""How often poetk looks for a new release while it runs."""
 
 UPDATES_FILE_NAME = "updates.json"
 """Stored next to the configuration file."""
@@ -98,6 +95,12 @@ class Updater(QObject):
     """A newer release than the running poetk: its version, and its release
     notes in Markdown, which are empty for releases before 0.5.0."""
 
+    up_to_date = Signal()
+    """`check_now` found no newer release."""
+
+    check_failed = Signal(str)
+    """`check_now` couldn't look for releases, with what went wrong."""
+
     progress = Signal(int)
     """How much of the release is downloaded, in percent."""
 
@@ -115,9 +118,11 @@ class Updater(QObject):
         self._releases = releases
         self._state = state
         self._offered: velopack.UpdateInfo | None = None
-        self._busy = False
+        self._checking = False
+        self._asked = False
+        """Whether the running check reports to the user, see `check_now`."""
+        self._downloading = False
         self._timer = QTimer(self)
-        self._timer.setInterval(CHECK_INTERVAL_MS)
         self._timer.timeout.connect(self.check)
         self._call_soon.connect(self._call)
 
@@ -126,15 +131,37 @@ class Updater(QObject):
         """Whether it checks for new releases regularly."""
         return self._timer.isActive()
 
-    def set_checking(self, checking: bool) -> None:
-        """Check for new releases now and regularly, or stop checking."""
-        if checking == self.is_checking:
-            return
-        if checking:
-            self._timer.start()
-            self.check()
-        else:
+    @property
+    def is_check_running(self) -> bool:
+        """Whether it looks for a new release right now."""
+        return self._checking
+
+    @property
+    def is_downloading(self) -> bool:
+        """Whether it downloads the offered release right now."""
+        return self._downloading
+
+    @property
+    def offered_version(self) -> str | None:
+        """The version of the release it offers, if it found one."""
+        if self._offered is None:
+            return None
+        return self._offered.TargetFullRelease.Version
+
+    def set_checking(self, checking: bool, interval_minutes: int) -> None:
+        """Check for new releases every ``interval_minutes``, or stop checking.
+
+        When it starts checking, it checks right away.
+        """
+        if not checking:
             self._timer.stop()
+            return
+        started = not self.is_checking
+        interval = interval_minutes * 60 * 1000
+        if started or interval != self._timer.interval():
+            self._timer.start(interval)
+        if started:
+            self.check()
 
     def check(self) -> None:
         """Look for a new release, and emit `found` if there is one.
@@ -142,12 +169,17 @@ class Updater(QObject):
         Nothing happens while a release is offered, as it would be offered
         again. A release the user skipped isn't offered.
         """
-        if self._busy or self._offered is not None:
-            return
-        self._busy = True
-        self._in_background(
-            self._releases.check_for_updates, self._checked, self._check_failed
-        )
+        if self._offered is None:
+            self._start_check(asked=False)
+
+    def check_now(self) -> None:
+        """Look for a new release because the user asked to, and say what it found.
+
+        Unlike `check`, it emits `up_to_date` or `check_failed` if it finds
+        none, offers a release the user skipped, and offers the offered
+        release again. Nothing happens while a release downloads.
+        """
+        self._start_check(asked=True)
 
     def dismiss(self) -> None:
         """Don't install the offered release now; offer it again later."""
@@ -163,9 +195,9 @@ class Updater(QObject):
     def download(self) -> None:
         """Download the offered release, then emit `downloaded` or `failed`."""
         update = self._offered
-        if self._busy or update is None:
+        if self._downloading or update is None:
             return
-        self._busy = True
+        self._downloading = True
         self._in_background(
             lambda: self._releases.download_updates(update, self._report_progress),
             lambda _: self._finish(self.downloaded.emit),
@@ -180,26 +212,50 @@ class Updater(QObject):
         if self._offered is not None:
             self._releases.wait_exit_then_apply_updates(self._offered)
 
+    def _start_check(self, *, asked: bool) -> None:
+        if self._downloading:
+            return
+        # A check that runs already reports to the user too, if they ask.
+        self._asked = self._asked or asked
+        if self._checking:
+            return
+        self._checking = True
+        self._in_background(
+            self._releases.check_for_updates, self._checked, self._check_failed
+        )
+
     def _checked(self, update: velopack.UpdateInfo | None) -> None:
-        self._busy = False
+        asked = self._end_check()
+        if self._downloading:
+            return  # The user chose to update while it checked.
         if update is None:
+            if asked:
+                self.up_to_date.emit()
             return
         version = update.TargetFullRelease.Version
-        if version == self._state.load().skipped_version:
+        if not asked and version == self._state.load().skipped_version:
             return
         self._offered = update
         self.found.emit(version, update.TargetFullRelease.NotesMarkdown)
 
     def _check_failed(self, error: Exception) -> None:
-        # Offline or GitHub unreachable: not worth bothering the user.
-        self._busy = False
         logger.warning("Could not check for a new poetk release: %s", error)
+        # Offline or GitHub unreachable: only worth telling a user who asked.
+        if self._end_check():
+            self.check_failed.emit(str(error))
+
+    def _end_check(self) -> bool:
+        """Note that the check is over, and whether the user asked for it."""
+        asked = self._asked
+        self._checking = False
+        self._asked = False
+        return asked
 
     def _report_progress(self, percent: int) -> None:
         self._call_soon.emit(lambda: self.progress.emit(percent))
 
     def _finish(self, report: Callable[[], None]) -> None:
-        self._busy = False
+        self._downloading = False
         report()
 
     def _in_background[T](
@@ -256,14 +312,15 @@ class UpdatePrompt:
 
     def _offer(self, version: str, notes: str) -> None:
         screen = UpdateScreen(version, notes)
-        screen.update_button.clicked.connect(self._download)
+        screen.update_button.clicked.connect(self.download)
         screen.later_button.clicked.connect(lambda: self._close(skip=False))
         screen.skip_button.clicked.connect(lambda: self._close(skip=True))
         self._overlay.set_cover(screen)
         self.screen = screen
 
-    def _download(self) -> None:
-        assert self.screen is not None, "Only an offer has an Update button."
+    def download(self) -> None:
+        """Download the offered release, and show how it goes."""
+        assert self.screen is not None, "Only an offered release downloads."
         self.screen.show_download()
         self._updater.download()
 
@@ -486,3 +543,146 @@ QProgressBar {{
 }}
 QProgressBar::chunk {{ background-color: {accent}; border-radius: 4px; }}
 """
+
+
+class UpdateCheck(QWidget):
+    """A button that checks for a new release right away, and what it found.
+
+    For the options: a release it finds is offered over the whole overlay,
+    like one found by the regular checks.
+    """
+
+    def __init__(self, updater: Updater) -> None:
+        """Check with ``updater``."""
+        super().__init__()
+        self._updater = updater
+        self._asked = False
+        self.button = QPushButton("Check now")
+        self.button.setToolTip("Look for a new poetk release on GitHub right away.")
+        self.button.clicked.connect(self._check)
+        self.status = QLabel()
+        self.error = QLabel()
+        self.error.setWordWrap(True)
+        self.error.hide()
+        theme.style(self.error, lambda colors: f"color: {colors.error};")
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(self.button)
+        row.addWidget(self.status)
+        row.addWidget(self.error, stretch=1)
+        row.addStretch()
+        updater.found.connect(self._found)
+        updater.up_to_date.connect(self._up_to_date)
+        updater.check_failed.connect(self._failed)
+
+    @Slot()
+    def _check(self) -> None:
+        self._asked = True
+        self.button.setEnabled(False)
+        self._show("Checking…")
+        self._updater.check_now()
+
+    @Slot(str, str)
+    def _found(self, version: str, notes: str) -> None:
+        if self._end_check():
+            self._show(f"poetk {version} is available.")
+
+    @Slot()
+    def _up_to_date(self) -> None:
+        if self._end_check():
+            self._show(f"poetk {installed_version('poetk')} is the newest version.")
+
+    @Slot(str)
+    def _failed(self, error: str) -> None:
+        if self._end_check():
+            self.status.hide()
+            self.error.setText(f"Could not check: {error}")
+            self.error.show()
+
+    def _end_check(self) -> bool:
+        """Note that the check is over, and whether it was this button's."""
+        asked = self._asked
+        self._asked = False
+        self.button.setEnabled(True)
+        return asked
+
+    def _show(self, text: str) -> None:
+        self.status.setText(text)
+        self.status.show()
+        self.error.hide()
+
+
+class UpdateMenuEntry:
+    """An entry in the tray icon's menu that checks for a new release, or updates.
+
+    Its text says what it does when the menu opens: check for updates,
+    update to the release found, or nothing while it checks or downloads.
+    """
+
+    def __init__(
+        self,
+        action: QAction,
+        updater: Updater,
+        prompt: UpdatePrompt,
+        notify: Callable[[str], None],
+    ) -> None:
+        """Make ``action`` the entry.
+
+        Args:
+            action: The entry in the menu.
+            updater: Finds the releases.
+            prompt: Downloads the release found, showing how it goes.
+            notify: Tells the user what a check from the menu found.
+        """
+        self.action = action
+        action.setVisible(True)
+        self._updater = updater
+        self._prompt = prompt
+        self._notify = notify
+        self._asked = False
+        action.triggered.connect(self._choose)
+        updater.found.connect(self._found)
+        updater.up_to_date.connect(self._up_to_date)
+        updater.check_failed.connect(self._failed)
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Say what the entry does now. Call it when the menu opens."""
+        version = self._updater.offered_version
+        if self._updater.is_downloading:
+            text = f"Downloading poetk {version}…"
+        elif self._updater.is_check_running:
+            text = "Checking for updates…"
+        elif version is not None:
+            text = f"Update to poetk {version}"
+        else:
+            text = "Check for updates"
+        self.action.setText(text)
+        self.action.setEnabled(
+            not self._updater.is_downloading and not self._updater.is_check_running
+        )
+
+    def _choose(self) -> None:
+        if self._updater.offered_version is not None:
+            self._prompt.download()
+        else:
+            self._asked = True
+            self._updater.check_now()
+
+    def _found(self, version: str, notes: str) -> None:
+        self._answer(
+            f"poetk {version} is available. Choose Update to poetk {version} "
+            "in this menu, or switch the overlay to interactive mode."
+        )
+
+    def _up_to_date(self) -> None:
+        self._answer(f"poetk {installed_version('poetk')} is the newest version.")
+
+    def _failed(self, error: str) -> None:
+        self._answer(f"Could not check for updates: {error}")
+
+    def _answer(self, message: str) -> None:
+        """Tell the user what the check found, if they asked from the menu."""
+        if self._asked:
+            self._asked = False
+            self._notify(message)

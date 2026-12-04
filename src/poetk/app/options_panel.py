@@ -212,17 +212,21 @@ class OptionsPanel(QWidget):
         resolve: Resolve,
         on_recording: Callable[[bool], None] = lambda recording: None,
         detect_client_log: Callable[[], Path | None] = lambda: None,
+        update_check: Callable[[], QWidget] | None = None,
     ) -> None:
         """Create the panel.
 
         ``resolve`` is called to fix an invalid section, and ``on_recording``
         when a hotkey field starts or stops recording keys.
         ``detect_client_log`` finds the client log poetk uses while the
-        option for its path is empty.
+        option for its path is empty. ``update_check`` makes what checks for
+        updates right away, shown below the option for how often poetk does,
+        if poetk can update itself.
         """
         super().__init__()
         self._on_recording = on_recording
         self._detect_client_log = detect_client_log
+        self._update_check = update_check
         self.setMinimumSize(760, 460)
         self._global_config = global_config
         self._tools = tools
@@ -406,6 +410,10 @@ class OptionsPanel(QWidget):
             )
             layout.addWidget(self._general_form)
             self._preview_themes(self._general_form)
+            if self._update_check is not None:
+                self._general_form.add_row_below(
+                    "update_check_interval", self._update_check()
+                )
         else:
             layout.addWidget(self._resolution(self._global_config))
 

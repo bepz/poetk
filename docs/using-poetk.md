@@ -74,6 +74,7 @@ General
     | **Overlay opacity**      | How opaque the overlay is, from 0.1 to 1.                                  |
     | **Theme**                | The overlay's colors: *Gold*, *Crimson*, *Azure*, *Jade* or *Ash*. The theme you choose shows right away; **Cancel** goes back to the saved one. |
     | **Check for updates**    | Look for new poetk releases on GitHub and offer to install them, see [Updates](#updates). |
+    | **Check interval (minutes)** | How long poetk waits between two looks for a new release, from 5 to 1440 minutes. Below it, **Check now** looks right away. |
 
     Under *Hotkeys*, **Mode toggle** is the shortcut that switches between
     passive and interactive mode. Click the field and press the keys you
@@ -94,10 +95,11 @@ keeps the options open, and **Cancel** discards them.
 
 ## Updates
 
-poetk looks for a new release on GitHub when it starts, and every six hours
-while it runs. When there is one, the next time you switch to interactive
-mode, it covers the whole overlay with what's new in the release. Your
-panels come back once you choose:
+poetk looks for a new release on GitHub when it starts, and then every
+hour while it runs; set how often with *Check interval* in the options.
+When there is one, the next time you switch to interactive mode, it covers
+the whole overlay with what's new in the release. Your panels come back
+once you choose:
 
 - **Update and restart** downloads the new version and shows how far it
   got. Then poetk closes, the new version replaces it, and poetk starts
@@ -109,7 +111,14 @@ panels come back once you choose:
 Until you choose, the offer shows each time you switch to interactive mode.
 Passive mode stays as it is, so it never gets in the way of playing.
 
-To stop looking, untick *Check for updates* in the options.
+To look right away, choose *Check for updates* in the menu of poetk's tray
+icon, or click **Check now** below *Check interval* in the options. Either
+tells you what it found, and offers a new release like above, even one you
+skipped. Once poetk found a release, the tray menu's entry says *Update to
+poetk* and the version: choose it to update without opening the overlay.
+
+To stop looking regularly, untick *Check for updates* in the options. You
+can still look yourself.
 
 Only poetk installed with `poetk-win-Setup.exe` or unzipped from
 `poetk-win-Portable.zip` updates itself. poetk 0.2.0 and older came as a zip

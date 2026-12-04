@@ -3,6 +3,7 @@
 import json
 import logging
 from collections.abc import Callable, Iterable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,8 @@ from poetk.app.tray import TrayIcon
 from poetk.app.updates import (
     UPDATES_FILE_NAME,
     Releases,
+    UpdateCheck,
+    UpdateMenuEntry,
     UpdatePrompt,
     Updater,
     UpdateState,
@@ -103,17 +106,7 @@ class Application:
             config_path.with_name(TOOL_DATA_DIR_NAME),
             self.hotkeys,
         )
-        self.options = OptionsPanel(
-            self.global_config,
-            self.tools,
-            self.resolve,
-            on_recording=self.hotkeys.set_paused,
-            detect_client_log=lambda: find_client_log(self._log_candidates),
-        )
-        self.game_focus = GameFocus()
         self.tray = TrayIcon(on_quit=self.quit)
-        self.poll_timer = QTimer()
-        self.poll_timer.setInterval(POLL_INTERVAL_MS)
         self.updater: Updater | None = None
         if releases is not None:
             updates_file = config_path.with_name(UPDATES_FILE_NAME)
@@ -121,7 +114,24 @@ class Application:
             self.update_prompt = UpdatePrompt(
                 self.overlay, updater, lambda: self._install_update(updater)
             )
+            self.update_entry = UpdateMenuEntry(
+                self.tray.update_action, updater, self.update_prompt, self.tray.notify
+            )
+            self.tray.menu.aboutToShow.connect(self.update_entry.refresh)
             self.updater = updater
+        self.options = OptionsPanel(
+            self.global_config,
+            self.tools,
+            self.resolve,
+            on_recording=self.hotkeys.set_paused,
+            detect_client_log=lambda: find_client_log(self._log_candidates),
+            update_check=(
+                None if self.updater is None else partial(UpdateCheck, self.updater)
+            ),
+        )
+        self.game_focus = GameFocus()
+        self.poll_timer = QTimer()
+        self.poll_timer.setInterval(POLL_INTERVAL_MS)
 
         self.poll_timer.timeout.connect(self.client_log.poll)
         self.overlay.set_game_focused(self.game_focus.focused)
@@ -270,4 +280,6 @@ class Application:
             self.client_log.follow(log_path)
         self.tools.sync(config)
         if self.updater is not None:
-            self.updater.set_checking(config.check_for_updates)
+            self.updater.set_checking(
+                config.check_for_updates, config.update_check_interval
+            )

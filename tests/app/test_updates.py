@@ -2,9 +2,13 @@ from importlib.metadata import version
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QAction
 from pytestqt.qtbot import QtBot
 
 from poetk.app.updates import (
+    UpdateCheck,
+    UpdateMenuEntry,
     UpdatePrompt,
     Updater,
     UpdateScreen,
@@ -14,6 +18,13 @@ from poetk.app.updates import (
 from poetk.overlay import Overlay
 from poetk.state import StateFile
 from tests.app.conftest import FakeReleases
+
+CHECK_ANSWERS = [
+    (None, None, "up_to_date"),
+    ("0.3.0", None, "found"),
+    ("0.3.0", RuntimeError("GitHub is unreachable"), "check_failed"),
+]
+"""What GitHub has, and how a check the user asked for answers."""
 
 
 @pytest.fixture
@@ -132,23 +143,106 @@ def test_a_failed_check_is_only_logged(
 ) -> None:
     releases.check_error = RuntimeError("GitHub is unreachable")
 
-    check_finds_nothing(qtbot, updater)
+    with qtbot.assertNotEmitted(updater.check_failed, wait=100):
+        check_finds_nothing(qtbot, updater)
     releases.check_error = None
     check(qtbot, updater)
 
     assert "GitHub is unreachable" in caplog.text
 
 
+def check_interval_minutes(updater: Updater) -> int:
+    timer = updater.findChild(QTimer)
+    assert timer is not None
+    return timer.interval() // (60 * 1000)
+
+
 def test_checks_now_and_regularly_while_checking(
-    qtbot: QtBot, updater: Updater
+    qtbot: QtBot, updater: Updater, releases: FakeReleases
 ) -> None:
     with qtbot.waitSignal(updater.found):
-        updater.set_checking(True)
-    updater.set_checking(True)
+        updater.set_checking(True, 60)
+    updater.set_checking(True, 60)
 
     assert updater.is_checking
-    updater.set_checking(False)
+    assert check_interval_minutes(updater) == 60
+    assert releases.checks == 1
+    updater.set_checking(False, 60)
     assert not updater.is_checking
+
+
+def test_a_new_interval_applies_without_checking_now(
+    qtbot: QtBot, updater: Updater, releases: FakeReleases
+) -> None:
+    with qtbot.waitSignal(updater.found):
+        updater.set_checking(True, 60)
+
+    updater.set_checking(True, 5)
+
+    assert check_interval_minutes(updater) == 5
+    assert releases.checks == 1
+
+
+@pytest.mark.parametrize(("newest", "error", "answer"), CHECK_ANSWERS)
+def test_checking_now_always_answers(
+    qtbot: QtBot,
+    updater: Updater,
+    releases: FakeReleases,
+    newest: str | None,
+    error: Exception | None,
+    answer: str,
+) -> None:
+    releases.newest = newest
+    releases.check_error = error
+
+    with qtbot.waitSignal(getattr(updater, answer)):
+        updater.check_now()
+
+
+def test_checking_now_offers_a_skipped_version(
+    qtbot: QtBot, updater: Updater, prompt: UpdatePrompt
+) -> None:
+    check(qtbot, updater)
+    screen_of(prompt).skip_button.click()
+
+    with qtbot.waitSignal(updater.found):
+        updater.check_now()
+
+
+def test_checking_now_answers_for_a_check_that_runs_already(
+    qtbot: QtBot, updater: Updater, releases: FakeReleases
+) -> None:
+    releases.newest = None
+    releases.checks_answered.clear()
+    updater.check()
+
+    updater.check_now()
+    assert updater.is_check_running
+    with qtbot.waitSignal(updater.up_to_date):
+        releases.checks_answered.set()
+
+    assert releases.checks == 1
+    assert not updater.is_check_running
+
+
+def test_a_check_doesnt_disturb_a_download(
+    qtbot: QtBot, updater: Updater, releases: FakeReleases
+) -> None:
+    check(qtbot, updater)
+    releases.checks_answered.clear()
+    releases.downloads_answered.clear()
+    updater.check_now()
+    updater.download()
+    assert updater.is_downloading
+
+    with qtbot.assertNotEmitted(updater.found):
+        releases.checks_answered.set()
+        qtbot.waitUntil(lambda: not updater.is_check_running)
+    updater.check_now()
+
+    assert releases.checks == 2
+    with qtbot.waitSignal(updater.downloaded):
+        releases.downloads_answered.set()
 
 
 def test_doesnt_offer_a_release_again_while_it_is_offered(
@@ -262,3 +356,185 @@ def test_without_an_offer_nothing_downloads_or_installs(
     updater.install()
 
     assert releases.installed is None
+
+
+@pytest.fixture
+def update_check(qtbot: QtBot, updater: Updater) -> UpdateCheck:
+    widget = UpdateCheck(updater)
+    qtbot.addWidget(widget)
+    return widget
+
+
+def test_check_now_says_that_poetk_is_up_to_date(
+    qtbot: QtBot, updater: Updater, releases: FakeReleases, update_check: UpdateCheck
+) -> None:
+    releases.newest = None
+    releases.checks_answered.clear()
+
+    update_check.button.click()
+    assert update_check.status.text() == "Checking…"
+    assert not update_check.button.isEnabled()
+    with qtbot.waitSignal(updater.up_to_date):
+        releases.checks_answered.set()
+
+    assert update_check.status.text() == (
+        f"poetk {version('poetk')} is the newest version."
+    )
+    assert update_check.button.isEnabled()
+
+
+def test_check_now_says_what_it_found(
+    qtbot: QtBot, updater: Updater, update_check: UpdateCheck
+) -> None:
+    with qtbot.waitSignal(updater.found):
+        update_check.button.click()
+
+    assert update_check.status.text() == "poetk 0.3.0 is available."
+
+
+def test_check_now_says_why_it_failed(
+    qtbot: QtBot, updater: Updater, releases: FakeReleases, update_check: UpdateCheck
+) -> None:
+    releases.check_error = RuntimeError("GitHub is unreachable")
+
+    with qtbot.waitSignal(updater.check_failed):
+        update_check.button.click()
+
+    assert update_check.error.text() == "Could not check: GitHub is unreachable"
+    assert not update_check.error.isHidden()
+    assert update_check.status.isHidden()
+
+
+@pytest.mark.parametrize(("newest", "error", "answer"), CHECK_ANSWERS)
+def test_check_now_only_answers_its_own_checks(
+    qtbot: QtBot,
+    updater: Updater,
+    releases: FakeReleases,
+    update_check: UpdateCheck,
+    newest: str | None,
+    error: Exception | None,
+    answer: str,
+) -> None:
+    releases.newest = newest
+    releases.check_error = error
+
+    with qtbot.waitSignal(getattr(updater, answer)):
+        updater.check_now()
+
+    assert update_check.status.text() == ""
+    assert update_check.error.isHidden()
+
+
+def test_a_check_now_button_that_is_gone_answers_nothing(
+    qtbot: QtBot, updater: Updater
+) -> None:
+    # The options make the button anew each time they open.
+    button = UpdateCheck(updater)
+    with qtbot.waitSignal(button.destroyed):
+        button.deleteLater()
+
+    with qtbot.waitSignal(updater.found):
+        updater.check_now()
+
+
+@pytest.fixture
+def notifications() -> list[str]:
+    return []
+
+
+@pytest.fixture
+def entry(
+    qapp: object, updater: Updater, prompt: UpdatePrompt, notifications: list[str]
+) -> UpdateMenuEntry:
+    return UpdateMenuEntry(QAction(), updater, prompt, notifications.append)
+
+
+def test_the_menu_entry_checks_for_updates(
+    qtbot: QtBot,
+    updater: Updater,
+    releases: FakeReleases,
+    entry: UpdateMenuEntry,
+    notifications: list[str],
+) -> None:
+    assert entry.action.isVisible()
+    assert entry.action.text() == "Check for updates"
+    releases.checks_answered.clear()
+
+    entry.action.trigger()
+    entry.refresh()
+    assert entry.action.text() == "Checking for updates…"
+    assert not entry.action.isEnabled()
+    with qtbot.waitSignal(updater.found):
+        releases.checks_answered.set()
+    entry.refresh()
+
+    assert entry.action.text() == "Update to poetk 0.3.0"
+    assert entry.action.isEnabled()
+    assert notifications == [
+        "poetk 0.3.0 is available. Choose Update to poetk 0.3.0 in this menu, "
+        "or switch the overlay to interactive mode."
+    ]
+
+
+@pytest.mark.parametrize(
+    ("newest", "error", "answer", "notification"),
+    [
+        (None, None, "up_to_date", f"poetk {version('poetk')} is the newest version."),
+        (
+            "0.3.0",
+            RuntimeError("GitHub is unreachable"),
+            "check_failed",
+            "Could not check for updates: GitHub is unreachable",
+        ),
+    ],
+)
+def test_the_menu_entry_tells_what_its_check_found(
+    qtbot: QtBot,
+    updater: Updater,
+    releases: FakeReleases,
+    entry: UpdateMenuEntry,
+    notifications: list[str],
+    newest: str | None,
+    error: Exception | None,
+    answer: str,
+    notification: str,
+) -> None:
+    releases.newest = newest
+    releases.check_error = error
+
+    with qtbot.waitSignal(getattr(updater, answer)):
+        entry.action.trigger()
+
+    assert notifications == [notification]
+
+
+def test_the_menu_entry_doesnt_tell_about_regular_checks(
+    qtbot: QtBot, updater: Updater, entry: UpdateMenuEntry, notifications: list[str]
+) -> None:
+    check(qtbot, updater)
+    entry.refresh()
+
+    assert entry.action.text() == "Update to poetk 0.3.0"
+    assert notifications == []
+
+
+def test_the_menu_entry_updates_to_the_release_found(
+    qtbot: QtBot,
+    updater: Updater,
+    releases: FakeReleases,
+    prompt: UpdatePrompt,
+    entry: UpdateMenuEntry,
+    installs: list[None],
+) -> None:
+    check(qtbot, updater)
+    releases.downloads_answered.clear()
+
+    entry.action.trigger()
+    entry.refresh()
+    assert entry.action.text() == "Downloading poetk 0.3.0…"
+    assert not entry.action.isEnabled()
+    assert not is_choosing(screen_of(prompt))
+    with qtbot.waitSignal(updater.downloaded):
+        releases.downloads_answered.set()
+
+    assert installs == [None]

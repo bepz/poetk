@@ -1,5 +1,6 @@
 """Sample tools and fakes for the application tests."""
 
+import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Annotated, Any
@@ -145,9 +146,18 @@ def release(version: str, notes: str = "") -> velopack.UpdateInfo:
 
 
 class FakeReleases:
-    """Stands in for Velopack and GitHub: the test sets the newest release."""
+    """Stands in for Velopack and GitHub: the test sets the newest release.
+
+    Like GitHub, it answers in a moment. To see what poetk does while it
+    waits, clear `checks_answered` or `downloads_answered`, and set it again
+    to answer.
+    """
 
     def __init__(self) -> None:
+        self.checks_answered = threading.Event()
+        self.checks_answered.set()
+        self.downloads_answered = threading.Event()
+        self.downloads_answered.set()
         self.newest: str | None = "0.3.0"
         self.notes = "## 0.3.0\n\n### Features\n\n- **Notes:** Search the notes\n"
         self.check_error: Exception | None = None
@@ -157,6 +167,7 @@ class FakeReleases:
 
     def check_for_updates(self) -> velopack.UpdateInfo | None:
         self.checks += 1
+        self.checks_answered.wait(timeout=5)
         if self.check_error is not None:
             raise self.check_error
         return None if self.newest is None else release(self.newest, self.notes)
@@ -166,6 +177,7 @@ class FakeReleases:
         update_info: velopack.UpdateInfo,
         progress_callback: Callable[[int], None] | None = None,
     ) -> None:
+        self.downloads_answered.wait(timeout=5)
         if self.download_error is not None:
             raise self.download_error
         if progress_callback is not None:

@@ -39,6 +39,13 @@ class GlobalConfig(BaseModel):
         title="Check for updates",
         description="Look for new poetk releases on GitHub and offer to install them.",
     )
+    update_check_interval: int = Field(
+        default=60,
+        ge=5,
+        le=24 * 60,
+        title="Check interval (minutes)",
+        description="How long poetk waits between two checks for updates.",
+    )
     enabled_tools: dict[str, bool] = Field(
         default_factory=dict,
         title="Enabled tools",

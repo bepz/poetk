@@ -108,6 +108,17 @@ class ModelForm(QWidget):
         """The editor of the field ``name``."""
         return self._editors[name]
 
+    def add_row_below(self, name: str, widget: QWidget) -> None:
+        """Show ``widget`` in a row of its own below the field ``name``."""
+        editor = self._editors[name].widget
+        row = next(
+            row
+            for row in range(self._layout.rowCount())
+            if (item := self._layout.itemAt(row, QFormLayout.ItemRole.FieldRole))
+            and item.widget() is editor
+        )
+        self._layout.insertRow(row + 1, "", widget)
+
     def values(self) -> dict[str, Any]:
         """The current values of all editors, by field name."""
         return {name: editor.value() for name, editor in self._editors.items()}

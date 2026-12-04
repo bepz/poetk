@@ -250,6 +250,21 @@ def test_pages_without_a_checkbox_show_wherever_they_are_clicked(
     assert item.data(Qt.ItemDataRole.CheckStateRole) is None
 
 
+def test_general_page_can_check_for_updates(
+    qtbot: QtBot, global_config: ConfigSection[GlobalConfig], tools: ToolManager
+) -> None:
+    panel = OptionsPanel(
+        global_config,
+        tools,
+        lambda section, resolution: None,
+        update_check=lambda: QLabel("Checks for updates"),
+    )
+    qtbot.addWidget(panel)
+    panel.refresh()
+
+    assert "Checks for updates" in texts(panel.show_page("General"))
+
+
 def test_clicking_the_name_shows_the_page(panel: OptionsPanel, qtbot: QtBot) -> None:
     panel.show()
     qtbot.waitExposed(panel)
