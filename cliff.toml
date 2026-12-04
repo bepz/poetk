@@ -40,7 +40,7 @@ before you update.
 ### Breaking changes
 {% for commit in breaking | sort(attribute="scope") %}
 - **{{ self::part(commit=commit) }}: {{ commit.message | upper_first }}**\\
-{{ commit.breaking_description | replace(from="\n", to=" ") | upper_first }}
+{{ commit.breaking_description | replace(from="\n", to=" ") }}
 {% endfor %}
 {%- endif %}
 {%- for group, commits in commits | group_by(attribute="group") %}
