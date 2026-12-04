@@ -113,11 +113,15 @@ def item_at(x: float, y: float, count: int) -> int | None:
     return int((angle + step / 2) // step) % count
 
 
-def item_center(index: int, count: int) -> QPointF:
-    """Where in its slice item ``index`` of ``count`` shows, from the center."""
+def item_center(index: int, count: int) -> tuple[float, float]:
+    """Where in its slice item ``index`` of ``count`` shows, from the center.
+
+    Returns:
+        ``(x, y)``, with y growing downwards, as on the screen.
+    """
     angle = math.radians(index * 360 / count)
     radius = (INNER_RADIUS + OUTER_RADIUS) / 2
-    return QPointF(radius * math.sin(angle), -radius * math.cos(angle))
+    return (radius * math.sin(angle), -radius * math.cos(angle))
 
 
 class RadialMenu:
@@ -320,22 +324,22 @@ class _RadialMenuWindow(QWidget):
         painter.setBrush(_slice_brush(index == self.hovered and item.enabled))
         painter.drawPath(path)
 
-        center = item_center(index, count)
+        center_x, center_y = item_center(index, count)
         label = item.label + (f" {_SUBMENU_MARK}" if item.items else "")
         colors = theme.current()
         color = QColor(colors.text if item.enabled else colors.dim)
         if not item.enabled:
             color.setAlpha(140)
-        text_top = center.y() - 10
+        text_top = center_y - 10
         if item.icon is not None:
             pixmap = theme.icon(item.icon).pixmap(QSize(ICON_SIZE, ICON_SIZE))
             if not item.enabled:
                 painter.setOpacity(0.4)
             painter.drawPixmap(
-                QPointF(center.x() - ICON_SIZE / 2, center.y() - ICON_SIZE), pixmap
+                QPointF(center_x - ICON_SIZE / 2, center_y - ICON_SIZE), pixmap
             )
             painter.setOpacity(1)
-            text_top = center.y() + 2
+            text_top = center_y + 2
         # As wide as the slice is in the middle, but not too wide for the ring.
         middle = (INNER_RADIUS + OUTER_RADIUS) / 2
         width = min(2 * math.pi * middle / count * 0.9, _MAX_LABEL_WIDTH)
@@ -343,7 +347,7 @@ class _RadialMenuWindow(QWidget):
         text = metrics.elidedText(label, Qt.TextElideMode.ElideRight, int(width))
         painter.setPen(color)
         painter.drawText(
-            QRectF(center.x() - width / 2, text_top, width, 20),
+            QRectF(center_x - width / 2, text_top, width, 20),
             Qt.AlignmentFlag.AlignCenter,
             text,
         )

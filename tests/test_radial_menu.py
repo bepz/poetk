@@ -56,9 +56,9 @@ class TestItemAt:
 
     @pytest.mark.parametrize("index", range(5))
     def test_each_item_shows_in_its_slice(self, index: int) -> None:
-        center = item_center(index, 5)
+        x, y = item_center(index, 5)
 
-        assert item_at(center.x(), center.y(), 5) == index
+        assert item_at(x, y, 5) == index
 
 
 class Recorder:
@@ -97,8 +97,8 @@ def click_item(menu: RadialMenu, qtbot: QtBot, index: int | None) -> None:
     elif index == CENTER:
         position = window.rect().center()
     else:
-        offset = item_center(index, len(window.shown)).toPoint()
-        position = window.rect().center() + offset
+        x, y = item_center(index, len(window.shown))
+        position = window.rect().center() + QPoint(round(x), round(y))
     qtbot.mouseClick(window, Qt.MouseButton.LeftButton, pos=position)
 
 
@@ -208,7 +208,8 @@ class TestMenu:
     def test_hovering_marks_the_item(self, menu: RadialMenu, qtbot: QtBot) -> None:
         menu.open(screen_center())
         window = menu._window
-        top = QPointF(window.rect().center() + item_center(0, 4).toPoint())
+        x, y = item_center(0, 4)
+        top = QPointF(window.rect().center()) + QPointF(x, y)
 
         for _ in range(2):  # The second move changes nothing.
             QApplication.sendEvent(
