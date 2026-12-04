@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QLabel,
     QLineEdit,
+    QListWidgetItem,
     QPushButton,
     QWidget,
 )
@@ -108,8 +109,15 @@ def set_enabled(panel: OptionsPanel, tool_id: str, enabled: bool) -> None:
 
 def click_entry(panel: OptionsPanel, tool_id: str, qtbot: QtBot, x: int) -> None:
     """Click the tool's entry in the page list, ``x`` pixels from its left."""
+    click_item(panel, panel.tool_item(tool_id), qtbot, x)
+
+
+def click_item(
+    panel: OptionsPanel, item: QListWidgetItem, qtbot: QtBot, x: int
+) -> None:
+    """Click ``item`` in the page list, ``x`` pixels from its left."""
     navigation = panel.navigation
-    rect = navigation.visualItemRect(panel.tool_item(tool_id))
+    rect = navigation.visualItemRect(item)
     position = QPoint(rect.left() + x, rect.center().y())
     qtbot.mouseClick(navigation.viewport(), Qt.MouseButton.LeftButton, pos=position)
 
@@ -225,6 +233,21 @@ def test_clicking_the_checkbox_toggles_the_tool(
 
     assert panel.tool_item("counter").checkState() is Qt.CheckState.Unchecked
     assert panel.navigation.currentItem().text() == "General"
+
+
+@pytest.mark.parametrize("title", ["General", "About"])
+def test_pages_without_a_checkbox_show_wherever_they_are_clicked(
+    panel: OptionsPanel, qtbot: QtBot, title: str
+) -> None:
+    panel.show()
+    qtbot.waitExposed(panel)
+    panel.show_page("Counter")
+    (item,) = panel.navigation.findItems(title, Qt.MatchFlag.MatchExactly)
+
+    click_item(panel, item, qtbot, x=16)
+
+    assert panel.navigation.currentItem().text() == title
+    assert item.data(Qt.ItemDataRole.CheckStateRole) is None
 
 
 def test_clicking_the_name_shows_the_page(panel: OptionsPanel, qtbot: QtBot) -> None:

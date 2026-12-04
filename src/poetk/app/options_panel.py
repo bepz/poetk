@@ -161,7 +161,12 @@ class _PageListDelegate(QStyledItemDelegate):
         index: QModelIndex | QPersistentModelIndex,
     ) -> bool:
         """Toggle a tool when its checkbox is clicked."""
-        checkable = bool(index.flags() & Qt.ItemFlag.ItemIsUserCheckable)
+        # Qt lets the user tick every entry by default, also the pages that
+        # aren't tools and so have no checkbox.
+        has_checkbox = index.data(Qt.ItemDataRole.CheckStateRole) is not None
+        checkable = has_checkbox and bool(
+            index.flags() & Qt.ItemFlag.ItemIsUserCheckable
+        )
         if (
             checkable
             and isinstance(event, QMouseEvent)
