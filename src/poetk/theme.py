@@ -1,9 +1,9 @@
 """The overlay's look, for tools whose widgets should match it.
 
-The user picks one of the `THEMES` in poetk's options, and it applies right
-away. The overlay's style already applies to the widgets on a panel and
-follows the theme. For what it can't know, like a label that should look
-like a heading, use these functions, which follow the theme too::
+The user picks a theme in poetk's options, and it applies right away. The
+overlay's style already applies to the widgets on a panel and follows the
+theme. For what it can't know, like a label that should look like a
+heading, use these functions, which follow the theme too::
 
     heading = QLabel("Act 1")
     theme.style_heading(heading)
@@ -28,6 +28,23 @@ from PySide6.QtCore import QByteArray, QObject, QPoint, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QIconEngine, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QWidget
+
+__all__ = [
+    "ICON_BUTTON_WIDTH",
+    "ICON_COLOR",
+    "ICON_SIZE",
+    "MIN_TEXT_HEIGHT",
+    "MIN_TEXT_WIDTH",
+    "Theme",
+    "current",
+    "follow",
+    "icon",
+    "style",
+    "style_dim",
+    "style_heading",
+    "translucent",
+]
+"""What tools use. The themes to choose from are for poetk's options."""
 
 ICON_SIZE = QSize(18, 18)
 """The size of icons on buttons."""
@@ -135,8 +152,8 @@ def current() -> Theme:
     return _current
 
 
-def set_current(theme: Theme) -> None:
-    """Show ``theme`` everywhere, right away. poetk does this for the user."""
+def _set_current(theme: Theme) -> None:
+    """Show ``theme`` everywhere, right away, as the user chose in the options."""
     global _current
     if theme == _current:
         return

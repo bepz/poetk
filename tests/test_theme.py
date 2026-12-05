@@ -34,7 +34,7 @@ def test_a_styled_widget_follows_the_theme(label: QLabel) -> None:
     theme.style(label, lambda colors: f"color: {colors.accent};")
     assert label.styleSheet() == f"color: {theme.DEFAULT_THEME.accent};"
 
-    theme.set_current(AZURE)
+    theme._set_current(AZURE)
 
     assert label.styleSheet() == f"color: {AZURE.accent};"
 
@@ -51,7 +51,7 @@ def test_text_styles_take_the_themes_colors(
 ) -> None:
     style(label)
 
-    theme.set_current(AZURE)
+    theme._set_current(AZURE)
 
     assert label.styleSheet() == expected
 
@@ -63,7 +63,7 @@ def test_a_widget_that_is_gone_isnt_followed_anymore(qtbot: QtBot) -> None:
 
     with qtbot.waitSignal(widget.destroyed):
         widget.deleteLater()
-    theme.set_current(AZURE)
+    theme._set_current(AZURE)
 
     assert themes == [theme.DEFAULT_THEME]
 
@@ -83,7 +83,7 @@ def test_following_doesnt_keep_a_methods_object_alive() -> None:
     gone = weakref.ref(recorder)
 
     del recorder
-    theme.set_current(AZURE)
+    theme._set_current(AZURE)
 
     assert gone() is None
 
@@ -93,7 +93,7 @@ def test_choosing_the_current_theme_changes_nothing(qtbot: QtBot) -> None:
     themes: list[theme.Theme] = []
     theme.follow(widget, themes.append)
 
-    theme.set_current(theme.DEFAULT_THEME)
+    theme._set_current(theme.DEFAULT_THEME)
 
     assert themes == [theme.DEFAULT_THEME]
 
@@ -122,7 +122,7 @@ def test_icons_take_the_themes_accent(qapp: object, svg: Path) -> None:
     icon = theme.icon(svg)
     assert color_of(icon).name() == theme.DEFAULT_THEME.accent
 
-    theme.set_current(AZURE)
+    theme._set_current(AZURE)
 
     assert color_of(icon).name() == AZURE.accent
 
@@ -139,6 +139,6 @@ def test_other_images_show_as_they_are(qapp: object, tmp_path: Path) -> None:
     pixmap.fill(QColor("#ff0000"))
     pixmap.save(str(path))
 
-    theme.set_current(AZURE)
+    theme._set_current(AZURE)
 
     assert color_of(theme.icon(path)).name() == "#ff0000"

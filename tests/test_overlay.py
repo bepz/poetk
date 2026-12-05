@@ -141,7 +141,7 @@ class TestPanels:
         panel = overlay.add_panel("Area")
         azure = theme.THEMES[theme.ThemeName.AZURE]
 
-        theme.set_current(azure)
+        theme._set_current(azure)
 
         assert theme.translucent(azure.accent, 160) in panel.frame.styleSheet()
 

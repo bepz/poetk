@@ -49,7 +49,7 @@ def test_headers_are_bold(combo: GroupedComboBox) -> None:
 def test_headers_take_the_themes_accent(combo: GroupedComboBox) -> None:
     azure = theme.THEMES[theme.ThemeName.AZURE]
 
-    theme.set_current(azure)
+    theme._set_current(azure)
 
     header = row(combo, "Act 1").data(Qt.ItemDataRole.ForegroundRole)
     assert header.color().name() == azure.accent

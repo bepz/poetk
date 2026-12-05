@@ -64,7 +64,7 @@ def client_log(client_log_path: Path) -> ClientLog:
 def default_theme() -> Iterator[None]:
     """Leave the default theme for the next test, as the theme is poetk's own."""
     yield
-    theme.set_current(theme.DEFAULT_THEME)
+    theme._set_current(theme.DEFAULT_THEME)
 
 
 @pytest.fixture(autouse=True)

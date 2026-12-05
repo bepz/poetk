@@ -155,7 +155,7 @@ class Application:
         self.options.closed.connect(self.overlay.hide_options)
         # A theme the user chose shows right away; Cancel goes back to the
         # saved one, OK or Apply saves it.
-        self.options.theme_previewed.connect(theme.set_current)
+        self.options.theme_previewed.connect(theme._set_current)
         self.options.closed.connect(self._show_saved_theme)
         self.overlay.on_panels_moved(lambda positions: self._save_layout())
         self.overlay.on_panels_resized(lambda sizes: self._save_layout())
@@ -226,7 +226,7 @@ class Application:
         QApplication.quit()
 
     def _show_saved_theme(self) -> None:
-        theme.set_current(theme.THEMES[self.global_config.value_with_defaults.theme])
+        theme._set_current(theme.THEMES[self.global_config.value_with_defaults.theme])
 
     def _install_update(self, updater: Updater) -> None:
         # The installer doesn't always manage to wait for poetk to exit, and
@@ -300,7 +300,7 @@ class Application:
             logger.warning("Could not set the mode toggle shortcut: %s", error)
 
     def _apply_global_config(self, config: GlobalConfig) -> None:
-        theme.set_current(theme.THEMES[config.theme])
+        theme._set_current(theme.THEMES[config.theme])
         self.overlay.opacity = config.overlay_opacity
         self._set_toggle_shortcut(config.toggle_shortcut)
         log_path = config.client_log_path or find_client_log(self._log_candidates)
