@@ -77,17 +77,22 @@ class ZoneList(BaseModel):
         "can be played in any order, then the endgame."
     )
 
-    def name(self, zone_id: str) -> str | None:
-        """The name of the zone with ``zone_id``, or `None` if it is unknown."""
+    def zone(self, zone_id: str) -> Zone | None:
+        """The zone with ``zone_id``, or `None` if it is unknown."""
         return next(
             (
-                zone.name
+                zone
                 for group in self.groups
                 for zone in group.zones
                 if zone.id == zone_id
             ),
             None,
         )
+
+    def name(self, zone_id: str) -> str | None:
+        """The name of the zone with ``zone_id``, or `None` if it is unknown."""
+        zone = self.zone(zone_id)
+        return None if zone is None else zone.name
 
 
 @cache

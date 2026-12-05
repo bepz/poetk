@@ -61,6 +61,14 @@ def test_name_of_unknown_zone_is_none() -> None:
     assert ZONES.name("G9_1") is None
 
 
+def test_zone_looks_up_all_about_a_zone() -> None:
+    town = ZONES.zone("G1_town")
+
+    assert town is not None
+    assert (town.name, town.town) == ("Clearfell Encampment", True)
+    assert ZONES.zone("G9_1") is None
+
+
 def test_bundled_zones_start_with_act_1_and_credit_the_source() -> None:
     zones = bundled_zones()
 
