@@ -145,7 +145,7 @@ class ToolTester[T: Tool[Any]]:
         if self._tool is None or self._context is None:
             return
         self._tool.stop()
-        self._context.close()
+        self._context._close()
         self._tool = None
         self._context = None
 

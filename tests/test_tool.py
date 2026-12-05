@@ -105,7 +105,7 @@ class TestToolContext:
     ) -> None:
         (context.data_dir / "state.json").write_text("{}")
 
-        context.close()
+        context._close()
 
         assert (data_dir / "state.json").read_text() == "{}"
 
@@ -116,7 +116,7 @@ class TestToolContext:
 
         assert context.panel is panel
         [shown] = overlay.panels
-        assert context.owns(shown)
+        assert context._owns(shown)
         assert shown.id == "sample"
         assert panel.title == "Sample"
 
@@ -150,7 +150,7 @@ class TestToolContext:
         context.on_config_changed(configs.append)
         _ = context.panel
 
-        context.close()
+        context._close()
         write_log('Generating level 32 area "G2_12_2" with seed 348206764')
         client_log.poll()
         overlay.toggle_mode()
@@ -185,7 +185,7 @@ class TestToolContext:
     ) -> None:
         context.add_hotkey("Ctrl+F1", lambda: None)
 
-        context.close()
+        context._close()
 
         assert hotkeys.handlers == {}
 
@@ -227,7 +227,7 @@ class TestToolContext:
         client_log.poll()
         overlay.toggle_mode()
         config.update(SampleConfig(greeting="Too late"))
-        context.close()
+        context._close()
 
         assert (areas, modes, configs) == ([], [], [])
 
@@ -250,7 +250,7 @@ class TestToolContext:
         overlay.game_focused = False
         overlay.game_focused = False
         overlay.game_focused = True
-        context.close()
+        context._close()
         overlay.game_focused = False
 
         assert focus == [False, True]
@@ -290,8 +290,8 @@ class TestToolContext:
         other = overlay.add_panel("Other tool")
         _ = context.panel
 
-        assert [context.owns(panel) for panel in overlay.panels] == [False, True]
-        assert not context.owns(other)
+        assert [context._owns(panel) for panel in overlay.panels] == [False, True]
+        assert not context._owns(other)
 
     def test_close_removes_radial_menus(
         self, context: ToolContext[SampleConfig]
@@ -299,7 +299,7 @@ class TestToolContext:
         menu = context.add_radial_menu([RadialItem("Town")], lambda item: None)
         menu.open()
 
-        context.close()
+        context._close()
 
         assert not menu.is_open
 
@@ -307,7 +307,7 @@ class TestToolContext:
         timer = context.add_timer(60, lambda: None)
         timer.start()
 
-        context.close()
+        context._close()
 
         assert not timer.is_running
 
@@ -320,7 +320,7 @@ class TestToolContext:
         watcher = context.add_file_watcher(lambda: changes.append(None))
         watcher.paths = [note]
 
-        context.close()
+        context._close()
         note.write_text("second", encoding="utf-8")
 
         qtbot.wait(300)
@@ -333,7 +333,7 @@ class TestToolContext:
         menu.open()
 
         context.remove_radial_menu(menu)
-        context.close()
+        context._close()
 
         assert not menu.is_open
 
@@ -343,7 +343,7 @@ class TestToolContext:
         context.add_layer(QWidget())
         assert len(overlay.layers) == 1
 
-        context.close()
+        context._close()
 
         assert overlay.layers == []
 
@@ -353,7 +353,7 @@ class TestToolContext:
         _ = context.panel
         context.add_panel("editor", "Sample editor", on_demand=True)
 
-        context.close()
+        context._close()
 
         assert overlay.panels == []
 
@@ -368,7 +368,7 @@ class TestToolContext:
 
         assert context.panels == [main, second]
         assert [panel.id for panel in overlay.panels] == ["sample", "sample.note-2"]
-        context.close()
+        context._close()
         assert overlay.panels == []
 
     def test_only_added_panels_can_be_removed(
@@ -385,6 +385,6 @@ class TestToolContext:
     ) -> None:
         other = overlay.add_panel("Other tool")
 
-        context.close()
+        context._close()
 
         assert overlay.panels == [other]

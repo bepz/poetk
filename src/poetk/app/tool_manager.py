@@ -71,7 +71,7 @@ class ToolManager:
             (
                 tool_id
                 for tool_id, (_tool, context) in self._running.items()
-                if context.owns(panel)
+                if context._owns(panel)
             ),
             None,
         )
@@ -108,7 +108,7 @@ class ToolManager:
             tool.start()
         except Exception:
             logger.exception("Tool %r failed to start.", tool_id)
-            context.close()
+            context._close()
             return
         self._running[tool_id] = (tool, context)
         logger.info("Tool %r started.", tool_id)
@@ -120,4 +120,4 @@ class ToolManager:
         except Exception:
             logger.exception("Tool %r failed to stop cleanly.", tool_id)
         finally:
-            context.close()
+            context._close()

@@ -233,7 +233,7 @@ class ToolContext[C: BaseModel]:
         self._file_watchers.append(watcher)
         return watcher
 
-    def owns(self, panel: OverlayPanel) -> bool:
+    def _owns(self, panel: OverlayPanel) -> bool:
         """Whether the overlay's ``panel`` is one of this tool's panels."""
         return panel in self._overlay_panels.values()
 
@@ -329,7 +329,7 @@ class ToolContext[C: BaseModel]:
         self._cancellations.append(cancel_once)
         return cancel_once
 
-    def close(self) -> None:
+    def _close(self) -> None:
         """Remove everything made through this context, like panels and hotkeys."""
         for cancel in self._cancellations:
             cancel()
