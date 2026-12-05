@@ -1,16 +1,8 @@
 """How the options show an option type: editors for the fields of tool options.
 
 The options give each field of a tool's options model an editor that fits
-its type. An option type can bring its own editor: put an `OptionEditor` in
-its metadata, like `ZoneId` and `Hotkey` do::
-
-    class ColorEditor(OptionEditor):
-        def create(self, current, optional, context):
-            picker = ColorPicker(current)
-            return Editor(picker, picker.color)
-
-
-    Color = Annotated[str, ColorEditor()]
+its type. poetk's own option types, like `ZoneId` and `Hotkey`, bring their
+editor in their metadata, as an `OptionEditor`.
 
 An empty text or path field shows in gray what it stands for: the field's
 default, or for an optional field, what its `Placeholder` says::

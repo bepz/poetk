@@ -24,7 +24,7 @@ from poetk.client_log import (
 from poetk.config import NoConfig
 from poetk.file_watcher import FileWatcher
 from poetk.hotkeys import Hotkey, HotkeyError
-from poetk.options import Editor, EditorContext, OptionEditor, Placeholder
+from poetk.options import Placeholder
 from poetk.overlay import OverlayMode
 from poetk.panel import Panel
 from poetk.radial_menu import RadialItem, RadialMenu
@@ -41,8 +41,6 @@ __all__ = [
     "CharacterSlain",
     "ChatChannel",
     "ChatMessage",
-    "Editor",
-    "EditorContext",
     "FileWatcher",
     "GameFocusChanged",
     "GroupedComboBox",
@@ -53,7 +51,6 @@ __all__ = [
     "LogLine",
     "MarkdownView",
     "NoConfig",
-    "OptionEditor",
     "OverlayMode",
     "Panel",
     "Placeholder",
