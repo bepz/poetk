@@ -85,7 +85,7 @@ class ToolContext[C: BaseModel]:
             hotkeys: Registers the tool's global hotkeys. Without it,
                 `add_hotkey` always fails.
         """
-        self.name = name
+        self._name = name
         self._config = config
         self._client_log = client_log
         self._overlay = overlay
@@ -100,6 +100,11 @@ class ToolContext[C: BaseModel]:
         self._timers: list[Timer] = []
         self._file_watchers: list[FileWatcher] = []
         self._cancellations: list[Callable[[], None]] = []
+
+    @property
+    def name(self) -> str:
+        """The tool's name, the title of its panel."""
+        return self._name
 
     @property
     def config(self) -> C:
@@ -130,7 +135,7 @@ class ToolContext[C: BaseModel]:
     def panel(self) -> Panel:
         """The tool's overlay panel, created on first access."""
         if self._panel is None:
-            self._panel = self._wrap(self._overlay.add_panel(self.name, self._tool_id))
+            self._panel = self._wrap(self._overlay.add_panel(self._name, self._tool_id))
         return self._panel
 
     @property

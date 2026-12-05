@@ -19,6 +19,13 @@ def test_saved_state_loads_unchanged(tmp_path: Path) -> None:
     assert state.load() == Progress(step=4, zones=["G1_1", "G1_2"])
 
 
+def test_tells_its_file_and_model(tmp_path: Path) -> None:
+    state = StateFile(tmp_path / "progress.json", Progress)
+
+    assert state.path == tmp_path / "progress.json"
+    assert state.model is Progress
+
+
 @pytest.mark.parametrize("content", [None, "not JSON", '{"step": -1}'])
 def test_missing_or_broken_state_starts_fresh(
     tmp_path: Path, content: str | None

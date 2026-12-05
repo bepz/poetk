@@ -16,7 +16,11 @@ class Timer:
     def __init__(
         self, seconds: float, handler: Callable[[], None], *, repeat: bool = True
     ) -> None:
-        """Call ``handler`` every ``seconds``, or only once if not ``repeat``."""
+        """Call ``handler`` every ``seconds``, or only once if not ``repeat``.
+
+        Use `ToolContext.add_timer` instead, which stops the timer when the
+        tool stops.
+        """
         self._timer = QTimer()
         self._timer.setInterval(round(seconds * 1000))
         self._timer.setSingleShot(not repeat)

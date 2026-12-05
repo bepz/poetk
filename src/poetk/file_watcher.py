@@ -14,7 +14,11 @@ class FileWatcher:
     """
 
     def __init__(self, handler: Callable[[], None]) -> None:
-        """Call ``handler`` on changes, once `paths` are set."""
+        """Call ``handler`` on changes, once `paths` are set.
+
+        Use `ToolContext.add_file_watcher` instead, which stops the watcher
+        when the tool stops.
+        """
         self._handler = handler
         self._paths: list[Path] = []
         self._watcher = QFileSystemWatcher()

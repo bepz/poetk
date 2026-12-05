@@ -21,15 +21,27 @@ class StateFile[S: BaseModel]:
 
     def __init__(self, path: Path, model: type[S]) -> None:
         """Keep state of ``model`` in the file at ``path``."""
-        self.path = path
-        self.model = model
+        self._path = path
+        self._model = model
+
+    @property
+    def path(self) -> Path:
+        """The file that keeps the state."""
+        return self._path
+
+    @property
+    def model(self) -> type[S]:
+        """The Pydantic model of the state."""
+        return self._model
 
     def load(self) -> S:
         """The saved state, or the model's defaults if there is none."""
         try:
-            return self.model.model_validate_json(self.path.read_text(encoding="utf-8"))
+            return self._model.model_validate_json(
+                self._path.read_text(encoding="utf-8")
+            )
         except OSError, ValidationError:
-            return self.model()
+            return self._model()
 
     def save(self, state: S) -> None:
         """Save ``state``, replacing what was saved before.
@@ -40,7 +52,7 @@ class StateFile[S: BaseModel]:
         Raises:
             OSError: If the file can't be written. The file stays as it was.
         """
-        save_text(self.path, state.model_dump_json(indent=2) + "\n")
+        save_text(self._path, state.model_dump_json(indent=2) + "\n")
 
 
 def save_text(path: Path, text: str) -> None:

@@ -118,7 +118,7 @@ class TestToolContext:
         [shown] = overlay.panels
         assert context._owns(shown)
         assert shown.id == "sample"
-        assert panel.title == "Sample"
+        assert panel.title == context.name == "Sample"
 
     def test_subscribe_forwards_client_log_events(
         self,
