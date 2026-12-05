@@ -19,28 +19,23 @@ application, like the one pytest-qt's ``qapp`` fixture provides::
         assert tool.label.text() == "G1_1"
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QWidget
+
 from poetk.client_log import ClientLog
 from poetk.config import ConfigSection, ConfigStore
 from poetk.hotkeys import HotkeyError
-from poetk.overlay import Overlay, OverlayMode, OverlayPanel
-from poetk.state import StateFile
+from poetk.overlay import Overlay, OverlayMode
+from poetk.panel import Panel
 from poetk.tool import Tool, ToolContext
 
-__all__ = [
-    "LOG_TIME",
-    "ConfigSection",
-    "FakeHotkeys",
-    "Overlay",
-    "OverlayPanel",
-    "StateFile",
-    "ToolTester",
-]
-"""Besides the helpers, the types tests meet through a `ToolTester`."""
+__all__ = ["LOG_TIME", "FakeHotkeys", "ToolTester"]
 
 LOG_TIME = datetime(2025, 1, 12, 18, 3, 44)
 """When `ToolTester.log` says the game logged a line, unless told otherwise."""
@@ -87,65 +82,121 @@ class ToolTester[T: Tool[Any]]:
         Args:
             tool_class: The tool to test.
             folder: Holds the options, the client log and the tool's data.
-            tool_id: The tool's id, as in its entry point. It identifies the
-                tool's panels, e.g. in `Overlay.panel_sizes`.
+            tool_id: The tool's id, as in its entry point.
         """
-        self.tool_class = tool_class
-        self.tool_id = tool_id
+        self._tool_class = tool_class
+        self._tool_id = tool_id
         self._store = ConfigStore(folder / "config.json")
-        self.config: ConfigSection[Any] = self._store.register(
+        self._config: ConfigSection[Any] = self._store.register(
             f"tools.{tool_id}", tool_class.config_model
         )
-        """The tool's options. Change them with ``config.update``."""
         self._store.load()
-        self.log_path = folder / "Client.txt"
-        self.log_path.touch()
-        self.client_log = ClientLog(self.log_path)
-        self.overlay = Overlay()
-        self.hotkeys = FakeHotkeys()
-        self.data_dir = folder / "tools" / tool_id
-        self.tool: T | None = None
-        """The running tool, if it was started."""
+        self._log_path = folder / "Client.txt"
+        self._log_path.touch()
+        self._client_log = ClientLog(self._log_path)
+        self._overlay = Overlay()
+        self._hotkeys = FakeHotkeys()
+        self._data_dir = folder / "tools" / tool_id
+        self._tool: T | None = None
         self._context: ToolContext[Any] | None = None
+
+    @property
+    def tool(self) -> T | None:
+        """The running tool, if it was started."""
+        return self._tool
+
+    @property
+    def data_dir(self) -> Path:
+        """The tool's data folder, see `ToolContext.data_dir`. Not created yet."""
+        return self._data_dir
+
+    @property
+    def hotkeys(self) -> FakeHotkeys:
+        """The global hotkeys, which the test presses."""
+        return self._hotkeys
+
+    @property
+    def config(self) -> BaseModel:
+        """The tool's options; setting them is like the user changing them."""
+        return self._config.value
+
+    @config.setter
+    def config(self, config: BaseModel) -> None:
+        self._config.update(config)
 
     def start(self) -> T:
         """Start the tool, or start it again like after a restart of poetk."""
         self.stop()
         self._context = ToolContext(
-            self.tool_class.name,
-            self.config,
-            self.client_log,
-            self.overlay,
-            tool_id=self.tool_id,
-            data_dir=self.data_dir,
-            hotkeys=self.hotkeys,
+            self._tool_class.name,
+            self._config,
+            self._client_log,
+            self._overlay,
+            tool_id=self._tool_id,
+            data_dir=self._data_dir,
+            hotkeys=self._hotkeys,
         )
-        self.tool = self.tool_class(self._context)
-        self.tool.start()
-        return self.tool
+        self._tool = self._tool_class(self._context)
+        self._tool.start()
+        return self._tool
 
     def stop(self) -> None:
         """Stop the tool, if it runs, and remove its panels and hotkeys."""
-        if self.tool is None or self._context is None:
+        if self._tool is None or self._context is None:
             return
-        self.tool.stop()
+        self._tool.stop()
         self._context.close()
-        self.tool = None
+        self._tool = None
         self._context = None
 
     def log(self, message: str, at: datetime = LOG_TIME) -> None:
         """Write ``message`` to the client log like the game does, and read it."""
         stamp = at.strftime("%Y/%m/%d %H:%M:%S")
         line = f"{stamp} 1234567 cff945b9 [DEBUG Client 1844] {message}\n"
-        with self.log_path.open("a", encoding="utf-8") as log:
+        with self._log_path.open("a", encoding="utf-8") as log:
             log.write(line)
-        self.client_log.poll()
+        self._client_log.poll()
 
     @property
     def mode(self) -> OverlayMode:
         """The overlay's mode; setting it switches modes like the user does."""
-        return self.overlay.mode
+        return self._overlay.mode
 
     @mode.setter
     def mode(self, mode: OverlayMode) -> None:
-        self.overlay.mode = mode
+        self._overlay.mode = mode
+
+    @property
+    def game_focused(self) -> bool:
+        """Whether the game has focus; setting it is like the user switching."""
+        return self._overlay.game_focused
+
+    @game_focused.setter
+    def game_focused(self, focused: bool) -> None:
+        self._overlay.game_focused = focused
+
+    @property
+    def panels(self) -> Sequence[Panel]:
+        """The panels of the running tool, see `ToolContext.panels`."""
+        return [] if self._context is None else self._context.panels
+
+    def show(self) -> None:
+        """Show the overlay on the screen, and wait until it is.
+
+        For tests of how the widgets on panels are laid out, which Qt does
+        only for widgets on the screen.
+        """
+        self._overlay.show()
+        QTest.qWaitForWindowExposed(self._overlay.window)
+
+    def frame(self, panel: Panel) -> QWidget:
+        """The widget that shows ``panel`` on the overlay, with its title.
+
+        For example, to check its size, or whether it shows.
+        """
+        return panel._panel.frame
+
+    def resize(self, panel: Panel, size: tuple[int, int]) -> None:
+        """Resize ``panel`` to ``(width, height)``, like the user does."""
+        sizes = {**self._overlay.panel_sizes, panel._panel.id: size}
+        self._overlay.restore_panel_sizes(sizes)

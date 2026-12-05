@@ -1,6 +1,5 @@
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
 
 import pytest
 from poetk_campaign_buddy.companion import (
@@ -14,7 +13,8 @@ from poetk_campaign_buddy.route import LevelNote, Route, Section, Step, save_rou
 from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
-from poetk.testing import ConfigSection, Overlay, OverlayPanel, StateFile, ToolTester
+from poetk import OverlayMode, Panel, StateFile
+from poetk.testing import ToolTester
 
 ROUTE = Route(
     name="League start",
@@ -52,7 +52,7 @@ def tester(
     qapp: object, tmp_path: Path, route_file: Path
 ) -> Iterator[ToolTester[CampaignBuddy]]:
     tester = ToolTester(CampaignBuddy, tmp_path, tool_id="campaign-buddy")
-    tester.config.update(CampaignBuddyConfig(route_file=route_file))
+    tester.config = CampaignBuddyConfig(route_file=route_file)
     yield tester
     tester.stop()
 
@@ -60,16 +60,6 @@ def tester(
 @pytest.fixture
 def data_dir(tester: ToolTester[CampaignBuddy]) -> Path:
     return tester.data_dir
-
-
-@pytest.fixture
-def config(tester: ToolTester[CampaignBuddy]) -> ConfigSection[Any]:
-    return tester.config
-
-
-@pytest.fixture
-def overlay(tester: ToolTester[CampaignBuddy]) -> Overlay:
-    return tester.overlay
 
 
 @pytest.fixture
@@ -103,10 +93,8 @@ def saved_progress(data_dir: Path) -> Progress:
     return StateFile(data_dir / "progress.json", Progress).load()
 
 
-def change_options(
-    config: ConfigSection[CampaignBuddyConfig], **changes: object
-) -> None:
-    config.update(config.value.model_copy(update=changes))
+def change_options(tester: ToolTester[CampaignBuddy], **changes: object) -> None:
+    tester.config = tester.config.model_copy(update=changes)
 
 
 class TestRoute:
@@ -118,21 +106,22 @@ class TestRoute:
             == "Then: Mud Burrow\nThen: Vastiri Outskirts"
         )
 
-    def test_title_names_the_route(self, tool: CampaignBuddy, overlay: Overlay) -> None:
-        assert overlay.panels[0].title == "Campaign Buddy (League start)"
+    def test_title_names_the_route(
+        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
+    ) -> None:
+        assert tester.panels[0].title == "Campaign Buddy (League start)"
 
     def test_asks_for_a_route_without_one(
         self,
         start_tool: StartTool,
-        config: ConfigSection[CampaignBuddyConfig],
-        overlay: Overlay,
+        tester: ToolTester[CampaignBuddy],
     ) -> None:
-        change_options(config, route_file=None)
+        change_options(tester, route_file=None)
 
         tool = start_tool()
 
         assert tool.step_view.notes.text() == NO_ROUTE_MESSAGE
-        assert overlay.panels[0].title == "Campaign Buddy"
+        assert tester.panels[0].title == "Campaign Buddy"
         assert not tool.controls.previous.isEnabled()
         assert not tool.controls.next.isEnabled()
         assert not tool.controls.steps.isEnabled()
@@ -150,10 +139,10 @@ class TestRoute:
     def test_tells_if_the_route_files_folder_is_missing(
         self,
         start_tool: StartTool,
-        config: ConfigSection[CampaignBuddyConfig],
+        tester: ToolTester[CampaignBuddy],
         tmp_path: Path,
     ) -> None:
-        change_options(config, route_file=tmp_path / "gone" / "route.json")
+        change_options(tester, route_file=tmp_path / "gone" / "route.json")
 
         tool = start_tool()
 
@@ -194,9 +183,9 @@ class TestRoute:
         assert tool.step_view.notes.text() == "Empty has no steps yet."
 
     def test_lists_as_many_upcoming_steps_as_configured(
-        self, tool: CampaignBuddy, config: ConfigSection[CampaignBuddyConfig]
+        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
     ) -> None:
-        change_options(config, upcoming_steps=1)
+        change_options(tester, upcoming_steps=1)
 
         assert tool.step_view.upcoming.text() == "Then: Mud Burrow"
 
@@ -242,10 +231,10 @@ class TestProgress:
     def test_areas_are_ignored_without_a_route(
         self,
         start_tool: StartTool,
-        config: ConfigSection[CampaignBuddyConfig],
+        tester: ToolTester[CampaignBuddy],
         enter: Callable[[str], None],
     ) -> None:
-        change_options(config, route_file=None)
+        change_options(tester, route_file=None)
         tool = start_tool()
 
         enter("G1_3")
@@ -265,7 +254,7 @@ class TestProgress:
     def test_another_route_starts_over(
         self,
         tool: CampaignBuddy,
-        config: ConfigSection[CampaignBuddyConfig],
+        tester: ToolTester[CampaignBuddy],
         enter: Callable[[str], None],
         tmp_path: Path,
         data_dir: Path,
@@ -274,7 +263,7 @@ class TestProgress:
         other = tmp_path / "other.json"
         save_route(ROUTE, other)
 
-        change_options(config, route_file=other)
+        change_options(tester, route_file=other)
 
         assert tool.step_view.breadcrumbs.text() == "Act 1 / Clearfell"
         assert saved_progress(data_dir).route_file == other
@@ -300,44 +289,42 @@ class TestProgress:
 
 class TestControls:
     def test_are_shown_only_in_interactive_mode(
-        self, tool: CampaignBuddy, overlay: Overlay
+        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
     ) -> None:
         assert tool.controls.isHidden()
 
-        overlay.toggle_mode()
+        tester.mode = OverlayMode.INTERACTIVE
 
         assert not tool.controls.isHidden()
 
     def test_are_shown_if_started_in_interactive_mode(
-        self, start_tool: StartTool, overlay: Overlay
+        self, start_tool: StartTool, tester: ToolTester[CampaignBuddy]
     ) -> None:
-        overlay.toggle_mode()
+        tester.mode = OverlayMode.INTERACTIVE
 
         tool = start_tool()
 
         assert not tool.controls.isHidden()
 
     def test_keep_the_panel_as_narrow_as_its_content(
-        self, tool: CampaignBuddy, overlay: Overlay, qtbot: QtBot
+        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy], qtbot: QtBot
     ) -> None:
-        overlay.show()
-        qtbot.waitExposed(overlay.window)
+        tester.show()
 
-        overlay.toggle_mode()
+        tester.mode = OverlayMode.INTERACTIVE
 
-        frame = overlay.panels[0].frame
+        frame = tester.frame(tester.panels[0])
         qtbot.waitUntil(lambda: frame.width() == frame.sizeHint().width())
 
     def test_notes_fill_a_resized_panel(
-        self, tool: CampaignBuddy, overlay: Overlay, qtbot: QtBot
+        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy], qtbot: QtBot
     ) -> None:
-        overlay.show()
-        overlay.toggle_mode()
-        qtbot.waitExposed(overlay.window)
+        tester.show()
+        tester.mode = OverlayMode.INTERACTIVE
         notes = tool.step_view.notes
         default_height = notes.height()
 
-        overlay.restore_panel_sizes({"campaign-buddy": (600, 600)})
+        tester.resize(tester.panels[0], (600, 600))
 
         qtbot.waitUntil(lambda: notes.width() > PANEL_WIDTH)
         assert notes.height() > default_height
@@ -412,10 +399,10 @@ class TestLevelNotes:
     def test_only_the_configured_characters_level_ups_count(
         self,
         tool: CampaignBuddy,
-        config: ConfigSection[CampaignBuddyConfig],
+        tester: ToolTester[CampaignBuddy],
         level_up: Callable[[str, int], None],
     ) -> None:
-        change_options(config, character="Exile")
+        change_options(tester, character="Exile")
 
         level_up("PartyMember", 13)
         assert tool.level_view.isHidden()
@@ -458,33 +445,32 @@ class TestLevelNotes:
         assert tool.level_view.isHidden()
 
 
-def editor_panel(overlay: Overlay) -> OverlayPanel:
-    (panel,) = [panel for panel in overlay.panels if panel.on_demand]
-    return panel
+def editor_panel(tester: ToolTester[CampaignBuddy]) -> Panel:
+    return next(panel for panel in tester.panels if panel.key == "editor")
 
 
 class TestEditRoute:
     def test_editor_is_closed_at_first(
-        self, tool: CampaignBuddy, overlay: Overlay
+        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
     ) -> None:
-        assert not overlay.is_open(editor_panel(overlay))
+        assert not editor_panel(tester).is_open
 
     def test_opens_the_editor_with_the_followed_route(
-        self, tool: CampaignBuddy, overlay: Overlay, route_file: Path
+        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy], route_file: Path
     ) -> None:
         tool.controls.edit.click()
 
-        assert overlay.is_open(editor_panel(overlay))
+        assert editor_panel(tester).is_open
         assert tool.editor.path == route_file
         assert tool.editor.name.text() == "League start"
 
     def test_opens_a_new_route_without_a_followed_one(
         self,
         tool: CampaignBuddy,
-        config: ConfigSection[CampaignBuddyConfig],
+        tester: ToolTester[CampaignBuddy],
     ) -> None:
         tool.controls.edit.click()
-        change_options(config, route_file=None)
+        change_options(tester, route_file=None)
 
         tool.controls.edit.click()
 
@@ -494,7 +480,7 @@ class TestEditRoute:
     def test_keeps_unsaved_changes_in_the_editor(
         self,
         tool: CampaignBuddy,
-        config: ConfigSection[CampaignBuddyConfig],
+        tester: ToolTester[CampaignBuddy],
         qtbot: QtBot,
         tmp_path: Path,
     ) -> None:
@@ -502,7 +488,7 @@ class TestEditRoute:
         qtbot.keyClicks(tool.editor.name, "!")
         other = tmp_path / "other.json"
         save_route(ROUTE, other)
-        change_options(config, route_file=other)
+        change_options(tester, route_file=other)
 
         tool.controls.edit.click()
 
@@ -519,19 +505,21 @@ class TestEditRoute:
         assert tool.editor.status.text().startswith("route.json isn't a valid route")
 
     def test_close_closes_the_editor(
-        self, tool: CampaignBuddy, overlay: Overlay
+        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
     ) -> None:
         tool.controls.edit.click()
 
-        editor_panel(overlay).close_button.click()
+        close_handler = editor_panel(tester).close_handler
+        assert close_handler is not None
+        close_handler()
 
-        assert not overlay.is_open(editor_panel(overlay))
+        assert not editor_panel(tester).is_open
 
 
 def test_panels_have_their_icons(
     tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
 ) -> None:
-    icons = [panel.icon for panel in tester.overlay.panels]
+    icons = [panel.icon for panel in tester.panels]
 
     assert len(icons) == 2
     assert all(icon is not None and icon.is_file() for icon in icons)

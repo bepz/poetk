@@ -151,7 +151,7 @@ class ToolContext[C: BaseModel]:
         """
         panel_id = f"{self._tool_id}.{key}"
         panel = self._wrap(
-            self._overlay.add_panel(title, panel_id, on_demand=on_demand)
+            self._overlay.add_panel(title, panel_id, on_demand=on_demand), key
         )
         self._extra_panels.append(panel)
         return panel
@@ -237,8 +237,8 @@ class ToolContext[C: BaseModel]:
         """Whether the overlay's ``panel`` is one of this tool's panels."""
         return panel in self._overlay_panels.values()
 
-    def _wrap(self, panel: OverlayPanel) -> Panel:
-        wrapped = Panel(panel, self._overlay)
+    def _wrap(self, panel: OverlayPanel, key: str | None = None) -> Panel:
+        wrapped = Panel(panel, self._overlay, key)
         self._overlay_panels[wrapped] = panel
         return wrapped
 

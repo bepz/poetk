@@ -79,7 +79,7 @@ def test_counts_the_chosen_characters_deaths_and_level_ups(
     deaths: int,
     levels: int,
 ) -> None:
-    tester.config.update(SessionStatsConfig(character=character))
+    tester.config = SessionStatsConfig(character=character)
 
     tester.log(": Exile has been slain.")
     tester.log(": Friend has been slain.")
@@ -104,7 +104,7 @@ def test_pauses_while_afk(tester: ToolTester[SessionStatsTool]) -> None:
 def test_counts_afk_time_if_the_options_say_so(
     tester: ToolTester[SessionStatsTool],
 ) -> None:
-    tester.config.update(SessionStatsConfig(count_afk_time=True))
+    tester.config = SessionStatsConfig(count_afk_time=True)
     tester.log(": AFK mode is now ON.")
     play(tester, 10)
 
@@ -115,9 +115,9 @@ def test_counts_only_while_the_game_has_focus(
     tester: ToolTester[SessionStatsTool],
 ) -> None:
     tester.log("[SCENE] Set Source [The Riverbank]")
-    tester.overlay.game_focused = False
+    tester.game_focused = False
     play(tester, 10)
-    tester.overlay.game_focused = True
+    tester.game_focused = True
     play(tester, 5)
 
     assert panel_texts(tester)[0] == "Played: 0:05"
@@ -129,7 +129,7 @@ def test_saves_the_session_when_the_game_loses_focus(
 ) -> None:
     play(tester, 30)
 
-    tester.overlay.game_focused = False
+    tester.game_focused = False
 
     saved = tool(tester).context.state_file(Session).load()
     assert saved.seconds_played == 30
@@ -170,7 +170,7 @@ def test_reset_button_starts_a_new_session(
 def test_reset_hotkey_starts_a_new_session(
     tester: ToolTester[SessionStatsTool],
 ) -> None:
-    tester.config.update(SessionStatsConfig(reset_hotkey="Ctrl+F5"))
+    tester.config = SessionStatsConfig(reset_hotkey="Ctrl+F5")
     play(tester, 30)
 
     tester.hotkeys.press("Ctrl+F5")
@@ -181,8 +181,8 @@ def test_reset_hotkey_starts_a_new_session(
 def test_a_new_reset_hotkey_replaces_the_old_one(
     tester: ToolTester[SessionStatsTool],
 ) -> None:
-    tester.config.update(SessionStatsConfig(reset_hotkey="Ctrl+F5"))
-    tester.config.update(SessionStatsConfig(reset_hotkey="Ctrl+F6"))
+    tester.config = SessionStatsConfig(reset_hotkey="Ctrl+F5")
+    tester.config = SessionStatsConfig(reset_hotkey="Ctrl+F6")
 
     assert list(tester.hotkeys.handlers) == ["Ctrl+F6"]
 
@@ -190,7 +190,7 @@ def test_a_new_reset_hotkey_replaces_the_old_one(
 def test_says_when_the_reset_hotkey_is_taken(
     tester: ToolTester[SessionStatsTool],
 ) -> None:
-    tester.config.update(SessionStatsConfig(reset_hotkey="Ctrl+Shift+Space"))
+    tester.config = SessionStatsConfig(reset_hotkey="Ctrl+Shift+Space")
 
     assert panel_texts(tester)[-1].startswith("Reset hotkey: ")
 
@@ -217,7 +217,7 @@ def test_reset_hotkey_must_be_a_shortcut() -> None:
 
 
 def test_panel_has_its_icon(tester: ToolTester[SessionStatsTool]) -> None:
-    (panel,) = tester.overlay.panels
+    (panel,) = tester.panels
 
     assert panel.icon is not None
     assert panel.icon.is_file()

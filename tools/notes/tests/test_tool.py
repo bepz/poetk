@@ -2,7 +2,6 @@ import time
 from collections.abc import Callable, Iterator
 from importlib.metadata import entry_points
 from pathlib import Path
-from typing import Any
 
 import pytest
 from poetk_notes.notes import NotesFolder
@@ -16,17 +15,11 @@ from poetk_notes.tool import (
 )
 from PySide6.QtCore import QModelIndex, QPoint, Qt, QUrl
 from PySide6.QtGui import QTextCursor
-from PySide6.QtWidgets import QFrame, QListWidget, QPushButton
+from PySide6.QtWidgets import QListWidget, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 
-from poetk import OverlayMode
-from poetk.testing import (
-    ConfigSection,
-    FakeHotkeys,
-    Overlay,
-    OverlayPanel,
-    ToolTester,
-)
+from poetk import OverlayMode, Panel
+from poetk.testing import FakeHotkeys, ToolTester
 
 type StartTool = Callable[[], Notes]
 
@@ -49,11 +42,6 @@ def data_dir(tester: ToolTester[Notes]) -> Path:
 
 
 @pytest.fixture
-def overlay(tester: ToolTester[Notes]) -> Overlay:
-    return tester.overlay
-
-
-@pytest.fixture
 def folder(data_dir: Path) -> NotesFolder:
     return NotesFolder(data_dir / NOTES_FOLDER_NAME)
 
@@ -71,30 +59,25 @@ def add_notes(folder: NotesFolder) -> Callable[..., None]:
 
 
 @pytest.fixture
-def config(tester: ToolTester[Notes]) -> ConfigSection[Any]:
-    return tester.config
-
-
-@pytest.fixture
 def start_tool(tester: ToolTester[Notes]) -> StartTool:
     """Start the tool, as poetk does. Can start it again, like a restart."""
     return tester.start
 
 
 @pytest.fixture
-def tool(start_tool: StartTool, overlay: Overlay) -> Notes:
+def tool(start_tool: StartTool, tester: ToolTester[Notes]) -> Notes:
     tool = start_tool()
-    overlay.mode = OverlayMode.INTERACTIVE
+    tester.mode = OverlayMode.INTERACTIVE
     return tool
 
 
 @pytest.fixture
 def two_notes(
-    add_notes: Callable[..., None], start_tool: StartTool, overlay: Overlay
+    add_notes: Callable[..., None], start_tool: StartTool, tester: ToolTester[Notes]
 ) -> Notes:
     add_notes(Act_1="One", Act_2="Two")
     tool = start_tool()
-    overlay.mode = OverlayMode.INTERACTIVE
+    tester.mode = OverlayMode.INTERACTIVE
     return tool
 
 
@@ -113,8 +96,8 @@ def choose(tool: Notes, title: str) -> None:
     tool.controls.notes.setCurrentRow(listed(tool).index(title))
 
 
-def switch_to_passive(overlay: Overlay) -> None:
-    overlay.mode = OverlayMode.PASSIVE
+def switch_to_passive(tester: ToolTester[Notes]) -> None:
+    tester.mode = OverlayMode.PASSIVE
 
 
 def type_text(tool: Notes, markdown: str) -> None:
@@ -138,18 +121,28 @@ def shown(tool: Notes) -> list[str]:
     return [note_panel.view.text() for note_panel in tool.note_panels]
 
 
-def overlay_panel(overlay: Overlay, panel_id: str) -> OverlayPanel:
-    return next(panel for panel in overlay.panels if panel.id == panel_id)
+def panel(tester: ToolTester[Notes], key: str) -> Panel:
+    return next(panel for panel in tester.panels if panel.key == key)
 
 
-def frame(overlay: Overlay, panel_id: str) -> QFrame:
-    return overlay_panel(overlay, panel_id).frame
+def keys(tester: ToolTester[Notes]) -> list[str | None]:
+    return [panel.key for panel in tester.panels]
 
 
-def close(overlay: Overlay, note_panel: NotePanel) -> None:
+def hidden(tester: ToolTester[Notes]) -> set[str | None]:
+    """The keys of the panels hidden in passive mode."""
+    return {panel.key for panel in tester.panels if panel.hidden_when_passive}
+
+
+def frame(tester: ToolTester[Notes], key: str) -> QWidget:
+    return tester.frame(panel(tester, key))
+
+
+def close(tester: ToolTester[Notes], note_panel: NotePanel) -> None:
     """Click the close button in the title of ``note_panel``."""
-    panel_id = f"notes.note-{note_panel.shown.key}"
-    overlay_panel(overlay, panel_id).close_button.click()
+    close_handler = panel(tester, f"note-{note_panel.shown.key}").close_handler
+    assert close_handler is not None
+    close_handler()
 
 
 def test_is_registered_as_poetk_tool() -> None:
@@ -196,12 +189,12 @@ class TestNotePanel:
         assert shown(start_tool()) == ["Two"]
 
     def test_chooser_only_shows_in_interactive_mode(
-        self, two_notes: Notes, overlay: Overlay
+        self, two_notes: Notes, tester: ToolTester[Notes]
     ) -> None:
         chooser = two_notes.note_panels[0].chooser
         assert not chooser.isHidden()
 
-        overlay.mode = OverlayMode.PASSIVE
+        tester.mode = OverlayMode.PASSIVE
 
         assert chooser.isHidden()
 
@@ -240,15 +233,14 @@ class TestNotePanel:
         self,
         add_notes: Callable[..., None],
         start_tool: StartTool,
-        overlay: Overlay,
+        tester: ToolTester[Notes],
         qtbot: QtBot,
         mode: OverlayMode,
     ) -> None:
         add_notes(Long="\n".join(f"- Line {n}" for n in range(40)))
         tool = start_tool()
-        overlay.show()
-        overlay.mode = mode
-        qtbot.waitExposed(overlay.window)
+        tester.show()
+        tester.mode = mode
 
         view = tool.note_panels[0].view
         qtbot.waitUntil(lambda: view.height() == NOTE_HEIGHT)
@@ -258,29 +250,28 @@ class TestNotePanel:
         self,
         add_notes: Callable[..., None],
         start_tool: StartTool,
-        overlay: Overlay,
+        tester: ToolTester[Notes],
         qtbot: QtBot,
         mode: OverlayMode,
     ) -> None:
         add_notes(Act_1="A rather long line " * 10)
         start_tool()
-        overlay.show()
-        qtbot.waitExposed(overlay.window)
+        tester.show()
 
-        overlay.mode = mode
+        tester.mode = mode
 
-        note = frame(overlay, "notes.note-1")
+        note = frame(tester, "note-1")
         qtbot.waitUntil(lambda: note.size() == note.sizeHint())
 
     def test_notes_folder_option_chooses_the_folder(
         self,
-        config: ConfigSection[NotesConfig],
+        tester: ToolTester[Notes],
         tool: Notes,
         tmp_path: Path,
     ) -> None:
         NotesFolder(tmp_path / "mine").write("Mine", "Hello")
 
-        config.update(NotesConfig(notes_folder=tmp_path / "mine"))
+        tester.config = NotesConfig(notes_folder=tmp_path / "mine")
 
         assert listed(tool) == ["Mine"]
         assert shown(tool) == ["Hello"]
@@ -289,14 +280,14 @@ class TestNotePanel:
 
 class TestSeveralNotePanels:
     def test_new_note_panel_shows_the_note_in_the_editor(
-        self, two_notes: Notes, overlay: Overlay, qtbot: QtBot
+        self, two_notes: Notes, tester: ToolTester[Notes], qtbot: QtBot
     ) -> None:
         choose(two_notes, "Act 2")
 
         click(qtbot, two_notes.controls.new_panel)
 
         assert shown(two_notes) == ["One", "Two"]
-        assert "notes.note-2" in [panel.id for panel in overlay.panels]
+        assert "note-2" in keys(tester)
 
     def test_each_panel_shows_its_own_note(
         self, two_notes: Notes, qtbot: QtBot
@@ -319,70 +310,69 @@ class TestSeveralNotePanels:
         self,
         two_notes: Notes,
         start_tool: StartTool,
-        overlay: Overlay,
+        tester: ToolTester[Notes],
         qtbot: QtBot,
     ) -> None:
         click(qtbot, two_notes.controls.new_panel)
         pick(two_notes.note_panels[1], "Act 2")
 
-        close(overlay, two_notes.note_panels[0])
+        close(tester, two_notes.note_panels[0])
 
         assert shown(two_notes) == ["Two"]
-        assert "notes.note-1" not in [panel.id for panel in overlay.panels]
+        assert "note-1" not in keys(tester)
         assert shown(start_tool()) == ["Two"]
 
     def test_the_last_panel_can_be_closed_too(
         self,
         two_notes: Notes,
         start_tool: StartTool,
-        overlay: Overlay,
+        tester: ToolTester[Notes],
         qtbot: QtBot,
     ) -> None:
-        close(overlay, two_notes.note_panels[0])
+        close(tester, two_notes.note_panels[0])
 
         assert two_notes.note_panels == []
-        assert [panel.id for panel in overlay.panels] == ["notes.editor"]
+        assert keys(tester) == ["editor"]
         assert start_tool().note_panels == []
 
     def test_new_note_panel_after_closing_all(
-        self, two_notes: Notes, overlay: Overlay, qtbot: QtBot
+        self, two_notes: Notes, tester: ToolTester[Notes], qtbot: QtBot
     ) -> None:
-        close(overlay, two_notes.note_panels[0])
+        close(tester, two_notes.note_panels[0])
         choose(two_notes, "Act 2")
 
         click(qtbot, two_notes.controls.new_panel)
 
         assert shown(two_notes) == ["Two"]
-        assert [panel.id for panel in overlay.panels] == [
-            "notes.editor",
-            "notes.note-1",
+        assert keys(tester) == [
+            "editor",
+            "note-1",
         ]
 
     def test_hotkey_without_note_panels_does_nothing(
         self,
-        config: ConfigSection[NotesConfig],
+        tester: ToolTester[Notes],
         two_notes: Notes,
         hotkeys: FakeHotkeys,
-        overlay: Overlay,
         qtbot: QtBot,
     ) -> None:
-        close(overlay, two_notes.note_panels[0])
-        config.update(NotesConfig(toggle_hotkey="Ctrl+F5"))
+        close(tester, two_notes.note_panels[0])
+        tester.config = NotesConfig(toggle_hotkey="Ctrl+F5")
 
         hotkeys.press("Ctrl+F5")
 
-        assert overlay.hidden_panels == set()
+        assert hidden(tester) == set()
 
     def test_new_panels_get_new_keys(
-        self, two_notes: Notes, overlay: Overlay, qtbot: QtBot
+        self, two_notes: Notes, tester: ToolTester[Notes], qtbot: QtBot
     ) -> None:
         click(qtbot, two_notes.controls.new_panel)
-        close(overlay, two_notes.note_panels[0])
+        close(tester, two_notes.note_panels[0])
 
         click(qtbot, two_notes.controls.new_panel)
 
-        ids = [panel.id for panel in overlay.panels]
-        assert ids == ["notes.editor", "notes.note-2", "notes.note-3"]
+        ids = keys(tester)
+        assert ids == ["editor", "note-2", "note-3"]
 
 
 class TestEditing:
@@ -406,10 +396,9 @@ class TestEditing:
         assert start_tool().editing == "Act 2"
 
     def test_note_list_is_left_of_the_editor(
-        self, two_notes: Notes, overlay: Overlay, qtbot: QtBot
+        self, two_notes: Notes, tester: ToolTester[Notes], qtbot: QtBot
     ) -> None:
-        overlay.show()
-        qtbot.waitExposed(overlay.window)
+        tester.show()
 
         controls, editor = two_notes.controls.geometry(), two_notes.editor.geometry()
 
@@ -436,9 +425,9 @@ class TestEditing:
     @pytest.mark.parametrize(
         "leave",
         [
-            lambda tool, overlay: choose(tool, "Act 2"),
-            lambda tool, overlay: switch_to_passive(overlay),
-            lambda tool, overlay: tool.stop(),
+            lambda tool, tester: choose(tool, "Act 2"),
+            lambda tool, tester: switch_to_passive(tester),
+            lambda tool, tester: tool.stop(),
         ],
         ids=["other note", "passive mode", "stop"],
     )
@@ -446,23 +435,23 @@ class TestEditing:
         self,
         two_notes: Notes,
         folder: NotesFolder,
-        overlay: Overlay,
-        leave: Callable[[Notes, Overlay], None],
+        tester: ToolTester[Notes],
+        leave: Callable[[Notes, ToolTester[Notes]], None],
     ) -> None:
         type_text(two_notes, "- One, *edited*")
 
-        leave(two_notes, overlay)
+        leave(two_notes, tester)
 
         assert folder.read("Act 1") == "- One, *edited*"
 
     def test_failed_save_keeps_the_edits(
-        self, two_notes: Notes, folder: NotesFolder, overlay: Overlay
+        self, two_notes: Notes, folder: NotesFolder, tester: ToolTester[Notes]
     ) -> None:
         folder.delete("Act 1")
         (folder.path / "Act 1.md").mkdir()
         type_text(two_notes, "One, edited")
 
-        overlay.mode = OverlayMode.PASSIVE
+        tester.mode = OverlayMode.PASSIVE
 
         assert two_notes.controls.status.text().startswith("Can't save Act 1:")
         assert two_notes.editor.toPlainText() == "One, edited"
@@ -482,14 +471,14 @@ class TestManaging:
 
     def test_failed_new_note_says_why(
         self,
-        config: ConfigSection[NotesConfig],
+        tester: ToolTester[Notes],
         tool: Notes,
         tmp_path: Path,
         qtbot: QtBot,
     ) -> None:
         not_a_folder = tmp_path / "file"
         not_a_folder.touch()
-        config.update(NotesConfig(notes_folder=not_a_folder))
+        tester.config = NotesConfig(notes_folder=not_a_folder)
 
         click(qtbot, tool.controls.new)
 
@@ -628,12 +617,12 @@ class TestManaging:
         assert two_notes.editing == "Act 1"
 
     def test_passive_mode_cancels_renaming_and_deleting(
-        self, two_notes: Notes, overlay: Overlay, qtbot: QtBot
+        self, two_notes: Notes, tester: ToolTester[Notes], qtbot: QtBot
     ) -> None:
         click(qtbot, two_notes.controls.rename)
         click(qtbot, two_notes.controls.delete)
 
-        overlay.mode = OverlayMode.PASSIVE
+        tester.mode = OverlayMode.PASSIVE
 
         assert not two_notes.controls.renaming
         assert not two_notes.controls.deleting
@@ -707,14 +696,13 @@ class TestChecklists:
         self,
         add_notes: Callable[..., None],
         start_tool: StartTool,
-        overlay: Overlay,
+        tester: ToolTester[Notes],
         qtbot: QtBot,
     ) -> Notes:
         add_notes(Act_1=self.NOTE, Act_2="Two")
         tool = start_tool()
-        overlay.show()
-        overlay.mode = OverlayMode.INTERACTIVE
-        qtbot.waitExposed(overlay.window)
+        tester.show()
+        tester.mode = OverlayMode.INTERACTIVE
         return tool
 
     def click_line(self, tool: Notes, qtbot: QtBot, text: str) -> None:
@@ -818,11 +806,14 @@ class TestChecklists:
 class TestSearch:
     @pytest.fixture
     def searchable(
-        self, add_notes: Callable[..., None], start_tool: StartTool, overlay: Overlay
+        self,
+        add_notes: Callable[..., None],
+        start_tool: StartTool,
+        tester: ToolTester[Notes],
     ) -> Notes:
         add_notes(Act_1="Kill the Devourer", Act_2="Find the caravan", Bosses="")
         tool = start_tool()
-        overlay.mode = OverlayMode.INTERACTIVE
+        tester.mode = OverlayMode.INTERACTIVE
         return tool
 
     def search(self, tool: Notes, query: str) -> None:
@@ -908,7 +899,7 @@ class TestChangesOutside:
         self,
         two_notes: Notes,
         folder: NotesFolder,
-        overlay: Overlay,
+        tester: ToolTester[Notes],
         qtbot: QtBot,
     ) -> None:
         type_text(two_notes, "One, edited here")
@@ -919,7 +910,7 @@ class TestChangesOutside:
         qtbot.waitUntil(lambda: "Act 3" in listed(two_notes))
         assert two_notes.editor.toPlainText() == "One, edited here"
         assert shown(two_notes) == ["One, edited here"]
-        overlay.mode = OverlayMode.PASSIVE
+        tester.mode = OverlayMode.PASSIVE
         assert folder.read("Act 1") == "One, edited here"
 
     def test_added_note_is_listed_and_offered(
@@ -974,60 +965,60 @@ class TestChangesOutside:
 class TestHotkeys:
     @pytest.fixture
     def with_hotkey(
-        self, config: ConfigSection[NotesConfig], two_notes: Notes, qtbot: QtBot
+        self, tester: ToolTester[Notes], two_notes: Notes, qtbot: QtBot
     ) -> Notes:
         click(qtbot, two_notes.controls.new_panel)
-        config.update(NotesConfig(toggle_hotkey="Ctrl+F5"))
+        tester.config = NotesConfig(toggle_hotkey="Ctrl+F5")
         return two_notes
 
     def test_toggle_hides_and_shows_all_note_panels(
-        self, with_hotkey: Notes, hotkeys: FakeHotkeys, overlay: Overlay
+        self, with_hotkey: Notes, hotkeys: FakeHotkeys, tester: ToolTester[Notes]
     ) -> None:
         hotkeys.press("Ctrl+F5")
-        assert overlay.hidden_panels == {"notes.note-1", "notes.note-2"}
+        assert hidden(tester) == {"note-1", "note-2"}
 
         hotkeys.press("Ctrl+F5")
-        assert overlay.hidden_panels == set()
+        assert hidden(tester) == set()
 
     def test_toggle_hides_all_if_some_show(
-        self, with_hotkey: Notes, hotkeys: FakeHotkeys, overlay: Overlay
+        self, with_hotkey: Notes, hotkeys: FakeHotkeys, tester: ToolTester[Notes]
     ) -> None:
         with_hotkey.note_panels[0].panel.hidden_when_passive = True
 
         hotkeys.press("Ctrl+F5")
 
-        assert overlay.hidden_panels == {"notes.note-1", "notes.note-2"}
+        assert hidden(tester) == {"note-1", "note-2"}
 
     def test_no_hotkeys_by_default(self, tool: Notes, hotkeys: FakeHotkeys) -> None:
         assert hotkeys.handlers == {}
 
     def test_changed_hotkey_replaces_the_old_one(
         self,
-        config: ConfigSection[NotesConfig],
+        tester: ToolTester[Notes],
         with_hotkey: Notes,
         hotkeys: FakeHotkeys,
     ) -> None:
-        config.update(NotesConfig(toggle_hotkey="Ctrl+F8"))
+        tester.config = NotesConfig(toggle_hotkey="Ctrl+F8")
 
         assert set(hotkeys.handlers) == {"Ctrl+F8"}
 
     def test_cleared_hotkey_is_removed(
         self,
-        config: ConfigSection[NotesConfig],
+        tester: ToolTester[Notes],
         with_hotkey: Notes,
         hotkeys: FakeHotkeys,
     ) -> None:
-        config.update(NotesConfig())
+        tester.config = NotesConfig()
 
         assert hotkeys.handlers == {}
 
     def test_unusable_hotkey_is_reported(
         self,
-        config: ConfigSection[NotesConfig],
+        tester: ToolTester[Notes],
         tool: Notes,
         hotkeys: FakeHotkeys,
     ) -> None:
-        config.update(NotesConfig(toggle_hotkey="Ctrl+Shift+Space"))
+        tester.config = NotesConfig(toggle_hotkey="Ctrl+Shift+Space")
 
         assert hotkeys.handlers == {}
         assert tool.controls.hotkey_problems.text() == (
@@ -1036,18 +1027,18 @@ class TestHotkeys:
 
     def test_other_option_changes_keep_the_hotkey(
         self,
-        config: ConfigSection[NotesConfig],
+        tester: ToolTester[Notes],
         with_hotkey: Notes,
         hotkeys: FakeHotkeys,
         tmp_path: Path,
     ) -> None:
-        config.update(NotesConfig(toggle_hotkey="Ctrl+F5", notes_folder=tmp_path))
+        tester.config = NotesConfig(toggle_hotkey="Ctrl+F5", notes_folder=tmp_path)
 
         assert set(hotkeys.handlers) == {"Ctrl+F5"}
 
 
 def test_panels_have_their_icons(two_notes: Notes, tester: ToolTester[Notes]) -> None:
-    icons = [panel.icon for panel in tester.overlay.panels]
+    icons = [panel.icon for panel in tester.panels]
 
     assert len(icons) == 2
     assert all(icon is not None and icon.is_file() for icon in icons)

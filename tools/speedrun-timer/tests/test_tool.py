@@ -2,7 +2,6 @@ from collections.abc import Callable, Iterator
 from datetime import datetime
 from importlib.metadata import entry_points
 from pathlib import Path
-from typing import Any
 
 import pytest
 from poetk_speedrun_timer import tool as tool_module
@@ -18,8 +17,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFileDialog, QPushButton
 from pytestqt.qtbot import QtBot
 
-from poetk import OverlayMode
-from poetk.testing import ConfigSection, FakeHotkeys, Overlay, StateFile, ToolTester
+from poetk import OverlayMode, StateFile
+from poetk.testing import FakeHotkeys, ToolTester
 
 NOW = datetime(2026, 12, 12, 18, 3, 12)
 LOGGED = datetime(2025, 1, 12, 18, 3, 44)
@@ -64,16 +63,6 @@ def data_dir(tester: ToolTester[SpeedrunTimer]) -> Path:
 
 
 @pytest.fixture
-def config(tester: ToolTester[SpeedrunTimer]) -> ConfigSection[Any]:
-    return tester.config
-
-
-@pytest.fixture
-def overlay(tester: ToolTester[SpeedrunTimer]) -> Overlay:
-    return tester.overlay
-
-
-@pytest.fixture
 def start_tool(tester: ToolTester[SpeedrunTimer]) -> StartTool:
     """Start the tool, as poetk does. Can start it again, like a restart."""
     return tester.start
@@ -111,9 +100,9 @@ class TestPanel:
         assert tool.events.message.text() == "Enter The Riverbank or press Start."
 
     def test_without_start_zone_it_says_press_start(
-        self, config: ConfigSection[SpeedrunTimerConfig], tool: SpeedrunTimer
+        self, tester: ToolTester[SpeedrunTimer], tool: SpeedrunTimer
     ) -> None:
-        config.update(SpeedrunTimerConfig(start_zone=None))
+        tester.config = SpeedrunTimerConfig(start_zone=None)
 
         assert tool.events.message.text() == "Press Start."
 
@@ -127,12 +116,12 @@ class TestPanel:
 
     def test_shows_the_latest_events_oldest_first(
         self,
-        config: ConfigSection[SpeedrunTimerConfig],
+        tester: ToolTester[SpeedrunTimer],
         tool: SpeedrunTimer,
         log: Callable[[str], None],
         clock: FakeClock,
     ) -> None:
-        config.update(SpeedrunTimerConfig(visible_events=2))
+        tester.config = SpeedrunTimerConfig(visible_events=2)
         enter(log, "G1_1", "The Riverbank")
         clock.now += 95
         enter(log, "G1_town", "Clearfell Encampment")
@@ -146,22 +135,22 @@ class TestPanel:
 
     def test_no_visible_events_hides_the_list(
         self,
-        config: ConfigSection[SpeedrunTimerConfig],
+        tester: ToolTester[SpeedrunTimer],
         tool: SpeedrunTimer,
         log: Callable[[str], None],
     ) -> None:
-        config.update(SpeedrunTimerConfig(visible_events=0))
+        tester.config = SpeedrunTimerConfig(visible_events=0)
 
         enter(log, "G1_1", "The Riverbank")
 
         assert tool.events.rows == []
 
     def test_controls_only_show_in_interactive_mode(
-        self, tool: SpeedrunTimer, overlay: Overlay
+        self, tool: SpeedrunTimer, tester: ToolTester[SpeedrunTimer]
     ) -> None:
         assert tool.controls.isHidden()
 
-        overlay.mode = OverlayMode.INTERACTIVE
+        tester.mode = OverlayMode.INTERACTIVE
 
         assert not tool.controls.isHidden()
 
@@ -170,33 +159,31 @@ class TestPanel:
         self,
         tool: SpeedrunTimer,
         log: Callable[[str], None],
-        overlay: Overlay,
+        tester: ToolTester[SpeedrunTimer],
         qtbot: QtBot,
         mode: OverlayMode,
     ) -> None:
         enter(log, "G1_1", "The Riverbank")
-        overlay.show()
-        qtbot.waitExposed(overlay.window)
+        tester.show()
 
-        overlay.mode = mode
+        tester.mode = mode
 
-        frame = overlay.panels[0].frame
+        frame = tester.frame(tester.panels[0])
         qtbot.waitUntil(lambda: frame.width() == frame.sizeHint().width())
 
     def test_content_fills_a_resized_panel(
         self,
         tool: SpeedrunTimer,
         log: Callable[[str], None],
-        overlay: Overlay,
+        tester: ToolTester[SpeedrunTimer],
         qtbot: QtBot,
     ) -> None:
         enter(log, "G1_1", "The Riverbank")
-        overlay.show()
-        overlay.mode = OverlayMode.INTERACTIVE
-        qtbot.waitExposed(overlay.window)
+        tester.show()
+        tester.mode = OverlayMode.INTERACTIVE
         default_controls = tool.controls.y()
 
-        overlay.restore_panel_sizes({"speedrun-timer": (600, 500)})
+        tester.resize(tester.panels[0], (600, 500))
 
         qtbot.waitUntil(lambda: tool.events.width() > PANEL_WIDTH)
         assert tool.controls.y() > default_controls
@@ -214,12 +201,12 @@ class TestRun:
 
     def test_finish_zone_finishes_it(
         self,
-        config: ConfigSection[SpeedrunTimerConfig],
+        tester: ToolTester[SpeedrunTimer],
         tool: SpeedrunTimer,
         log: Callable[[str], None],
         clock: FakeClock,
     ) -> None:
-        config.update(SpeedrunTimerConfig(finish_zone="G1_2"))
+        tester.config = SpeedrunTimerConfig(finish_zone="G1_2")
         enter(log, "G1_1", "The Riverbank")
         clock.now += 30
 
@@ -260,13 +247,13 @@ class TestRun:
     )
     def test_character_option_filters_level_ups_and_deaths(
         self,
-        config: ConfigSection[SpeedrunTimerConfig],
+        tester: ToolTester[SpeedrunTimer],
         tool: SpeedrunTimer,
         log: Callable[[str], None],
         character: str | None,
         counted: list[str],
     ) -> None:
-        config.update(SpeedrunTimerConfig(character=character))
+        tester.config = SpeedrunTimerConfig(character=character)
         enter(log, "G1_1", "The Riverbank")
 
         log(": Exile (Witch) is now level 2")
@@ -352,13 +339,13 @@ class TestSaving:
 
     def test_runs_folder_option_chooses_the_folder(
         self,
-        config: ConfigSection[SpeedrunTimerConfig],
+        tester: ToolTester[SpeedrunTimer],
         tool: SpeedrunTimer,
         log: Callable[[str], None],
         tmp_path: Path,
         qtbot: QtBot,
     ) -> None:
-        config.update(SpeedrunTimerConfig(runs_folder=tmp_path / "my runs"))
+        tester.config = SpeedrunTimerConfig(runs_folder=tmp_path / "my runs")
         self.play(log, "Exile")
 
         click(qtbot, tool.controls.save)
@@ -419,7 +406,7 @@ class TestSaving:
 
     def test_failure_is_shown(
         self,
-        config: ConfigSection[SpeedrunTimerConfig],
+        tester: ToolTester[SpeedrunTimer],
         tool: SpeedrunTimer,
         log: Callable[[str], None],
         tmp_path: Path,
@@ -427,7 +414,7 @@ class TestSaving:
     ) -> None:
         not_a_folder = tmp_path / "file"
         not_a_folder.touch()
-        config.update(SpeedrunTimerConfig(runs_folder=not_a_folder))
+        tester.config = SpeedrunTimerConfig(runs_folder=not_a_folder)
         self.play(log, "Exile")
 
         click(qtbot, tool.controls.save)
@@ -487,10 +474,10 @@ class TestSaving:
 class TestHotkeys:
     @pytest.fixture
     def with_hotkeys(
-        self, config: ConfigSection[SpeedrunTimerConfig], tool: SpeedrunTimer
+        self, tester: ToolTester[SpeedrunTimer], tool: SpeedrunTimer
     ) -> SpeedrunTimer:
-        config.update(
-            SpeedrunTimerConfig(start_pause_hotkey="Ctrl+F1", finish_hotkey="Ctrl+F2")
+        tester.config = SpeedrunTimerConfig(
+            start_pause_hotkey="Ctrl+F1", finish_hotkey="Ctrl+F2"
         )
         return tool
 
@@ -513,24 +500,22 @@ class TestHotkeys:
 
     def test_changed_hotkey_replaces_the_old_one(
         self,
-        config: ConfigSection[SpeedrunTimerConfig],
+        tester: ToolTester[SpeedrunTimer],
         with_hotkeys: SpeedrunTimer,
         hotkeys: FakeHotkeys,
     ) -> None:
-        config.update(SpeedrunTimerConfig(start_pause_hotkey="Ctrl+F3"))
+        tester.config = SpeedrunTimerConfig(start_pause_hotkey="Ctrl+F3")
 
         assert set(hotkeys.handlers) == {"Ctrl+F3"}
 
     def test_unusable_hotkey_is_reported(
         self,
-        config: ConfigSection[SpeedrunTimerConfig],
+        tester: ToolTester[SpeedrunTimer],
         tool: SpeedrunTimer,
         hotkeys: FakeHotkeys,
     ) -> None:
-        config.update(
-            SpeedrunTimerConfig(
-                start_pause_hotkey="Ctrl+Shift+Space", finish_hotkey="Ctrl+F2"
-            )
+        tester.config = SpeedrunTimerConfig(
+            start_pause_hotkey="Ctrl+Shift+Space", finish_hotkey="Ctrl+F2"
         )
 
         assert set(hotkeys.handlers) == {"Ctrl+F2"}
@@ -540,12 +525,12 @@ class TestHotkeys:
 
     def test_other_option_changes_keep_the_status(
         self,
-        config: ConfigSection[SpeedrunTimerConfig],
+        tester: ToolTester[SpeedrunTimer],
         tool: SpeedrunTimer,
     ) -> None:
         tool.controls.show_status("Saved as run.json")
 
-        config.update(SpeedrunTimerConfig(visible_events=3))
+        tester.config = SpeedrunTimerConfig(visible_events=3)
 
         assert tool.controls.status.text() == "Saved as run.json"
 
@@ -554,7 +539,7 @@ def test_panels_have_their_icons(
     start_tool: StartTool, tester: ToolTester[SpeedrunTimer]
 ) -> None:
     start_tool()
-    icons = [panel.icon for panel in tester.overlay.panels]
+    icons = [panel.icon for panel in tester.panels]
 
     assert len(icons) == 1
     assert all(icon is not None and icon.is_file() for icon in icons)

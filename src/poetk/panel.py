@@ -16,10 +16,21 @@ class Panel:
     like in any Qt layout.
     """
 
-    def __init__(self, panel: OverlayPanel, overlay: Overlay) -> None:
+    def __init__(
+        self, panel: OverlayPanel, overlay: Overlay, key: str | None = None
+    ) -> None:
         """Wrap ``panel`` of ``overlay``. poetk does this for the tool."""
         self._panel = panel
         self._overlay = overlay
+        self._key = key
+
+    @property
+    def key(self) -> str | None:
+        """The key the panel was added with, or `None` for `ToolContext.panel`.
+
+        See `ToolContext.add_panel`.
+        """
+        return self._key
 
     @property
     def title(self) -> str:

@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 from pydantic import BaseModel
+from PySide6.QtCore import QSize
+from pytestqt.qtbot import QtBot
 
 from poetk import AreaGenerated, OverlayMode, Tool
 from poetk.hotkeys import HotkeyError
@@ -26,6 +28,8 @@ class Recorder(Tool[RecorderConfig]):
         self.modes: list[OverlayMode] = []
         self.stopped = False
         self.context.panel.add_label("recording")
+        self.focus: list[bool] = []
+        self.context.on_game_focus_changed(self.focus.append)
         self.context.subscribe(AreaGenerated, self.areas.append)
         self.context.on_mode_changed(self.modes.append)
         self.context.add_hotkey(self.context.config.shortcut, self._press)
@@ -52,7 +56,7 @@ def test_runs_the_tool_with_its_own_files(
 
     assert tester.tool is tool
     assert (tmp_path / "tools" / "recorder" / "started").is_file()
-    assert [panel.id for panel in tester.overlay.panels] == ["recorder"]
+    assert [panel.key for panel in tester.panels] == [None]
 
 
 def test_log_lines_become_events(tester: ToolTester[Recorder]) -> None:
@@ -87,13 +91,55 @@ def test_mode_changes_reach_the_tool(tester: ToolTester[Recorder]) -> None:
 
 
 def test_options_reach_the_tool(tester: ToolTester[Recorder]) -> None:
-    tester.config.update(RecorderConfig(shortcut="Ctrl+F2"))
+    tester.config = RecorderConfig(shortcut="Ctrl+F2")
 
     tester.start()
     tester.hotkeys.press("Ctrl+F2")
 
     assert tester.tool is not None
     assert tester.tool.presses == 1
+    assert tester.config == RecorderConfig(shortcut="Ctrl+F2")
+
+
+def test_game_focus_changes_reach_the_tool(tester: ToolTester[Recorder]) -> None:
+    tool = tester.start()
+
+    tester.game_focused = False
+
+    assert not tester.game_focused
+    assert tool.focus == [False]
+
+
+def test_panels_are_the_tools_panels(tester: ToolTester[Recorder]) -> None:
+    tool = tester.start()
+
+    editor = tool.context.add_panel("editor", "Editor")
+
+    assert tester.panels == [tool.context.panel, editor]
+    assert editor.key == "editor"
+
+
+def test_frame_shows_the_panel_on_the_overlay(
+    tester: ToolTester[Recorder], qtbot: QtBot
+) -> None:
+    tool = tester.start()
+
+    tester.show()
+
+    frame = tester.frame(tool.context.panel)
+    assert frame.isVisible()
+    assert frame.window().isVisible()
+
+
+def test_resize_is_like_the_user_resizing(
+    tester: ToolTester[Recorder], qtbot: QtBot
+) -> None:
+    tool = tester.start()
+    tester.show()
+
+    tester.resize(tool.context.panel, (300, 200))
+
+    assert tester.frame(tool.context.panel).size() == QSize(300, 200)
 
 
 def test_start_again_is_a_restart(tester: ToolTester[Recorder]) -> None:
@@ -103,7 +149,7 @@ def test_start_again_is_a_restart(tester: ToolTester[Recorder]) -> None:
 
     assert first.stopped
     assert second is not first
-    assert len(tester.overlay.panels) == 1
+    assert len(tester.panels) == 1
     assert list(tester.hotkeys.handlers) == ["Ctrl+F1"]
 
 
@@ -115,7 +161,7 @@ def test_stop_cleans_up(tester: ToolTester[Recorder]) -> None:
 
     assert tool.stopped
     assert tester.tool is None
-    assert tester.overlay.panels == []
+    assert tester.panels == []
     assert tester.hotkeys.handlers == {}
 
 

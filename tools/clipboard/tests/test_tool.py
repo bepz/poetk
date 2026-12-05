@@ -10,8 +10,8 @@ from poetk_clipboard.tool import NO_HOTKEY_HINT, NO_TEXTS, Clipboard, ClipboardC
 from PySide6.QtCore import QModelIndex, Qt, qInstallMessageHandler
 from pytestqt.qtbot import QtBot
 
-from poetk import OverlayMode, RadialItem
-from poetk.testing import StateFile, ToolTester
+from poetk import OverlayMode, RadialItem, StateFile
+from poetk.testing import ToolTester
 
 
 class FakeKeyboard:
@@ -91,7 +91,7 @@ def test_choosing_a_text_writes_it(
 def test_panel_shows_in_interactive_mode_only(
     tester: ToolTester[Clipboard], clipboard: Clipboard
 ) -> None:
-    [frame] = [panel.frame for panel in tester.overlay.panels]
+    [frame] = [tester.frame(panel) for panel in tester.panels]
     assert frame.isHidden()
 
     tester.mode = OverlayMode.INTERACTIVE
@@ -166,7 +166,7 @@ class TestHotkey:
     def test_hotkey_opens_the_menu(
         self, tester: ToolTester[Clipboard], clipboard: Clipboard, qtbot: QtBot
     ) -> None:
-        tester.config.update(ClipboardConfig(menu_hotkey="Ctrl+F3"))
+        tester.config = ClipboardConfig(menu_hotkey="Ctrl+F3")
 
         tester.hotkeys.press("Ctrl+F3")
 
@@ -177,19 +177,19 @@ class TestHotkey:
     def test_changed_hotkey_replaces_the_old_one(
         self, tester: ToolTester[Clipboard], clipboard: Clipboard
     ) -> None:
-        tester.config.update(ClipboardConfig(menu_hotkey="Ctrl+F3"))
-        tester.config.update(ClipboardConfig(menu_hotkey="Ctrl+F4"))
-        tester.config.update(ClipboardConfig(menu_hotkey="Ctrl+F4"))
+        tester.config = ClipboardConfig(menu_hotkey="Ctrl+F3")
+        tester.config = ClipboardConfig(menu_hotkey="Ctrl+F4")
+        tester.config = ClipboardConfig(menu_hotkey="Ctrl+F4")
 
         assert list(tester.hotkeys.handlers) == ["Ctrl+F4"]
 
-        tester.config.update(ClipboardConfig())
+        tester.config = ClipboardConfig()
         assert tester.hotkeys.handlers == {}
 
     def test_unusable_hotkey_is_reported(
         self, tester: ToolTester[Clipboard], clipboard: Clipboard
     ) -> None:
-        tester.config.update(ClipboardConfig(menu_hotkey="Ctrl+Shift+Space"))
+        tester.config = ClipboardConfig(menu_hotkey="Ctrl+Shift+Space")
 
         assert clipboard.editor.status.text() == (
             "Open menu hotkey: The shortcut 'Ctrl+Shift+Space' is already in use."
@@ -240,9 +240,8 @@ def test_label_comes_before_the_text(
     tester: ToolTester[Clipboard], clipboard: Clipboard, qtbot: QtBot
 ) -> None:
     editor = clipboard.editor
-    tester.overlay.show()
+    tester.show()
     tester.mode = OverlayMode.INTERACTIVE
-    qtbot.waitExposed(tester.overlay.window)
 
     qtbot.waitUntil(lambda: editor.label.y() < editor.text.y())
 
@@ -267,7 +266,7 @@ def test_editor_sets_up_without_qt_warnings(qapp: object) -> None:
 def test_panels_have_their_icons(
     clipboard: Clipboard, tester: ToolTester[Clipboard]
 ) -> None:
-    icons = [panel.icon for panel in tester.overlay.panels]
+    icons = [panel.icon for panel in tester.panels]
 
     assert len(icons) == 1
     assert all(icon is not None and icon.is_file() for icon in icons)

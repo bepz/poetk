@@ -623,9 +623,18 @@ the overlay, and its tab in the options.
 
 A tool is easy to test without the game. `poetk.testing.ToolTester` runs
 it like poetk does, with its own options, client log, overlay and data folder
-in a folder of the test. `tester.log` writes a line to the client log like
-the game does, `tester.config.update` changes the options, `tester.hotkeys`
-presses the tool's hotkeys, and `tester.start()` again restarts the tool.
+in a folder of the test. Each test does what the user or the game would:
+
+- `tester.log` writes a line to the client log like the game does.
+- `tester.config = ...` changes the options.
+- `tester.hotkeys.press` presses one of the tool's hotkeys.
+- `tester.mode` and `tester.game_focused` switch the overlay's mode and
+  the game's focus.
+- `tester.panels` are the tool's panels. `tester.resize` resizes one like
+  the user, and `tester.frame` gives the widget that shows it, e.g. to check
+  its size after `tester.show()` put the overlay on the screen.
+- `tester.start()` again restarts the tool.
+
 The example tool's tests start with these; the clock's ticks are called
 directly, so the tests don't have to wait:
 
