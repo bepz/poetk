@@ -4,6 +4,53 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.8.0 (2026-12-05)
+
+> [!WARNING]
+> This release has 5 breaking changes. Read what to do about them before you update.
+
+### Breaking changes
+
+- **poetk: Keep option editors to poetk's own option types**\
+poetk no longer exports OptionEditor, Editor and EditorContext. Options use the types poetk offers, like Hotkey, ZoneId and Placeholder.
+
+- **poetk: Make ToolContext.name and StateFile's file read-only**\
+ToolContext.name, StateFile.path and StateFile.model can only be read. Change a panel's title with Panel.title, and make another StateFile for another file.
+
+- **Testing: Let tool tests act like the user, not reach the overlay**\
+ToolTester no longer has overlay, client_log, log_path, tool_class and tool_id, and poetk.testing no longer exports ConfigSection, Overlay, OverlayPanel and StateFile. Set options with tester.config = MyConfig(...) instead of tester.config.update(...). Use tester.panels, tester.frame, tester.resize, tester.show and tester.game_focused instead of the overlay, and import StateFile from poetk.
+
+- **Theme: Keep tools from switching the user's theme**\
+theme.set_current is gone from the public API. Tools follow the theme the user chose with theme.current, theme.follow and theme.style.
+
+- **Tool: Keep ToolContext's cleanup to poetk**\
+ToolContext.close and ToolContext.owns are gone from the public API. poetk cleans up when the tool stops; a tool removes single things with the functions that add_hotkey, subscribe and the like return, or with remove_panel and remove_radial_menu.
+
+### Features
+
+- **Overlay:** Put the icon bar's grip next to the options icon
+- **Overlay:** Cover the monitor the game is on
+- **poetk:** Add save_text, and let the tools save their files with it
+- **Testing:** Let tool tests act like the user, not reach the overlay *(breaking)*
+
+### Fixes
+
+- **App:** Stop the tools before the installer starts
+- **poetk:** Keep calling handlers after one of them fails
+
+### Refactoring
+
+- **Overlay:** Stop exporting the private panel menu
+- **poetk:** Keep the handlers of each event in one helper
+- **poetk:** Keep option editors to poetk's own option types *(breaking)*
+- **poetk:** Make ToolContext.name and StateFile's file read-only *(breaking)*
+- **Theme:** Keep tools from switching the user's theme *(breaking)*
+- **Tool:** Keep ToolContext's cleanup to poetk *(breaking)*
+
+### Documentation
+
+- **Reference:** Show only what poetk exports
+
 ## 0.7.0 (2026-12-04)
 
 ### Features
