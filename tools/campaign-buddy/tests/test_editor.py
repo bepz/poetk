@@ -230,7 +230,8 @@ class TestFiles:
     def test_tells_if_the_file_cant_be_written(
         self, editor: RouteEditor, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        answer_dialogs(monkeypatch, save=tmp_path / "gone" / "route.json")
+        (tmp_path / "route.json.tmp").mkdir()  # Can't be written.
+        answer_dialogs(monkeypatch, save=tmp_path / "route.json")
 
         assert not editor.save()
 

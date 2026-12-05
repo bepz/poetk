@@ -26,6 +26,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator
 
+from poetk import save_text
+
 
 def _bullets_from_list(notes: object) -> object:
     # Routes written before notes were Markdown have a list of notes.
@@ -116,4 +118,4 @@ def load_route(path: Path) -> Route:
 def save_route(route: Route, path: Path) -> None:
     """Write ``route`` to ``path`` as indented JSON, leaving out unset titles."""
     text = route.model_dump_json(indent=2, exclude_none=True)
-    path.write_text(text + "\n", encoding="utf-8")
+    save_text(path, text + "\n")

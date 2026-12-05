@@ -567,7 +567,17 @@ replaces the file only once the new state is written in full, so a crash
 while saving keeps the state saved before.
 
 State files live in the tool's data folder, `self.context.data_dir`, which
-also takes any other files the tool keeps, like notes or saved runs. Each
+also takes any other files the tool keeps, like notes or saved runs. Write
+those with `save_text`, which, like `save`, keeps what was saved before if
+poetk crashes while it writes:
+
+```python
+from poetk import save_text
+
+save_text(self.context.data_dir / "notes" / "Atlas.md", markdown)
+```
+
+Each
 tool has its own folder, `%APPDATA%/poetk/tools/<tool id>/` next to
 `config.json`. poetk creates it the first time the tool accesses
 `data_dir`, and keeps it when the tool stops or is disabled.

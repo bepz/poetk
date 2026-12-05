@@ -3,6 +3,8 @@
 from collections.abc import Sequence
 from pathlib import Path
 
+from poetk import save_text
+
 SUFFIX = ".md"
 NEW_TITLE = "Untitled"
 
@@ -46,8 +48,7 @@ class NotesFolder:
         Raises:
             OSError: If the file can't be written.
         """
-        self.path.mkdir(parents=True, exist_ok=True)
-        self.file(title).write_text(markdown, encoding="utf-8")
+        save_text(self.file(title), markdown)
 
     def create(self) -> str:
         """Add an empty note with a title no other note has, and return it.

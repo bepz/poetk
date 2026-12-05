@@ -28,7 +28,7 @@ from poetk.options import Editor, EditorContext, OptionEditor, Placeholder
 from poetk.overlay import OverlayMode
 from poetk.panel import Panel
 from poetk.radial_menu import RadialItem, RadialMenu
-from poetk.state import StateFile
+from poetk.state import StateFile, save_text
 from poetk.timer import Timer
 from poetk.tool import Tool, ToolContext
 from poetk.widgets import GroupedComboBox, MarkdownView, icon_button
@@ -72,5 +72,6 @@ __all__ = [
     "ZonePicker",
     "bundled_zones",
     "icon_button",
+    "save_text",
     "theme",
 ]

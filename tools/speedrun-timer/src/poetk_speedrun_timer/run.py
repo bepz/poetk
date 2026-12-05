@@ -22,6 +22,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from poetk import save_text
+
 
 class _Event(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -104,5 +106,4 @@ def load_run(path: Path) -> Run:
 
 def save_run(run: Run, path: Path) -> None:
     """Write ``run`` to ``path`` as pretty-printed JSON, creating its folder."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(run.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    save_text(path, run.model_dump_json(indent=2) + "\n")

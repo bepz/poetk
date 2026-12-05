@@ -33,6 +33,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from poetk._handlers import Handlers
+from poetk.state import save_text
 
 type Table = dict[str, Any]
 
@@ -198,10 +199,7 @@ class ConfigStore:
         """
         document = self._read()
         _set_table(document, name, values)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        unfinished = self.path.with_name(self.path.name + ".tmp")
-        unfinished.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
-        unfinished.replace(self.path)
+        save_text(self.path, json.dumps(document, indent=2) + "\n")
 
     def backup(self) -> None:
         """Copy the file to ``<name>.<timestamp>.bak`` next to it."""
