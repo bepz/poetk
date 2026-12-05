@@ -3,6 +3,7 @@ import sys
 from collections.abc import Callable
 
 import pytest
+from PySide6.QtGui import QGuiApplication, QScreen
 from pytestqt.qtbot import QtBot
 
 from poetk.app import game_focus
@@ -52,12 +53,30 @@ def test_returning_to_the_game_without_backend_does_nothing(qtbot: QtBot) -> Non
     GameFocus().return_to_game()
 
 
+def test_game_screen_is_unknown_without_backend(qtbot: QtBot) -> None:
+    assert GameFocus().screen is None
+
+
 class FakeBackend:
-    def __init__(self) -> None:
+    def __init__(self, screen: QScreen | None = None) -> None:
         self.returned_to_game = 0
+        self.screen = screen
 
     def return_to_game(self) -> None:
         self.returned_to_game += 1
+
+    def game_screen(self) -> QScreen | None:
+        return self.screen
+
+
+def test_finds_the_game_screen_through_the_backend(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    screen = QGuiApplication.primaryScreen()
+    backend = FakeBackend(screen)
+    monkeypatch.setattr(game_focus, "_create_backend", lambda on_change: backend)
+
+    assert GameFocus().screen is screen
 
 
 def test_returns_to_the_game_through_the_backend(

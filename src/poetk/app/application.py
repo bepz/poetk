@@ -145,7 +145,7 @@ class Application:
         self.poll_timer.setInterval(POLL_INTERVAL_MS)
 
         self.poll_timer.timeout.connect(self.client_log.poll)
-        self.overlay.game_focused = self.game_focus.focused
+        self._game_focus_changed(self.game_focus.focused)
         self.game_focus.changed.connect(self._game_focus_changed)
         self.overlay.on_mode_changed(self._return_to_game_when_passive)
         # A radial menu takes the foreground while it shows.
@@ -245,6 +245,9 @@ class Application:
         self.hotkeys.paused = paused
 
     def _game_focus_changed(self, focused: bool) -> None:
+        screen = self.game_focus.screen
+        if focused and screen is not None:
+            self.overlay.screen = screen  # The overlay covers the game.
         self.overlay.game_focused = focused
 
     def _return_to_game_when_passive(self, mode: OverlayMode) -> None:

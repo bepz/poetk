@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 import shiboken6
+from PySide6.QtGui import QGuiApplication, QScreen
 from PySide6.QtWidgets import QApplication
 
 from poetk import theme
@@ -14,8 +15,11 @@ from poetk.config import ConfigStore
 from poetk.overlay import Overlay
 from poetk.overlay._window import _OverlayWindow
 
-# Render Qt widgets without a display, e.g. in CI or WSL.
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Render Qt widgets without a display, e.g. in CI or WSL, on two screens. Qt
+# ends the path at a colon, so it can't start with a drive like C:.
+_SCREENS = Path(__file__).parent / "tests" / "screens.json"
+_SCREENS_PATH = _SCREENS.relative_to(Path.cwd(), walk_up=True).as_posix()
+os.environ.setdefault("QT_QPA_PLATFORM", f"offscreen:configfile={_SCREENS_PATH}")
 
 
 @pytest.fixture
@@ -81,3 +85,10 @@ def delete_overlays() -> Iterator[None]:
 def overlay(qapp: object) -> Overlay:
     """An overlay. Depends on ``qapp`` because panels hold Qt widgets."""
     return Overlay()
+
+
+@pytest.fixture
+def other_screen(qapp: object) -> QScreen:
+    """The screen next to the primary one, see ``tests/screens.json``."""
+    primary = QGuiApplication.primaryScreen()
+    return next(screen for screen in QGuiApplication.screens() if screen is not primary)

@@ -5,13 +5,14 @@ import sys
 from collections.abc import Callable
 from typing import override
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import (
     QColor,
     QGuiApplication,
     QMouseEvent,
     QPainter,
     QPaintEvent,
+    QScreen,
 )
 from PySide6.QtWidgets import (
     QWidget,
@@ -29,12 +30,47 @@ below, so the background is never fully transparent.
 
 
 class _OverlayWindow(QWidget):
-    """The overlay's window. Reports clicks on its empty background."""
+    """The overlay's window, which covers a screen.
 
-    def __init__(self, on_background_clicked: Callable[[], None]) -> None:
+    Reports clicks on its empty background, and when it covers another area
+    of the screens.
+    """
+
+    def __init__(
+        self,
+        on_background_clicked: Callable[[], None],
+        on_resized: Callable[[], None],
+    ) -> None:
         super().__init__()
         self._on_background_clicked = on_background_clicked
+        self._on_resized = on_resized
         self._dimmed = False
+        self._screen = QGuiApplication.primaryScreen()
+        self._screen.geometryChanged.connect(self._cover)
+        app = QGuiApplication.instance()
+        assert isinstance(app, QGuiApplication), "Widgets need a QApplication."
+        app.screenRemoved.connect(self._screen_removed)
+        self.setGeometry(self._screen.geometry())
+
+    @property
+    def covered_screen(self) -> QScreen:
+        """The screen the window covers, also when its size changes."""
+        return self._screen
+
+    @covered_screen.setter
+    def covered_screen(self, screen: QScreen) -> None:
+        self._screen.geometryChanged.disconnect(self._cover)
+        self._screen = screen
+        screen.geometryChanged.connect(self._cover)
+        self._cover(screen.geometry())
+
+    def _cover(self, geometry: QRect) -> None:
+        self.setGeometry(geometry)
+        self._on_resized()
+
+    def _screen_removed(self, screen: QScreen) -> None:
+        if screen is self._screen:
+            self.covered_screen = QGuiApplication.primaryScreen()
 
     @property
     def opacity(self) -> float:

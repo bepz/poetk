@@ -7,6 +7,7 @@ from pathlib import PureWindowsPath
 from typing import Protocol
 
 from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QScreen
 
 GAME_EXECUTABLE_PREFIX = "pathofexile"
 """Covers the standalone and Steam clients of both games, e.g. PathOfExileSteam.exe."""
@@ -31,6 +32,8 @@ def overlay_visibility(process_id: int, executable: str) -> bool | None:
 class _Backend(Protocol):
     def return_to_game(self) -> None: ...
 
+    def game_screen(self) -> QScreen | None: ...
+
 
 class GameFocus(QObject):
     """Emits `changed` when the game gains or loses the foreground.
@@ -53,6 +56,14 @@ class GameFocus(QObject):
     def focused(self) -> bool:
         """Whether the game was the last foreground window other than poetk's."""
         return self._focused
+
+    @property
+    def screen(self) -> QScreen | None:
+        """The screen that shows the game, or `None` if that isn't known.
+
+        It isn't known outside Windows, or before the game had focus.
+        """
+        return None if self._backend is None else self._backend.game_screen()
 
     def return_to_game(self) -> None:
         """Bring the game back to the foreground if one of poetk's windows has it.
@@ -80,9 +91,12 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
     import ctypes
     from ctypes import wintypes
 
+    from PySide6.QtGui import QGuiApplication, QNativeInterface
+
     _EVENT_SYSTEM_FOREGROUND = 0x0003
     _WINEVENT_OUTOFCONTEXT = 0x0000
     _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    _MONITOR_DEFAULTTONEAREST = 0x0002
 
     _WinEventProc = ctypes.WINFUNCTYPE(
         None,
@@ -104,6 +118,8 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
             self._kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
             self._user32.GetForegroundWindow.restype = wintypes.HWND
             self._user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+            self._user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+            self._user32.MonitorFromWindow.restype = wintypes.HANDLE
             self._game_window: int | None = None
             self._user32.SetWinEventHook.restype = wintypes.HANDLE
             # Keep a reference, or the callback is garbage collected.
@@ -125,6 +141,22 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
             foreground = self._user32.GetForegroundWindow()
             if self._game_window and self._process_id(foreground) == os.getpid():
                 self._user32.SetForegroundWindow(self._game_window)
+
+        def game_screen(self) -> QScreen | None:
+            if not self._game_window:
+                return None
+            monitor = self._user32.MonitorFromWindow(
+                self._game_window, _MONITOR_DEFAULTTONEAREST
+            )
+            # On Windows, Qt's screens know their monitor's handle.
+            return next(
+                (
+                    screen
+                    for screen in QGuiApplication.screens()
+                    if _monitor_handle(screen) == monitor
+                ),
+                None,
+            )
 
         def _report(self, window: int | None) -> None:
             visibility = self._overlay_visibility(window)
@@ -170,3 +202,9 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
                 return path.value
             finally:
                 self._kernel32.CloseHandle(process)
+
+    def _monitor_handle(screen: QScreen) -> int | None:
+        native = screen.nativeInterface()
+        if isinstance(native, QNativeInterface.QWindowsScreen):
+            return native.handle()
+        return None

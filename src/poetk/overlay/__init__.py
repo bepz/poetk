@@ -4,9 +4,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from enum import Enum, auto
 
 from PySide6.QtCore import QPoint, QSize, Qt
-from PySide6.QtGui import (
-    QGuiApplication,
-)
+from PySide6.QtGui import QScreen
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QPushButton,
@@ -64,7 +62,7 @@ type PanelOptions = Callable[[OverlayPanel], Callable[[], None] | None]
 class Overlay:
     """The transparent window above the game that holds the tools' panels.
 
-    The overlay covers the primary screen and starts in passive mode. In
+    The overlay covers a `screen` and starts in passive mode. In
     interactive mode, clicking anywhere outside the panels returns to passive
     mode. It is only visible while the game has focus, see `game_focused`.
 
@@ -76,7 +74,10 @@ class Overlay:
 
     def __init__(self) -> None:
         """Create the overlay window. Call `show` to display it."""
-        self.window = _OverlayWindow(on_background_clicked=self._return_to_passive)
+        self.window = _OverlayWindow(
+            on_background_clicked=self._return_to_passive,
+            on_resized=self._fit_to_screen,
+        )
         self.window.setWindowTitle("poetk overlay")
         self.window.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.window.setWindowFlags(
@@ -149,10 +150,25 @@ class Overlay:
         _set_click_through(self.window, True)
 
     def show(self) -> None:
-        """Show the overlay over the whole primary screen while the game has focus."""
-        screen = QGuiApplication.primaryScreen()
-        self.window.setGeometry(screen.geometry())
+        """Show the overlay over its whole `screen` while the game has focus."""
         self._shown = True
+        self._fit_to_screen()
+        self._update_visibility()
+
+    @property
+    def screen(self) -> QScreen:
+        """The screen the overlay covers, at first the primary one.
+
+        The overlay follows changes of the screen's size, e.g. of its
+        resolution. If the screen is removed, it moves to the primary one.
+        """
+        return self.window.covered_screen
+
+    @screen.setter
+    def screen(self, screen: QScreen) -> None:
+        self.window.covered_screen = screen
+
+    def _fit_to_screen(self) -> None:
         self._bar.place()
         for panel in self._all_panels():
             self._place(panel)  # The screen may be smaller than when it was moved.
@@ -160,7 +176,6 @@ class Overlay:
             layer.setGeometry(self.window.rect())
         if self._cover is not None:
             self._cover.setGeometry(self.window.rect())
-        self._update_visibility()
 
     @property
     def game_focused(self) -> bool:

@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 import velopack
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer
+from PySide6.QtGui import QScreen
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -508,6 +509,17 @@ class TestWhileRunning:
 
         app.game_focus.changed.emit(True)
         assert app.overlay.window.isVisible()
+
+    def test_overlay_moves_to_the_screen_of_the_game(
+        self, app: Application, other_screen: QScreen, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(GameFocus, "screen", property(lambda self: other_screen))
+        app.game_focus.changed.emit(False)
+        assert app.overlay.screen is not other_screen
+
+        app.game_focus.changed.emit(True)
+
+        assert app.overlay.screen is other_screen
 
     def test_disabling_a_tool_stops_it(self, app: Application) -> None:
         app.global_config.update(GlobalConfig(enabled_tools={"counter": False}))

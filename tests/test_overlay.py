@@ -1,7 +1,8 @@
 from collections.abc import Callable, Mapping, Set
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint, QSize, Qt
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt
+from PySide6.QtGui import QGuiApplication, QScreen
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -36,6 +37,12 @@ def ignores_input(overlay: Overlay) -> bool:
     handle = overlay.window.windowHandle()
     flags = overlay.window.windowFlags() if handle is None else handle.flags()
     return bool(flags & Qt.WindowType.WindowTransparentForInput)
+
+
+def application() -> QGuiApplication:
+    app = QGuiApplication.instance()
+    assert isinstance(app, QGuiApplication)
+    return app
 
 
 def background_alpha(overlay: Overlay) -> float:
@@ -193,6 +200,50 @@ class TestWindow:
 
         screen = overlay.window.screen().geometry()
         assert overlay.window.geometry() == screen
+        assert overlay.screen is QGuiApplication.primaryScreen()
+
+    def test_moves_to_another_screen(
+        self, overlay: Overlay, other_screen: QScreen
+    ) -> None:
+        panel = overlay.add_panel("Area", "area")
+        overlay.restore_panel_positions({"area": (700, 700)})
+        overlay.show()
+
+        overlay.screen = other_screen
+
+        assert overlay.window.geometry() == other_screen.geometry()
+        assert overlay.window.rect().contains(panel.frame.geometry())
+
+    def test_follows_the_size_of_its_screen(self, overlay: Overlay) -> None:
+        panel = overlay.add_panel("Area", "area")
+        overlay.restore_panel_positions({"area": (500, 400)})
+        layer = QWidget()
+        overlay.add_layer(layer)
+        overlay.show()
+        smaller = QRect(0, 0, 320, 240)
+
+        overlay.screen.geometryChanged.emit(smaller)
+
+        assert overlay.window.geometry() == smaller
+        assert overlay.window.rect().contains(panel.frame.geometry())
+        assert layer.geometry() == overlay.window.rect()
+
+    def test_moves_to_the_primary_screen_when_its_screen_is_removed(
+        self, overlay: Overlay, other_screen: QScreen
+    ) -> None:
+        overlay.screen = other_screen
+
+        application().screenRemoved.emit(other_screen)
+
+        assert overlay.screen is QGuiApplication.primaryScreen()
+        assert overlay.window.geometry() == overlay.screen.geometry()
+
+    def test_stays_when_another_screen_is_removed(
+        self, overlay: Overlay, other_screen: QScreen
+    ) -> None:
+        application().screenRemoved.emit(other_screen)
+
+        assert overlay.screen is QGuiApplication.primaryScreen()
 
     def test_opacity_applies_to_the_window(self, overlay: Overlay) -> None:
         overlay.opacity = 0.5

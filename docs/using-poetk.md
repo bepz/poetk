@@ -4,7 +4,8 @@
 
 poetk shows its overlay above the game whenever the game window is in front.
 When you switch to another window, the overlay disappears, and it comes back
-when you return to the game.
+when you return to the game. With several monitors, the overlay covers the
+one the game is on, and it follows changes of that monitor's resolution.
 
 The overlay has two modes:
 
