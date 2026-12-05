@@ -11,17 +11,18 @@ from poetk.testing import ToolTester
 
 The pages below group the names by topic and show the modules they come
 from, but those modules are internal: import from `poetk`, so the modules
-can change without breaking your tool.
+can change without breaking your tool. The pages show only what `poetk`
+exports.
 
 | Page                              | Contents                                                        |
 | --------------------------------- | --------------------------------------------------------------- |
 | [Tools](tool.md)                  | `Tool`, the base class of every tool, and its `ToolContext`.    |
 | [Panels](panel.md)                | `Panel`, where a tool shows its widgets.                        |
 | [Radial menus](radial_menu.md)    | A ring of items around the mouse that the player picks from.    |
-| [Overlay](overlay.md)             | The overlay and its modes.                                      |
+| [Overlay](overlay.md)             | The overlay's modes.                                            |
 | [Client log](client-log.md)       | The events poetk reads from the game's client log.              |
-| [Configuration](config.md)        | How options are stored and validated.                           |
-| [Options](options.md)             | Editors for option types in the options.                        |
+| [Configuration](config.md)        | How options are stored, and the model of a tool without any.    |
+| [Options](options.md)             | What an empty option stands for, shown in its field.            |
 | [Hotkeys](hotkeys.md)             | Shortcuts for global hotkeys, and the `Hotkey` option type.     |
 | [Zones](zones.md)                 | The campaign's zones by act, and a picker to choose one.        |
 | [Widgets](widgets.md)             | Widgets for tools' panels: Markdown text, lists with headers.   |
