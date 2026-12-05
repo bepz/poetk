@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import MarkdownView, ZoneList, theme
-from poetk_campaign_buddy.route import LevelNote, Route, Step
+from poetk_campaign_guide.route import LevelNote, Route, Step
 
 PANEL_WIDTH = 320
 """Notes wrap at this width, so long notes don't stretch the panel. The

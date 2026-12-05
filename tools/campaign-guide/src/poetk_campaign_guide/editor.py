@@ -1,4 +1,4 @@
-"""The route editor, which the Campaign Buddy opens on demand."""
+"""The route editor, which the Campaign Guide opens on demand."""
 
 from pathlib import Path
 
@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import ZoneList, ZonePicker, theme
-from poetk_campaign_buddy.editing import (
+from poetk_campaign_guide.editing import (
     Position,
     add_level_note,
     add_section,
@@ -33,8 +33,8 @@ from poetk_campaign_buddy.editing import (
     remove_level_note,
     sort_level_notes,
 )
-from poetk_campaign_buddy.panel import StepView, step_title
-from poetk_campaign_buddy.route import LevelNote, Route, load_route, save_route
+from poetk_campaign_guide.panel import StepView, step_title
+from poetk_campaign_guide.route import LevelNote, Route, load_route, save_route
 
 FILE_FILTER = "Routes (*.json)"
 PREVIEW_UPCOMING_STEPS = 3

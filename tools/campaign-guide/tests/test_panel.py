@@ -1,10 +1,10 @@
 import pytest
-from poetk_campaign_buddy.panel import (
+from poetk_campaign_guide.panel import (
     LevelNoteView,
     StepView,
     step_title,
 )
-from poetk_campaign_buddy.route import LevelNote, Route, Section, Step
+from poetk_campaign_guide.route import LevelNote, Route, Section, Step
 
 from poetk import Zone, ZoneGroup, ZoneList
 

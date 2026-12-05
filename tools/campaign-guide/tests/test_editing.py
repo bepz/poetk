@@ -1,5 +1,5 @@
 import pytest
-from poetk_campaign_buddy.editing import (
+from poetk_campaign_guide.editing import (
     Position,
     add_level_note,
     add_section,
@@ -9,7 +9,7 @@ from poetk_campaign_buddy.editing import (
     remove_level_note,
     sort_level_notes,
 )
-from poetk_campaign_buddy.route import LevelNote, Route, Section, Step
+from poetk_campaign_guide.route import LevelNote, Route, Section, Step
 
 
 def route(*sections: list[str]) -> Route:

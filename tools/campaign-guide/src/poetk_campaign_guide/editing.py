@@ -6,7 +6,7 @@ afterwards, so the editor keeps the user's place.
 
 from dataclasses import dataclass
 
-from poetk_campaign_buddy.route import LevelNote, Route, Section, Step
+from poetk_campaign_guide.route import LevelNote, Route, Section, Step
 
 
 @dataclass(frozen=True)

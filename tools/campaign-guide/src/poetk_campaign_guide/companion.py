@@ -1,4 +1,4 @@
-"""The Campaign Buddy tool: follows the route and shows its notes."""
+"""The Campaign Guide tool: follows the route and shows its notes."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -21,14 +21,14 @@ from poetk import (
     icon_button,
     theme,
 )
-from poetk_campaign_buddy.editor import RouteEditor
-from poetk_campaign_buddy.panel import (
+from poetk_campaign_guide.editor import RouteEditor
+from poetk_campaign_guide.panel import (
     PANEL_WIDTH,
     LevelNoteView,
     StepView,
     step_title,
 )
-from poetk_campaign_buddy.progress import (
+from poetk_campaign_guide.progress import (
     Progress,
     active_level_notes,
     advance,
@@ -36,7 +36,7 @@ from poetk_campaign_buddy.progress import (
     starts_new_character,
     xp_level_gap,
 )
-from poetk_campaign_buddy.route import LevelNote, Route, load_route
+from poetk_campaign_guide.route import LevelNote, Route, load_route
 
 PROGRESS_FILE_NAME = "progress"
 """The name of the state file that keeps the progress."""
@@ -46,13 +46,13 @@ NO_ROUTE_MESSAGE = "Choose a route file in the options."
 
 _ICONS = Path(__file__).with_name("icons")
 
-PANEL_ICON = _ICONS / "campaign-buddy.svg"
+PANEL_ICON = _ICONS / "campaign-guide.svg"
 EDITOR_ICON = _ICONS / "route-editor.svg"
 """Shown on the buttons of the minimized panels."""
 
 
-class CampaignBuddyConfig(BaseModel):
-    """Options of the Campaign Buddy."""
+class CampaignGuideConfig(BaseModel):
+    """Options of the Campaign Guide."""
 
     route_file: Annotated[Path | None, Placeholder("No route")] = Field(
         default=None,
@@ -185,11 +185,11 @@ def _show_status(label: QLabel, text: str) -> None:
     label.setVisible(bool(text))
 
 
-class CampaignBuddy(Tool[CampaignBuddyConfig]):
+class CampaignGuide(Tool[CampaignGuideConfig]):
     """Shows the notes for where the player is on their route."""
 
-    name = "Campaign Buddy"
-    config_model = CampaignBuddyConfig
+    name = "Campaign Guide"
+    config_model = CampaignGuideConfig
 
     def start(self) -> None:
         """Load the route and progress, and follow the player."""
@@ -277,14 +277,14 @@ class CampaignBuddy(Tool[CampaignBuddyConfig]):
     def _reload(self) -> None:
         self._open_route(self._route_file)
 
-    def _apply_config(self, config: CampaignBuddyConfig) -> None:
+    def _apply_config(self, config: CampaignGuideConfig) -> None:
         self._set_hotkeys(config)
         if config.route_file != self._route_file:
             self._open_route(config.route_file)
         else:
             self._render()
 
-    def _set_hotkeys(self, config: CampaignBuddyConfig) -> None:
+    def _set_hotkeys(self, config: CampaignGuideConfig) -> None:
         hotkeys = (
             config.next_step_hotkey,
             config.previous_step_hotkey,

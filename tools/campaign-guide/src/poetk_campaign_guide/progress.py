@@ -10,7 +10,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from poetk_campaign_buddy.route import LevelNote, Route
+from poetk_campaign_guide.route import LevelNote, Route
 
 NEW_CHARACTER_AREA = "G1_1"
 """The Riverbank, where every new character starts: there's no way back to it."""

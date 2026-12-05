@@ -5,7 +5,7 @@ requires-python = ">=3.14"
 [manifest]
 members = [
     "poetk",
-    "poetk-campaign-buddy",
+    "poetk-campaign-guide",
     "poetk-clipboard",
     "poetk-notes",
     "poetk-session-stats",
@@ -442,7 +442,7 @@ dependencies = [
 dev = [
     { name = "git-cliff" },
     { name = "mkdocstrings", extra = ["python"] },
-    { name = "poetk-campaign-buddy" },
+    { name = "poetk-campaign-guide" },
     { name = "poetk-clipboard" },
     { name = "poetk-notes" },
     { name = "poetk-session-stats" },
@@ -467,7 +467,7 @@ requires-dist = [
 dev = [
     { name = "git-cliff", specifier = ">=2.14.2" },
     { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0.8" },
-    { name = "poetk-campaign-buddy", editable = "tools/campaign-buddy" },
+    { name = "poetk-campaign-guide", editable = "tools/campaign-guide" },
     { name = "poetk-clipboard", editable = "tools/clipboard" },
     { name = "poetk-notes", editable = "tools/notes" },
     { name = "poetk-session-stats", editable = "tools/session-stats" },
@@ -482,9 +482,9 @@ dev = [
 ]
 
 [[package]]
-name = "poetk-campaign-buddy"
+name = "poetk-campaign-guide"
 version = "0.8.0"
-source = { editable = "tools/campaign-buddy" }
+source = { editable = "tools/campaign-guide" }
 dependencies = [
     { name = "poetk" },
     { name = "pydantic" },

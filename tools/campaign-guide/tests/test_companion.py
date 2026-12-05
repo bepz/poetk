@@ -2,14 +2,14 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
-from poetk_campaign_buddy.companion import (
+from poetk_campaign_guide.companion import (
     NO_ROUTE_MESSAGE,
-    CampaignBuddy,
-    CampaignBuddyConfig,
+    CampaignGuide,
+    CampaignGuideConfig,
 )
-from poetk_campaign_buddy.panel import PANEL_WIDTH
-from poetk_campaign_buddy.progress import Progress
-from poetk_campaign_buddy.route import LevelNote, Route, Section, Step, save_route
+from poetk_campaign_guide.panel import PANEL_WIDTH
+from poetk_campaign_guide.progress import Progress
+from poetk_campaign_guide.route import LevelNote, Route, Section, Step, save_route
 from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
@@ -37,7 +37,7 @@ ROUTE = Route(
     ],
 )
 
-type StartTool = Callable[[], CampaignBuddy]
+type StartTool = Callable[[], CampaignGuide]
 
 
 @pytest.fixture
@@ -50,31 +50,31 @@ def route_file(tmp_path: Path) -> Path:
 @pytest.fixture
 def tester(
     qapp: object, tmp_path: Path, route_file: Path
-) -> Iterator[ToolTester[CampaignBuddy]]:
-    tester = ToolTester(CampaignBuddy, tmp_path, tool_id="campaign-buddy")
-    tester.config = CampaignBuddyConfig(route_file=route_file)
+) -> Iterator[ToolTester[CampaignGuide]]:
+    tester = ToolTester(CampaignGuide, tmp_path, tool_id="campaign-guide")
+    tester.config = CampaignGuideConfig(route_file=route_file)
     yield tester
     tester.stop()
 
 
 @pytest.fixture
-def data_dir(tester: ToolTester[CampaignBuddy]) -> Path:
+def data_dir(tester: ToolTester[CampaignGuide]) -> Path:
     return tester.data_dir
 
 
 @pytest.fixture
-def start_tool(tester: ToolTester[CampaignBuddy]) -> StartTool:
+def start_tool(tester: ToolTester[CampaignGuide]) -> StartTool:
     """Start the companion, as poetk does. Can start it again, like a restart."""
     return tester.start
 
 
 @pytest.fixture
-def tool(start_tool: StartTool) -> CampaignBuddy:
+def tool(start_tool: StartTool) -> CampaignGuide:
     return start_tool()
 
 
 @pytest.fixture
-def enter(tester: ToolTester[CampaignBuddy]) -> Callable[[str], None]:
+def enter(tester: ToolTester[CampaignGuide]) -> Callable[[str], None]:
     """Let the player enter the area with the given id."""
     return lambda area_id: tester.log(
         f'Generating level 2 area "{area_id}" with seed 1'
@@ -82,7 +82,7 @@ def enter(tester: ToolTester[CampaignBuddy]) -> Callable[[str], None]:
 
 
 @pytest.fixture
-def level_up(tester: ToolTester[CampaignBuddy]) -> Callable[[str, int], None]:
+def level_up(tester: ToolTester[CampaignGuide]) -> Callable[[str, int], None]:
     """Let the named character reach the given level."""
     return lambda character, level: tester.log(
         f": {character} (Ranger) is now level {level}"
@@ -93,12 +93,12 @@ def saved_progress(data_dir: Path) -> Progress:
     return StateFile(data_dir / "progress.json", Progress).load()
 
 
-def change_options(tester: ToolTester[CampaignBuddy], **changes: object) -> None:
+def change_options(tester: ToolTester[CampaignGuide], **changes: object) -> None:
     tester.config = tester.config.model_copy(update=changes)
 
 
 class TestRoute:
-    def test_shows_the_first_step(self, tool: CampaignBuddy) -> None:
+    def test_shows_the_first_step(self, tool: CampaignGuide) -> None:
         assert tool.step_view.breadcrumbs.text() == "Act 1 / Clearfell"
         assert tool.step_view.notes.text() == "Find the Mud Burrow entrance"
         assert (
@@ -107,21 +107,21 @@ class TestRoute:
         )
 
     def test_title_names_the_route(
-        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide]
     ) -> None:
-        assert tester.panels[0].title == "Campaign Buddy (League start)"
+        assert tester.panels[0].title == "Campaign Guide (League start)"
 
     def test_asks_for_a_route_without_one(
         self,
         start_tool: StartTool,
-        tester: ToolTester[CampaignBuddy],
+        tester: ToolTester[CampaignGuide],
     ) -> None:
         change_options(tester, route_file=None)
 
         tool = start_tool()
 
         assert tool.step_view.notes.text() == NO_ROUTE_MESSAGE
-        assert tester.panels[0].title == "Campaign Buddy"
+        assert tester.panels[0].title == "Campaign Guide"
         assert not tool.controls.previous.isEnabled()
         assert not tool.controls.next.isEnabled()
         assert not tool.controls.steps.isEnabled()
@@ -139,7 +139,7 @@ class TestRoute:
     def test_tells_if_the_route_files_folder_is_missing(
         self,
         start_tool: StartTool,
-        tester: ToolTester[CampaignBuddy],
+        tester: ToolTester[CampaignGuide],
         tmp_path: Path,
     ) -> None:
         change_options(tester, route_file=tmp_path / "gone" / "route.json")
@@ -183,14 +183,14 @@ class TestRoute:
         assert tool.step_view.notes.text() == "Empty has no steps yet."
 
     def test_lists_as_many_upcoming_steps_as_configured(
-        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide]
     ) -> None:
         change_options(tester, upcoming_steps=1)
 
         assert tool.step_view.upcoming.text() == "Then: Mud Burrow"
 
     def test_reloads_the_route_when_its_file_changes(
-        self, tool: CampaignBuddy, route_file: Path, qtbot: QtBot
+        self, tool: CampaignGuide, route_file: Path, qtbot: QtBot
     ) -> None:
         changed = ROUTE.model_copy(deep=True)
         changed.sections[0].steps[0].notes = "**Rewritten**"
@@ -214,14 +214,14 @@ class TestRoute:
 
 class TestProgress:
     def test_entering_the_next_zone_moves_on(
-        self, tool: CampaignBuddy, enter: Callable[[str], None]
+        self, tool: CampaignGuide, enter: Callable[[str], None]
     ) -> None:
         enter("G1_3")
 
         assert tool.step_view.breadcrumbs.text() == "Act 1 / Mud Burrow"
 
     def test_other_zones_keep_the_step(
-        self, tool: CampaignBuddy, enter: Callable[[str], None]
+        self, tool: CampaignGuide, enter: Callable[[str], None]
     ) -> None:
         enter("G1_town")
         enter("G2_1")
@@ -231,7 +231,7 @@ class TestProgress:
     def test_areas_are_ignored_without_a_route(
         self,
         start_tool: StartTool,
-        tester: ToolTester[CampaignBuddy],
+        tester: ToolTester[CampaignGuide],
         enter: Callable[[str], None],
     ) -> None:
         change_options(tester, route_file=None)
@@ -253,8 +253,8 @@ class TestProgress:
 
     def test_another_route_starts_over(
         self,
-        tool: CampaignBuddy,
-        tester: ToolTester[CampaignBuddy],
+        tool: CampaignGuide,
+        tester: ToolTester[CampaignGuide],
         enter: Callable[[str], None],
         tmp_path: Path,
         data_dir: Path,
@@ -270,7 +270,7 @@ class TestProgress:
 
     def test_shorter_route_keeps_the_step_within_it(
         self,
-        tool: CampaignBuddy,
+        tool: CampaignGuide,
         route_file: Path,
         enter: Callable[[str], None],
         qtbot: QtBot,
@@ -289,7 +289,7 @@ class TestProgress:
 
 class TestControls:
     def test_are_shown_only_in_interactive_mode(
-        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide]
     ) -> None:
         assert tool.controls.isHidden()
 
@@ -298,7 +298,7 @@ class TestControls:
         assert not tool.controls.isHidden()
 
     def test_are_shown_if_started_in_interactive_mode(
-        self, start_tool: StartTool, tester: ToolTester[CampaignBuddy]
+        self, start_tool: StartTool, tester: ToolTester[CampaignGuide]
     ) -> None:
         tester.mode = OverlayMode.INTERACTIVE
 
@@ -307,7 +307,7 @@ class TestControls:
         assert not tool.controls.isHidden()
 
     def test_keep_the_panel_as_narrow_as_its_content(
-        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy], qtbot: QtBot
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide], qtbot: QtBot
     ) -> None:
         tester.show()
 
@@ -317,7 +317,7 @@ class TestControls:
         qtbot.waitUntil(lambda: frame.width() == frame.sizeHint().width())
 
     def test_notes_fill_a_resized_panel(
-        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy], qtbot: QtBot
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide], qtbot: QtBot
     ) -> None:
         tester.show()
         tester.mode = OverlayMode.INTERACTIVE
@@ -330,19 +330,19 @@ class TestControls:
         assert notes.height() > default_height
         assert tool.controls.width() > PANEL_WIDTH
 
-    def test_icon_buttons_explain_themselves(self, tool: CampaignBuddy) -> None:
+    def test_icon_buttons_explain_themselves(self, tool: CampaignGuide) -> None:
         assert tool.controls.previous.toolTip() == "Previous step"
         assert tool.controls.next.toolTip() == "Next step"
         assert tool.controls.edit.toolTip() == "Edit route"
         assert tool.controls.start_over.toolTip().startswith("Start over")
 
-    def test_icon_buttons_have_their_icons(self, tool: CampaignBuddy) -> None:
+    def test_icon_buttons_have_their_icons(self, tool: CampaignGuide) -> None:
         controls = tool.controls
         for button in (controls.previous, controls.next, controls.start_over):
             assert not button.icon().isNull()
         assert not controls.edit.icon().isNull()
 
-    def test_next_and_previous_move_one_step(self, tool: CampaignBuddy) -> None:
+    def test_next_and_previous_move_one_step(self, tool: CampaignGuide) -> None:
         assert not tool.controls.previous.isEnabled()
 
         tool.controls.next.click()
@@ -355,7 +355,7 @@ class TestControls:
 
         assert tool.step_view.breadcrumbs.text() == "Act 1 / Mud Burrow"
 
-    def test_step_list_groups_steps_by_section(self, tool: CampaignBuddy) -> None:
+    def test_step_list_groups_steps_by_section(self, tool: CampaignGuide) -> None:
         steps = tool.controls.steps
 
         assert [steps.itemText(row) for row in range(steps.count())] == [
@@ -368,7 +368,7 @@ class TestControls:
         assert steps.currentText() == "  Clearfell"
 
     def test_clicking_a_section_in_the_step_list_does_nothing(
-        self, tool: CampaignBuddy, qtbot: QtBot
+        self, tool: CampaignGuide, qtbot: QtBot
     ) -> None:
         steps = tool.controls.steps
         steps.show()
@@ -381,20 +381,20 @@ class TestControls:
         assert view.isVisible()
         assert tool.step_view.breadcrumbs.text() == "Act 1 / Clearfell"
 
-    def test_choosing_from_the_step_list_jumps_there(self, tool: CampaignBuddy) -> None:
+    def test_choosing_from_the_step_list_jumps_there(self, tool: CampaignGuide) -> None:
         tool.controls.steps.activated.emit(4)
 
         assert tool.step_view.breadcrumbs.text() == "Act 2 / Vastiri Outskirts"
         assert tool.controls.steps.currentText() == "  Vastiri Outskirts"
 
 
-def level_headings(tool: CampaignBuddy) -> list[str]:
+def level_headings(tool: CampaignGuide) -> list[str]:
     return [heading.text() for heading, _ in tool.level_view.notes]
 
 
 class TestLevelNotes:
     def test_level_up_shows_every_reached_note(
-        self, tool: CampaignBuddy, level_up: Callable[[str, int], None]
+        self, tool: CampaignGuide, level_up: Callable[[str, int], None]
     ) -> None:
         assert tool.level_view.isHidden()
 
@@ -405,8 +405,8 @@ class TestLevelNotes:
 
     def test_only_the_configured_characters_level_ups_count(
         self,
-        tool: CampaignBuddy,
-        tester: ToolTester[CampaignBuddy],
+        tool: CampaignGuide,
+        tester: ToolTester[CampaignGuide],
         level_up: Callable[[str, int], None],
     ) -> None:
         change_options(tester, character="Exile")
@@ -418,7 +418,7 @@ class TestLevelNotes:
         assert level_headings(tool) == ["Level 5"]
 
     def test_dismissing_hides_the_notes_until_the_next_one(
-        self, tool: CampaignBuddy, level_up: Callable[[str, int], None]
+        self, tool: CampaignGuide, level_up: Callable[[str, int], None]
     ) -> None:
         level_up("Exile", 5)
         assert not tool.controls.dismiss.isHidden()
@@ -433,7 +433,7 @@ class TestLevelNotes:
         assert level_headings(tool) == ["Level 12"]
 
     def test_dismissing_without_notes_changes_nothing(
-        self, tool: CampaignBuddy, data_dir: Path
+        self, tool: CampaignGuide, data_dir: Path
     ) -> None:
         tool.controls.dismiss.click()
 
@@ -441,8 +441,8 @@ class TestLevelNotes:
 
     def test_dismiss_hotkey_hides_the_notes(
         self,
-        tool: CampaignBuddy,
-        tester: ToolTester[CampaignBuddy],
+        tool: CampaignGuide,
+        tester: ToolTester[CampaignGuide],
         level_up: Callable[[str, int], None],
     ) -> None:
         change_options(tester, dismiss_hotkey="Ctrl+F3")
@@ -468,27 +468,27 @@ class TestLevelNotes:
 class TestStartingOver:
     @pytest.fixture
     def played(
-        self, tool: CampaignBuddy, level_up: Callable[[str, int], None]
-    ) -> CampaignBuddy:
+        self, tool: CampaignGuide, level_up: Callable[[str, int], None]
+    ) -> CampaignGuide:
         """The companion after a while: at step 2, notes dismissed at level 13."""
         tool.controls.next.click()
         level_up("Exile", 13)
         tool.controls.dismiss.click()
         return tool
 
-    def assert_at_the_start(self, tool: CampaignBuddy, data_dir: Path) -> None:
+    def assert_at_the_start(self, tool: CampaignGuide, data_dir: Path) -> None:
         assert tool.step_view.breadcrumbs.text() == "Act 1 / Clearfell"
         assert saved_progress(data_dir).level is None
         assert saved_progress(data_dir).dismissed_levels == []
 
-    def test_button_starts_over(self, played: CampaignBuddy, data_dir: Path) -> None:
+    def test_button_starts_over(self, played: CampaignGuide, data_dir: Path) -> None:
         played.controls.start_over.click()
 
         self.assert_at_the_start(played, data_dir)
 
     def test_a_new_character_starts_over(
         self,
-        played: CampaignBuddy,
+        played: CampaignGuide,
         data_dir: Path,
         enter: Callable[[str], None],
         level_up: Callable[[str, int], None],
@@ -503,7 +503,7 @@ class TestStartingOver:
 
     def test_the_riverbank_again_keeps_the_progress(
         self,
-        tool: CampaignBuddy,
+        tool: CampaignGuide,
         enter: Callable[[str], None],
         level_up: Callable[[str, int], None],
     ) -> None:
@@ -515,7 +515,7 @@ class TestStartingOver:
         assert level_headings(tool) == ["Level 5"]
 
     def test_start_over_is_off_without_a_route(
-        self, tester: ToolTester[CampaignBuddy], tool: CampaignBuddy
+        self, tester: ToolTester[CampaignGuide], tool: CampaignGuide
     ) -> None:
         change_options(tester, route_file=None)
 
@@ -524,7 +524,7 @@ class TestStartingOver:
 
 class TestHotkeys:
     def test_next_and_previous_step_hotkeys_move_within_the_route(
-        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide]
     ) -> None:
         change_options(
             tester, next_step_hotkey="Ctrl+F1", previous_step_hotkey="Ctrl+F2"
@@ -538,7 +538,7 @@ class TestHotkeys:
         assert tool.step_view.breadcrumbs.text() == "Act 1 / Mud Burrow"
 
     def test_step_hotkeys_do_nothing_without_a_route(
-        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy], data_dir: Path
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide], data_dir: Path
     ) -> None:
         change_options(tester, route_file=None, next_step_hotkey="Ctrl+F1")
 
@@ -547,7 +547,7 @@ class TestHotkeys:
         assert saved_progress(data_dir).step == 0
 
     def test_tells_when_a_hotkey_is_taken(
-        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide]
     ) -> None:
         assert tool.hotkey_status.isHidden()
 
@@ -557,7 +557,7 @@ class TestHotkeys:
         assert tool.hotkey_status.text().startswith("Next step hotkey: ")
 
     def test_a_new_hotkey_replaces_the_old_one(
-        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide]
     ) -> None:
         change_options(tester, next_step_hotkey="Ctrl+F1")
 
@@ -566,7 +566,7 @@ class TestHotkeys:
         assert list(tester.hotkeys.handlers) == ["Ctrl+F5"]
 
     def test_other_options_keep_the_hotkeys(
-        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide]
     ) -> None:
         change_options(tester, next_step_hotkey="Ctrl+F1")
 
@@ -578,7 +578,7 @@ class TestHotkeys:
 class TestXpWarning:
     @pytest.fixture
     def enter_level(
-        self, tester: ToolTester[CampaignBuddy]
+        self, tester: ToolTester[CampaignGuide]
     ) -> Callable[[str, int], None]:
         """Let the player enter the area with the given id and area level."""
         return lambda area_id, level: tester.log(
@@ -595,7 +595,7 @@ class TestXpWarning:
     )
     def test_warns_when_the_area_gives_less_experience(
         self,
-        tool: CampaignBuddy,
+        tool: CampaignGuide,
         level_up: Callable[[str, int], None],
         enter_level: Callable[[str, int], None],
         character_level: int,
@@ -611,7 +611,7 @@ class TestXpWarning:
 
     def test_leveling_up_ends_the_warning(
         self,
-        tool: CampaignBuddy,
+        tool: CampaignGuide,
         level_up: Callable[[str, int], None],
         enter_level: Callable[[str, int], None],
     ) -> None:
@@ -631,7 +631,7 @@ class TestXpWarning:
     )
     def test_no_warning_outside_the_campaigns_fights(
         self,
-        tool: CampaignBuddy,
+        tool: CampaignGuide,
         level_up: Callable[[str, int], None],
         enter_level: Callable[[str, int], None],
         area_id: str,
@@ -643,7 +643,7 @@ class TestXpWarning:
         assert tool.xp_warning.isHidden()
 
     def test_no_warning_before_the_level_is_known(
-        self, tool: CampaignBuddy, enter_level: Callable[[str, int], None]
+        self, tool: CampaignGuide, enter_level: Callable[[str, int], None]
     ) -> None:
         enter_level("G1_3", 30)
 
@@ -651,8 +651,8 @@ class TestXpWarning:
 
     def test_no_warning_when_turned_off(
         self,
-        tool: CampaignBuddy,
-        tester: ToolTester[CampaignBuddy],
+        tool: CampaignGuide,
+        tester: ToolTester[CampaignGuide],
         level_up: Callable[[str, int], None],
         enter_level: Callable[[str, int], None],
     ) -> None:
@@ -664,18 +664,18 @@ class TestXpWarning:
         assert tool.xp_warning.isHidden()
 
 
-def editor_panel(tester: ToolTester[CampaignBuddy]) -> Panel:
+def editor_panel(tester: ToolTester[CampaignGuide]) -> Panel:
     return next(panel for panel in tester.panels if panel.key == "editor")
 
 
 class TestEditRoute:
     def test_editor_is_closed_at_first(
-        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide]
     ) -> None:
         assert not editor_panel(tester).is_open
 
     def test_opens_the_editor_with_the_followed_route(
-        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy], route_file: Path
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide], route_file: Path
     ) -> None:
         tool.controls.edit.click()
 
@@ -685,8 +685,8 @@ class TestEditRoute:
 
     def test_opens_a_new_route_without_a_followed_one(
         self,
-        tool: CampaignBuddy,
-        tester: ToolTester[CampaignBuddy],
+        tool: CampaignGuide,
+        tester: ToolTester[CampaignGuide],
     ) -> None:
         tool.controls.edit.click()
         change_options(tester, route_file=None)
@@ -698,8 +698,8 @@ class TestEditRoute:
 
     def test_keeps_unsaved_changes_in_the_editor(
         self,
-        tool: CampaignBuddy,
-        tester: ToolTester[CampaignBuddy],
+        tool: CampaignGuide,
+        tester: ToolTester[CampaignGuide],
         qtbot: QtBot,
         tmp_path: Path,
     ) -> None:
@@ -724,7 +724,7 @@ class TestEditRoute:
         assert tool.editor.status.text().startswith("route.json isn't a valid route")
 
     def test_close_closes_the_editor(
-        self, tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide]
     ) -> None:
         tool.controls.edit.click()
 
@@ -736,7 +736,7 @@ class TestEditRoute:
 
 
 def test_panels_have_their_icons(
-    tool: CampaignBuddy, tester: ToolTester[CampaignBuddy]
+    tool: CampaignGuide, tester: ToolTester[CampaignGuide]
 ) -> None:
     icons = [panel.icon for panel in tester.panels]
 

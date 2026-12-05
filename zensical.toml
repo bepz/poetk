@@ -9,7 +9,7 @@ nav = [
   { "Writing tools" = "writing-tools.md" },
   { "Built-in tools" = [
     "tools/index.md",
-    { "Campaign Buddy" = "tools/campaign-buddy.md" },
+    { "Campaign Guide" = "tools/campaign-guide.md" },
     { "Clipboard" = "tools/clipboard.md" },
     { "Notes" = "tools/notes.md" },
     { "Session Stats" = "tools/session-stats.md" },

@@ -26,7 +26,7 @@ build-backend = "uv_build"
 dev = [
     "git-cliff>=2.14.2",
     "mkdocstrings[python]>=1.0.8",
-    "poetk-campaign-buddy",
+    "poetk-campaign-guide",
     "poetk-clipboard",
     "poetk-notes",
     "poetk-session-stats",
@@ -76,7 +76,7 @@ pythonpath = ["scripts"]
 addopts = ["--import-mode=importlib", "--cov", "--cov-report=term-missing", "--strict-markers"]
 
 [tool.coverage.run]
-source = ["poetk", "poetk_campaign_buddy", "poetk_clipboard", "poetk_notes", "poetk_session_stats", "poetk_speedrun_timer"]
+source = ["poetk", "poetk_campaign_guide", "poetk_clipboard", "poetk_notes", "poetk_session_stats", "poetk_speedrun_timer"]
 branch = true
 
 [tool.coverage.report]
@@ -88,8 +88,8 @@ skip_covered = true
 members = ["tools/*"]
 
 [tool.uv.sources]
-poetk-campaign-buddy = { workspace = true }
 poetk-speedrun-timer = { workspace = true }
 poetk-notes = { workspace = true }
 poetk-clipboard = { workspace = true }
 poetk-session-stats = { workspace = true }
+poetk-campaign-guide = { workspace = true }

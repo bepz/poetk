@@ -1,13 +1,13 @@
-# Campaign Buddy
+# Campaign Guide
 
-The Campaign Buddy follows you through the campaign along a route you wrote,
+The Campaign Guide follows you through the campaign along a route you wrote,
 and shows the notes for where you are: what to do in this zone, which zones
 come next, and what to do when your character reaches a level.
 
 Enable it by ticking its box in the list of pages in the options. It comes
 with an editor for routes, right on the overlay.
 
-The Campaign Buddy doesn't come with notes. Routes are yours: write the one
+The Campaign Guide doesn't come with notes. Routes are yours: write the one
 that fits how you play.
 
 ## Routes
@@ -66,7 +66,7 @@ though, so you can also write and share them by hand.
 
 ## Following the route
 
-Choose your route file on the *Campaign Buddy* page of the options. The
+Choose your route file on the *Campaign Guide* page of the options. The
 panel's title then names the route, and the panel shows:
 
 - a warning if the zone gives less experience, see [XP warning](#xp-warning),
@@ -81,13 +81,13 @@ leaves the route where it is. That's why a zone you visit twice, like
 Clearfell in the example above, is simply two steps: the route reaches the
 second one when you come back to Clearfell after Mud Burrow.
 
-The Campaign Buddy remembers the current step, also across restarts. Choosing
+The Campaign Guide remembers the current step, also across restarts. Choosing
 another route file starts that route at its first step.
 
 ### A new character
 
 Every new character starts in The Riverbank, and no character can go back
-there. So when you enter The Riverbank, the Campaign Buddy starts over: the
+there. So when you enter The Riverbank, the Campaign Guide starts over: the
 route goes back to its first step, it forgets your character's level, and
 level notes you dismissed show again. Entering The Riverbank again, e.g.
 after dying there, changes nothing.
@@ -134,7 +134,7 @@ Turn it off with the *XP warning* option.
 
 ## The editor
 
-Click the **pencil** (*Edit route*) on the Campaign Buddy's panel in
+Click the **pencil** (*Edit route*) on the Campaign Guide's panel in
 interactive mode. The editor opens next to it with the route you follow, or a
 new one if you haven't chosen a route yet. It closes with the × in its
 title; unsaved changes are kept until you open it again. In passive mode it is hidden, and
@@ -151,11 +151,11 @@ it comes back when you return to interactive mode.
   the list, grouped by act, with each zone's area level on the right and a
   house marking the towns; type the first letters of a zone's name to jump
   to it. Write the notes in Markdown.
-- The **preview** shows how the Campaign Buddy's panel will look at the
+- The **preview** shows how the Campaign Guide's panel will look at the
   selected step, with the notes rendered.
 - The **Level notes** tab lists the level notes by level.
 
-The Campaign Buddy picks up a saved route right away, so you can adjust your
+The Campaign Guide picks up a saved route right away, so you can adjust your
 notes while you play.
 
 ## Options

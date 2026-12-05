@@ -1,9 +1,9 @@
 from pathlib import Path
 
 import pytest
-from poetk_campaign_buddy.editing import Position
-from poetk_campaign_buddy.editor import RouteEditor
-from poetk_campaign_buddy.route import (
+from poetk_campaign_guide.editing import Position
+from poetk_campaign_guide.editor import RouteEditor
+from poetk_campaign_guide.route import (
     LevelNote,
     Route,
     Section,

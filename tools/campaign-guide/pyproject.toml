@@ -1,5 +1,5 @@
 [project]
-name = "poetk-campaign-buddy"
+name = "poetk-campaign-guide"
 version = "0.8.0"
 description = "Campaign companion for poetk: follows your route and shows its notes"
 readme = "README.md"
@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.entry-points."poetk.tools"]
-campaign-buddy = "poetk_campaign_buddy.companion:CampaignBuddy"
+campaign-guide = "poetk_campaign_guide.companion:CampaignGuide"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]

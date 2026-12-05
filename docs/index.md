@@ -49,7 +49,7 @@ whenever the game is in front.
 - [Writing tools](writing-tools.md): build your own tool, step by step along
   the example tool that ships with poetk.
 - [Built-in tools](tools/index.md): the tools that come with poetk:
-  - [Campaign Buddy](tools/campaign-buddy.md): follow your own route through
+  - [Campaign Guide](tools/campaign-guide.md): follow your own route through
     the campaign, with notes for each zone and level.
   - [Clipboard](tools/clipboard.md): write saved texts, like chat commands,
     into the game from a radial menu.

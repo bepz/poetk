@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
-from poetk_campaign_buddy.route import (
+from poetk_campaign_guide.route import (
     LevelNote,
     Route,
     RouteStep,

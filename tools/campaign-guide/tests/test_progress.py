@@ -1,12 +1,12 @@
 import pytest
-from poetk_campaign_buddy.progress import (
+from poetk_campaign_guide.progress import (
     active_level_notes,
     advance,
     clamp,
     starts_new_character,
     xp_level_gap,
 )
-from poetk_campaign_buddy.route import LevelNote, Route, Section, Step
+from poetk_campaign_guide.route import LevelNote, Route, Section, Step
 
 
 def route(*zones: str, levels: tuple[int, ...] = ()) -> Route:

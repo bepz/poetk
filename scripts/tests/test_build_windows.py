@@ -21,7 +21,7 @@ def test_bundles_every_built_in_tool() -> None:
     tools = tools_to_bundle(entry_points(group="poetk.tools"))
 
     assert [tool.id for tool in tools] == [
-        "campaign-buddy",
+        "campaign-guide",
         "clipboard",
         "notes",
         "session-stats",
