@@ -100,7 +100,7 @@ interactive mode, the panel has controls to fix that:
 
 - The **arrows** on either side of the list of steps move one step.
 - The **list of steps**, grouped by section, jumps to any step.
-- The **circular arrow** (*Start over*) goes back to the first step, like a
+- The **arrow to a bar** (*Start over*) goes back to the first step, like a
   new character does.
 
 Next to them, the **pencil** (*Edit route*) opens the editor.
