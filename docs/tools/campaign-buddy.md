@@ -69,10 +69,11 @@ though, so you can also write and share them by hand.
 Choose your route file on the *Campaign Buddy* page of the options. The
 panel's title then names the route, and the panel shows:
 
+- a warning if the zone gives less experience, see [XP warning](#xp-warning),
 - where you are, as *section / step*,
 - the step's notes,
 - the next steps, as many as set in *Upcoming steps*,
-- the level note for the highest level your character has reached.
+- the level notes for the levels your character has reached.
 
 The route moves on when you enter **the zone of the next step**, and only
 then. Going to town, your hideout, a trial, or any zone that isn't next
@@ -83,6 +84,14 @@ second one when you come back to Clearfell after Mud Burrow.
 The Campaign Buddy remembers the current step, also across restarts. Choosing
 another route file starts that route at its first step.
 
+### A new character
+
+Every new character starts in The Riverbank, and no character can go back
+there. So when you enter The Riverbank, the Campaign Buddy starts over: the
+route goes back to its first step, it forgets your character's level, and
+level notes you dismissed show again. Entering The Riverbank again, e.g.
+after dying there, changes nothing.
+
 ### Correcting the step
 
 poetk only sees what happens while it runs. If you changed zones while poetk
@@ -91,17 +100,37 @@ interactive mode, the panel has controls to fix that:
 
 - The **arrows** on either side of the list of steps move one step.
 - The **list of steps**, grouped by section, jumps to any step.
+- The **circular arrow** (*Start over*) goes back to the first step, like a
+  new character does.
 
 Next to them, the **pencil** (*Edit route*) opens the editor.
 
+To move a step while you play, without switching modes, set the *Next step*
+and *Previous step* hotkeys in the options.
+
 ### Level notes
 
-When your character levels up, the panel shows the note for the highest
-level reached so far. It stays until a note for a higher level replaces it,
-or until you click **Dismiss level note** in interactive mode.
+When your character levels up, the panel shows the notes for the levels
+reached so far, lowest first, each under its level. So a note isn't missed
+when you gain several levels at once. The notes stay until you click
+**Dismiss level notes** in interactive mode, or press the *Dismiss level
+notes* hotkey, which hides all notes shown. Notes for higher levels show
+when your character reaches them.
 
 The game reports level-ups of everyone in your area, party members included.
 Enter your character's name in the *Character* option to only count yours.
+
+### XP warning
+
+A character gets full experience only in zones whose area level is close to
+its own level: within 3 levels, and one level more for every 16 levels of
+the character. Outside that range, monsters give less experience, whether
+the zone is above or below your level.
+
+When you enter such a zone, the panel warns you, e.g. *Area level 9, 4 above
+yours: less XP*. It stays until you leave the zone or level up into the
+range. Towns and areas outside the campaign, like your hideout, never warn.
+Turn it off with the *XP warning* option.
 
 ## The editor
 
@@ -128,6 +157,20 @@ it comes back when you return to interactive mode.
 
 The Campaign Buddy picks up a saved route right away, so you can adjust your
 notes while you play.
+
+## Options
+
+| Option                  | Meaning                                                      |
+| ----------------------- | ------------------------------------------------------------ |
+| **Route file**          | The route to follow.                                         |
+| **Upcoming steps**      | How many of the following steps to list, from 0 to 10.       |
+| **Character**           | Only this character's level-ups count. Leave it empty to count every level-up in your area, party members' included. |
+| **XP warning**          | Warn when the zone gives less experience. On by default.     |
+| **Next step**           | A hotkey that moves on to the next step.                     |
+| **Previous step**       | A hotkey that goes back to the previous step.                |
+| **Dismiss level notes** | A hotkey that hides the level notes shown.                   |
+
+If a hotkey is already in use, the panel says so below the notes.
 
 ## Zone names
 

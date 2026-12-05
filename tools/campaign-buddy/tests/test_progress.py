@@ -1,8 +1,10 @@
 import pytest
 from poetk_campaign_buddy.progress import (
-    active_level_note,
+    active_level_notes,
     advance,
     clamp,
+    starts_new_character,
+    xp_level_gap,
 )
 from poetk_campaign_buddy.route import LevelNote, Route, Section, Step
 
@@ -62,23 +64,54 @@ class TestClamp:
         assert clamp(route(), 3) == 0
 
 
-class TestActiveLevelNote:
-    def test_no_note_before_the_first_level_up(self) -> None:
-        assert active_level_note(route(levels=(1,)), None, []) is None
+def levels(notes: list[LevelNote]) -> list[int]:
+    return [note.level for note in notes]
 
-    def test_no_note_below_the_lowest_level(self) -> None:
-        assert active_level_note(route(levels=(12,)), 11, []) is None
 
-    def test_highest_reached_note_applies(self) -> None:
-        note = active_level_note(route(levels=(12, 5, 20)), 14, [])
+class TestActiveLevelNotes:
+    def test_no_notes_before_the_first_level_up(self) -> None:
+        assert active_level_notes(route(levels=(1,)), None, []) == []
 
-        assert note == LevelNote(level=12, notes="At 12")
+    def test_no_notes_below_the_lowest_level(self) -> None:
+        assert active_level_notes(route(levels=(12,)), 11, []) == []
 
-    def test_dismissed_note_is_not_replaced_by_a_lower_one(self) -> None:
-        assert active_level_note(route(levels=(5, 12)), 14, [12]) is None
+    def test_every_reached_note_applies_lowest_first(self) -> None:
+        notes = active_level_notes(route(levels=(12, 5, 20)), 14, [])
 
-    def test_higher_note_replaces_a_dismissed_one(self) -> None:
-        note = active_level_note(route(levels=(5, 12)), 14, [5])
+        assert notes == [
+            LevelNote(level=5, notes="At 5"),
+            LevelNote(level=12, notes="At 12"),
+        ]
 
-        assert note is not None
-        assert note.level == 12
+    def test_dismissed_notes_dont_apply(self) -> None:
+        assert levels(active_level_notes(route(levels=(5, 12)), 14, [5])) == [12]
+
+
+class TestStartsNewCharacter:
+    @pytest.mark.parametrize("previous", [None, "G4_town", "HideoutFelled"])
+    def test_entering_the_riverbank_from_elsewhere(self, previous: str | None) -> None:
+        assert starts_new_character("G1_1", previous)
+
+    def test_not_entering_the_riverbank_again(self) -> None:
+        assert not starts_new_character("G1_1", "G1_1")
+
+    def test_not_entering_other_zones(self) -> None:
+        assert not starts_new_character("G1_2", None)
+
+
+class TestXpLevelGap:
+    @pytest.mark.parametrize(
+        ("character", "area", "gap"),
+        [
+            (10, 13, None),  # 3 levels are fine
+            (10, 7, None),
+            (10, 14, 4),
+            (10, 6, -4),
+            (32, 37, None),  # 5 levels are fine from level 32 on
+            (32, 38, 6),
+        ],
+    )
+    def test_gap_beyond_the_levels_for_full_experience(
+        self, character: int, area: int, gap: int | None
+    ) -> None:
+        assert xp_level_gap(character, area) == gap

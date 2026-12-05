@@ -97,22 +97,39 @@ class TestStepView:
 
 
 class TestLevelNoteView:
-    def test_is_hidden_without_a_note(self, qapp: object) -> None:
+    def test_is_hidden_without_notes(self, qapp: object) -> None:
         assert LevelNoteView().isHidden()
 
-    def test_shows_the_note(self, qapp: object) -> None:
+    def test_shows_each_note_under_its_level(self, qapp: object) -> None:
         view = LevelNoteView()
 
-        view.show_note(LevelNote(level=12, notes="Swap to **Lightning Arrow**"))
+        view.show_notes(
+            [
+                LevelNote(level=5, notes="Get a second skill"),
+                LevelNote(level=12, notes="Swap to **Lightning Arrow**"),
+            ]
+        )
 
         assert not view.isHidden()
-        assert view.heading.text() == "Level 12"
-        assert view.notes.text() == "Swap to Lightning Arrow"
+        assert [(heading.text(), text.text()) for heading, text in view.notes] == [
+            ("Level 5", "Get a second skill"),
+            ("Level 12", "Swap to Lightning Arrow"),
+        ]
 
-    def test_hides_when_the_note_goes_away(self, qapp: object) -> None:
+    def test_hides_the_text_of_a_note_without_one(self, qapp: object) -> None:
         view = LevelNoteView()
-        view.show_note(LevelNote(level=12))
 
-        view.show_note(None)
+        view.show_notes([LevelNote(level=12)])
+
+        [(heading, text)] = view.notes
+        assert not heading.isHidden()
+        assert text.isHidden()
+
+    def test_hides_when_the_notes_go_away(self, qapp: object) -> None:
+        view = LevelNoteView()
+        view.show_notes([LevelNote(level=12)])
+
+        view.show_notes([])
 
         assert view.isHidden()
+        assert view.notes == []

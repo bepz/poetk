@@ -1,4 +1,4 @@
-"""Where the player is on the route, and which level note applies.
+"""Where the player is on the route, and which level notes apply.
 
 The rules are deliberately simple: the route only moves on when the player
 enters the zone of the next step. Everything else, like a town portal, a
@@ -11,6 +11,9 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 
 from poetk_campaign_buddy.route import LevelNote, Route
+
+NEW_CHARACTER_AREA = "G1_1"
+"""The Riverbank, where every new character starts: there's no way back to it."""
 
 
 class Progress(BaseModel):
@@ -42,14 +45,35 @@ def clamp(route: Route, step: int) -> int:
     return max(0, min(step, len(route.steps) - 1))
 
 
-def active_level_note(
+def starts_new_character(area_id: str, previous_area_id: str | None) -> bool:
+    """Whether entering ``area_id`` means the player started a new character.
+
+    Entering The Riverbank again, e.g. after dying there, doesn't.
+    """
+    return area_id == NEW_CHARACTER_AREA and previous_area_id != NEW_CHARACTER_AREA
+
+
+def active_level_notes(
     route: Route, level: int | None, dismissed: list[int]
-) -> LevelNote | None:
-    """The note for the highest level reached, unless the user dismissed it."""
+) -> list[LevelNote]:
+    """The notes of the levels reached that the user didn't dismiss, lowest first."""
     if level is None:
-        return None
-    reached = [note for note in route.levels if note.level <= level]
-    if not reached:
-        return None
-    note = max(reached, key=lambda note: note.level)
-    return None if note.level in dismissed else note
+        return []
+    return sorted(
+        (
+            note
+            for note in route.levels
+            if note.level <= level and note.level not in dismissed
+        ),
+        key=lambda note: note.level,
+    )
+
+
+def xp_level_gap(character_level: int, area_level: int) -> int | None:
+    """How far the area level is above (+) or below (-) the character's level.
+
+    `None` while it is close enough for full experience: within 3 levels, and
+    one more for every 16 levels of the character.
+    """
+    gap = area_level - character_level
+    return gap if abs(gap) > 3 + character_level // 16 else None

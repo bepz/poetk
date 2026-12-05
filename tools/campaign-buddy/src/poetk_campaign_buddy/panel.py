@@ -1,6 +1,6 @@
 """Widgets shared by the companion and the editor's preview."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import override
 
 from PySide6.QtCore import QSize
@@ -83,21 +83,15 @@ class StepView(QWidget):
 
 
 class LevelNoteView(QWidget):
-    """Shows a level note."""
+    """Shows level notes, each under its level."""
 
     def __init__(self) -> None:
         """Create an empty, hidden view."""
         super().__init__()
-        self.heading = _label(theme.style_heading)
-        self.notes = MarkdownView(PANEL_WIDTH)
-        # A panel the user made taller gives the room to the step's notes.
-        self.notes.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
-        )
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.heading)
-        layout.addWidget(self.notes)
+        self.notes: list[tuple[QLabel, MarkdownView]] = []
+        """The heading and the text of each note shown."""
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
         self.setVisible(False)
 
     @override
@@ -105,9 +99,23 @@ class LevelNoteView(QWidget):
         """``PANEL_WIDTH`` wide, until the user resizes the panel."""
         return QSize(PANEL_WIDTH, super().sizeHint().height())
 
-    def show_note(self, note: LevelNote | None) -> None:
-        """Show ``note``, or hide the view if there is none."""
-        if note is not None:
-            self.heading.setText(f"Level {note.level}")
-            self.notes.show_markdown(note.notes)
-        self.setVisible(note is not None)
+    def show_notes(self, notes: Sequence[LevelNote]) -> None:
+        """Show ``notes`` in their order, or hide the view if there are none."""
+        for heading, text in self.notes:
+            for widget in (heading, text):
+                self._layout.removeWidget(widget)
+                widget.deleteLater()
+        self.notes = [self._add(note) for note in notes]
+        self.setVisible(bool(notes))
+
+    def _add(self, note: LevelNote) -> tuple[QLabel, MarkdownView]:
+        heading = _label(theme.style_heading)
+        heading.setText(f"Level {note.level}")
+        text = MarkdownView(PANEL_WIDTH)
+        text.show_markdown(note.notes)
+        text.setVisible(bool(note.notes))
+        # A panel the user made taller gives the room to the step's notes.
+        text.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self._layout.addWidget(heading)
+        self._layout.addWidget(text)
+        return heading, text
