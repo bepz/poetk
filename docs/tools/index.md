@@ -1,7 +1,7 @@
 # Built-in tools
 
-poetk comes with these tools. Each has a page in the options: tick the box
-in front of its name to enable it.
+poetk comes with these tools. Each has a page in the options: switch on
+the switch behind its name to enable it.
 
 | Tool                                  | What it does                                                         |
 | ------------------------------------- | -------------------------------------------------------------------- |

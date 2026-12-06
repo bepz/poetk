@@ -19,7 +19,6 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette
 from PySide6.QtWidgets import (
-    QApplication,
     QComboBox,
     QDialogButtonBox,
     QHBoxLayout,
@@ -54,16 +53,21 @@ SEPARATOR_ROLE = Qt.ItemDataRole.UserRole + 1
 
 _PAGE_INDEX_ROLE = Qt.ItemDataRole.UserRole + 2
 
-_ITEM_PADDING = 10  # Matches the padding of the list's items in the panel style.
-_CHECK_SIZE = 12
-_CHECK_GAP = 8
-_CHECK_MARGIN = 4
-"""Clicks this close to the checkbox count as clicks on it."""
+_ITEM_PADDING = 10
+"""Space between an entry's switch and the list's right edge."""
+_SWITCH_WIDTH = 26
+_SWITCH_HEIGHT = 14
+_SWITCH_GAP = 8
+"""Space between an entry's name and its switch."""
+_SWITCH_MARGIN = 4
+"""Clicks this close to the switch count as clicks on it."""
+_SWITCH_OFF_ALPHA = 60
+_KNOB_INSET = 2
 _DISABLED_TOOL_ALPHA = 120
 _SEPARATOR_HEIGHT = 13
 _SEPARATOR_ALPHA = 100
 
-ENABLE_HINT = "Tick to enable the tool, untick to disable it."
+ENABLE_HINT = "Switch on to enable the tool, off to disable it."
 LOCKED_HINT = "Fix poetk's options on the General page to enable or disable tools."
 NO_OPTIONS = "This tool has no options."
 
@@ -83,10 +87,16 @@ GGG_NOTICE = (
 """The notice Grinding Gear Games asks every Path of Exile tool to show."""
 
 
-class _PageListDelegate(QStyledItemDelegate):
-    """Draws the separator lines, and tool pages with a checkbox in front.
+_NAVIGATION_STYLE = "QListWidget::item { padding: 6px 0; }"
+"""The delegate draws the entries: their padding only sets their height."""
 
-    The checkbox enables or disables the tool; the rest of the entry chooses
+
+class _PageListDelegate(QStyledItemDelegate):
+    """Draws the separator lines, and the pages' names, tools with a switch.
+
+    The names start at the list's left edge, so they line up with the panel's
+    title: no box shows the chosen page, only its color. The switch behind a
+    tool's name enables or disables the tool; the rest of the entry chooses
     its page.
     """
 
@@ -99,10 +109,8 @@ class _PageListDelegate(QStyledItemDelegate):
     ) -> None:
         if index.data(SEPARATOR_ROLE):
             self._paint_separator(painter, option)
-        elif index.data(TOOL_PAGE_ROLE):
-            self._paint_tool_page(painter, option, index)
         else:
-            super().paint(painter, option, index)
+            self._paint_page(painter, option, index)
 
     def _paint_separator(self, painter: QPainter, option: QStyleOptionViewItem) -> None:
         line = QColor(option.palette.color(QPalette.ColorRole.HighlightedText))
@@ -111,12 +119,10 @@ class _PageListDelegate(QStyledItemDelegate):
         painter.save()
         painter.setPen(line)
         y = rect.center().y()
-        painter.drawLine(
-            rect.left() + _ITEM_PADDING, y, rect.right() - _ITEM_PADDING, y
-        )
+        painter.drawLine(rect.left(), y, rect.right() - _ITEM_PADDING, y)
         painter.restore()
 
-    def _paint_tool_page(
+    def _paint_page(
         self,
         painter: QPainter,
         option: QStyleOptionViewItem,
@@ -124,33 +130,28 @@ class _PageListDelegate(QStyledItemDelegate):
     ) -> None:
         item = QStyleOptionViewItem(option)
         self.initStyleOption(item, index)
-        text, item.text = item.text, ""
-        # Only the background, e.g. of the selected page: the checkbox and the
-        # text are drawn below.
-        item.features &= ~QStyleOptionViewItem.ViewItemFeature.HasCheckIndicator
-        style = item.widget.style() if item.widget else QApplication.style()
-        style.drawControl(
-            QStyle.ControlElement.CE_ItemViewItem, item, painter, item.widget
-        )
-
-        selected = bool(item.state & QStyle.StateFlag.State_Selected)
-        enabled = _is_checked(index)
-        gold = item.palette.color(QPalette.ColorRole.HighlightedText)
-        text_color = gold if selected else item.palette.color(QPalette.ColorRole.Text)
-        if not enabled:
-            text_color.setAlpha(_DISABLED_TOOL_ALPHA)
-        check = _check_rect(item.rect)
+        colors = theme.current()
+        if item.state & QStyle.StateFlag.State_Selected:
+            text_color = QColor(colors.accent)
+        elif item.state & QStyle.StateFlag.State_MouseOver:
+            text_color = QColor(colors.text)
+        else:
+            text_color = QColor(colors.dim)
+        name_rect = QRectF(item.rect)
+        switch = _switch_rect(item.rect)
+        is_tool = bool(index.data(TOOL_PAGE_ROLE))
+        if is_tool:
+            name_rect.setRight(switch.left() - _SWITCH_GAP)
+            if not _is_checked(index):
+                text_color.setAlpha(_DISABLED_TOOL_ALPHA)
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(gold)
-        painter.setBrush(gold if enabled else Qt.BrushStyle.NoBrush)
-        painter.drawRoundedRect(check.adjusted(0.5, 0.5, -0.5, -0.5), 3, 3)
         painter.setPen(text_color)
         painter.setFont(item.font)
-        text_left = check.right() + _CHECK_GAP
-        text_rect = item.rect.adjusted(int(text_left) - item.rect.left(), 0, 0, 0)
-        painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter, text)
+        painter.drawText(name_rect, Qt.AlignmentFlag.AlignVCenter, item.text)
+        if is_tool:
+            _paint_switch(painter, switch, _is_checked(index))
         painter.restore()
 
     @override
@@ -161,38 +162,35 @@ class _PageListDelegate(QStyledItemDelegate):
         option: QStyleOptionViewItem,
         index: QModelIndex | QPersistentModelIndex,
     ) -> bool:
-        """Toggle a tool when its checkbox is clicked."""
-        # Qt lets the user tick every entry by default, also the pages that
-        # aren't tools and so have no checkbox.
-        has_checkbox = index.data(Qt.ItemDataRole.CheckStateRole) is not None
-        checkable = has_checkbox and bool(
-            index.flags() & Qt.ItemFlag.ItemIsUserCheckable
-        )
-        if (
-            checkable
-            and isinstance(event, QMouseEvent)
+        """Toggle a tool when its switch is clicked, or Space pressed on it."""
+        if not isinstance(event, QMouseEvent):
+            return super().editorEvent(event, model, option, index)
+        on_switch = (
+            index.data(Qt.ItemDataRole.CheckStateRole) is not None
             and event.button() is Qt.MouseButton.LeftButton
-            and _check_rect(option.rect)
-            .adjusted(-_CHECK_MARGIN, -_CHECK_MARGIN, _CHECK_MARGIN, _CHECK_MARGIN)
+            and _switch_rect(option.rect)
+            .adjusted(-_SWITCH_MARGIN, -_SWITCH_MARGIN, _SWITCH_MARGIN, _SWITCH_MARGIN)
             .contains(event.position())
-        ):
-            if event.type() is QEvent.Type.MouseButtonRelease:
-                state = (
-                    Qt.CheckState.Unchecked
-                    if _is_checked(index)
-                    else Qt.CheckState.Checked
-                )
-                model.setData(index, state, Qt.ItemDataRole.CheckStateRole)
-            # Clicks on the checkbox don't choose the page.
-            return True
-        return super().editorEvent(event, model, option, index)
+        )
+        if not on_switch:
+            # Not Qt's own handling: it would toggle a tool on a click at the
+            # start of its name, where Qt puts a checkbox.
+            return False
+        switchable = bool(index.flags() & Qt.ItemFlag.ItemIsUserCheckable)
+        if switchable and event.type() is QEvent.Type.MouseButtonRelease:
+            state = (
+                Qt.CheckState.Unchecked if _is_checked(index) else Qt.CheckState.Checked
+            )
+            model.setData(index, state, Qt.ItemDataRole.CheckStateRole)
+        # Clicks on the switch don't choose the page.
+        return True
 
 
 class OptionsPanel(QWidget):
     """Options on pages that the user picks from a list on the left.
 
     The pages are *General* for poetk itself, one page for each tool, and
-    *About*. A checkbox in front of each tool's entry enables or disables it.
+    *About*. A switch behind each tool's entry enables or disables it.
     Changes are validated and saved on OK or Apply. A page whose saved options
     are invalid shows the problems and offers to resolve them.
     """
@@ -236,6 +234,8 @@ class OptionsPanel(QWidget):
         self.navigation = QListWidget()
         self.navigation.setFixedWidth(_NAVIGATION_WIDTH)
         self.navigation.setItemDelegate(_PageListDelegate(self.navigation))
+        self.navigation.setMouseTracking(True)  # Hovered names light up.
+        self.navigation.setStyleSheet(_NAVIGATION_STYLE)
         self.pages = QStackedWidget()
         self.navigation.currentItemChanged.connect(
             lambda current, previous: self._show_page_of(current)
@@ -513,13 +513,33 @@ class OptionsPanel(QWidget):
         self.show_page(current)
 
 
-def _check_rect(rect: QRect) -> QRectF:
-    """Where the checkbox of a tool's entry in the page list is."""
+def _switch_rect(rect: QRect) -> QRectF:
+    """Where the switch of a tool's entry in the page list is: at its end."""
     return QRectF(
-        rect.left() + _ITEM_PADDING,
-        rect.center().y() - _CHECK_SIZE / 2 + 1,
-        _CHECK_SIZE,
-        _CHECK_SIZE,
+        rect.right() + 1 - _ITEM_PADDING - _SWITCH_WIDTH,
+        rect.top() + (rect.height() - _SWITCH_HEIGHT) / 2,
+        _SWITCH_WIDTH,
+        _SWITCH_HEIGHT,
+    )
+
+
+def _paint_switch(painter: QPainter, rect: QRectF, on: bool) -> None:
+    """Draw an on/off switch: a track, with its knob at the right when on."""
+    colors = theme.current()
+    track = QColor(colors.accent)
+    if not on:
+        track.setAlpha(_SWITCH_OFF_ALPHA)
+    radius = rect.height() / 2
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(track)
+    painter.drawRoundedRect(rect, radius, radius)
+    knob_size = rect.height() - 2 * _KNOB_INSET
+    knob_left = (
+        rect.right() - _KNOB_INSET - knob_size if on else rect.left() + _KNOB_INSET
+    )
+    painter.setBrush(QColor(colors.background if on else colors.dim))
+    painter.drawEllipse(
+        QRectF(knob_left, rect.top() + _KNOB_INSET, knob_size, knob_size)
     )
 
 

@@ -104,8 +104,8 @@ General
     already set.
 
 One page per tool
-:   The options of each installed tool. The box in front of a tool's name
-    enables or disables it: tick it to run the tool, untick it to stop it.
+:   The options of each installed tool. The switch behind a tool's name
+    enables or disables it: switch it on to run the tool, off to stop it.
     Names of disabled tools are dimmed, but you can still set their options.
 
 About

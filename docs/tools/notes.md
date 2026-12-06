@@ -5,7 +5,7 @@ leveling checklist, a crafting recipe. Each note panel shows one note, and
 you can open as many note panels as you like. In interactive mode, an
 editor panel lets you write notes, and add, rename or delete them.
 
-Enable it by ticking its box in the list of pages in the options.
+Enable it with its switch in the list of pages in the options.
 
 ## Note panels
 

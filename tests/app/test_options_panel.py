@@ -106,25 +106,32 @@ def button(page: QWidget, text: str) -> QPushButton:
 
 
 def set_enabled(panel: OptionsPanel, tool_id: str, enabled: bool) -> None:
-    """Tick or untick the tool's checkbox in the page list."""
+    """Switch the tool on or off in the page list."""
     panel.tool_item(tool_id).setCheckState(
         Qt.CheckState.Checked if enabled else Qt.CheckState.Unchecked
     )
 
 
-def click_entry(panel: OptionsPanel, tool_id: str, qtbot: QtBot, x: int) -> None:
-    """Click the tool's entry in the page list, ``x`` pixels from its left."""
-    click_item(panel, panel.tool_item(tool_id), qtbot, x)
+def click_name(panel: OptionsPanel, item: QListWidgetItem, qtbot: QtBot) -> None:
+    """Click the name of ``item`` in the page list."""
+    rect = panel.navigation.visualItemRect(item)
+    click_list(panel, qtbot, QPoint(rect.left() + 16, rect.center().y()))
 
 
-def click_item(
-    panel: OptionsPanel, item: QListWidgetItem, qtbot: QtBot, x: int
-) -> None:
-    """Click ``item`` in the page list, ``x`` pixels from its left."""
-    navigation = panel.navigation
-    rect = navigation.visualItemRect(item)
-    position = QPoint(rect.left() + x, rect.center().y())
-    qtbot.mouseClick(navigation.viewport(), Qt.MouseButton.LeftButton, pos=position)
+def click_end(panel: OptionsPanel, item: QListWidgetItem, qtbot: QtBot) -> None:
+    """Click the end of ``item`` in the page list, where a tool has its switch."""
+    rect = panel.navigation.visualItemRect(item)
+    click_list(panel, qtbot, QPoint(rect.right() - 20, rect.center().y()))
+
+
+def click_switch(panel: OptionsPanel, tool_id: str, qtbot: QtBot) -> None:
+    """Click the switch of the tool's entry in the page list."""
+    click_end(panel, panel.tool_item(tool_id), qtbot)
+
+
+def click_list(panel: OptionsPanel, qtbot: QtBot, position: QPoint) -> None:
+    viewport = panel.navigation.viewport()
+    qtbot.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=position)
 
 
 def texts(page: QWidget) -> str:
@@ -227,21 +234,41 @@ def test_enabling_a_tool_is_saved(
     assert global_config.value.enabled_tools == {"counter": True}
 
 
-def test_clicking_the_checkbox_toggles_the_tool(
+def test_clicking_the_switch_toggles_the_tool(
     panel: OptionsPanel, qtbot: QtBot
 ) -> None:
     panel.show()
     qtbot.waitExposed(panel)
     panel.show_page("General")
 
-    click_entry(panel, "counter", qtbot, x=16)
+    click_switch(panel, "counter", qtbot)
 
     assert panel.tool_item("counter").checkState() is Qt.CheckState.Unchecked
     assert panel.navigation.currentItem().text() == "General"
 
 
+def test_space_toggles_the_chosen_tool(panel: OptionsPanel, qtbot: QtBot) -> None:
+    panel.show()
+    qtbot.waitExposed(panel)
+    panel.show_page("Counter")
+
+    qtbot.keyClick(panel.navigation, Qt.Key.Key_Space)
+
+    assert panel.tool_item("counter").checkState() is Qt.CheckState.Unchecked
+
+
+def test_page_list_draws_a_hovered_tool(panel: OptionsPanel, qtbot: QtBot) -> None:
+    panel.show()
+    qtbot.waitExposed(panel)
+    rect = panel.navigation.visualItemRect(panel.tool_item("counter"))
+
+    qtbot.mouseMove(panel.navigation.viewport(), rect.center())
+
+    assert not panel.navigation.grab().isNull()
+
+
 @pytest.mark.parametrize("title", ["General", "About"])
-def test_pages_without_a_checkbox_show_wherever_they_are_clicked(
+def test_pages_without_a_switch_show_wherever_they_are_clicked(
     panel: OptionsPanel, qtbot: QtBot, title: str
 ) -> None:
     panel.show()
@@ -249,7 +276,7 @@ def test_pages_without_a_checkbox_show_wherever_they_are_clicked(
     panel.show_page("Counter")
     (item,) = panel.navigation.findItems(title, Qt.MatchFlag.MatchExactly)
 
-    click_item(panel, item, qtbot, x=16)
+    click_end(panel, item, qtbot)
 
     assert panel.navigation.currentItem().text() == title
     assert item.data(Qt.ItemDataRole.CheckStateRole) is None
@@ -337,7 +364,7 @@ def test_clicking_the_name_shows_the_page(panel: OptionsPanel, qtbot: QtBot) -> 
     qtbot.waitExposed(panel)
     panel.show_page("General")
 
-    click_entry(panel, "counter", qtbot, x=80)
+    click_name(panel, panel.tool_item("counter"), qtbot)
 
     assert panel.tool_item("counter").checkState() is Qt.CheckState.Checked
     assert panel.navigation.currentItem().text() == "Counter"
@@ -586,7 +613,7 @@ class TestInvalidGlobalOptions:
         panel.show()
         qtbot.waitExposed(panel)
 
-        click_entry(panel, "counter", qtbot, x=16)
+        click_switch(panel, "counter", qtbot)
 
         assert not item.flags() & Qt.ItemFlag.ItemIsUserCheckable
         assert item.checkState() is Qt.CheckState.Checked

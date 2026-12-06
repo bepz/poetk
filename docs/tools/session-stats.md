@@ -4,7 +4,7 @@ Session Stats shows the statistics of your current play session: how long
 you've played, how often you died, how many levels you gained, how many
 areas you entered, and how long you've been in the current area.
 
-Enable it by ticking its box in the list of pages in the options.
+Enable it with its switch in the list of pages in the options.
 
 It's also the example that [Writing tools](../writing-tools.md) walks
 through, if you want to see how a tool like it is made.

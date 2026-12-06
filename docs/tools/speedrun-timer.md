@@ -5,7 +5,7 @@ way: the zones you went through and how long you spent in each, your
 level-ups, and your deaths. It saves runs to files, to keep them or to share
 them.
 
-Enable it by ticking its box in the list of pages in the options.
+Enable it with its switch in the list of pages in the options.
 
 ## The timer
 

@@ -5,7 +5,7 @@ messages, and writes them into the game for you: press a hotkey, and a
 radial menu with your texts opens around the mouse. Click one, and it is
 written where the game's cursor is.
 
-Enable it by ticking its box in the list of pages in the options, then set
+Enable it with its switch in the list of pages in the options, then set
 its hotkey under *Hotkeys* on its page.
 
 ## Your texts
