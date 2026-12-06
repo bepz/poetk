@@ -13,13 +13,13 @@ from PySide6.QtWidgets import QApplication, QWidget
 from poetk import Zone, ZoneGroup, ZoneList
 
 
-def zone(zone_id: str, name: str, level: int) -> Zone:
+def zone(zone_id: str, name: str, level: int, town: bool = False) -> Zone:
     """A zone with only what the tests look at."""
     return Zone(
         id=zone_id,
         name=name,
         level=level,
-        town=False,
+        town=town,
         waypoint=True,
         parent_town=None,
         bosses=[],
@@ -31,7 +31,15 @@ def zone(zone_id: str, name: str, level: int) -> Zone:
 ZONES = ZoneList(
     source="test",
     license="test",
-    groups=[ZoneGroup(name="Act 1", zones=[zone("G1_2", "Clearfell", 2)])],
+    groups=[
+        ZoneGroup(
+            name="Act 1",
+            zones=[
+                zone("G1_town", "Clearfell Encampment", 15, town=True),
+                zone("G1_2", "Clearfell", 2),
+            ],
+        )
+    ],
 )
 
 ROUTE = Route(
@@ -72,6 +80,36 @@ class TestStepView:
         assert view.breadcrumbs.text() == "Act 1 / Clearfell"
         assert view.notes.text() == "Find Mud Burrow\nSkip the altar"
         assert view.upcoming.text() == "Then: The Burrow\nThen: G1_9"
+
+    def test_marks_the_towns_that_follow_with_a_house(self, qapp: object) -> None:
+        route = Route(
+            name="Test",
+            sections=[
+                Section(
+                    name="Act 1",
+                    steps=[Step(zone="G1_2"), Step(zone="G1_town"), Step(zone="G1_9")],
+                )
+            ],
+        )
+        view = StepView()
+
+        view.show_step(route, 0, 2, ZONES)
+
+        assert view.upcoming.text() == "Then: Clearfell Encampment\nThen: G1_9"
+        assert view.upcoming.towns == [True, False]
+        assert not view.grab().isNull()
+
+    def test_upcoming_steps_show_no_window_of_their_own(
+        self, qapp: QApplication
+    ) -> None:
+        view = StepView()
+        windows = WindowsShown()
+        qapp.installEventFilter(windows)
+
+        view.show_step(ROUTE, 0, 2, ZONES)
+
+        qapp.removeEventFilter(windows)
+        assert windows.shown == []
 
     def test_lists_only_the_steps_that_follow(self, qapp: object) -> None:
         view = StepView()

@@ -4,19 +4,24 @@ from collections.abc import Callable, Sequence
 from typing import override
 
 from PySide6.QtCore import QSize
+from PySide6.QtGui import QPainter, QPaintEvent
 from PySide6.QtWidgets import (
+    QHBoxLayout,
     QLabel,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
-from poetk import MarkdownView, ZoneList, theme
+from poetk import TOWN_ICON, MarkdownView, ZoneList, theme
 from poetk_campaign_guide.route import LevelNote, Route, Step
 
 PANEL_WIDTH = 320
 """Notes wrap at this width, so long notes don't stretch the panel. The
 widgets grow into a panel the user made wider."""
+
+_TOWN_MARK_SIZE = QSize(14, 14)
+_TOWN_MARK_GAP = 4
 
 
 def step_title(step: Step, zones: ZoneList) -> str:
@@ -32,6 +37,83 @@ def _label(style: Callable[[QLabel], None]) -> QLabel:
     return label
 
 
+def is_town(step: Step, zones: ZoneList) -> bool:
+    """Whether the step's zone is a town."""
+    zone = zones.zone(step.zone)
+    return zone is not None and zone.town
+
+
+class _TownMark(QWidget):
+    """The house that marks a town, in the theme's accent like in the editor."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._icon = theme.icon(TOWN_ICON)
+        self.setFixedSize(_TOWN_MARK_SIZE)
+
+    @override
+    def paintEvent(self, event: QPaintEvent) -> None:
+        painter = QPainter(self)
+        self._icon.paint(painter, self.rect())
+        painter.end()
+
+
+class UpcomingSteps(QWidget):
+    """The steps that come next, one line each, with a house before towns.
+
+    Like a `QLabel`, `text` is what it shows, here without the houses.
+    """
+
+    def __init__(self) -> None:
+        """Create an empty list."""
+        super().__init__()
+        self._rows: list[tuple[QWidget, _TownMark, QLabel]] = []
+        self._shown = 0
+        self._layout = QVBoxLayout(self)
+        self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.setSpacing(0)
+
+    def show_steps(self, steps: Sequence[tuple[str, bool]]) -> None:
+        """Show each step's title and whether it is a town, as ``(title, town)``."""
+        while len(self._rows) < len(steps):
+            self._add_row()
+        for (row, mark, title), (text, town) in zip(self._rows, steps, strict=False):
+            title.setText(text)
+            mark.setVisible(town)
+            row.setVisible(True)
+        for row, _mark, _title in self._rows[len(steps) :]:
+            row.setVisible(False)
+        self._shown = len(steps)
+
+    def text(self) -> str:
+        """The lines shown, e.g. ``"Then: Mud Burrow"``."""
+        return "\n".join(f"Then: {title.text()}" for _, _, title in self._shown_rows())
+
+    @property
+    def towns(self) -> list[bool]:
+        """Whether each step shown is marked as a town."""
+        return [not mark.isHidden() for _, mark, _ in self._shown_rows()]
+
+    def _shown_rows(self) -> list[tuple[QWidget, _TownMark, QLabel]]:
+        return self._rows[: self._shown]
+
+    def _add_row(self) -> None:
+        # In the list right away: shown before, a row would be a window of
+        # its own, which takes the foreground from the game.
+        row = QWidget()
+        self._layout.addWidget(row)
+        then, title = _label(theme.style_dim), _label(theme.style_dim)
+        then.setText("Then:")
+        mark = _TownMark()
+        line = QHBoxLayout(row)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(_TOWN_MARK_GAP)
+        line.addWidget(then)
+        line.addWidget(mark)
+        line.addWidget(title, stretch=1)
+        self._rows.append((row, mark, title))
+
+
 class StepView(QWidget):
     """Shows a step of the route: where it is, its notes and what follows."""
 
@@ -40,7 +122,7 @@ class StepView(QWidget):
         super().__init__()
         self.breadcrumbs = _label(theme.style_heading)
         self.notes = MarkdownView(PANEL_WIDTH)
-        self.upcoming = _label(theme.style_dim)
+        self.upcoming = UpcomingSteps()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         for part in self._parts():
@@ -55,7 +137,7 @@ class StepView(QWidget):
         """Show only ``text``, e.g. because there is no route."""
         self.breadcrumbs.setText("")
         self.notes.show_text(text)
-        self.upcoming.setText("")
+        self.upcoming.show_steps([])
         self._hide_empty()
 
     def show_step(
@@ -69,12 +151,12 @@ class StepView(QWidget):
             f"{current.section.name} / {step_title(current.step, zones)}"
         )
         self.notes.show_markdown(current.step.notes)
-        self.upcoming.setText(
-            "\n".join(f"Then: {step_title(s.step, zones)}" for s in following)
+        self.upcoming.show_steps(
+            [(step_title(s.step, zones), is_town(s.step, zones)) for s in following]
         )
         self._hide_empty()
 
-    def _parts(self) -> tuple[QLabel | MarkdownView, ...]:
+    def _parts(self) -> tuple[QLabel | MarkdownView | UpcomingSteps, ...]:
         return (self.breadcrumbs, self.notes, self.upcoming)
 
     def _hide_empty(self) -> None:

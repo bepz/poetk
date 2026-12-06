@@ -72,7 +72,8 @@ panel's title then names the route, and the panel shows:
 - a warning if the zone gives less experience, see [XP warning](#xp-warning),
 - where you are, as *section / step*,
 - the step's notes,
-- the next steps, as many as set in *Upcoming steps*,
+- the next steps, as many as set in *Upcoming steps*, with a house before
+  the towns,
 - the level notes for the levels your character has reached.
 
 The route moves on when you enter **the zone of the next step**, and only
