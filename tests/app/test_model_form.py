@@ -22,7 +22,7 @@ from pytestqt.qtbot import QtBot
 
 from poetk.app.model_form import ModelForm, create_editor
 from poetk.hotkeys import Hotkey
-from poetk.options import Editor, EditorContext, Placeholder
+from poetk.options import Editor, EditorContext, Group, Placeholder
 from poetk.zones import ZoneId, ZonePicker
 
 
@@ -140,6 +140,26 @@ def test_hotkeys_come_last_under_their_own_heading(qtbot: QtBot) -> None:
     form = ModelForm(Options, Options())
 
     assert row_labels(form)[-3:] == ["Hotkeys", "Toggle hotkey", "Finish hotkey"]
+
+
+class GroupedOptions(BaseModel):
+    show_splits: Annotated[bool, Group("Splits")] = True
+    hotkey: Hotkey = "Ctrl+F1"
+    name: str = ""
+    split_count: Annotated[int, Group("Splits")] = 10
+
+
+def test_options_of_a_group_come_together_under_its_heading(qtbot: QtBot) -> None:
+    form = ModelForm(GroupedOptions, GroupedOptions())
+
+    assert row_labels(form) == [
+        "Name",
+        "Splits",
+        "Show splits",
+        "Split count",
+        "Hotkeys",
+        "Hotkey",
+    ]
 
 
 def test_form_without_hotkeys_has_no_heading(qtbot: QtBot) -> None:

@@ -8,6 +8,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import (
     QDialogButtonBox,
     QDoubleSpinBox,
+    QFormLayout,
     QLabel,
     QLineEdit,
     QListWidgetItem,
@@ -255,6 +256,26 @@ def test_pages_without_a_checkbox_show_wherever_they_are_clicked(
 
 
 UPDATE_OPTIONS = ["check_for_updates", "update_check_interval"]
+
+
+def test_update_options_have_a_heading_before_the_hotkeys(panel: OptionsPanel) -> None:
+    form = find(panel.show_page("General"), ModelForm)
+    layout = form.layout()
+    assert isinstance(layout, QFormLayout)
+    labels = [
+        label.text()
+        for row in range(layout.rowCount())
+        for role in (QFormLayout.ItemRole.LabelRole, QFormLayout.ItemRole.SpanningRole)
+        if (item := layout.itemAt(row, role))
+        and isinstance(label := item.widget(), QLabel)
+    ]
+
+    updates = labels.index("Updates")
+    assert labels[updates + 1 : updates + 3] == [
+        "Check for updates",
+        "Check interval (minutes)",
+    ]
+    assert labels.index("Hotkeys") > updates
 
 
 def test_general_page_can_check_for_updates(

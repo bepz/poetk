@@ -105,6 +105,21 @@ class NotesConfig(BaseModel):
     character: Annotated[str | None, Placeholder("Every character")] = None
 ```
 
+Hotkeys are listed last, under a *Hotkeys* heading. To list other options
+together under a heading of their own, give each a `Group`:
+
+```python
+from poetk import Group
+
+
+class TimerConfig(BaseModel):
+    show_splits: Annotated[bool, Group("Splits")] = True
+    split_count: Annotated[int, Group("Splits")] = 10
+```
+
+Groups come after the options without one, in the order of their first
+option.
+
 A `ZoneId` is the area id of a zone, such as `G1_1`, which the user picks by
 the zone's name:
 

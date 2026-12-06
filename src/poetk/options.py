@@ -64,6 +64,19 @@ class Placeholder:
         return self.text
 
 
+@dataclass(frozen=True)
+class Group:
+    """Lists an option under a heading, after the options without one.
+
+    Put it in the metadata of each option of the group, e.g.
+    ``Annotated[bool, Group("Updates")]``. Groups show in the order of their
+    first option, each with its options in the order of their fields.
+    """
+
+    name: str
+    """The heading."""
+
+
 class OptionEditor(ABC):
     """Gives an option type its own editor in the options."""
 
@@ -95,6 +108,15 @@ def unwrap_optional(annotation: Any) -> tuple[Any, bool]:
 def option_editor(field: FieldInfo) -> OptionEditor | None:
     """The editor the type of ``field`` brings, if any."""
     return _find(field, OptionEditor)
+
+
+def option_group(field: FieldInfo) -> str | None:
+    """The heading ``field`` is listed under: its `Group`'s, or its type's."""
+    group = _find(field, Group)
+    if group is not None:
+        return group.name
+    editor = option_editor(field)
+    return None if editor is None else editor.group
 
 
 def placeholder(field: FieldInfo) -> Placeholder | None:

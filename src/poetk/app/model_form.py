@@ -3,8 +3,9 @@
 Each field gets an editor that matches its type. The field's ``title`` is the
 label, its ``description`` the tooltip, and ``ge``/``le`` constraints limit
 number inputs. Option types can bring their own editor, see
-`poetk.options`; those with a group, like hotkeys, are listed last, under
-the group's heading. Fields of unsupported types are shown read-only.
+`poetk.options`. Fields with a group, like hotkeys or those marked with
+`Group`, are listed last, under the group's heading. Fields of unsupported
+types are shown read-only.
 
 An empty text or path field shows in gray what it stands for, and means
 that: the field's default, or `None` for an optional field, whose
@@ -38,6 +39,7 @@ from poetk.options import (
     Editor,
     EditorContext,
     option_editor,
+    option_group,
     placeholder,
     unwrap_optional,
 )
@@ -60,7 +62,7 @@ class ModelForm(QWidget):
     ) -> None:
         """Create editors for the fields of ``model``, filled from ``value``.
 
-        Fields whose editor has a group come last, under the group's name.
+        Fields with a group come last, under the group's name.
         ``on_recording`` is called with `True` when a field starts recording
         keys, like a hotkey's, and with `False` when it stops. ``data_dir``
         is the data folder of the tool whose options these are.
@@ -75,9 +77,7 @@ class ModelForm(QWidget):
         groups: dict[str | None, list[str]] = {None: []}
         for name, field in model.model_fields.items():
             if name not in exclude:
-                editor = option_editor(field)
-                group = editor.group if editor is not None else None
-                groups.setdefault(group, []).append(name)
+                groups.setdefault(option_group(field), []).append(name)
         for group, names in groups.items():
             if group is not None:
                 self._add_heading(group)

@@ -1,10 +1,12 @@
 """poetk's own options, stored in the ``poetk`` section of the options file."""
 
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import BaseModel, Field
 
 from poetk.hotkeys import Hotkey
+from poetk.options import Group
 from poetk.theme import ThemeName
 
 GLOBAL_SECTION = "poetk"
@@ -18,11 +20,6 @@ class GlobalConfig(BaseModel):
         title="Client log path",
         description="Path to the game's Client.txt. Leave empty to auto-detect.",
     )
-    toggle_shortcut: Hotkey = Field(
-        default="Ctrl+Shift+Space",
-        title="Mode toggle",
-        description="Switches the overlay between passive and interactive mode.",
-    )
     overlay_opacity: float = Field(
         default=0.9,
         ge=0.1,
@@ -34,17 +31,23 @@ class GlobalConfig(BaseModel):
         title="Theme",
         description="How the overlay looks. Applies as soon as you choose one.",
     )
-    check_for_updates: bool = Field(
+    # Listed under their own heading, before the hotkeys.
+    check_for_updates: Annotated[bool, Group("Updates")] = Field(
         default=True,
         title="Check for updates",
         description="Look for new poetk releases on GitHub and offer to install them.",
     )
-    update_check_interval: int = Field(
+    update_check_interval: Annotated[int, Group("Updates")] = Field(
         default=60,
         ge=5,
         le=24 * 60,
         title="Check interval (minutes)",
         description="How long poetk waits between two checks for updates.",
+    )
+    toggle_shortcut: Hotkey = Field(
+        default="Ctrl+Shift+Space",
+        title="Mode toggle",
+        description="Switches the overlay between passive and interactive mode.",
     )
     enabled_tools: dict[str, bool] = Field(
         default_factory=dict,
