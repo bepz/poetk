@@ -113,9 +113,11 @@ class LevelNoteView(QWidget):
         heading.setText(f"Level {note.level}")
         text = MarkdownView(PANEL_WIDTH)
         text.show_markdown(note.notes)
-        text.setVisible(bool(note.notes))
         # A panel the user made taller gives the room to the step's notes.
         text.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self._layout.addWidget(heading)
         self._layout.addWidget(text)
+        # Only once it's in the view: shown before, it would be a window of
+        # its own, which takes the foreground from the game.
+        text.setVisible(bool(note.notes))
         return heading, text

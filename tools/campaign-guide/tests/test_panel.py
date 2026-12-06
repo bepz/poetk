@@ -1,3 +1,5 @@
+from typing import override
+
 import pytest
 from poetk_campaign_guide.panel import (
     LevelNoteView,
@@ -5,6 +7,8 @@ from poetk_campaign_guide.panel import (
     step_title,
 )
 from poetk_campaign_guide.route import LevelNote, Route, Section, Step
+from PySide6.QtCore import QEvent, QObject
+from PySide6.QtWidgets import QApplication, QWidget
 
 from poetk import Zone, ZoneGroup, ZoneList
 
@@ -96,6 +100,24 @@ class TestStepView:
         assert view.upcoming.isHidden()
 
 
+class WindowsShown(QObject):
+    """Notes the widgets that show as windows of their own."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.shown: list[QWidget] = []
+
+    @override
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if (
+            event.type() is QEvent.Type.Show
+            and isinstance(watched, QWidget)
+            and watched.isWindow()
+        ):
+            self.shown.append(watched)
+        return False
+
+
 class TestLevelNoteView:
     def test_is_hidden_without_notes(self, qapp: object) -> None:
         assert LevelNoteView().isHidden()
@@ -124,6 +146,20 @@ class TestLevelNoteView:
         [(heading, text)] = view.notes
         assert not heading.isHidden()
         assert text.isHidden()
+
+    def test_shows_no_window_of_its_own(self, qapp: QApplication) -> None:
+        # A note shown before it's in the view would briefly be a window: it
+        # takes the foreground from the game, which hides the overlay.
+        panel = QWidget()
+        view = LevelNoteView()
+        view.setParent(panel)  # Like on the Campaign Guide's panel.
+        windows = WindowsShown()
+        qapp.installEventFilter(windows)
+
+        view.show_notes([LevelNote(level=12, notes="Swap to *Lightning Arrow*")])
+
+        qapp.removeEventFilter(windows)
+        assert windows.shown == []
 
     def test_hides_when_the_notes_go_away(self, qapp: object) -> None:
         view = LevelNoteView()
