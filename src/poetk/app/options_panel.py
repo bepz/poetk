@@ -39,6 +39,7 @@ from poetk import theme
 from poetk.app.global_config import GlobalConfig
 from poetk.app.model_form import ModelForm
 from poetk.app.tool_manager import ToolManager
+from poetk.app.updates import UpdateCheck, Updater
 from poetk.config import ConfigSection, Resolution
 
 type Resolve = Callable[[ConfigSection[Any], Resolution], None]
@@ -212,21 +213,21 @@ class OptionsPanel(QWidget):
         resolve: Resolve,
         on_recording: Callable[[bool], None] = lambda recording: None,
         detect_client_log: Callable[[], Path | None] = lambda: None,
-        update_check: Callable[[], QWidget] | None = None,
+        updater: Updater | None = None,
     ) -> None:
         """Create the panel.
 
         ``resolve`` is called to fix an invalid section, and ``on_recording``
         when a hotkey field starts or stops recording keys.
         ``detect_client_log`` finds the client log poetk uses while the
-        option for its path is empty. ``update_check`` makes what checks for
-        updates right away, shown below the option for how often poetk does,
-        if poetk can update itself.
+        option for its path is empty. ``updater`` checks for updates right
+        away from the options; without one, poetk can't update itself, and
+        its update options are grayed out.
         """
         super().__init__()
         self._on_recording = on_recording
         self._detect_client_log = detect_client_log
-        self._update_check = update_check
+        self._updater = updater
         self.setMinimumSize(760, 460)
         self._global_config = global_config
         self._tools = tools
@@ -399,6 +400,13 @@ class OptionsPanel(QWidget):
             lambda: self.theme_previewed.emit(theme.THEMES[choice.currentData()])
         )
 
+    def _add_update_check(self, form: ModelForm) -> None:
+        form.add_row_below("update_check_interval", UpdateCheck(self._updater))
+        if self._updater is None:
+            # Shown as saved, so they still apply to an installed poetk.
+            for name in ("check_for_updates", "update_check_interval"):
+                form.editor(name).widget.setEnabled(False)
+
     def _general_page(self) -> QWidget:
         page, layout = _page("General")
         if self._global_config.is_valid:
@@ -411,10 +419,7 @@ class OptionsPanel(QWidget):
             )
             layout.addWidget(self._general_form)
             self._preview_themes(self._general_form)
-            if self._update_check is not None:
-                self._general_form.add_row_below(
-                    "update_check_interval", self._update_check()
-                )
+            self._add_update_check(self._general_form)
         else:
             layout.addWidget(self._resolution(self._global_config))
 

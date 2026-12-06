@@ -37,9 +37,12 @@ from poetk.widgets import MarkdownView
 REPOSITORY_URL = "https://github.com/bepz/poetk"
 
 UPDATES_FILE_NAME = "updates.json"
+"""Stored next to the configuration file."""
+
+CANT_UPDATE = "Only poetk installed from a release updates itself."
+"""Shown in the options of poetk run from source or an unpacked build."""
 
 _MINUTE_MS = 60 * 1000
-"""Stored next to the configuration file."""
 
 
 logger = logging.getLogger(__name__)
@@ -568,14 +571,15 @@ class UpdateCheck(QWidget):
     like one found by the regular checks.
     """
 
-    def __init__(self, updater: Updater) -> None:
-        """Check with ``updater``."""
+    def __init__(self, updater: Updater | None) -> None:
+        """Check with ``updater``, or gray out the button without one.
+
+        Without an updater, poetk can't update itself, see `find_releases`.
+        """
         super().__init__()
-        self._updater = updater
         self._asked = False
         self.button = QPushButton("Check now")
         self.button.setToolTip("Look for a new poetk release on GitHub right away.")
-        self.button.clicked.connect(self._check)
         self.status = QLabel()
         self.error = QLabel()
         self.error.setWordWrap(True)
@@ -587,16 +591,20 @@ class UpdateCheck(QWidget):
         row.addWidget(self.status)
         row.addWidget(self.error, stretch=1)
         row.addStretch()
+        if updater is None:
+            self.button.setEnabled(False)
+            self._show(CANT_UPDATE)
+            return
+        self.button.clicked.connect(lambda: self._check(updater))
         updater.found.connect(self._found)
         updater.up_to_date.connect(self._up_to_date)
         updater.check_failed.connect(self._failed)
 
-    @Slot()
-    def _check(self) -> None:
+    def _check(self, updater: Updater) -> None:
         self._asked = True
         self.button.setEnabled(False)
         self._show("Checking…")
-        self._updater.check_now()
+        updater.check_now()
 
     @Slot(str, str)
     def _found(self, version: str, notes: str) -> None:
@@ -651,7 +659,6 @@ class UpdateMenuEntry:
             notify: Tells the user what a check from the menu found.
         """
         self.action = action
-        action.setVisible(True)
         self._updater = updater
         self._prompt = prompt
         self._notify = notify

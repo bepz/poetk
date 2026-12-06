@@ -616,22 +616,28 @@ class TestUpdates:
             releases=releases,
         )
 
-    def test_run_from_source_has_no_updater(self, app: Application) -> None:
+    def test_run_from_source_grays_out_checking(self, app: Application) -> None:
+        app.tray.menu.aboutToShow.emit()
+
         assert app.updater is None
-        assert not app.tray.update_action.isVisible()
+        assert app.tray.update_action.isVisible()
+        assert not app.tray.update_action.isEnabled()
         app.options.refresh()
-        assert app.options.show_page("General").findChild(UpdateCheck) is None
+        check = app.options.show_page("General").findChild(UpdateCheck)
+        assert isinstance(check, UpdateCheck)
+        assert not check.button.isEnabled()
 
     def test_offers_to_check_in_the_tray_and_the_options(
         self, updating_app: Application
     ) -> None:
         updating_app.tray.menu.aboutToShow.emit()
 
-        assert updating_app.tray.update_action.isVisible()
+        assert updating_app.tray.update_action.isEnabled()
         assert updating_app.tray.update_action.text() == "Check for updates"
         updating_app.options.refresh()
-        general = updating_app.options.show_page("General")
-        assert general.findChild(UpdateCheck) is not None
+        check = updating_app.options.show_page("General").findChild(UpdateCheck)
+        assert isinstance(check, UpdateCheck)
+        assert check.button.isEnabled()
 
     def test_checks_as_often_as_the_user_wants(
         self, updating_app: Application, qtbot: QtBot

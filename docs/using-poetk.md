@@ -145,7 +145,9 @@ can still look yourself.
 Only poetk installed with `poetk-win-Setup.exe` or unzipped from
 `poetk-win-Portable.zip` updates itself. poetk 0.2.0 and older came as a zip
 that can't: download one of the two once, see [Getting started](index.md#getting-started).
-Run from source, poetk doesn't look for releases either.
+Run from source, poetk doesn't look for releases either: *Check for
+updates* in the tray menu, **Check now** and the update options are grayed
+out. The options keep their saved values.
 
 ## Closing poetk
 

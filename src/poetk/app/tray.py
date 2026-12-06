@@ -18,8 +18,8 @@ class TrayIcon(QSystemTrayIcon):
         self.setToolTip("poetk")
         self.menu = QMenu()
         self.update_action = self.menu.addAction("Check for updates")
-        """Hidden unless poetk can update itself, see `UpdateMenuEntry`."""
-        self.update_action.setVisible(False)
+        """Grayed out unless poetk can update itself, see `UpdateMenuEntry`."""
+        self.update_action.setEnabled(False)
         self.quit_action = self.menu.addAction("Quit poetk")
         self.quit_action.triggered.connect(on_quit)
         self.setContextMenu(self.menu)

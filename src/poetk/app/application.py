@@ -3,7 +3,6 @@
 import json
 import logging
 from collections.abc import Callable, Iterable, Mapping
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +20,6 @@ from poetk.app.tray import TrayIcon
 from poetk.app.updates import (
     UPDATES_FILE_NAME,
     Releases,
-    UpdateCheck,
     UpdateMenuEntry,
     UpdatePrompt,
     Updater,
@@ -136,9 +134,7 @@ class Application:
             self.resolve,
             on_recording=self._pause_hotkeys,
             detect_client_log=lambda: find_client_log(self._log_candidates),
-            update_check=(
-                None if self.updater is None else partial(UpdateCheck, self.updater)
-            ),
+            updater=self.updater,
         )
         self.game_focus = GameFocus()
         self.poll_timer = QTimer()

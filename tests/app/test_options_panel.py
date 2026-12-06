@@ -18,6 +18,7 @@ from pytestqt.qtbot import QtBot
 
 from poetk import Tool
 from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
+from poetk.app.model_form import ModelForm
 from poetk.app.options_panel import (
     ENABLE_HINT,
     GGG_NOTICE,
@@ -30,6 +31,7 @@ from poetk.app.options_panel import (
     OptionsPanel,
 )
 from poetk.app.tool_manager import ToolManager
+from poetk.app.updates import CANT_UPDATE, UpdateCheck, Updater, UpdateState
 from poetk.client_log import ClientLog
 from poetk.config import (
     ConfigSection,
@@ -37,6 +39,8 @@ from poetk.config import (
     Resolution,
 )
 from poetk.overlay import Overlay
+from poetk.state import StateFile
+from tests.app.conftest import FakeReleases
 
 type Resolved = list[tuple[ConfigSection[Any], Resolution]]
 
@@ -250,19 +254,43 @@ def test_pages_without_a_checkbox_show_wherever_they_are_clicked(
     assert item.data(Qt.ItemDataRole.CheckStateRole) is None
 
 
+UPDATE_OPTIONS = ["check_for_updates", "update_check_interval"]
+
+
 def test_general_page_can_check_for_updates(
-    qtbot: QtBot, global_config: ConfigSection[GlobalConfig], tools: ToolManager
+    qtbot: QtBot,
+    global_config: ConfigSection[GlobalConfig],
+    tools: ToolManager,
+    releases: FakeReleases,
+    tmp_path: Path,
 ) -> None:
+    updater = Updater(releases, StateFile(tmp_path / "updates.json", UpdateState))
     panel = OptionsPanel(
-        global_config,
-        tools,
-        lambda section, resolution: None,
-        update_check=lambda: QLabel("Checks for updates"),
+        global_config, tools, lambda section, resolution: None, updater=updater
     )
     qtbot.addWidget(panel)
     panel.refresh()
+    general = panel.show_page("General")
 
-    assert "Checks for updates" in texts(panel.show_page("General"))
+    assert find(general, UpdateCheck).button.isEnabled()
+    form = find(general, ModelForm)
+    assert all(form.editor(name).widget.isEnabled() for name in UPDATE_OPTIONS)
+
+
+def test_update_options_are_grayed_out_if_poetk_cant_update_itself(
+    make_panel: Any, tools: ToolManager, global_config: ConfigSection[GlobalConfig]
+) -> None:
+    global_config.update(
+        GlobalConfig(check_for_updates=False, update_check_interval=30)
+    )
+    general = make_panel(tools).show_page("General")
+
+    assert not find(general, UpdateCheck).button.isEnabled()
+    assert CANT_UPDATE in texts(general)
+    form = find(general, ModelForm)
+    assert not any(form.editor(name).widget.isEnabled() for name in UPDATE_OPTIONS)
+    assert form.values["check_for_updates"] is False
+    assert form.values["update_check_interval"] == 30
 
 
 def test_clicking_the_name_shows_the_page(panel: OptionsPanel, qtbot: QtBot) -> None:
