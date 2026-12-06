@@ -255,6 +255,24 @@ def test_pages_without_a_checkbox_show_wherever_they_are_clicked(
     assert item.data(Qt.ItemDataRole.CheckStateRole) is None
 
 
+def test_options_line_up_with_the_page_heading(
+    panel: OptionsPanel, qtbot: QtBot
+) -> None:
+    panel.show()
+    qtbot.waitExposed(panel)
+    page = panel.show_page("Counter")
+    heading = page.findChild(QLabel, "title")
+    assert heading is not None
+    layout = find(page, ModelForm).layout()
+    assert isinstance(layout, QFormLayout)
+    row = layout.itemAt(0, QFormLayout.ItemRole.LabelRole)
+    assert row is not None
+    label = row.widget()
+    assert label is not None
+
+    assert label.mapTo(page, QPoint(0, 0)).x() == heading.mapTo(page, QPoint(0, 0)).x()
+
+
 UPDATE_OPTIONS = ["check_for_updates", "update_check_interval"]
 
 

@@ -73,6 +73,8 @@ class ModelForm(QWidget):
         self._context = EditorContext(on_recording=on_recording, data_dir=data_dir)
         self._placeholders = placeholders or {}
         self._layout = QFormLayout(self)
+        # Lines the labels up with what is around the form, like its heading.
+        self._layout.setContentsMargins(0, 0, 0, 0)
         self._editors: dict[str, Editor] = {}
         groups: dict[str | None, list[str]] = {None: []}
         for name, field in model.model_fields.items():
