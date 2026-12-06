@@ -154,13 +154,15 @@ class HotkeyEditor(OptionEditor):
             warn()
 
         edit.editingFinished.connect(check)
-        warn()
 
         widget = QWidget()
         layout = QVBoxLayout(widget)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(edit)
         layout.addWidget(warning)
+        # Only once it's in the editor: shown before, the warning would be a
+        # window of its own, which takes the foreground from the game.
+        warn()
 
         def value() -> str | None:
             text = _text(edit)

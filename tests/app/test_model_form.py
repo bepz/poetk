@@ -1,11 +1,12 @@
 from enum import Enum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, override
 
 import pytest
 from pydantic import BaseModel, Field
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
@@ -76,6 +77,24 @@ def warning(editor: Editor) -> QLabel:
     label = editor.widget.findChild(QLabel, "hotkeyWarning")
     assert label is not None
     return label
+
+
+class WindowsShown(QObject):
+    """Notes the widgets that show as windows of their own."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.shown: list[QWidget] = []
+
+    @override
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if (
+            event.type() is QEvent.Type.Show
+            and isinstance(watched, QWidget)
+            and watched.isWindow()
+        ):
+            self.shown.append(watched)
+        return False
 
 
 def editor_widget[W](name: str, widget_type: type[W], value: object = None) -> W:
@@ -380,6 +399,19 @@ class TestEditors:
         editor = create_editor(Options.model_fields["finish_hotkey"], "S")
 
         assert not warning(editor).isHidden()
+
+    def test_the_warning_shows_no_window_of_its_own(
+        self, qtbot: QtBot, qapp: QApplication
+    ) -> None:
+        # Shown before it's in the editor, the warning would briefly be a
+        # window: it takes the foreground from the game, hiding the overlay.
+        windows = WindowsShown()
+        qapp.installEventFilter(windows)
+
+        create_editor(Options.model_fields["finish_hotkey"], "S")
+
+        qapp.removeEventFilter(windows)
+        assert windows.shown == []
 
     def test_function_key_alone_is_a_hotkey(self, qtbot: QtBot) -> None:
         editor = create_editor(Options.model_fields["toggle_hotkey"], "Ctrl+F1")
