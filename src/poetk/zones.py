@@ -29,7 +29,8 @@ LEVEL_ROLE = Qt.ItemDataRole.UserRole + 1
 """The item data of a `ZonePicker` that holds the zone's area level."""
 
 TOWN_ICON = Path(__file__).with_name("icons") / "town.svg"
-"""Marks the towns in a `ZonePicker`."""
+"""A house, which marks the towns, e.g. in a `ZonePicker`. Show it with
+`theme.icon` to draw it in the theme's colors."""
 
 _ZONE_ICON_SIZE = QSize(16, 16)
 _LEVEL_MARGIN = 8

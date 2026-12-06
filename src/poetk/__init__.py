@@ -32,9 +32,18 @@ from poetk.state import StateFile, save_text
 from poetk.timer import Timer
 from poetk.tool import Tool, ToolContext
 from poetk.widgets import GroupedComboBox, MarkdownView, icon_button
-from poetk.zones import Zone, ZoneGroup, ZoneId, ZoneList, ZonePicker, bundled_zones
+from poetk.zones import (
+    TOWN_ICON,
+    Zone,
+    ZoneGroup,
+    ZoneId,
+    ZoneList,
+    ZonePicker,
+    bundled_zones,
+)
 
 __all__ = [
+    "TOWN_ICON",
     "AfkModeChanged",
     "AreaEntered",
     "AreaGenerated",

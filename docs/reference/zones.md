@@ -5,6 +5,7 @@
       members:
         - ZoneId
         - ZonePicker
+        - TOWN_ICON
         - bundled_zones
         - ZoneList
         - ZoneGroup
