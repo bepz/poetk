@@ -4,6 +4,40 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.9.0 (2026-12-06)
+
+> [!WARNING]
+> This release has 1 breaking change. Read what to do about it before you update.
+
+### Breaking changes
+
+- **Campaign Guide: Rename Campaign Buddy to Campaign Guide**\
+The tool id changed from campaign-buddy to campaign-guide, so the Campaign Guide starts without the old options, progress and panel position. Choose the route file again on the Campaign Guide page of the options. Routes and progress saved before stay in the old tools/campaign-buddy folder of poetk's data folder.
+
+### Features
+
+- **Campaign Buddy:** Start over, level note list, hotkeys, XP warning
+- **Options:** Group options under a heading with Group
+- **Options:** Switch tools on and off behind their names
+- **Updates:** Gray out update checks when poetk can't update itself
+- **Zones:** Look up a zone by id with ZoneList.zone
+
+### Fixes
+
+- **Options:** Line up option labels with the page heading
+- **Overlay:** Return to passive mode on the release of a background click
+
+### Refactoring
+
+- **Campaign Guide:** Rename Campaign Buddy to Campaign Guide *(breaking)*
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **Campaign Buddy:** Show start over as an arrow to the first step
+
+</details>
+
 ## 0.8.0 (2026-12-05)
 
 > [!WARNING]
