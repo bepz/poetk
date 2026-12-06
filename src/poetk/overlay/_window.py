@@ -104,7 +104,9 @@ class _OverlayWindow(QWidget):
         return QColor(0, 0, 0, min(math.ceil(alpha / opacity), 255))
 
     @override
-    def mousePressEvent(self, event: QMouseEvent) -> None:
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        # Not on the press: the click makes the window let clicks through,
+        # so the game would get the release, and Qt would wait for it.
         if self.childAt(event.position().toPoint()) is None:
             self._on_background_clicked()
 

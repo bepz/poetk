@@ -339,6 +339,18 @@ class TestBackgroundClick:
 
         assert interactive.mode is OverlayMode.PASSIVE
 
+    def test_waits_for_the_release(self, interactive: Overlay, qtbot: QtBot) -> None:
+        # In passive mode the release would go to the game, and Qt would think
+        # the button is still held: other windows, like a radial menu, would
+        # then get no mouse moves.
+        center = interactive.window.rect().center()
+
+        qtbot.mousePress(interactive.window, Qt.MouseButton.LeftButton, pos=center)
+        assert interactive.mode is OverlayMode.INTERACTIVE
+
+        qtbot.mouseRelease(interactive.window, Qt.MouseButton.LeftButton, pos=center)
+        assert interactive.mode is OverlayMode.PASSIVE
+
     def test_click_on_a_panel_stays_interactive(
         self, interactive: Overlay, qtbot: QtBot
     ) -> None:
