@@ -997,7 +997,7 @@
           "waypoint": true,
           "parent_town": "G4_town",
           "bosses": [
-            "Diamora, Song of Death"
+            "Diamora, the Song of Death"
           ],
           "connections": [
             "G4_3_1"
@@ -1219,352 +1219,415 @@
       ]
     },
     {
-      "name": "Interlude: The Curse of Holten",
+      "name": "Act 5",
       "zones": [
         {
-          "id": "P1_1",
-          "name": "Scorched Farmlands",
+          "id": "G5_1",
+          "name": "Oriath Harbour",
           "level": 54,
           "town": false,
           "waypoint": true,
-          "parent_town": "P1_Town",
+          "parent_town": null,
           "bosses": [
-            "Heldra of the Black Pyre",
-            "Isolde of the White Shroud"
+            "Odyg, the Watch Sergeant"
           ],
           "connections": [
-            "P1_Town",
-            "P1_2",
-            "P1_3"
+            "G4_town",
+            "G5_town"
           ],
           "stage": 1
         },
         {
-          "id": "P1_Town",
-          "name": "The Refuge",
-          "level": 64,
+          "id": "G5_town",
+          "name": "The Hideaway",
+          "level": 60,
           "town": true,
           "waypoint": true,
           "parent_town": null,
           "bosses": [],
           "connections": [
-            "P1_1"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "P1_2",
-          "name": "Stones of Serle",
-          "level": 54,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P1_Town",
-          "bosses": [
-            "Siora, Blade of the Mists"
-          ],
-          "connections": [
-            "P1_1"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "P1_3",
-          "name": "The Blackwood",
-          "level": 55,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P1_Town",
-          "bosses": [],
-          "connections": [
-            "P1_1",
-            "P1_4"
+            "G5_1",
+            "G5_2"
           ],
           "stage": 2
         },
         {
-          "id": "P1_4",
-          "name": "Holten",
-          "level": 55,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P1_Town",
-          "bosses": [
-            "Sigbert of the Sullied Oath",
-            "Godwin of the Shattered Creed"
-          ],
-          "connections": [
-            "P1_3",
-            "P1_5",
-            "P1_6"
-          ],
-          "stage": 2
-        },
-        {
-          "id": "P1_5",
-          "name": "Wolvenhold",
-          "level": 56,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P1_Town",
-          "bosses": [
-            "Oswin, the Dread Warden"
-          ],
-          "connections": [
-            "P1_4"
-          ],
-          "stage": 2
-        },
-        {
-          "id": "P1_6",
-          "name": "Holten Estate",
-          "level": 56,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P1_Town",
-          "bosses": [
-            "Thane Wulfric",
-            "Lady Elswyth"
-          ],
-          "connections": [
-            "P1_4"
-          ],
-          "stage": 2
-        }
-      ]
-    },
-    {
-      "name": "Interlude: The Stolen Barya",
-      "zones": [
-        {
-          "id": "P2_1",
-          "name": "The Khari Crossing",
+          "id": "G5_2",
+          "name": "Slums of Theopolis",
           "level": 54,
           "town": false,
           "waypoint": false,
-          "parent_town": "P2_Town",
+          "parent_town": "G5_town",
           "bosses": [
-            "Akthi, the Final Sting",
-            "Anundr, the Sandworm"
+            "Ursea, Matron of the Slumborn"
           ],
           "connections": [
-            "P2_Town",
-            "P2_2",
-            "P2_5"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "P2_Town",
-          "name": "The Khari Bazaar",
-          "level": 64,
-          "town": true,
-          "waypoint": true,
-          "parent_town": null,
-          "bosses": [],
-          "connections": [
-            "P2_1"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "P2_2",
-          "name": "Pools of Khatal",
-          "level": 55,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P2_Town",
-          "bosses": [],
-          "connections": [
-            "P2_1",
-            "P2_3"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "P2_3",
-          "name": "Sel Khari Sanctuary",
-          "level": 55,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P2_Town",
-          "bosses": [
-            "Elzarah, the Cobra Lord"
-          ],
-          "connections": [
-            "P2_2"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "P2_5",
-          "name": "The Galai Gates",
-          "level": 56,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P2_Town",
-          "bosses": [
-            "Vornas, the Fell Flame"
-          ],
-          "connections": [
-            "P2_1",
-            "P2_6"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "P2_6",
-          "name": "Qimah",
-          "level": 56,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P2_Town",
-          "bosses": [],
-          "connections": [
-            "P2_5",
-            "P2_7"
-          ],
-          "stage": 2
-        },
-        {
-          "id": "P2_7",
-          "name": "Qimah Reservoir",
-          "level": 56,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P2_Town",
-          "bosses": [
-            "Azmadi, the Faridun Prince"
-          ],
-          "connections": [
-            "P2_6"
-          ],
-          "stage": 3
-        }
-      ]
-    },
-    {
-      "name": "Interlude: Doryani's Contingency",
-      "zones": [
-        {
-          "id": "P3_1",
-          "name": "Ashen Forest",
-          "level": 54,
-          "town": false,
-          "waypoint": false,
-          "parent_town": "P3_Town",
-          "bosses": [],
-          "connections": [
-            "P3_Town",
-            "P3_2"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "P3_Town",
-          "name": "The Glade",
-          "level": 64,
-          "town": true,
-          "waypoint": true,
-          "parent_town": null,
-          "bosses": [],
-          "connections": [
-            "P3_1"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "P3_2",
-          "name": "Kriar Village",
-          "level": 54,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P3_Town",
-          "bosses": [
-            "Lythara, the Wayward Spear"
-          ],
-          "connections": [
-            "P3_1",
-            "P3_3"
-          ],
-          "stage": 1
-        },
-        {
-          "id": "P3_3",
-          "name": "Glacial Tarn",
-          "level": 55,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P3_Town",
-          "bosses": [
-            "Rakkar, the Frozen Talon"
-          ],
-          "connections": [
-            "P3_2",
-            "P3_4",
-            "P3_5"
-          ],
-          "stage": 2
-        },
-        {
-          "id": "P3_4",
-          "name": "Howling Caves",
-          "level": 55,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P3_Town",
-          "bosses": [
-            "The Abominable Yeti"
-          ],
-          "connections": [
-            "P3_3"
-          ],
-          "stage": 2
-        },
-        {
-          "id": "P3_5",
-          "name": "Kriar Peaks",
-          "level": 56,
-          "town": false,
-          "waypoint": true,
-          "parent_town": "P3_Town",
-          "bosses": [],
-          "connections": [
-            "P3_3",
-            "P3_6"
+            "G5_town",
+            "G5_3_1"
           ],
           "stage": 3
         },
         {
-          "id": "P3_6",
-          "name": "Etched Ravine",
-          "level": 56,
+          "id": "G5_3_1",
+          "name": "The Cisterns",
+          "level": 55,
           "town": false,
           "waypoint": true,
-          "parent_town": "P3_Town",
+          "parent_town": "G5_town",
           "bosses": [
-            "Stormgore, the Guardian"
+            "The Vermin Lord"
           ],
           "connections": [
-            "P3_5",
-            "P3_7"
+            "G5_2",
+            "G5_5"
           ],
           "stage": 3
         },
         {
-          "id": "P3_7",
-          "name": "The Cuachic Vault",
-          "level": 56,
+          "id": "G5_5",
+          "name": "Plaza of Patrons",
+          "level": 55,
           "town": false,
           "waypoint": true,
-          "parent_town": "P3_Town",
+          "parent_town": "G5_town",
           "bosses": [
-            "Zelina, Blood Priestess",
-            "Zolin, Blood Priest"
+            "The Profane Colossus"
           ],
           "connections": [
-            "P3_6"
+            "G5_3_1",
+            "G5_6",
+            "G5_7"
           ],
           "stage": 4
+        },
+        {
+          "id": "G5_6",
+          "name": "The Grand Arena",
+          "level": 56,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G5_town",
+          "bosses": [
+            "Thrax, Cyclops of Trarthus"
+          ],
+          "connections": [
+            "G5_5"
+          ],
+          "stage": 4
+        },
+        {
+          "id": "G5_7",
+          "name": "Eternal Pantheon",
+          "level": 56,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G5_town",
+          "bosses": [
+            "Phanos, Last Disciple of Auria"
+          ],
+          "connections": [
+            "G5_5",
+            "G5_8_1"
+          ],
+          "stage": 4
+        },
+        {
+          "id": "G5_8_1",
+          "name": "The Hallowed Tombs",
+          "level": 56,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G5_town",
+          "bosses": [
+            "Caelus, Blighted Knight"
+          ],
+          "connections": [
+            "G5_7",
+            "G5_9",
+            "G5_8_2"
+          ],
+          "stage": 5
+        },
+        {
+          "id": "G5_9",
+          "name": "Gardens of Cecilia",
+          "level": 57,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G5_town",
+          "bosses": [],
+          "connections": [
+            "G5_8_1",
+            "G5_10"
+          ],
+          "stage": 5
+        },
+        {
+          "id": "G5_10",
+          "name": "Fallen Estates",
+          "level": 57,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G5_town",
+          "bosses": [],
+          "connections": [
+            "G5_9",
+            "G5_11",
+            "G5_4"
+          ],
+          "stage": 5
+        },
+        {
+          "id": "G5_4",
+          "name": "Den of Pleasure",
+          "level": 59,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G5_town",
+          "bosses": [
+            "Armando, the Showman"
+          ],
+          "connections": [
+            "G5_10",
+            "G5_12"
+          ],
+          "stage": 5
+        },
+        {
+          "id": "G5_8_2",
+          "name": "Blighted Crypt",
+          "level": 58,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G5_town",
+          "bosses": [
+            "Heart of the Blight"
+          ],
+          "connections": [
+            "G5_8_1"
+          ],
+          "stage": 5
+        },
+        {
+          "id": "G5_11",
+          "name": "Estate of the High Templar",
+          "level": 58,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G5_town",
+          "bosses": [
+            "Siro, the Tortured Beast"
+          ],
+          "connections": [
+            "G5_10",
+            "G5_12"
+          ],
+          "stage": 6
+        },
+        {
+          "id": "G5_12",
+          "name": "The Undercroft",
+          "level": 58,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G5_town",
+          "bosses": [],
+          "connections": [
+            "G5_11",
+            "G5_13",
+            "G5_4"
+          ],
+          "stage": 7
+        },
+        {
+          "id": "G5_13",
+          "name": "Cradle of the Nine",
+          "level": 59,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G5_town",
+          "bosses": [
+            "Paulius, Protector of the Nine"
+          ],
+          "connections": [
+            "G5_12",
+            "G5_14"
+          ],
+          "stage": 7
+        },
+        {
+          "id": "G5_14",
+          "name": "The Procession Hall",
+          "level": 59,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G5_town",
+          "bosses": [
+            "Nero, Pontifex of Utopia"
+          ],
+          "connections": [
+            "G5_13",
+            "G5_15"
+          ],
+          "stage": 8
+        },
+        {
+          "id": "G5_15",
+          "name": "Noble Terraces",
+          "level": 60,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G5_town",
+          "bosses": [
+            "Magnus, Gavel of the Saviour"
+          ],
+          "connections": [
+            "G5_14",
+            "G5_16"
+          ],
+          "stage": 9
+        },
+        {
+          "id": "G5_16",
+          "name": "Square of the Saviour",
+          "level": 60,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G5_town",
+          "bosses": [
+            "Lumerius, the Saviour"
+          ],
+          "connections": [
+            "G5_15"
+          ],
+          "stage": 10
+        }
+      ]
+    },
+    {
+      "name": "Act 6",
+      "zones": [
+        {
+          "id": "G6_town",
+          "name": "All That Remains",
+          "level": 64,
+          "town": true,
+          "waypoint": true,
+          "parent_town": null,
+          "bosses": [],
+          "connections": [
+            "G5_16",
+            "G6_1"
+          ],
+          "stage": 1
+        },
+        {
+          "id": "G6_1",
+          "name": "Corrupted Expanse",
+          "level": 61,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G6_town",
+          "bosses": [],
+          "connections": [
+            "G6_town",
+            "G6_2",
+            "G6_3",
+            "G6_4",
+            "G6_5"
+          ],
+          "stage": 1
+        },
+        {
+          "id": "G6_2",
+          "name": "Asala's Dream",
+          "level": 61,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G6_town",
+          "bosses": [
+            "Asala, the Divine Sekhema"
+          ],
+          "connections": [
+            "G6_1"
+          ],
+          "stage": 1
+        },
+        {
+          "id": "G6_3",
+          "name": "Doryani's Dream",
+          "level": 61,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G6_town",
+          "bosses": [
+            "Doryani, the Prodigium"
+          ],
+          "connections": [
+            "G6_1"
+          ],
+          "stage": 1
+        },
+        {
+          "id": "G6_4",
+          "name": "Tavakai's Dream",
+          "level": 61,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G6_town",
+          "bosses": [
+            "Tavakai, the Ngakuramakoi"
+          ],
+          "connections": [
+            "G6_1"
+          ],
+          "stage": 1
+        },
+        {
+          "id": "G6_5",
+          "name": "Oriana's Dream",
+          "level": 63,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G6_town",
+          "bosses": [
+            "Oriana, the Fractured"
+          ],
+          "connections": [
+            "G6_1",
+            "G6_6_1"
+          ],
+          "stage": 2
+        },
+        {
+          "id": "G6_6_1",
+          "name": "Domain of the Beast",
+          "level": 64,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G6_town",
+          "bosses": [],
+          "connections": [
+            "G6_5",
+            "G6_6_2"
+          ],
+          "stage": 3
+        },
+        {
+          "id": "G6_6_2",
+          "name": "Nexus of Nightmare",
+          "level": 64,
+          "town": false,
+          "waypoint": true,
+          "parent_town": "G6_town",
+          "bosses": [
+            "The Beast"
+          ],
+          "connections": [
+            "G6_6_1",
+            "G_Endgame_Town"
+          ],
+          "stage": 3
         }
       ]
     },
@@ -1579,7 +1642,9 @@
           "waypoint": true,
           "parent_town": null,
           "bosses": [],
-          "connections": [],
+          "connections": [
+            "G6_6_2"
+          ],
           "stage": 1
         }
       ]

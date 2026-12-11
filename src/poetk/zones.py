@@ -60,7 +60,7 @@ class Zone(BaseModel):
 
 
 class ZoneGroup(BaseModel):
-    """The zones of an act, an interlude, or the endgame."""
+    """The zones of an act or the endgame."""
 
     name: str
     zones: list[Zone] = Field(
@@ -74,8 +74,7 @@ class ZoneList(BaseModel):
     source: str
     license: str
     groups: list[ZoneGroup] = Field(
-        description="In campaign order: the acts, then the interludes, which "
-        "can be played in any order, then the endgame."
+        description="In campaign order: the acts, then the endgame."
     )
 
     def zone(self, zone_id: str) -> Zone | None:
