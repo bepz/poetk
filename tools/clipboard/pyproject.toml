@@ -1,6 +1,6 @@
 [project]
 name = "poetk-clipboard"
-version = "0.9.0"
+version = "0.10.0"
 description = "Clipboard for poetk: saved texts, written into the game from a radial menu"
 readme = "README.md"
 authors = [

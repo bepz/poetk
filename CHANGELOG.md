@@ -4,6 +4,19 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.10.0 (2026-12-11)
+
+### Features
+
+- **Campaign Guide:** Mark towns among the next steps with a house
+- **Zones:** Export TOWN_ICON, the house that marks towns
+- **Zones:** Update the zones for Path of Exile 2 1.0
+
+### Fixes
+
+- **Campaign Guide:** Don't flash level notes as a window of their own
+- **Options:** Don't flash the hotkey warning as a window of its own
+
 ## 0.9.0 (2026-12-06)
 
 > [!WARNING]
