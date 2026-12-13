@@ -133,6 +133,7 @@ class Overlay:
         self._cover: QWidget | None = None
         self._panels: list[OverlayPanel] = []
         self._open_panels: set[OverlayPanel] = set()
+        self._interactive_only: set[OverlayPanel] = set()
         self._options_open = False
         self._panel_options: PanelOptions = lambda panel: None
         self._positions: dict[str, QPoint] = {}
@@ -450,6 +451,7 @@ class Overlay:
         """Remove ``panel`` and its widgets from the overlay."""
         self._panels.remove(panel)
         self._open_panels.discard(panel)
+        self._interactive_only.discard(panel)
         self._panel_menu.forget(panel)
         panel.frame.deleteLater()
         self._update_dock()
@@ -610,6 +612,23 @@ class Overlay:
         self._update_panel_visibility(panel)
         self._visibility_handlers.call(self.hidden_panels)
 
+    def is_interactive_only(self, panel: OverlayPanel) -> bool:
+        """Whether its tool shows ``panel`` only in interactive mode."""
+        return panel in self._interactive_only
+
+    def set_interactive_only(self, panel: OverlayPanel, interactive_only: bool) -> None:
+        """Show ``panel`` only in interactive mode, or in both modes again.
+
+        Unlike `set_hidden_when_passive`, this is the tool's choice, e.g. while
+        the panel has nothing to show in passive mode. So the overlay doesn't
+        remember it, and doesn't fade the panel in interactive mode.
+        """
+        if interactive_only:
+            self._interactive_only.add(panel)
+        else:
+            self._interactive_only.discard(panel)
+        self._update_panel_visibility(panel)
+
     def restore_hidden_panels(self, panel_ids: Iterable[str]) -> None:
         """Hide panels in passive mode, e.g. like in an earlier session.
 
@@ -749,7 +768,8 @@ class Overlay:
             )
             return
         hidden = self.is_hidden_when_passive(panel)
-        panel.frame.setVisible((interactive or not hidden) and not minimized)
+        passive = not (hidden or self.is_interactive_only(panel))
+        panel.frame.setVisible((interactive or passive) and not minimized)
         panel.faded = interactive and hidden
 
     def on_panels_moved(

@@ -129,3 +129,18 @@ class Panel:
     @hidden_when_passive.setter
     def hidden_when_passive(self, hidden: bool) -> None:
         self._overlay.set_hidden_when_passive(self._panel, hidden)
+
+    @property
+    def interactive_only(self) -> bool:
+        """Whether the panel shows only while the overlay is interactive.
+
+        Set it while the panel has nothing to show the player, e.g. a list
+        that is empty. Unlike `hidden_when_passive`, it is the tool's choice
+        and not the user's: poetk doesn't remember it, and the panel isn't
+        faded in interactive mode.
+        """
+        return self._overlay.is_interactive_only(self._panel)
+
+    @interactive_only.setter
+    def interactive_only(self, interactive_only: bool) -> None:
+        self._overlay.set_interactive_only(self._panel, interactive_only)

@@ -88,3 +88,31 @@ def test_icon_shows_on_the_button_of_the_minimized_panel(
 
     assert overlay.panels[0].icon == icon
     assert panel.icon == icon
+
+
+def test_can_show_only_in_interactive_mode(panel: Panel, overlay: Overlay) -> None:
+    overlay.show()
+    frame = overlay.panels[0].frame
+
+    panel.interactive_only = True
+    assert panel.interactive_only
+    assert not frame.isVisible()
+
+    overlay.mode = OverlayMode.INTERACTIVE
+    assert frame.isVisible()
+    assert not overlay.panels[0].faded
+    assert overlay.hidden_panels == set()
+
+    overlay.mode = OverlayMode.PASSIVE
+    panel.interactive_only = False
+    assert not panel.interactive_only
+    assert frame.isVisible()
+
+
+def test_removed_panel_is_no_longer_interactive_only(overlay: Overlay) -> None:
+    frame = overlay.add_panel("Sample")
+    Panel(frame, overlay).interactive_only = True
+
+    overlay.remove_panel(frame)
+
+    assert not overlay.is_interactive_only(frame)

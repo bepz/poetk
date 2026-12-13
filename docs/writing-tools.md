@@ -375,6 +375,11 @@ A tool can do the same with `panel.hidden_when_passive = True`, for
 example from a hotkey, and read it the same way. poetk remembers the
 setting either way, and shows hidden panels faded in interactive mode.
 
+A panel that has nothing to show while the player plays, like an empty
+list, can hide itself with `panel.interactive_only = True` until it has
+something again. That's the tool's choice rather than the user's: poetk
+doesn't remember it, and the panel isn't faded in interactive mode.
+
 ## 4. React to the game
 
 `self.context.subscribe` calls a handler for every new event of a type. The
