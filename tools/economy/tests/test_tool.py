@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 import threading
 import time
@@ -618,6 +619,90 @@ def test_says_when_it_cant_load_any_prices(
     search(tool, qtbot, "divine")
 
     assert tool.status.text().startswith("Can't load prices from poe.ninja: ")
+
+
+@pytest.fixture
+def logged(caplog: pytest.LogCaptureFixture) -> pytest.LogCaptureFixture:
+    """What the tool logs, also information."""
+    caplog.set_level(logging.INFO, logger="poetk_economy")
+    return caplog
+
+
+def logs(logged: pytest.LogCaptureFixture) -> list[tuple[str, str]]:
+    return [(record.levelname, record.getMessage()) for record in logged.records]
+
+
+def test_logs_each_load_with_its_requests(
+    tester: ToolTester[Economy],
+    server: NinjaServer,
+    qtbot: QtBot,
+    logged: pytest.LogCaptureFixture,
+) -> None:
+    server.set_prices("Currency", Item("Divine Orb", 1), Item("Exalted Orb", 0.01))
+    tool = tester.start()
+
+    search(tool, qtbot, "divine")
+
+    requests = 1 + len(CATEGORIES)
+    assert logs(logged) == [
+        (
+            "INFO",
+            f"Loaded 2 prices of {LEAGUE} from poe.ninja "
+            f"with {requests} requests in 0.0 s.",
+        )
+    ]
+
+
+def test_warns_of_categories_it_cant_load(
+    tester: ToolTester[Economy],
+    server: NinjaServer,
+    qtbot: QtBot,
+    logged: pytest.LogCaptureFixture,
+) -> None:
+    server.overviews[LEAGUE, "Breach"] = b"{}"
+    tool = tester.start()
+
+    search(tool, qtbot, "divine")
+
+    ((level, message),) = logs(logged)
+    assert level == "WARNING"
+    assert message.endswith(
+        "s. Can't load Catalysts: its prices aren't what poetk expects."
+    )
+
+
+def test_warns_when_it_cant_load_the_leagues(
+    tester: ToolTester[Economy],
+    server: NinjaServer,
+    qtbot: QtBot,
+    logged: pytest.LogCaptureFixture,
+) -> None:
+    server.leagues = b"<html>Maintenance</html>"
+    tool = tester.start()
+
+    search(tool, qtbot, "divine")
+
+    assert logs(logged) == [
+        (
+            "WARNING",
+            "Can't load the leagues from poe.ninja: "
+            "its list of leagues isn't what poetk expects.",
+        )
+    ]
+
+
+def test_warns_when_the_league_isnt_there(
+    tester: ToolTester[Economy],
+    server: NinjaServer,
+    qtbot: QtBot,
+    logged: pytest.LogCaptureFixture,
+) -> None:
+    tester.config = EconomyConfig(league="Settlers")
+    tool = tester.start()
+
+    search(tool, qtbot, "divine")
+
+    assert logs(logged) == [("WARNING", tool.status.text())]
 
 
 def test_stops_while_loading(

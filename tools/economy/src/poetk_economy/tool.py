@@ -1,5 +1,6 @@
 """The Economy tool: searches the prices of poe.ninja's currency exchange."""
 
+import logging
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -25,6 +26,8 @@ from poetk_economy.ninja import (
     search,
 )
 from poetk_economy.panel import ICON, Results
+
+logger = logging.getLogger(__name__)
 
 REFRESH_SECONDS = 60 * 60
 """poe.ninja updates the prices of PoE 2 about this often."""
@@ -71,6 +74,9 @@ class Economy(Tool[EconomyConfig]):
         self._refreshes = 0
         self._loading = False
         self._refresh_due = 0.0
+        self._requests = 0
+        """How many requests the current load sent to poe.ninja."""
+        self._load_started = 0.0
         self._problems: dict[Category, str] = {}
         self._icons: dict[str, QPixmap] = {}
         self._loading_icons: set[str] = set()
@@ -104,6 +110,8 @@ class Economy(Tool[EconomyConfig]):
         """Load the prices again from poe.ninja."""
         self._refreshes += 1
         self._loading = True
+        self._requests = 1
+        self._load_started = clock()
         if not self._prices:
             self.status.setText("Loading prices from poe.ninja…")
         self._downloader.get(
@@ -162,15 +170,16 @@ class Economy(Tool[EconomyConfig]):
 
     def _no_league(self, wanted: str | None, leagues: list[League]) -> None:
         if wanted is None:
-            self.status.setText("poe.ninja lists no leagues now.")
-            return
-        names = ", ".join(league.name for league in leagues)
-        self.status.setText(
-            f"poe.ninja has no league named {wanted}. Its leagues: {names}."
-        )
+            problem = "poe.ninja lists no leagues now."
+        else:
+            names = ", ".join(league.name for league in leagues)
+            problem = f"poe.ninja has no league named {wanted}. Its leagues: {names}."
+        self.status.setText(problem)
+        logger.warning(problem)
 
     def _leagues_failed(self, error: str) -> None:
         self.status.setText(f"Can't load prices from poe.ninja: {error}.")
+        logger.warning("Can't load the leagues from poe.ninja: %s.", error)
         self._finish(failed=True)
 
     def _load_prices(self, league: League, categories: list[Category]) -> None:
@@ -178,8 +187,10 @@ class Economy(Tool[EconomyConfig]):
         if not categories:
             self._finish(failed=bool(self._problems))
             self._show_status(league)
+            self._log_load(league)
             return
         category, *others = categories
+        self._requests += 1
         self._downloader.get(
             overview_url(league, category),
             self._for_this_refresh(partial(self._got_prices, league, category, others)),
@@ -205,6 +216,19 @@ class Economy(Tool[EconomyConfig]):
     ) -> None:
         self._problems[category] = error
         self._load_prices(league, others)
+
+    def _log_load(self, league: League) -> None:
+        seconds = clock() - self._load_started
+        loaded = (
+            f"Loaded {len(self.prices)} prices of {league.name} from poe.ninja "
+            f"with {self._requests} requests in {seconds:.1f} s."
+        )
+        if not self._problems:
+            logger.info(loaded)
+            return
+        titles = ", ".join(category.title for category in self._problems)
+        error = next(iter(self._problems.values()))
+        logger.warning("%s Can't load %s: %s.", loaded, titles, error)
 
     def _show_status(self, league: League) -> None:
         if len(self._problems) == len(CATEGORIES):

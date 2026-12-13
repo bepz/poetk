@@ -49,7 +49,9 @@ loading failed, a search tries again after a minute. This keeps the
 requests to poe.ninja, a community resource, to what you actually use.
 
 The line below the results names the league and when the prices were
-loaded, or what went wrong. The item pictures are kept in
+loaded, or what went wrong. poetk's log, `%APPDATA%\poetk\poetk.log`, has
+an entry for each load, with the number of requests it took, and a warning
+for what failed. The item pictures are kept in
 `%APPDATA%\poetk\tools\economy\cache`, so they load only once.
 
 ## Options
