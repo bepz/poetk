@@ -222,8 +222,8 @@ class Economy(Tool[EconomyConfig]):
         query = self.search_field.text()
         found = search(self.prices, query)
         self.results.show_prices(found, self._icons, query=query)
-        for row in self.results.rows:
-            self._load_icon(row.url)
+        for url in self.results.urls:
+            self._load_icon(url)
 
     def _load_icon(self, url: str) -> None:
         if url in self._icons or url in self._loading_icons:

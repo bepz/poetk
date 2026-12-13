@@ -14,7 +14,7 @@ import pytest
 from poetk_economy import ninja
 from poetk_economy import tool as economy_tool
 from poetk_economy.ninja import CATEGORIES
-from poetk_economy.panel import MAX_RESULTS
+from poetk_economy.panel import MAX_RESULTS, VISIBLE_ROWS
 from poetk_economy.tool import (
     LOADS_WHEN_SEARCHING,
     REFRESH_SECONDS,
@@ -211,10 +211,7 @@ def search(tool: Economy, qtbot: QtBot, query: str) -> None:
 
 
 def rows(tool: Economy) -> list[tuple[str, str, str]]:
-    return [
-        (row.name.text(), row.price.text(), row.change.text())
-        for row in tool.results.rows
-    ]
+    return [(row.text(0), row.text(1), row.text(2)) for row in tool.results.rows]
 
 
 def test_economy_is_registered_as_poetk_tool() -> None:
@@ -236,7 +233,7 @@ def test_finds_prices_in_every_category(
         ("Orb of Alchemy", "1.1 ex", "0%"),
         ("Omen of Light", "50 ex", "+12%"),
     ]
-    assert tool.results.rows[1].name.toolTip() == "Omens\nTraded: 10 div"
+    assert tool.results.rows[1].toolTip(0) == "Omens\nTraded: 10 div"
 
 
 def test_loads_no_prices_before_the_first_search(
@@ -363,6 +360,26 @@ def test_shows_the_best_matches_and_how_many_more_there_are(
     assert tool.results.note.text() == "3 more. Type more to find them."
 
 
+@pytest.mark.parametrize(("found", "scrolls"), [(VISIBLE_ROWS, False), (20, True)])
+def test_shows_twelve_results_and_scrolls_to_the_others(
+    tester: ToolTester[Economy],
+    server: NinjaServer,
+    qtbot: QtBot,
+    found: int,
+    scrolls: bool,
+) -> None:
+    server.set_prices("Runes", *(Item(f"Rune {number}", 1) for number in range(found)))
+    tool = tester.start()
+    tester.show()
+
+    search(tool, qtbot, "rune")
+
+    price_list = tool.results.list
+    qtbot.waitUntil(lambda: price_list.height() == price_list.sizeHint().height())
+    qtbot.waitUntil(lambda: (price_list.verticalScrollBar().maximum() > 0) == scrolls)
+    assert len(tool.results.rows) == found
+
+
 def test_searching_is_for_interactive_mode(tester: ToolTester[Economy]) -> None:
     tool = tester.start()
     tester.show()
@@ -382,10 +399,10 @@ def test_shows_the_pictures_of_the_items(
     tool = tester.start()
 
     search(tool, qtbot, "divine")
-    qtbot.waitUntil(lambda: not tool.results.rows[0].icon.pixmap().isNull())
+    qtbot.waitUntil(lambda: not tool.results.rows[0].icon(0).isNull())
 
     tool.search_field.setText("divine orb")
-    assert not tool.results.rows[0].icon.pixmap().isNull()
+    assert not tool.results.rows[0].icon(0).isNull()
 
 
 def test_each_item_shows_its_own_picture(
@@ -400,9 +417,9 @@ def test_each_item_shows_its_own_picture(
 
     search(tool, qtbot, "divine")
     divine, shard = tool.results.rows
-    qtbot.waitUntil(lambda: not divine.icon.pixmap().isNull())
+    qtbot.waitUntil(lambda: not divine.icon(0).isNull())
 
-    assert shard.icon.pixmap().isNull()
+    assert shard.icon(0).isNull()
 
 
 def test_keeps_the_pictures_for_the_next_start(
@@ -412,11 +429,11 @@ def test_keeps_the_pictures_for_the_next_start(
     server.set_prices("Currency", Item("Divine Orb", 1, icon=icon))
     tool = tester.start()
     search(tool, qtbot, "divine")
-    qtbot.waitUntil(lambda: not tool.results.rows[0].icon.pixmap().isNull())
+    qtbot.waitUntil(lambda: not tool.results.rows[0].icon(0).isNull())
 
     tool = tester.start()
     search(tool, qtbot, "divine")
-    qtbot.waitUntil(lambda: not tool.results.rows[0].icon.pixmap().isNull())
+    qtbot.waitUntil(lambda: not tool.results.rows[0].icon(0).isNull())
 
     assert server.requests.count("/d.png") == 1
 
@@ -429,12 +446,12 @@ def test_tries_again_to_load_a_picture_that_failed(
     search(tool, qtbot, "divine")
     qtbot.waitUntil(lambda: "/d.png" in server.requests)
     qtbot.wait(200)
-    assert tool.results.rows[0].icon.pixmap().isNull()
+    assert tool.results.rows[0].icon(0).isNull()
 
     server.add_picture("/d.png")
     tool.search_field.setText("divine orb")
 
-    qtbot.waitUntil(lambda: not tool.results.rows[0].icon.pixmap().isNull())
+    qtbot.waitUntil(lambda: not tool.results.rows[0].icon(0).isNull())
 
 
 def test_shows_no_picture_for_what_isnt_one(
@@ -448,7 +465,7 @@ def test_shows_no_picture_for_what_isnt_one(
     qtbot.waitUntil(lambda: "/d.png" in server.requests)
     qtbot.wait(200)
 
-    assert tool.results.rows[0].icon.pixmap().isNull()
+    assert tool.results.rows[0].icon(0).isNull()
 
 
 def test_shows_the_prices_of_the_league_in_the_options(

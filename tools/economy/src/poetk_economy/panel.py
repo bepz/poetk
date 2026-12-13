@@ -1,12 +1,22 @@
 """The widgets of the Economy panel."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from pathlib import Path
+from typing import override
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QGridLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QFrame,
+    QHeaderView,
+    QLabel,
+    QSizePolicy,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from poetk import theme
 from poetk_economy.ninja import Price, format_amount, format_change, format_price
@@ -14,45 +24,147 @@ from poetk_economy.ninja import Price, format_amount, format_change, format_pric
 ICON = Path(__file__).with_name("icons") / "economy.svg"
 """Shown on the button of the minimized panel."""
 
-MAX_RESULTS = 12
-"""More results don't fit well on the overlay: the user types more instead."""
+COLUMNS = ("Item", "Price", "7 days")
+
+LIST_WIDTH = 340
+"""How wide the list is, until the user resizes the panel."""
+
+VISIBLE_ROWS = 12
+"""How many results show before the list scrolls, in a panel of its own size."""
+
+MAX_RESULTS = 50
+"""More aren't worth looking through, or loading the pictures of: the user
+types more instead."""
 
 ITEM_ICON_SIZE = 24
 
+_URL_ROLE = Qt.ItemDataRole.UserRole
+"""Where a row keeps the address of its item's picture."""
 
-@dataclass(frozen=True)
-class ResultRow:
-    """The labels that show one price."""
+_RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 
-    url: str
-    """The address of the item's picture."""
-    icon: QLabel
-    name: QLabel
-    price: QLabel
-    change: QLabel
+
+def _list_style(colors: theme.Theme) -> str:
+    accent = colors.accent
+    return f"""
+QTreeWidget {{
+    background: transparent;
+    alternate-background-color: {theme.translucent(accent, 22)};
+    color: {colors.text};
+    border: none;
+    outline: 0;
+}}
+QTreeWidget::item {{ padding: 2px 4px; }}
+QTreeWidget::item:hover {{ background-color: {theme.translucent(accent, 50)}; }}
+QHeaderView::section {{
+    background: transparent;
+    color: {colors.dim};
+    border: none;
+    border-bottom: 1px solid {theme.translucent(accent, 100)};
+    padding: 2px 4px;
+}}
+"""
+
+
+class PriceList(QTreeWidget):
+    """Prices in rows: each item's picture and name, its price and its change.
+
+    It's as tall as its rows, up to `VISIBLE_ROWS`; more scroll. In a panel
+    the user made larger, it fills the space it gets.
+    """
+
+    def __init__(self) -> None:
+        """Create an empty list."""
+        super().__init__()
+        self.setColumnCount(len(COLUMNS))
+        self.setHeaderLabels(COLUMNS)
+        header = self.headerItem()
+        for column in (1, 2):
+            header.setTextAlignment(column, _RIGHT)
+        header.setToolTip(2, "Change over the last 7 days")
+        self.header().setStretchLastSection(False)
+        self.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for column in (1, 2):
+            self.header().setSectionResizeMode(
+                column, QHeaderView.ResizeMode.ResizeToContents
+            )
+        self.setRootIsDecorated(False)
+        self.setIndentation(0)
+        self.setUniformRowHeights(True)
+        self.setAlternatingRowColors(True)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setIconSize(QSize(ITEM_ICON_SIZE, ITEM_ICON_SIZE))
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        theme.style(self, _list_style)
+        self._rows: list[QTreeWidgetItem] = []
+
+    @property
+    def rows(self) -> list[QTreeWidgetItem]:
+        """The rows, in order."""
+        return list(self._rows)
+
+    def show_prices(self, prices: Sequence[Price]) -> None:
+        """Show a row for each of ``prices``, in order."""
+        self.clear()
+        self._rows.clear()
+        for price in prices:
+            row = QTreeWidgetItem(
+                [price.name, format_price(price), format_change(price.change)]
+            )
+            row.setData(0, _URL_ROLE, price.icon)
+            row.setToolTip(
+                0, f"{price.category}\nTraded: {format_amount(price.volume)} div"
+            )
+            row.setTextAlignment(1, _RIGHT)
+            row.setTextAlignment(2, _RIGHT)
+            self.addTopLevelItem(row)
+            self._rows.append(row)
+        self.updateGeometry()
+
+    @override
+    def sizeHint(self) -> QSize:
+        """`LIST_WIDTH` wide, and as tall as the rows, up to `VISIBLE_ROWS`."""
+        rows = min(self.topLevelItemCount(), VISIBLE_ROWS)
+        row_height = self.sizeHintForRow(0) if rows else 0
+        height = self.header().sizeHint().height() + rows * row_height
+        return QSize(LIST_WIDTH, height + 2 * self.frameWidth())
+
+    @override
+    def minimumSizeHint(self) -> QSize:
+        """A small box, or less for few rows."""
+        height = min(self.sizeHint().height(), theme.MIN_TEXT_HEIGHT)
+        return QSize(theme.MIN_TEXT_WIDTH, height)
 
 
 class Results(QWidget):
-    """Prices found, one row per item: its picture, name, price and change."""
+    """The prices found, and a note when nothing matched or not all show."""
 
     def __init__(self) -> None:
         """Create the view, showing no prices yet."""
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        rows = QWidget()
-        self._grid = QGridLayout(rows)
-        self._grid.setContentsMargins(0, 0, 0, 0)
-        self._grid.setColumnStretch(1, 1)
-        layout.addWidget(rows)
+        self.list = PriceList()
+        layout.addWidget(self.list)
         self.note = QLabel()
-        """Says when nothing matched, or how many matches aren't shown."""
+        """Says when nothing matched, or how many matches don't show."""
         theme.style_dim(self.note)
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
-        self.rows: list[ResultRow] = []
-        """The rows shown, best match first."""
         self.hide()
+
+    @property
+    def rows(self) -> list[QTreeWidgetItem]:
+        """The rows shown, best match first."""
+        return self.list.rows
+
+    @property
+    def urls(self) -> list[str]:
+        """The addresses of the pictures of the items shown."""
+        return [row.data(0, _URL_ROLE) for row in self.rows]
 
     def show_prices(
         self, prices: Sequence[Price], icons: Mapping[str, QPixmap], *, query: str
@@ -65,11 +177,11 @@ class Results(QWidget):
                 picture isn't loaded yet get it from `set_icon`.
             query: What the user searched for; empty hides the view.
         """
-        self._clear()
-        for row, price in enumerate(prices[:MAX_RESULTS]):
-            self.rows.append(self._add_row(row, price))
-            if price.icon in icons:
-                self.set_icon(price.icon, icons[price.icon])
+        self.list.show_prices(prices[:MAX_RESULTS])
+        for row in self.rows:
+            pixmap = icons.get(row.data(0, _URL_ROLE))
+            if pixmap is not None:
+                row.setIcon(0, QIcon(pixmap))
         hidden = len(prices) - len(self.rows)
         if not prices:
             self.note.setText(f"Nothing on the exchange matches “{query}”.")
@@ -77,40 +189,13 @@ class Results(QWidget):
             self.note.setText(f"{hidden} more. Type more to find them.")
         else:
             self.note.clear()
+        self.list.setVisible(bool(prices))
         self.note.setVisible(bool(self.note.text()))
         self.setVisible(bool(query))
 
     def set_icon(self, url: str, pixmap: QPixmap) -> None:
         """Show ``pixmap`` in the rows of the items whose picture is at ``url``."""
-        scaled = pixmap.scaled(
-            ITEM_ICON_SIZE,
-            ITEM_ICON_SIZE,
-            Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
-        )
+        icon = QIcon(pixmap)
         for row in self.rows:
-            if row.url == url:
-                row.icon.setPixmap(scaled)
-
-    def _add_row(self, row: int, price: Price) -> ResultRow:
-        icon = QLabel()
-        icon.setFixedSize(ITEM_ICON_SIZE, ITEM_ICON_SIZE)
-        name = QLabel(price.name)
-        name.setToolTip(f"{price.category}\nTraded: {format_amount(price.volume)} div")
-        value = QLabel(format_price(price))
-        value.setAlignment(Qt.AlignmentFlag.AlignRight)
-        change = QLabel(format_change(price.change))
-        change.setAlignment(Qt.AlignmentFlag.AlignRight)
-        change.setToolTip("Change over 7 days")
-        theme.style_dim(change)
-        for column, widget in enumerate((icon, name, value, change)):
-            self._grid.addWidget(widget, row, column, Qt.AlignmentFlag.AlignVCenter)
-        return ResultRow(price.icon, icon, name, value, change)
-
-    def _clear(self) -> None:
-        for row in self.rows:
-            for widget in (row.icon, row.name, row.price, row.change):
-                self._grid.removeWidget(widget)
-                widget.hide()
-                widget.deleteLater()
-        self.rows.clear()
+            if row.data(0, _URL_ROLE) == url:
+                row.setIcon(0, icon)
