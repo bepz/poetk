@@ -53,6 +53,8 @@ whenever the game is in front.
     the campaign, with notes for each zone and level.
   - [Clipboard](tools/clipboard.md): write saved texts, like chat commands,
     into the game from a radial menu.
+  - [Economy](tools/economy.md): search the prices of the currency
+    exchange, as poe.ninja collects them.
   - [Notes](tools/notes.md): read your Markdown notes while you play, and
     write them on the overlay.
   - [Session Stats](tools/session-stats.md): see how long you've played this

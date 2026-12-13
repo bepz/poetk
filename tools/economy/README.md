@@ -1,0 +1,14 @@
+# poetk-economy
+
+A built-in tool of [poetk](../../README.md): Economy. It searches the
+prices of the currency exchange, as [poe.ninja](https://poe.ninja/poe2/economy)
+collects them: currency, fragments, runes, essences, omens and the other
+exchange categories. Type part of an item's name in interactive mode to see
+its price and how it changed over the last 7 days.
+
+Its option:
+
+- **League:** the league whose prices to show. Empty: the current challenge
+  league.
+
+See its [page in the docs](../../docs/tools/economy.md).
