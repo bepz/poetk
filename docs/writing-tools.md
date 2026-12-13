@@ -267,6 +267,24 @@ so a broken tool can't take poetk down. An exception in a handler, e.g. of a
 client log event, is logged too, and the other tools still get the event.
 In tests with pytest-qt, such an exception fails the test.
 
+!!! tip "Logging"
+
+    A tool logs with Python's `logging`, under its module's name. poetk
+    writes the entries from `INFO` up to `%APPDATA%\poetk\poetk.log`, and
+    to the console if there is one, next to its own:
+
+    ```python
+    import logging
+
+    logger = logging.getLogger(__name__)
+
+    logger.info("Loaded %d prices from poe.ninja.", count)
+    ```
+
+    Log what helps the user find out what the tool did or why something
+    failed, like loading from the web, not every event of the game. In
+    tests, pytest's `caplog` fixture shows what the tool logged.
+
 ### Panel sizes
 
 A panel is as large as its content, until the user resizes it. Then it keeps
