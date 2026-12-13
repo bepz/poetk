@@ -82,6 +82,7 @@ The options show these field types as editors:
 | `str`                      | Text field                |
 | `Path`                     | Text field with *Browse…* |
 | `Enum`                     | Drop-down list            |
+| `set` of an `Enum`         | A checkbox per member     |
 | `ZoneId`                   | Zones by name, grouped by act, with their area levels |
 | `LeagueId`                 | Leagues by name           |
 | `Hotkey`                   | Records the keys the user presses |

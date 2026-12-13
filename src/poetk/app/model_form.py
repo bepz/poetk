@@ -4,8 +4,9 @@ Each field gets an editor that matches its type. The field's ``title`` is the
 label, its ``description`` the tooltip, and ``ge``/``le`` constraints limit
 number inputs. Option types can bring their own editor, see
 `poetk.options`. Fields with a group, like hotkeys or those marked with
-`Group`, are listed last, under the group's heading. Fields of unsupported
-types are shown read-only.
+`Group`, are listed last, under the group's heading. An `Enum` is a drop-down
+list, a set of an `Enum` a checkbox per member. Fields of unsupported types
+are shown read-only.
 
 An empty text or path field shows in gray what it stands for, and means
 that: the field's default, or `None` for an optional field, whose
@@ -15,7 +16,7 @@ that: the field's default, or `None` for an optional field, whose
 from collections.abc import Callable, Mapping, Set
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args, get_origin
 
 from pydantic import BaseModel
 from pydantic.fields import FieldInfo
@@ -167,9 +168,17 @@ def create_editor(
         return _line_edit(current, empty or "", optional, gray)
     if annotation is Path:
         return _path_edit(current, empty or Path(), optional, gray)
-    if isinstance(annotation, type) and issubclass(annotation, Enum):
+    if _is_enum(annotation):
         return _combobox(annotation, current)
+    if get_origin(annotation) is set and _is_enum(
+        member_type := get_args(annotation)[0]
+    ):
+        return _checkboxes(member_type, current)
     return _read_only(current)
+
+
+def _is_enum(annotation: Any) -> bool:
+    return isinstance(annotation, type) and issubclass(annotation, Enum)
 
 
 def _placeholder_text(field: FieldInfo, empty: Any, context: EditorContext) -> str:
@@ -264,9 +273,32 @@ def _path_edit(
 def _combobox(enum: type[Enum], current: Enum) -> Editor:
     combobox = QComboBox()
     for member in enum:
-        combobox.addItem(member.name.replace("_", " ").capitalize(), member)
+        combobox.addItem(_label(member), member)
     combobox.setCurrentIndex(list(enum).index(current))
     return Editor(combobox, combobox.currentData)
+
+
+def _checkboxes(enum: type[Enum], current: Set[Enum]) -> Editor:
+    widget = QWidget()
+    layout = QHBoxLayout(widget)
+    layout.setContentsMargins(0, 0, 0, 0)
+    checkboxes: dict[Enum, QCheckBox] = {}
+    for member in enum:
+        checkbox = QCheckBox(_label(member))
+        checkbox.setChecked(member in current)
+        layout.addWidget(checkbox)
+        checkboxes[member] = checkbox
+    layout.addStretch()
+
+    def value() -> set[Enum]:
+        return {member for member, box in checkboxes.items() if box.isChecked()}
+
+    return Editor(widget, value)
+
+
+def _label(member: Enum) -> str:
+    """How the options name ``member``, like *Dark red* for ``DARK_RED``."""
+    return member.name.replace("_", " ").capitalize()
 
 
 def _read_only(current: Any) -> Editor:

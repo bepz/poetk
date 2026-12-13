@@ -46,6 +46,7 @@ class Options(BaseModel):
     runs_folder: Annotated[Path | None, Placeholder(in_data_dir="runs")] = None
     character: Annotated[str | None, Placeholder("Every character")] = None
     color: Color = Color.GOLD
+    colors: set[Color] = Field(default_factory=lambda: {Color.GOLD})
     toggle_hotkey: Hotkey = "Ctrl+F1"
     start_zone: ZoneId = "G1_1"
     finish_zone: ZoneId | None = None
@@ -339,6 +340,17 @@ class TestEditors:
 
         assert items == ["Dark red", "Gold"]
         assert combobox.currentData() is Color.GOLD
+
+    def test_set_of_enum_is_a_checkbox_per_member(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["colors"], {Color.GOLD})
+        checkboxes = editor.widget.findChildren(QCheckBox)
+
+        assert [checkbox.text() for checkbox in checkboxes] == ["Dark red", "Gold"]
+        assert [checkbox.isChecked() for checkbox in checkboxes] == [False, True]
+
+        checkboxes[0].setChecked(True)
+
+        assert editor.value() == {Color.DARK_RED, Color.GOLD}
 
     def test_zone_is_chosen_by_name(self, qtbot: QtBot) -> None:
         editor = create_editor(Options.model_fields["start_zone"], "G1_1")
