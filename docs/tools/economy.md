@@ -16,12 +16,13 @@ the panel. Economy shows the items whose names contain every word you
 typed, best match first, in a list with a row per item:
 
 ```text
+Economy (Conquerors of Wraeclast)
 [Search the exchange: exalted          ]
  Item                    Price   7 days
  Exalted Orb              1 ex     -71%
  Greater Exalted Orb  11.92 ex     +39%
  Perfect Exalted Orb  55.56 ex     +91%
-Conquerors of Wraeclast on poe.ninja, 14:02.
+Fetched from poe.ninja at 14:02.
 ```
 
 - Prices show in divine orbs from one divine up, and in exalted orbs below
@@ -48,11 +49,11 @@ they are an hour old, as poe.ninja doesn't update them more often. If
 loading failed, a search tries again after a minute. This keeps the
 requests to poe.ninja, a community resource, to what you actually use.
 
-The line below the results names the league and when the prices were
-loaded, or what went wrong. poetk's log, `%APPDATA%\poetk\poetk.log`, has
-an entry for each load, with the number of requests it took, and a warning
-for what failed. The item pictures are kept in
-`%APPDATA%\poetk\tools\economy\cache`, so they load only once.
+The panel's title names the league of the prices, and the line below the
+results says when they were fetched, or what went wrong. poetk's log,
+`%APPDATA%\poetk\poetk.log`, has an entry for each load, with the number
+of requests it took, and a warning for what failed. The item pictures are
+kept in `%APPDATA%\poetk\tools\economy\cache`, so they load only once.
 
 ## Options
 

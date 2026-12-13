@@ -208,7 +208,7 @@ def wait_for_status(qtbot: QtBot, tool: Economy, pattern: str) -> None:
 def search(tool: Economy, qtbot: QtBot, query: str) -> None:
     """Search for ``query``, and wait until the prices loaded, if they do."""
     tool.search_field.setText(query)
-    wait_for_status(qtbot, tool, "on poe.ninja,|Can't|no league|no leagues")
+    wait_for_status(qtbot, tool, "^Fetched from poe.ninja|Can't|no league|no leagues")
 
 
 def rows(tool: Economy) -> list[tuple[str, str, str]]:
@@ -251,11 +251,13 @@ def test_says_which_league_and_when_the_prices_are_from(
     tester: ToolTester[Economy], qtbot: QtBot
 ) -> None:
     tool = tester.start()
+    assert tool.context.panel.title == "Economy"
 
     tool.search_field.setText("divine")
 
     assert tool.status.text() == "Loading prices from poe.ninja…"
-    wait_for_status(qtbot, tool, rf"^{LEAGUE} on poe\.ninja, \d\d:\d\d\.$")
+    wait_for_status(qtbot, tool, r"^Fetched from poe\.ninja at \d\d:\d\d\.$")
+    assert tool.context.panel.title == f"Economy ({LEAGUE})"
 
 
 def test_asks_for_one_category_after_the_other_as_poetk(
@@ -481,7 +483,9 @@ def test_shows_the_prices_of_the_league_in_the_options(
     tester.config = EconomyConfig(league="standard")
 
     assert rows(tool) == []
-    wait_for_status(qtbot, tool, "^Standard on poe.ninja")
+    assert tool.context.panel.title == "Economy"
+    wait_for_status(qtbot, tool, "^Fetched from poe.ninja")
+    assert tool.context.panel.title == "Economy (Standard)"
     assert rows(tool) == [("Divine Orb", "2 div", "0%")]
 
 
@@ -509,9 +513,10 @@ def test_a_league_chosen_while_loading_wins(
     tool.search_field.setText("divine")
 
     tester.config = EconomyConfig(league="Standard")
-    wait_for_status(qtbot, tool, "^Standard on poe.ninja")
+    wait_for_status(qtbot, tool, "^Fetched from poe.ninja")
     qtbot.wait(200)
 
+    assert tool.context.panel.title == "Economy (Standard)"
     assert rows(tool) == [("Divine Orb", "2 div", "0%")]
 
 
@@ -528,8 +533,8 @@ def test_follows_the_current_league_when_a_new_one_starts(
     search(tool, qtbot, "divine orb")
     tool.search_field.setText("divine")
 
-    wait_for_status(qtbot, tool, "^Settlers on poe.ninja")
-    assert rows(tool) == [("Divine Rune", "1 div", "0%")]
+    qtbot.waitUntil(lambda: rows(tool) == [("Divine Rune", "1 div", "0%")])
+    assert tool.context.panel.title == "Economy (Settlers)"
 
 
 def test_names_the_leagues_if_the_one_in_the_options_isnt_there(
@@ -592,7 +597,7 @@ def test_shows_the_categories_it_could_load(
     search(tool, qtbot, "divine")
 
     assert re.match(
-        rf"^{LEAGUE} on poe\.ninja, .*\. Can't load Omens: ", tool.status.text()
+        r"^Fetched from poe\.ninja at .*\. Can't load Omens: ", tool.status.text()
     )
     assert rows(tool) == [("Divine Orb", "1 div", "0%")]
 

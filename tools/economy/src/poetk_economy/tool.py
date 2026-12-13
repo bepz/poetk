@@ -132,6 +132,7 @@ class Economy(Tool[EconomyConfig]):
         self._refresh_due = 0.0
         self._league_id = None
         self._prices.clear()
+        self.context.panel.title = self.name
         self.status.setText(LOADS_WHEN_SEARCHING)
         self._search()
 
@@ -165,6 +166,7 @@ class Economy(Tool[EconomyConfig]):
             self._prices.clear()
             self._show_results()
         self._league_id = league.id
+        self.context.panel.title = f"{self.name} ({league.name})"
         self._problems.clear()
         self._load_prices(league, list(CATEGORIES))
 
@@ -186,7 +188,7 @@ class Economy(Tool[EconomyConfig]):
         """Load the prices of the first of ``categories``, then of the others."""
         if not categories:
             self._finish(failed=bool(self._problems))
-            self._show_status(league)
+            self._show_status()
             self._log_load(league)
             return
         category, *others = categories
@@ -230,12 +232,12 @@ class Economy(Tool[EconomyConfig]):
         error = next(iter(self._problems.values()))
         logger.warning("%s Can't load %s: %s.", loaded, titles, error)
 
-    def _show_status(self, league: League) -> None:
+    def _show_status(self) -> None:
         if len(self._problems) == len(CATEGORIES):
             error = next(iter(self._problems.values()))
             self.status.setText(f"Can't load prices from poe.ninja: {error}.")
             return
-        status = f"{league.name} on poe.ninja, {datetime.now():%H:%M}."
+        status = f"Fetched from poe.ninja at {datetime.now():%H:%M}."
         if self._problems:
             titles = ", ".join(category.title for category in self._problems)
             error = next(iter(self._problems.values()))
