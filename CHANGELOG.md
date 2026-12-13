@@ -4,6 +4,38 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.11.0 (2026-12-13)
+
+### Features
+
+- **Economy:** Search the prices of poe.ninja's currency exchange
+- **Economy:** Show the search results in a list
+- **Economy:** Log each load from poe.ninja
+- **Economy:** Name the league in the panel's title
+- **Economy:** Choose the league from a drop-down
+- **Economy:** Show a graph of the last 7 days
+- **Economy:** Keep favorite prices on the panel
+- **Economy:** Make showing favorites while playing optional
+- **Leagues:** Ship the leagues and a picker for league options
+- **Panel:** Let tools show a panel only in interactive mode
+
+### Fixes
+
+- **Economy:** Use poe.ninja's public API as its docs ask
+- **Overlay:** Keep a resized panel's widgets together at the top
+
+### Documentation
+
+- **Economy:** Describe the search results as a list
+- **poetk:** Show tools how to log
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **poetk:** Add a skill to check poe.ninja's API for changes
+
+</details>
+
 ## 0.10.0 (2026-12-11)
 
 ### Features
