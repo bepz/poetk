@@ -26,8 +26,8 @@ Conquerors of Wraeclast on poe.ninja, 14:02.
 - Prices show in divine orbs from one divine up, and in exalted orbs below
   that, like on poe.ninja.
 - The last column is how much the price changed over the last 7 days.
-- Hover over a name to see its category and how much of it was traded on
-  the last day.
+- Hover over a name to see its category and how much of it was traded
+  lately.
 - The item named exactly as you typed comes first, then names that start
   with it, then the others. Among those, items that are traded more come
   first.
@@ -38,16 +38,21 @@ prices while you play. The search field shows only in interactive mode.
 
 ## Where the prices come from
 
-Economy loads the prices from poe.ninja when it starts, and every 30
-minutes after that, as poe.ninja doesn't update them more often. The line
-below the results names the league and when the prices were loaded, or
-what went wrong. The item pictures are kept in
+Economy loads the prices from poe.ninja's
+[public API](https://poe.ninja/docs/api) when you first search, one
+category after the other. After that, a search loads them again only once
+they are an hour old, as poe.ninja doesn't update them more often. If
+loading failed, a search tries again after a minute. This keeps the
+requests to poe.ninja, a community resource, to what you actually use.
+
+The line below the results names the league and when the prices were
+loaded, or what went wrong. The item pictures are kept in
 `%APPDATA%\poetk\tools\economy\cache`, so they load only once.
 
 ## Options
 
 | Option     | Meaning                                                                                        |
 | ---------- | ---------------------------------------------------------------------------------------------- |
-| **League** | The league whose prices to show, by its name on poe.ninja, like *Standard*. Empty: the current challenge league. |
+| **League** | The league whose prices to show, by its name on poe.ninja, like *Standard*. Empty: the current challenge league, which poe.ninja lists first. |
 
 If poe.ninja has no league by that name, the panel lists the leagues it has.

@@ -1,21 +1,21 @@
 """The prices on poe.ninja's currency exchange: what its API sends, and search.
 
-poe.ninja doesn't document its API. These are the requests its own economy
-pages make for Path of Exile 2:
+These are the endpoints of poe.ninja's public API, see
+https://poe.ninja/docs/api, for Path of Exile 2:
 
-- ``data/index-state`` lists the leagues.
+- ``economy/leagues`` lists the leagues, the current challenge league first.
 - ``economy/exchange/current/overview?league=…&type=…`` has the prices of
-  one category, in divine orbs. ``league`` is the league's name, not the
-  slug in poe.ninja's page addresses, which gets an empty answer.
+  one category, in divine orbs. ``league`` is a league's id.
 
-poe.ninja's CDN keeps both for 30 minutes.
+poe.ninja asks clients to respect its cache headers, and to keep the number
+of requests low: its PoE 2 prices change about once an hour.
 """
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from urllib.parse import urlencode
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from pydantic.alias_generators import to_camel
 
 API_URL = "https://poe.ninja/poe2/api"
@@ -53,12 +53,12 @@ CATEGORIES = (
 
 def leagues_url() -> str:
     """Where poe.ninja lists its leagues."""
-    return f"{API_URL}/data/index-state"
+    return f"{API_URL}/economy/leagues"
 
 
-def overview_url(league: str, category: Category) -> str:
+def overview_url(league: League, category: Category) -> str:
     """Where poe.ninja has the prices of ``category`` in ``league``."""
-    query = urlencode({"league": league, "type": category.type})
+    query = urlencode({"league": league.id, "type": category.type})
     return f"{API_URL}/economy/exchange/current/overview?{query}"
 
 
@@ -71,15 +71,11 @@ class _Response(BaseModel):
 class League(_Response):
     """A league on poe.ninja."""
 
+    id: str = Field(description="Names the league in requests for its prices.")
     name: str
-    hardcore: bool = False
-    indexed: bool = Field(
-        default=False, description="Whether poe.ninja collects its prices now."
-    )
 
 
-class _IndexState(_Response):
-    economy_leagues: list[League]
+_Leagues = TypeAdapter(list[League])
 
 
 class _Item(_Response):
@@ -125,7 +121,7 @@ class Price:
     exalted: float | None
     """Its value in exalted orbs, unless poe.ninja sent no rate for them."""
     volume: float
-    """How much of it was traded on the last day, in divine orbs."""
+    """How much of it was traded lately, in divine orbs."""
     change: float | None
     """How much its value changed over the last 7 days, in percent."""
 
@@ -136,22 +132,25 @@ def parse_leagues(data: bytes) -> list[League]:
     Raises:
         ValueError: If ``data`` isn't such an answer.
     """
-    return _IndexState.model_validate_json(data).economy_leagues
+    return _Leagues.validate_json(data)
 
 
 def choose_league(leagues: Sequence[League], wanted: str | None) -> League | None:
     """The league named ``wanted``, or the current league if it's ``None``.
 
-    Names match regardless of case. The current league is the first softcore
-    league that poe.ninja collects prices for, which is the challenge league
-    while one runs.
+    Names and ids match regardless of case. The current league is the first
+    that poe.ninja lists, which is the challenge league while one runs.
     """
     if wanted is None:
-        current = (league for league in leagues if league.indexed)
-        return next((league for league in current if not league.hardcore), None)
+        return leagues[0] if leagues else None
     wanted = wanted.strip().casefold()
     return next(
-        (league for league in leagues if league.name.casefold() == wanted), None
+        (
+            league
+            for league in leagues
+            if wanted in (league.name.casefold(), league.id.casefold())
+        ),
+        None,
     )
 
 

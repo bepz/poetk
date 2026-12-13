@@ -96,9 +96,7 @@ class Results(QWidget):
         icon = QLabel()
         icon.setFixedSize(ITEM_ICON_SIZE, ITEM_ICON_SIZE)
         name = QLabel(price.name)
-        name.setToolTip(
-            f"{price.category}\nTraded: {format_amount(price.volume)} div a day"
-        )
+        name.setToolTip(f"{price.category}\nTraded: {format_amount(price.volume)} div")
         value = QLabel(format_price(price))
         value.setAlignment(Qt.AlignmentFlag.AlignRight)
         change = QLabel(format_change(price.change))

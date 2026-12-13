@@ -12,7 +12,7 @@ from PySide6.QtNetwork import (
     QNetworkRequest,
 )
 
-USER_AGENT = f"poetk-economy/{version('poetk-economy')}"
+USER_AGENT = f"poetk-economy/{version('poetk-economy')} (bepz@bepz.dev)"
 """Tells poe.ninja which program asks."""
 
 TIMEOUT_MS = 20_000
@@ -63,12 +63,18 @@ class Downloader:
         reply.finished.connect(lambda: self._finish(reply, on_done, on_error))
 
     def close(self) -> None:
-        """Cancel the downloads that haven't ended, without calling back."""
+        """Cancel the downloads that haven't ended, without calling back.
+
+        The downloader can't download anything after.
+        """
         for reply in self._replies:
             reply.finished.disconnect()
             reply.abort()
-            reply.deleteLater()
         self._replies.clear()
+        # Python would delete the manager whenever it collects garbage, which
+        # can crash Qt while it still winds the cancelled downloads up. Qt
+        # deletes it, and its downloads with it, once it's done with them.
+        self._manager.deleteLater()
 
     def _finish(
         self,

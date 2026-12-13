@@ -1,6 +1,7 @@
 import json
 import re
 import threading
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,9 +12,16 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from poetk_economy import ninja
+from poetk_economy import tool as economy_tool
 from poetk_economy.ninja import CATEGORIES
 from poetk_economy.panel import MAX_RESULTS
-from poetk_economy.tool import Economy, EconomyConfig
+from poetk_economy.tool import (
+    LOADS_WHEN_SEARCHING,
+    REFRESH_SECONDS,
+    RETRY_SECONDS,
+    Economy,
+    EconomyConfig,
+)
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
 from PySide6.QtGui import QColor, QImage, QImageWriter
 from pytestqt.qtbot import QtBot
@@ -24,12 +32,9 @@ from poetk.testing import ToolTester
 LEAGUE = "Conquerors of Wraeclast"
 
 
-def league(name: str, *, indexed: bool = True, hardcore: bool = False) -> Any:
-    return {"name": name, "hardcore": hardcore, "indexed": indexed}
-
-
-def leagues(*economy_leagues: Any) -> bytes:
-    return json.dumps({"economyLeagues": list(economy_leagues)}).encode()
+def leagues(*names: str) -> bytes:
+    """poe.ninja's list of leagues, the current one first."""
+    return json.dumps([{"id": name, "name": name} for name in names]).encode()
 
 
 @dataclass(frozen=True)
@@ -69,14 +74,30 @@ class NinjaServer:
     """Answers like poe.ninja's API, with what the test puts in it."""
 
     url: str
-    leagues: bytes = field(default_factory=lambda: leagues(league(LEAGUE)))
+    leagues: bytes = field(default_factory=lambda: leagues(LEAGUE))
     overviews: dict[tuple[str, str], bytes] = field(default_factory=dict)
     files: dict[str, bytes] = field(default_factory=dict)
     """Other files, like pictures, by their path."""
     failing: set[str] = field(default_factory=set)
     """Paths, or category types, that fail with a server error."""
+    delay: float = 0
+    """How long each answer takes, in seconds."""
     requests: list[str] = field(default_factory=list)
     user_agents: list[str] = field(default_factory=list)
+    most_at_once: int = 0
+    """The most requests that the server answered at the same time."""
+    _at_once: int = 0
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def count(self, prefix: str) -> int:
+        """How many requests asked for paths that start with ``prefix``."""
+        return sum(request.startswith(prefix) for request in self.requests)
+
+    def track(self, change: int) -> None:
+        """Count a request that starts (``1``) or ends (``-1``)."""
+        with self._lock:
+            self._at_once += change
+            self.most_at_once = max(self.most_at_once, self._at_once)
 
     def set_prices(
         self, category_type: str, *items: Item, league: str = LEAGUE
@@ -99,7 +120,7 @@ class NinjaServer:
         query = {key: values[0] for key, values in parse_qs(parts.query).items()}
         if parts.path in self.failing or query.get("type") in self.failing:
             return 500, b"Server error"
-        if parts.path == "/data/index-state":
+        if parts.path == "/economy/leagues":
             return 200, self.leagues
         if parts.path == "/economy/exchange/current/overview":
             # Like poe.ninja, answer with no prices for what it has none of.
@@ -114,9 +135,12 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         assert isinstance(self.server, _Server)
         ninja_server = self.server.ninja
+        ninja_server.track(1)
         ninja_server.requests.append(self.path)
         ninja_server.user_agents.append(self.headers.get("User-Agent", ""))
         status, body = ninja_server.answer(self.path)
+        time.sleep(ninja_server.delay)
+        ninja_server.track(-1)
         self.send_response(status)
         # Prices change within a test, pictures don't.
         picture = self.path in ninja_server.files
@@ -160,15 +184,30 @@ def tester(
     tester.stop()
 
 
+@dataclass
+class FakeClock:
+    now: float = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch: pytest.MonkeyPatch) -> FakeClock:
+    """The clock that decides when the prices load again."""
+    fake = FakeClock()
+    monkeypatch.setattr(economy_tool, "clock", fake)
+    return fake
+
+
 def wait_for_status(qtbot: QtBot, tool: Economy, pattern: str) -> None:
     qtbot.waitUntil(lambda: re.search(pattern, tool.status.text()) is not None)
 
 
-def start(tester: ToolTester[Economy], qtbot: QtBot) -> Economy:
-    """Start the tool, and wait until it loaded the prices."""
-    tool = tester.start()
-    wait_for_status(qtbot, tool, "on poe.ninja|Can't|no league")
-    return tool
+def search(tool: Economy, qtbot: QtBot, query: str) -> None:
+    """Search for ``query``, and wait until the prices loaded, if they do."""
+    tool.search_field.setText(query)
+    wait_for_status(qtbot, tool, "on poe.ninja,|Can't|no league|no leagues")
 
 
 def rows(tool: Economy) -> list[tuple[str, str, str]]:
@@ -189,15 +228,25 @@ def test_finds_prices_in_every_category(
 ) -> None:
     server.set_prices("Currency", Item("Divine Orb", 1), Item("Orb of Alchemy", 0.011))
     server.set_prices("Ritual", Item("Omen of Light", 0.5, change=12.3))
-    tool = start(tester, qtbot)
+    tool = tester.start()
 
-    tool.search_field.setText("of")
+    search(tool, qtbot, "of")
 
     assert rows(tool) == [
         ("Orb of Alchemy", "1.1 ex", "0%"),
         ("Omen of Light", "50 ex", "+12%"),
     ]
-    assert tool.results.rows[1].name.toolTip() == "Omens\nTraded: 10 div a day"
+    assert tool.results.rows[1].name.toolTip() == "Omens\nTraded: 10 div"
+
+
+def test_loads_no_prices_before_the_first_search(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
+) -> None:
+    tool = tester.start()
+    qtbot.wait(100)
+
+    assert server.requests == []
+    assert tool.status.text() == LOADS_WHEN_SEARCHING
 
 
 def test_says_which_league_and_when_the_prices_are_from(
@@ -205,30 +254,83 @@ def test_says_which_league_and_when_the_prices_are_from(
 ) -> None:
     tool = tester.start()
 
+    tool.search_field.setText("divine")
+
     assert tool.status.text() == "Loading prices from poe.ninja…"
     wait_for_status(qtbot, tool, rf"^{LEAGUE} on poe\.ninja, \d\d:\d\d\.$")
 
 
-def test_asks_poe_ninja_for_every_category_as_poetk(
+def test_asks_for_one_category_after_the_other_as_poetk(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
-    start(tester, qtbot)
+    server.delay = 0.01
+    tool = tester.start()
 
-    types = {
-        parse_qs(urlsplit(path).query).get("type", [""])[0] for path in server.requests
-    }
-    assert types >= {category.type for category in CATEGORIES}
+    search(tool, qtbot, "divine")
+
+    types = [parse_qs(urlsplit(path).query)["type"][0] for path in server.requests[1:]]
+    assert server.requests[0] == "/economy/leagues"
+    assert types == [category.type for category in CATEGORIES]
+    assert server.most_at_once == 1
     assert all(agent.startswith("poetk-economy/") for agent in server.user_agents)
+
+
+def test_loads_the_prices_again_once_they_are_an_hour_old(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot, clock: FakeClock
+) -> None:
+    server.set_prices("Currency", Item("Divine Orb", 1, change=0))
+    tool = tester.start()
+    search(tool, qtbot, "divine")
+    server.set_prices("Currency", Item("Divine Orb", 1, change=5))
+
+    clock.now += REFRESH_SECONDS - 1
+    search(tool, qtbot, "divine orb")
+    assert server.count("/economy/leagues") == 1
+
+    clock.now += 1
+    search(tool, qtbot, "divine")
+    qtbot.waitUntil(lambda: rows(tool) == [("Divine Orb", "1 div", "+5%")])
+    assert server.count("/economy/leagues") == 2
+
+
+def test_loads_once_while_the_user_types(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
+) -> None:
+    tool = tester.start()
+
+    for query in ("d", "di", "div"):
+        tool.search_field.setText(query)
+    search(tool, qtbot, "divi")
+
+    assert server.count("/economy/leagues") == 1
+
+
+def test_tries_again_a_minute_after_loading_failed(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot, clock: FakeClock
+) -> None:
+    server.set_prices("Currency", Item("Divine Orb", 1))
+    server.failing.add("Currency")
+    tool = tester.start()
+    search(tool, qtbot, "divine")
+    server.failing.clear()
+
+    clock.now += RETRY_SECONDS - 1
+    search(tool, qtbot, "divine orb")
+    assert rows(tool) == []
+
+    clock.now += 1
+    search(tool, qtbot, "divine")
+    qtbot.waitUntil(lambda: rows(tool) == [("Divine Orb", "1 div", "0%")])
 
 
 def test_shows_results_only_while_searching(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
     server.set_prices("Currency", Item("Divine Orb", 1))
-    tool = start(tester, qtbot)
+    tool = tester.start()
     assert tool.results.isHidden()
 
-    tool.search_field.setText("divine")
+    search(tool, qtbot, "divine")
     assert not tool.results.isHidden()
     assert tool.results.note.isHidden()
 
@@ -240,9 +342,9 @@ def test_says_when_nothing_matches(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
     server.set_prices("Currency", Item("Divine Orb", 1))
-    tool = start(tester, qtbot)
+    tool = tester.start()
 
-    tool.search_field.setText("mirror")
+    search(tool, qtbot, "mirror")
 
     assert rows(tool) == []
     assert tool.results.note.text() == "Nothing on the exchange matches “mirror”."
@@ -253,18 +355,16 @@ def test_shows_the_best_matches_and_how_many_more_there_are(
 ) -> None:
     runes = [Item(f"Rune {number}", 1) for number in range(MAX_RESULTS + 3)]
     server.set_prices("Runes", *runes)
-    tool = start(tester, qtbot)
+    tool = tester.start()
 
-    tool.search_field.setText("rune")
+    search(tool, qtbot, "rune")
 
     assert len(tool.results.rows) == MAX_RESULTS
     assert tool.results.note.text() == "3 more. Type more to find them."
 
 
-def test_searching_is_for_interactive_mode(
-    tester: ToolTester[Economy], qtbot: QtBot
-) -> None:
-    tool = start(tester, qtbot)
+def test_searching_is_for_interactive_mode(tester: ToolTester[Economy]) -> None:
+    tool = tester.start()
     tester.show()
 
     tester.mode = OverlayMode.PASSIVE
@@ -277,12 +377,11 @@ def test_searching_is_for_interactive_mode(
 def test_shows_the_pictures_of_the_items(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
-    server.set_prices(
-        "Currency", Item("Divine Orb", 1, icon=server.add_picture("/d.png"))
-    )
-    tool = start(tester, qtbot)
+    icon = server.add_picture("/d.png")
+    server.set_prices("Currency", Item("Divine Orb", 1, icon=icon))
+    tool = tester.start()
 
-    tool.search_field.setText("divine")
+    search(tool, qtbot, "divine")
     qtbot.waitUntil(lambda: not tool.results.rows[0].icon.pixmap().isNull())
 
     tool.search_field.setText("divine orb")
@@ -297,9 +396,9 @@ def test_each_item_shows_its_own_picture(
         Item("Divine Orb", 1, icon=server.add_picture("/d.png")),
         Item("Divine Orb Shard", 0.1, icon=f"{server.url}/missing.png"),
     )
-    tool = start(tester, qtbot)
+    tool = tester.start()
 
-    tool.search_field.setText("divine")
+    search(tool, qtbot, "divine")
     divine, shard = tool.results.rows
     qtbot.waitUntil(lambda: not divine.icon.pixmap().isNull())
 
@@ -309,15 +408,14 @@ def test_each_item_shows_its_own_picture(
 def test_keeps_the_pictures_for_the_next_start(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
-    server.set_prices(
-        "Currency", Item("Divine Orb", 1, icon=server.add_picture("/d.png"))
-    )
-    tool = start(tester, qtbot)
-    tool.search_field.setText("divine")
+    icon = server.add_picture("/d.png")
+    server.set_prices("Currency", Item("Divine Orb", 1, icon=icon))
+    tool = tester.start()
+    search(tool, qtbot, "divine")
     qtbot.waitUntil(lambda: not tool.results.rows[0].icon.pixmap().isNull())
 
-    tool = start(tester, qtbot)
-    tool.search_field.setText("divine")
+    tool = tester.start()
+    search(tool, qtbot, "divine")
     qtbot.waitUntil(lambda: not tool.results.rows[0].icon.pixmap().isNull())
 
     assert server.requests.count("/d.png") == 1
@@ -327,8 +425,8 @@ def test_tries_again_to_load_a_picture_that_failed(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
     server.set_prices("Currency", Item("Divine Orb", 1, icon=f"{server.url}/d.png"))
-    tool = start(tester, qtbot)
-    tool.search_field.setText("divine")
+    tool = tester.start()
+    search(tool, qtbot, "divine")
     qtbot.waitUntil(lambda: "/d.png" in server.requests)
     qtbot.wait(200)
     assert tool.results.rows[0].icon.pixmap().isNull()
@@ -344,91 +442,110 @@ def test_shows_no_picture_for_what_isnt_one(
 ) -> None:
     server.files["/d.png"] = b"not a picture"
     server.set_prices("Currency", Item("Divine Orb", 1, icon=f"{server.url}/d.png"))
-    tool = start(tester, qtbot)
+    tool = tester.start()
 
-    tool.search_field.setText("divine")
+    search(tool, qtbot, "divine")
     qtbot.waitUntil(lambda: "/d.png" in server.requests)
     qtbot.wait(200)
 
     assert tool.results.rows[0].icon.pixmap().isNull()
 
 
-def test_loads_the_prices_again(
-    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
-) -> None:
-    server.set_prices("Currency", Item("Divine Orb", 1, change=0))
-    tool = start(tester, qtbot)
-    tool.search_field.setText("divine")
-
-    server.set_prices("Currency", Item("Divine Orb", 1, change=5))
-    tool.refresh()
-
-    assert rows(tool) == [("Divine Orb", "1 div", "0%")]
-    qtbot.waitUntil(lambda: rows(tool) == [("Divine Orb", "1 div", "+5%")])
-
-
 def test_shows_the_prices_of_the_league_in_the_options(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
-    server.leagues = leagues(league(LEAGUE), league("Standard"))
+    server.leagues = leagues(LEAGUE, "Standard")
     server.set_prices("Currency", Item("Divine Orb", 1))
     server.set_prices("Currency", Item("Divine Orb", 2), league="Standard")
-    tool = start(tester, qtbot)
-    tool.search_field.setText("divine")
+    tool = tester.start()
+    search(tool, qtbot, "divine")
 
     tester.config = EconomyConfig(league="standard")
 
+    assert rows(tool) == []
     wait_for_status(qtbot, tool, "^Standard on poe.ninja")
     assert rows(tool) == [("Divine Orb", "2 div", "0%")]
+
+
+def test_waits_for_a_search_to_load_the_league_in_the_options(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
+) -> None:
+    tool = tester.start()
+    search(tool, qtbot, "divine")
+    tool.search_field.clear()
+
+    tester.config = EconomyConfig(league="Standard")
+    qtbot.wait(100)
+
+    assert server.count("/economy/leagues") == 1
+    assert tool.status.text() == LOADS_WHEN_SEARCHING
 
 
 def test_a_league_chosen_while_loading_wins(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
-    server.leagues = leagues(league(LEAGUE), league("Standard"))
+    server.leagues = leagues(LEAGUE, "Standard")
     server.set_prices("Currency", Item("Divine Orb", 1))
     server.set_prices("Currency", Item("Divine Orb", 2), league="Standard")
     tool = tester.start()
+    tool.search_field.setText("divine")
 
     tester.config = EconomyConfig(league="Standard")
     wait_for_status(qtbot, tool, "^Standard on poe.ninja")
     qtbot.wait(200)
 
-    tool.search_field.setText("divine")
     assert rows(tool) == [("Divine Orb", "2 div", "0%")]
+
+
+def test_follows_the_current_league_when_a_new_one_starts(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot, clock: FakeClock
+) -> None:
+    server.set_prices("Currency", Item("Divine Orb", 1))
+    server.set_prices("Runes", Item("Divine Rune", 1), league="Settlers")
+    tool = tester.start()
+    search(tool, qtbot, "divine")
+
+    server.leagues = leagues("Settlers", LEAGUE)
+    clock.now += REFRESH_SECONDS
+    search(tool, qtbot, "divine orb")
+    tool.search_field.setText("divine")
+
+    wait_for_status(qtbot, tool, "^Settlers on poe.ninja")
+    assert rows(tool) == [("Divine Rune", "1 div", "0%")]
 
 
 def test_names_the_leagues_if_the_one_in_the_options_isnt_there(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
-    server.leagues = leagues(league(LEAGUE), league("Standard"))
+    server.leagues = leagues(LEAGUE, "Standard")
     tester.config = EconomyConfig(league="Settlers")
+    tool = tester.start()
 
-    tool = start(tester, qtbot)
+    search(tool, qtbot, "divine")
 
     assert tool.status.text() == (
         f"poe.ninja has no league named Settlers. Its leagues: {LEAGUE}, Standard."
     )
 
 
-def test_asks_for_a_league_if_there_is_no_current_one(
+def test_says_when_poe_ninja_lists_no_leagues(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
-    server.leagues = leagues(league("Standard", indexed=False))
+    server.leagues = leagues()
+    tool = tester.start()
 
-    tool = start(tester, qtbot)
+    search(tool, qtbot, "divine")
 
-    assert tool.status.text() == (
-        "poe.ninja collects no league's prices now. Choose a league in the options."
-    )
+    assert tool.status.text() == "poe.ninja lists no leagues now."
 
 
 def test_says_when_it_cant_load_the_leagues(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
-    server.failing.add("/data/index-state")
+    server.failing.add("/economy/leagues")
+    tool = tester.start()
 
-    tool = start(tester, qtbot)
+    search(tool, qtbot, "divine")
 
     assert tool.status.text().startswith("Can't load prices from poe.ninja: ")
 
@@ -437,8 +554,9 @@ def test_says_when_it_cant_read_the_leagues(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
     server.leagues = b"<html>Maintenance</html>"
+    tool = tester.start()
 
-    tool = start(tester, qtbot)
+    search(tool, qtbot, "divine")
 
     assert tool.status.text() == (
         "Can't load prices from poe.ninja: "
@@ -451,9 +569,9 @@ def test_shows_the_categories_it_could_load(
 ) -> None:
     server.set_prices("Currency", Item("Divine Orb", 1))
     server.failing.add("Ritual")
-    tool = start(tester, qtbot)
+    tool = tester.start()
 
-    tool.search_field.setText("divine")
+    search(tool, qtbot, "divine")
 
     assert re.match(
         rf"^{LEAGUE} on poe\.ninja, .*\. Can't load Omens: ", tool.status.text()
@@ -465,8 +583,9 @@ def test_names_the_categories_it_cant_read(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
     server.overviews[LEAGUE, "Breach"] = b"{}"
+    tool = tester.start()
 
-    tool = start(tester, qtbot)
+    search(tool, qtbot, "divine")
 
     assert tool.status.text().endswith(
         "Can't load Catalysts: its prices aren't what poetk expects."
@@ -477,8 +596,9 @@ def test_says_when_it_cant_load_any_prices(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
     server.failing.update(category.type for category in CATEGORIES)
+    tool = tester.start()
 
-    tool = start(tester, qtbot)
+    search(tool, qtbot, "divine")
 
     assert tool.status.text().startswith("Can't load prices from poe.ninja: ")
 
@@ -486,7 +606,8 @@ def test_says_when_it_cant_load_any_prices(
 def test_stops_while_loading(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
-    tester.start()
+    tool = tester.start()
+    tool.search_field.setText("divine")
 
     tester.stop()
     qtbot.wait(200)

@@ -21,21 +21,11 @@ from poetk_economy.ninja import (
 CURRENCY = Category("Currency", "Currency")
 
 # Trimmed from poe.ninja's answers, as they were in December 2026.
-INDEX_STATE = b"""{
-  "economyLeagues": [
-    {"name": "Conquerors of Wraeclast", "url": "conquerorsofwraeclast",
-     "displayName": "Conquerors of Wraeclast", "hardcore": false,
-     "indexed": true, "isPrivate": false},
-    {"name": "HC Conquerors of Wraeclast", "url": "conquerorsofwraeclasthc",
-     "displayName": "HC Conquerors of Wraeclast", "hardcore": true,
-     "indexed": false, "isPrivate": false},
-    {"name": "Standard", "url": "standard", "displayName": "Standard",
-     "hardcore": false, "indexed": false, "isPrivate": false}
-  ],
-  "oldEconomyLeagues": [],
-  "buildLeagues": [],
-  "oldBuildLeagues": []
-}"""
+LEAGUES = b"""[
+  {"id": "Conquerors of Wraeclast", "name": "Conquerors of Wraeclast"},
+  {"id": "HC Conquerors of Wraeclast", "name": "HC Conquerors of Wraeclast"},
+  {"id": "Standard", "name": "Standard"}
+]"""
 
 CURRENCY_OVERVIEW = b"""{
   "core": {
@@ -82,53 +72,51 @@ def overview(core: dict[str, Any], lines: list[Any], items: list[Any]) -> bytes:
     return json.dumps({"core": core, "lines": lines, "items": items}).encode()
 
 
+def league(name: str, id: str | None = None) -> League:
+    return League(id=id or name, name=name)
+
+
 def test_reads_the_leagues() -> None:
-    leagues = parse_leagues(INDEX_STATE)
+    leagues = parse_leagues(LEAGUES)
 
-    assert leagues[0] == League(name="Conquerors of Wraeclast", indexed=True)
-    assert leagues[1] == League(name="HC Conquerors of Wraeclast", hardcore=True)
-    assert [league.name for league in leagues][2:] == ["Standard"]
+    assert leagues == [
+        league("Conquerors of Wraeclast"),
+        league("HC Conquerors of Wraeclast"),
+        league("Standard"),
+    ]
 
 
-@pytest.mark.parametrize("data", [b"", b"[]", b'{"buildLeagues": []}'])
+@pytest.mark.parametrize("data", [b"", b"{}", b'[{"name": "Standard"}]'])
 def test_leagues_it_cant_read_are_a_value_error(data: bytes) -> None:
     with pytest.raises(ValueError):
         parse_leagues(data)
 
 
-def test_the_current_league_is_the_first_softcore_league_with_prices() -> None:
-    leagues = [
-        League(name="Standard"),
-        League(name="HC Conquerors of Wraeclast", hardcore=True, indexed=True),
-        League(name="Conquerors of Wraeclast", indexed=True),
-    ]
+def test_the_current_league_is_the_first() -> None:
+    leagues = [league("Conquerors of Wraeclast"), league("Standard")]
 
-    league = choose_league(leagues, None)
-
-    assert league is not None
-    assert league.name == "Conquerors of Wraeclast"
+    assert choose_league(leagues, None) == league("Conquerors of Wraeclast")
 
 
-def test_there_may_be_no_current_league() -> None:
-    assert choose_league([League(name="Standard")], None) is None
+def test_there_is_no_current_league_without_leagues() -> None:
+    assert choose_league([], None) is None
 
 
-@pytest.mark.parametrize("wanted", ["Standard", "standard", " STANDARD "])
-def test_chooses_a_league_by_its_name(wanted: str) -> None:
-    leagues = [
-        League(name="Conquerors of Wraeclast", indexed=True),
-        League(name="Standard"),
-    ]
+@pytest.mark.parametrize("wanted", ["Standard", "standard", " STANDARD ", "std"])
+def test_chooses_a_league_by_its_name_or_id(wanted: str) -> None:
+    leagues = [league("Conquerors of Wraeclast"), league("Standard", id="Std")]
 
-    assert choose_league(leagues, wanted) == League(name="Standard")
+    assert choose_league(leagues, wanted) == league("Standard", id="Std")
 
 
 def test_an_unknown_league_is_none() -> None:
-    assert choose_league([League(name="Standard")], "Settlers") is None
+    assert choose_league([league("Standard")], "Settlers") is None
 
 
-def test_the_overview_address_names_the_league_and_category() -> None:
-    url = overview_url("Conquerors of Wraeclast", Category("Ritual", "Omens"))
+def test_the_overview_address_names_the_leagues_id_and_the_category() -> None:
+    conquerors = league("Conquerors of Wraeclast", id="Conquerors of Wraeclast")
+
+    url = overview_url(conquerors, Category("Ritual", "Omens"))
 
     assert url.endswith(
         "/economy/exchange/current/overview?league=Conquerors+of+Wraeclast&type=Ritual"

@@ -1,5 +1,6 @@
 """The Economy tool: searches the prices of poe.ninja's currency exchange."""
 
+import time
 from collections.abc import Callable
 from datetime import datetime
 from functools import partial
@@ -25,11 +26,19 @@ from poetk_economy.ninja import (
 )
 from poetk_economy.panel import ICON, Results
 
-REFRESH_SECONDS = 30 * 60
-"""poe.ninja updates its prices about this often."""
+REFRESH_SECONDS = 60 * 60
+"""poe.ninja updates the prices of PoE 2 about this often."""
+
+RETRY_SECONDS = 60
+"""How long after a failed load a search may try again."""
 
 CACHE_FOLDER_NAME = "cache"
 """Where downloads are kept, in the tool's data folder."""
+
+LOADS_WHEN_SEARCHING = "Prices load from poe.ninja when you search."
+
+clock = time.monotonic
+"""The clock that decides when prices load again. Tests replace it."""
 
 
 class EconomyConfig(BaseModel):
@@ -44,18 +53,24 @@ class EconomyConfig(BaseModel):
 
 
 class Economy(Tool[EconomyConfig]):
-    """Searches the prices of poe.ninja's currency exchange."""
+    """Searches the prices of poe.ninja's currency exchange.
+
+    poe.ninja asks its users to keep their requests few. So the prices load
+    only when the user searches, one category after the other, and again
+    only once they are as old as poe.ninja's own.
+    """
 
     name = "Economy"
     config_model = EconomyConfig
 
     def start(self) -> None:
-        """Show the search, and load the prices."""
+        """Show the search. The prices load on the first search."""
         self._downloader = Downloader(self.context.data_dir / CACHE_FOLDER_NAME)
         self._prices: dict[Category, list[Price]] = {}
-        self._league: str | None = None
+        self._league_id: str | None = None
         self._refreshes = 0
-        self._waiting_for: set[Category] = set()
+        self._loading = False
+        self._refresh_due = 0.0
         self._problems: dict[Category, str] = {}
         self._icons: dict[str, QPixmap] = {}
         self._loading_icons: set[str] = set()
@@ -65,18 +80,16 @@ class Economy(Tool[EconomyConfig]):
         self.search_field = QLineEdit()
         self.search_field.setPlaceholderText("Search the exchange")
         self.search_field.setClearButtonEnabled(True)
-        self.search_field.textChanged.connect(lambda: self._show_results())
+        self.search_field.textChanged.connect(lambda: self._search())
         panel.add_widget(self.search_field)
         panel.set_interactive_only(self.search_field)
         self.results = Results()
         panel.add_widget(self.results)
-        self.status = panel.add_label()
+        self.status = panel.add_label(LOADS_WHEN_SEARCHING)
         self.status.setWordWrap(True)
         theme.style_dim(self.status)
 
-        self.context.on_config_changed(lambda _config: self.refresh())
-        self.context.add_timer(REFRESH_SECONDS, self.refresh).start()
-        self.refresh()
+        self.context.on_config_changed(lambda _config: self._change_league())
 
     def stop(self) -> None:
         """Cancel the downloads."""
@@ -90,6 +103,7 @@ class Economy(Tool[EconomyConfig]):
     def refresh(self) -> None:
         """Load the prices again from poe.ninja."""
         self._refreshes += 1
+        self._loading = True
         if not self._prices:
             self.status.setText("Loading prices from poe.ninja…")
         self._downloader.get(
@@ -97,6 +111,21 @@ class Economy(Tool[EconomyConfig]):
             self._for_this_refresh(self._got_leagues),
             self._for_this_refresh(self._leagues_failed),
         )
+
+    def _search(self) -> None:
+        searching = bool(self.search_field.text().strip())
+        if searching and not self._loading and clock() >= self._refresh_due:
+            self.refresh()
+        self._show_results()
+
+    def _change_league(self) -> None:
+        self._refreshes += 1  # What still loads is of the league before.
+        self._loading = False
+        self._refresh_due = 0.0
+        self._league_id = None
+        self._prices.clear()
+        self.status.setText(LOADS_WHEN_SEARCHING)
+        self._search()
 
     def _for_this_refresh[T](self, handler: Callable[[T], None]) -> Callable[[T], None]:
         """``handler``, which does nothing once a newer refresh started."""
@@ -108,6 +137,10 @@ class Economy(Tool[EconomyConfig]):
 
         return call
 
+    def _finish(self, *, failed: bool) -> None:
+        self._loading = False
+        self._refresh_due = clock() + (RETRY_SECONDS if failed else REFRESH_SECONDS)
+
     def _got_leagues(self, data: bytes) -> None:
         try:
             leagues = parse_leagues(data)
@@ -118,26 +151,18 @@ class Economy(Tool[EconomyConfig]):
         league = choose_league(leagues, wanted)
         if league is None:
             self._no_league(wanted, leagues)
+            self._finish(failed=True)
             return
-        if league.name != self._league:
+        if league.id != self._league_id:
             self._prices.clear()
             self._show_results()
-        self._league = league.name
-        self._waiting_for = set(CATEGORIES)
+        self._league_id = league.id
         self._problems.clear()
-        for category in CATEGORIES:
-            self._downloader.get(
-                overview_url(league.name, category),
-                self._for_this_refresh(partial(self._got_prices, category)),
-                self._for_this_refresh(partial(self._prices_failed, category)),
-            )
+        self._load_prices(league, list(CATEGORIES))
 
     def _no_league(self, wanted: str | None, leagues: list[League]) -> None:
         if wanted is None:
-            self.status.setText(
-                "poe.ninja collects no league's prices now. "
-                "Choose a league in the options."
-            )
+            self.status.setText("poe.ninja lists no leagues now.")
             return
         names = ", ".join(league.name for league in leagues)
         self.status.setText(
@@ -146,31 +171,47 @@ class Economy(Tool[EconomyConfig]):
 
     def _leagues_failed(self, error: str) -> None:
         self.status.setText(f"Can't load prices from poe.ninja: {error}.")
+        self._finish(failed=True)
 
-    def _got_prices(self, category: Category, data: bytes) -> None:
+    def _load_prices(self, league: League, categories: list[Category]) -> None:
+        """Load the prices of the first of ``categories``, then of the others."""
+        if not categories:
+            self._finish(failed=bool(self._problems))
+            self._show_status(league)
+            return
+        category, *others = categories
+        self._downloader.get(
+            overview_url(league, category),
+            self._for_this_refresh(partial(self._got_prices, league, category, others)),
+            self._for_this_refresh(
+                partial(self._prices_failed, league, category, others)
+            ),
+        )
+
+    def _got_prices(
+        self, league: League, category: Category, others: list[Category], data: bytes
+    ) -> None:
         try:
             self._prices[category] = parse_prices(data, category)
         except ValueError:
-            self._prices_failed(category, "its prices aren't what poetk expects")
+            error = "its prices aren't what poetk expects"
+            self._prices_failed(league, category, others, error)
             return
-        self._loaded(category)
         self._show_results()
+        self._load_prices(league, others)
 
-    def _prices_failed(self, category: Category, error: str) -> None:
+    def _prices_failed(
+        self, league: League, category: Category, others: list[Category], error: str
+    ) -> None:
         self._problems[category] = error
-        self._loaded(category)
+        self._load_prices(league, others)
 
-    def _loaded(self, category: Category) -> None:
-        self._waiting_for.discard(category)
-        if not self._waiting_for:
-            self._show_status()
-
-    def _show_status(self) -> None:
+    def _show_status(self, league: League) -> None:
         if len(self._problems) == len(CATEGORIES):
             error = next(iter(self._problems.values()))
             self.status.setText(f"Can't load prices from poe.ninja: {error}.")
             return
-        status = f"{self._league} on poe.ninja, {datetime.now():%H:%M}."
+        status = f"{league.name} on poe.ninja, {datetime.now():%H:%M}."
         if self._problems:
             titles = ", ".join(category.title for category in self._problems)
             error = next(iter(self._problems.values()))
