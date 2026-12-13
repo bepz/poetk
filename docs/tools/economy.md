@@ -13,13 +13,14 @@ Enable it with its switch in the list of pages in the options.
 
 In interactive mode, type part of an item's name into the search field on
 the panel. Economy shows the items whose names contain every word you
-typed, best match first:
+typed, best match first, in a list with a row per item:
 
 ```text
-[Search the exchange: exalted     ]
-   Exalted Orb                1 ex    -66%
-   Greater Exalted Orb      3.2 ex    +12%
-   Perfect Exalted Orb      0.4 div    +5%
+[Search the exchange: exalted          ]
+ Item                    Price   7 days
+ Exalted Orb              1 ex     -71%
+ Greater Exalted Orb  11.92 ex     +39%
+ Perfect Exalted Orb  55.56 ex     +91%
 Conquerors of Wraeclast on poe.ninja, 14:02.
 ```
 
@@ -31,7 +32,9 @@ Conquerors of Wraeclast on poe.ninja, 14:02.
 - The item named exactly as you typed comes first, then names that start
   with it, then the others. Among those, items that are traded more come
   first.
-- Up to 12 items show. If more match, type more to narrow the search.
+- The list shows up to 12 items and scrolls to the others. Make the panel
+  larger to see more at once.
+- Up to 50 items show. If more match, type more to narrow the search.
 
 The results stay on the panel in passive mode, so you can keep an eye on
 prices while you play. The search field shows only in interactive mode.
