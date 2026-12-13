@@ -57,8 +57,10 @@ kept in `%APPDATA%\poetk\tools\economy\cache`, so they load only once.
 
 ## Options
 
-| Option     | Meaning                                                                                        |
-| ---------- | ---------------------------------------------------------------------------------------------- |
-| **League** | The league whose prices to show, by its name on poe.ninja, like *Standard*. Empty: the current challenge league, which poe.ninja lists first. |
+| Option     | Meaning                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------- |
+| **League** | The league whose prices to show, chosen from a list. *Current league*: the challenge league while one runs. |
 
-If poe.ninja has no league by that name, the panel lists the leagues it has.
+*Current league* follows poe.ninja, so it finds a new challenge league
+even before poetk lists it. If poe.ninja no longer has the league you
+chose, the panel lists the leagues it has.

@@ -5,13 +5,12 @@ import time
 from collections.abc import Callable
 from datetime import datetime
 from functools import partial
-from typing import Annotated
 
 from pydantic import BaseModel, Field
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QLineEdit
 
-from poetk import Placeholder, Tool, theme
+from poetk import LeagueId, Tool, theme
 from poetk_economy.downloader import Downloader
 from poetk_economy.ninja import (
     CATEGORIES,
@@ -47,11 +46,11 @@ clock = time.monotonic
 class EconomyConfig(BaseModel):
     """Options of the Economy tool."""
 
-    league: Annotated[str | None, Placeholder("Current league")] = Field(
+    league: LeagueId | None = Field(
         default=None,
         title="League",
-        description="The league whose prices to show, by its name on poe.ninja, "
-        "like Standard. Leave empty for the current challenge league.",
+        description="The league whose prices to show. The current league is "
+        "the challenge league while one runs.",
     )
 
 

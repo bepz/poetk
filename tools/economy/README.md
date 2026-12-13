@@ -8,7 +8,7 @@ its price and how it changed over the last 7 days.
 
 Its option:
 
-- **League:** the league whose prices to show. Empty: the current challenge
-  league.
+- **League:** the league whose prices to show. *Current league*: the
+  challenge league while one runs.
 
 See its [page in the docs](../../docs/tools/economy.md).
