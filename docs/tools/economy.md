@@ -19,14 +19,22 @@ typed, best match first, in a list with a row per item:
 Economy (Conquerors of Wraeclast)
 [Search the exchange: exalted             ]
     Item                    Price   7 days
- ☆  Exalted Orb              1 ex     -71%  ⟍
- ★  Greater Exalted Orb  11.92 ex     +39%  ⟋
- ☆  Perfect Exalted Orb  55.56 ex     +91%  ⟋
+ ☆  Exalted Orb        0.0092 div     -71%  ⟍
+ ★  Greater Exalted Orb    11.92 ex     +39%  ⟋
+ ☆  Perfect Exalted Orb    55.56 ex     +91%  ⟋
 Fetched from poe.ninja at 14:02.
 ```
 
 - Prices show in divine orbs from one divine up, and in exalted orbs below
-  that, like on poe.ninja.
+  that. An item isn't priced in itself: a divine orb shows in exalted orbs,
+  an exalted orb in divine orbs. To see prices in other currencies, or in
+  several, choose them under **Prices in** in the options. Each currency
+  then gets a line of its own:
+
+  ```text
+   ☆  Divine Orb             109 ex     +33%  ⟋
+                          21.6 chaos
+  ```
 - *7 days* is how much the price changed over the last 7 days. The graph
   after it shows the change day by day, green if the price rose and red
   if it fell, like on poe.ninja. Early in a league, it shows only the days
@@ -74,6 +82,7 @@ kept in `%APPDATA%\poetk\tools\economy\cache`, so they load only once.
 | Option     | Meaning                                                                                           |
 | ---------- | ------------------------------------------------------------------------------------------------- |
 | **League** | The league whose prices to show, chosen from a list. *Current league*: the challenge league while one runs. |
+| **Prices in** | The currencies to show prices in: *Adaptive*, *Divine*, *Exalted* and *Chaos*, as many as you like. *Adaptive*, the default, is divine orbs from one divine up, else exalted orbs. |
 | **Favorites while playing** | Show the prices of your favorites in passive mode. Off: the panel shows in interactive mode only. On by default. |
 
 *Current league* follows poe.ninja, so it finds a new challenge league

@@ -11,8 +11,9 @@ poe.ninja asks clients to respect its cache headers, and to keep the number
 of requests low: its PoE 2 prices change about once an hour.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from enum import Enum
 from urllib.parse import urlencode
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
@@ -31,8 +32,11 @@ class Category:
     """How poe.ninja's pages call it, like *Omens*."""
 
 
+CURRENCY = Category("Currency", "Currency")
+"""The category of the currencies that poe.ninja prices items in."""
+
 CATEGORIES = (
-    Category("Currency", "Currency"),
+    CURRENCY,
     Category("Fragments", "Fragments"),
     Category("Abyss", "Abyssal Bones"),
     Category("UncutGems", "Uncut Gems"),
@@ -128,6 +132,8 @@ class Price:
     divines: float
     exalted: float | None
     """Its value in exalted orbs, unless poe.ninja sent no rate for them."""
+    chaos: float | None
+    """Its value in chaos orbs, unless poe.ninja sent no rate for them."""
     volume: float
     """How much of it was traded lately, in divine orbs."""
     change: float | None
@@ -175,7 +181,7 @@ def parse_prices(data: bytes, category: Category) -> list[Price]:
     overview = _Overview.model_validate_json(data)
     if overview.lines and overview.core.primary != "divine":
         raise ValueError(f"Prices are in {overview.core.primary}, not divine orbs.")
-    exalted_rate = overview.core.rates.get("exalted")
+    rates = overview.core.rates
     items = {item.id: item for item in overview.items}
     return [
         Price(
@@ -184,7 +190,8 @@ def parse_prices(data: bytes, category: Category) -> list[Price]:
             category=category.title,
             icon=item.image,
             divines=line.primary_value,
-            exalted=None if exalted_rate is None else line.primary_value * exalted_rate,
+            exalted=_convert(line.primary_value, rates.get("exalted")),
+            chaos=_convert(line.primary_value, rates.get("chaos")),
             volume=line.volume_primary_value,
             change=line.sparkline.total_change if line.sparkline else None,
             history=tuple(line.sparkline.data) if line.sparkline else (),
@@ -192,6 +199,10 @@ def parse_prices(data: bytes, category: Category) -> list[Price]:
         for line in overview.lines
         if (item := items.get(line.id)) is not None
     ]
+
+
+def _convert(divines: float, rate: float | None) -> float | None:
+    return None if rate is None else divines * rate
 
 
 def search(prices: Iterable[Price], query: str) -> list[Price]:
@@ -218,11 +229,69 @@ def _contains(name: str, words: Sequence[str]) -> bool:
     return all(word in name for word in words)
 
 
-def format_price(price: Price) -> str:
-    """``price`` as poe.ninja shows it: in divine orbs from one up, else exalted."""
-    if price.divines >= 1 or price.exalted is None:
-        return f"{format_amount(price.divines)} div"
-    return f"{format_amount(price.exalted)} ex"
+class PriceUnit(Enum):
+    """What prices show in: a currency, or the one that suits each price."""
+
+    ADAPTIVE = "adaptive"
+    """Divine orbs from one divine up, else exalted orbs."""
+    DIVINE = "divine"
+    EXALTED = "exalted"
+    CHAOS = "chaos"
+
+
+_ABBREVIATIONS = {
+    PriceUnit.DIVINE: "div",
+    PriceUnit.EXALTED: "ex",
+    PriceUnit.CHAOS: "chaos",
+}
+
+
+def format_prices(price: Price, units: Collection[PriceUnit]) -> list[str]:
+    """``price`` in each of ``units``, like ``["1.5 div", "160 ex"]``.
+
+    They come in the order of `PriceUnit`, each currency once. An item isn't
+    priced in itself: a divine orb shows in exalted orbs, also adaptively.
+    Neither is it priced in a currency poe.ninja sent no rate for. If that
+    leaves none of ``units``, ``price`` shows adaptively.
+    """
+    amounts = _amounts(price) or {PriceUnit.DIVINE: price.divines}
+    adaptive = _adaptive(price.divines, amounts)
+    wanted = [adaptive if unit is PriceUnit.ADAPTIVE else unit for unit in units]
+    currencies = [currency for currency in amounts if currency in wanted] or [adaptive]
+    return [
+        f"{format_amount(amounts[currency])} {_ABBREVIATIONS[currency]}"
+        for currency in currencies
+    ]
+
+
+def _amounts(price: Price) -> dict[PriceUnit, float]:
+    """``price`` in each currency it can show in, in the order of `PriceUnit`.
+
+    Those are the currencies poe.ninja sent a rate for, except the item itself.
+    """
+    amounts = {
+        PriceUnit.DIVINE: price.divines,
+        PriceUnit.EXALTED: price.exalted,
+        PriceUnit.CHAOS: price.chaos,
+    }
+    return {
+        currency: amount
+        for currency, amount in amounts.items()
+        if amount is not None and price.id != f"{CURRENCY.type}/{currency.value}"
+    }
+
+
+def _adaptive(divines: float, amounts: Mapping[PriceUnit, float]) -> PriceUnit:
+    """The currency of ``amounts`` to show a price of ``divines`` in.
+
+    That's divine orbs from one divine up, else exalted orbs, if ``amounts``
+    has them.
+    """
+    if divines >= 1:
+        order = (PriceUnit.DIVINE, PriceUnit.EXALTED)
+    else:
+        order = (PriceUnit.EXALTED, PriceUnit.DIVINE)
+    return next((unit for unit in order if unit in amounts), next(iter(amounts)))
 
 
 def format_amount(value: float) -> str:

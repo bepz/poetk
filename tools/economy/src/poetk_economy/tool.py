@@ -17,6 +17,7 @@ from poetk_economy.ninja import (
     Category,
     League,
     Price,
+    PriceUnit,
     choose_league,
     leagues_url,
     overview_url,
@@ -56,6 +57,13 @@ class EconomyConfig(BaseModel):
         title="League",
         description="The league whose prices to show. The current league is "
         "the challenge league while one runs.",
+    )
+    prices_in: set[PriceUnit] = Field(
+        default_factory=lambda: {PriceUnit.ADAPTIVE},
+        title="Prices in",
+        description="The currencies to show prices in, each on a line of its "
+        "own. Adaptive: divine orbs from one divine up, else exalted orbs. "
+        "An item isn't priced in itself, like a divine orb in divine orbs.",
     )
     favorites_while_playing: bool = Field(
         default=True,
@@ -333,7 +341,11 @@ class Economy(Tool[EconomyConfig]):
             if_empty = "" if self._favorites else NO_FAVORITES
         self.results.list.stars_visible = self.context.mode is OverlayMode.INTERACTIVE
         self.results.show_prices(
-            prices, self._icons, favorites=self._favorites, if_empty=if_empty
+            prices,
+            self._icons,
+            favorites=self._favorites,
+            units=self.context.config.prices_in,
+            if_empty=if_empty,
         )
         for url in self.results.urls:
             self._load_icon(url)

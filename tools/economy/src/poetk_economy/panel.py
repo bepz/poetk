@@ -20,7 +20,13 @@ from PySide6.QtWidgets import (
 
 from poetk import theme
 from poetk_economy.graph import HISTORY_ROLE, GraphDelegate
-from poetk_economy.ninja import Price, format_amount, format_change, format_price
+from poetk_economy.ninja import (
+    Price,
+    PriceUnit,
+    format_amount,
+    format_change,
+    format_prices,
+)
 
 ICONS = Path(__file__).with_name("icons")
 
@@ -83,10 +89,12 @@ QHeaderView::section {{
 class PriceList(QTreeWidget):
     """Prices in rows: each item's star, picture and name, price and change.
 
+    A price in more than one currency has a line for each.
+
     A filled star marks a favorite. Clicking a star sends `star_clicked`
     with the item's id.
 
-    It's as tall as its rows, up to `VISIBLE_ROWS`; more scroll. In a panel
+    It's as tall as its first `VISIBLE_ROWS` rows; more scroll. In a panel
     the user made larger, it fills the space it gets.
     """
 
@@ -110,7 +118,6 @@ class PriceList(QTreeWidget):
             )
         self.setRootIsDecorated(False)
         self.setIndentation(0)
-        self.setUniformRowHeights(True)
         self.setAlternatingRowColors(True)
         self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -129,17 +136,22 @@ class PriceList(QTreeWidget):
         """The rows, in order."""
         return list(self._rows)
 
-    def show_prices(self, prices: Sequence[Price], favorites: Collection[str]) -> None:
+    def show_prices(
+        self,
+        prices: Sequence[Price],
+        favorites: Collection[str],
+        units: Collection[PriceUnit],
+    ) -> None:
         """Show a row for each of ``prices``, in order.
 
-        The items whose ids are in ``favorites`` get a filled star.
+        The items whose ids are in ``favorites`` get a filled star. The prices
+        show in ``units``, see `format_prices`.
         """
         self.clear()
         self._rows.clear()
         for price in prices:
-            row = QTreeWidgetItem(
-                ["", price.name, format_price(price), format_change(price.change)]
-            )
+            shown = "\n".join(format_prices(price, units))
+            row = QTreeWidgetItem(["", price.name, shown, format_change(price.change)])
             row.setData(STAR_COLUMN, _ID_ROLE, price.id)
             self._show_star(row, favorite=price.id in favorites)
             row.setData(ITEM_COLUMN, _URL_ROLE, price.icon)
@@ -174,10 +186,10 @@ class PriceList(QTreeWidget):
 
     @override
     def sizeHint(self) -> QSize:
-        """`LIST_WIDTH` wide, and as tall as the rows, up to `VISIBLE_ROWS`."""
-        rows = min(self.topLevelItemCount(), VISIBLE_ROWS)
-        row_height = self.sizeHintForRow(0) if rows else 0
-        height = self.header().sizeHint().height() + rows * row_height
+        """`LIST_WIDTH` wide, and as tall as the first `VISIBLE_ROWS` rows."""
+        rows = self._rows[:VISIBLE_ROWS]
+        height = self.header().sizeHint().height()
+        height += sum(self.rowHeight(self.indexFromItem(row)) for row in rows)
         return QSize(LIST_WIDTH, height + 2 * self.frameWidth())
 
     @override
@@ -220,6 +232,7 @@ class Results(QWidget):
         icons: Mapping[str, QPixmap],
         *,
         favorites: Collection[str],
+        units: Collection[PriceUnit],
         if_empty: str,
     ) -> None:
         """Show the first `MAX_RESULTS` of ``prices``.
@@ -230,10 +243,11 @@ class Results(QWidget):
                 picture isn't loaded yet get it from `set_icon`.
             favorites: The ids of the user's favorite items, which get a
                 filled star.
+            units: What the prices show in, see `format_prices`.
             if_empty: The note to show if there are no ``prices``. Without
                 prices and a note, the view hides.
         """
-        self.list.show_prices(prices[:MAX_RESULTS], favorites)
+        self.list.show_prices(prices[:MAX_RESULTS], favorites, units)
         for row in self.rows:
             pixmap = icons.get(row.data(ITEM_COLUMN, _URL_ROLE))
             if pixmap is not None:

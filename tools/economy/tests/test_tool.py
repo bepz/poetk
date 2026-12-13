@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from poetk_economy import ninja
 from poetk_economy import tool as economy_tool
-from poetk_economy.ninja import CATEGORIES
+from poetk_economy.ninja import CATEGORIES, PriceUnit
 from poetk_economy.panel import (
     CHANGE_COLUMN,
     ITEM_COLUMN,
@@ -57,10 +57,11 @@ class Item:
 
 
 def overview(*items: Item) -> bytes:
-    """poe.ninja's prices of a category, with 100 exalted orbs to a divine orb."""
+    """poe.ninja's prices of a category, with 100 exalted orbs and 20 chaos
+    orbs to a divine orb."""
     ids = [f"item-{number}" for number in range(len(items))]
     data = {
-        "core": {"rates": {"exalted": 100.0}, "primary": "divine"},
+        "core": {"rates": {"exalted": 100.0, "chaos": 20.0}, "primary": "divine"},
         "lines": [
             {
                 "id": id,
@@ -348,6 +349,21 @@ def test_shows_results_while_searching_else_how_to_keep_prices(
     tool.search_field.clear()
     assert rows(tool) == []
     assert tool.results.note.text() == NO_FAVORITES
+
+
+def test_shows_prices_in_the_currencies_of_the_options(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
+) -> None:
+    server.set_prices("Currency", Item("Orb of Alchemy", 0.011))
+    tool = tester.start()
+    search(tool, qtbot, "alchemy")
+    one_line = tool.results.list.sizeHint().height()
+
+    tester.config = EconomyConfig(prices_in={PriceUnit.DIVINE, PriceUnit.CHAOS})
+
+    assert rows(tool) == [("Orb of Alchemy", "0.011 div\n0.22 chaos", "0%")]
+    assert tool.results.list.sizeHint().height() > one_line
+    assert server.count("/economy/leagues") == 1
 
 
 def test_says_when_nothing_matches(

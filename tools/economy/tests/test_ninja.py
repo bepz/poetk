@@ -5,20 +5,20 @@ from typing import Any
 import pytest
 from poetk_economy.ninja import (
     CATEGORIES,
+    CURRENCY,
     Category,
     League,
     Price,
+    PriceUnit,
     choose_league,
     format_amount,
     format_change,
-    format_price,
+    format_prices,
     overview_url,
     parse_leagues,
     parse_prices,
     search,
 )
-
-CURRENCY = Category("Currency", "Currency")
 
 # Trimmed from poe.ninja's answers, as they were in December 2026.
 LEAGUES = b"""[
@@ -56,17 +56,28 @@ CURRENCY_OVERVIEW = b"""{
 }"""
 
 
-def price(name: str, *, divines: float = 1.0, volume: float = 1.0) -> Price:
+ADAPTIVE = {PriceUnit.ADAPTIVE}
+
+
+def price(
+    name: str, *, divines: float = 1.0, volume: float = 1.0, id: str = ""
+) -> Price:
+    """A price at 100 exalted orbs and 20 chaos orbs to a divine orb."""
     return Price(
-        id=name,
+        id=id or name,
         name=name,
         category="Currency",
         icon="",
         divines=divines,
         exalted=divines * 100,
+        chaos=divines * 20,
         volume=volume,
         change=None,
     )
+
+
+DIVINE_ORB = price("Divine Orb", id="Currency/divine")
+EXALTED_ORB = price("Exalted Orb", divines=0.01, id="Currency/exalted")
 
 
 def overview(core: dict[str, Any], lines: list[Any], items: list[Any]) -> bytes:
@@ -135,18 +146,20 @@ def test_categories_are_poe_ninjas_exchange_pages() -> None:
 def test_reads_the_prices_of_a_category() -> None:
     prices = parse_prices(CURRENCY_OVERVIEW, CURRENCY)
 
-    assert replace(prices[0], exalted=None) == Price(
+    assert replace(prices[0], exalted=None, chaos=None) == Price(
         id="Currency/alch",
         name="Orb of Alchemy",
         category="Currency",
         icon="https://assets.poe.ninja/poe2/items/stackablecurrency/currencyupgradetorare.webp",
         divines=0.01101,
         exalted=None,
+        chaos=None,
         volume=233.5,
         change=159.6,
         history=(None, None, None, None, 0, 3.79, 159.6),
     )
     assert prices[0].exalted == pytest.approx(0.01101 * 100.1)
+    assert prices[0].chaos == pytest.approx(0.01101 * 21.25)
     assert prices[1].name == "Divine Orb"
 
 
@@ -166,7 +179,7 @@ def test_skips_lines_without_their_item() -> None:
     assert parse_prices(data, CURRENCY) == []
 
 
-def test_prices_may_lack_a_rate_for_exalted_orbs_and_a_change() -> None:
+def test_prices_may_lack_rates_for_other_currencies_and_a_change() -> None:
     data = overview(
         {"primary": "divine", "rates": {}},
         [{"id": "rune", "primaryValue": 2}],
@@ -176,6 +189,7 @@ def test_prices_may_lack_a_rate_for_exalted_orbs_and_a_change() -> None:
     (rune,) = parse_prices(data, CURRENCY)
 
     assert rune.exalted is None
+    assert rune.chaos is None
     assert rune.change is None
     assert rune.history == ()
     assert rune.volume == 0
@@ -257,16 +271,67 @@ def test_an_empty_search_finds_nothing(query: str) -> None:
         (0.000041, "0.0041 ex"),
     ],
 )
-def test_prices_show_in_divine_orbs_from_one_up_else_in_exalted_orbs(
+def test_prices_show_adaptively_in_divine_orbs_from_one_up_else_in_exalted_orbs(
     divines: float, shown: str
 ) -> None:
-    assert format_price(price("Item", divines=divines)) == shown
+    assert format_prices(price("Item", divines=divines), ADAPTIVE) == [shown]
 
 
-def test_prices_without_a_rate_for_exalted_orbs_show_in_divine_orbs() -> None:
-    cheap = Price("rune", "Rune", "Runes", "", 0.25, None, 0, None)
+@pytest.mark.parametrize(
+    ("units", "shown"),
+    [
+        ({PriceUnit.DIVINE}, ["1.5 div"]),
+        ({PriceUnit.EXALTED}, ["150 ex"]),
+        ({PriceUnit.CHAOS}, ["30 chaos"]),
+        ({PriceUnit.CHAOS, PriceUnit.EXALTED}, ["150 ex", "30 chaos"]),
+        (set(PriceUnit), ["1.5 div", "150 ex", "30 chaos"]),
+    ],
+)
+def test_prices_show_in_each_chosen_currency_in_order(
+    units: set[PriceUnit], shown: list[str]
+) -> None:
+    assert format_prices(price("Item", divines=1.5), units) == shown
 
-    assert format_price(cheap) == "0.25 div"
+
+def test_prices_show_in_a_currency_once() -> None:
+    units = {PriceUnit.ADAPTIVE, PriceUnit.DIVINE}
+
+    assert format_prices(price("Item", divines=1.5), units) == ["1.5 div"]
+
+
+def test_prices_show_adaptively_without_a_unit() -> None:
+    assert format_prices(price("Item", divines=1.5), set()) == ["1.5 div"]
+
+
+@pytest.mark.parametrize(
+    ("units", "shown"),
+    [
+        (ADAPTIVE, ["100 ex"]),
+        ({PriceUnit.DIVINE}, ["100 ex"]),
+        ({PriceUnit.DIVINE, PriceUnit.CHAOS}, ["20 chaos"]),
+        (set(PriceUnit), ["100 ex", "20 chaos"]),
+    ],
+)
+def test_a_divine_orb_isnt_priced_in_divine_orbs(
+    units: set[PriceUnit], shown: list[str]
+) -> None:
+    assert format_prices(DIVINE_ORB, units) == shown
+
+
+def test_an_exalted_orb_shows_adaptively_in_divine_orbs() -> None:
+    assert format_prices(EXALTED_ORB, ADAPTIVE) == ["0.01 div"]
+
+
+def test_prices_without_a_rate_for_a_currency_show_adaptively() -> None:
+    cheap = Price("rune", "Rune", "Runes", "", 0.25, None, None, 0, None)
+
+    assert format_prices(cheap, {PriceUnit.EXALTED}) == ["0.25 div"]
+
+
+def test_a_divine_orb_without_rates_shows_in_divine_orbs() -> None:
+    lonely = replace(DIVINE_ORB, exalted=None, chaos=None)
+
+    assert format_prices(lonely, set(PriceUnit)) == ["1 div"]
 
 
 @pytest.mark.parametrize(("value", "shown"), [(0, "0"), (0.123, "0.12"), (2.0, "2")])

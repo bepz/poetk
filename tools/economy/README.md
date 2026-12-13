@@ -11,6 +11,9 @@ Its options:
 
 - **League:** the league whose prices to show. *Current league*: the
   challenge league while one runs.
+- **Prices in:** the currencies to show prices in, each on a line of its
+  own. *Adaptive*, the default: divine orbs from one divine up, else exalted
+  orbs.
 - **Favorites while playing:** show the prices of your favorites in passive
   mode. Off: the panel shows in interactive mode only.
 
