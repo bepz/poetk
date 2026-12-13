@@ -19,15 +19,18 @@ typed, best match first, in a list with a row per item:
 Economy (Conquerors of Wraeclast)
 [Search the exchange: exalted          ]
  Item                    Price   7 days
- Exalted Orb              1 ex     -71%
- Greater Exalted Orb  11.92 ex     +39%
- Perfect Exalted Orb  55.56 ex     +91%
+ Exalted Orb              1 ex     -71%  ⟍
+ Greater Exalted Orb  11.92 ex     +39%  ⟋
+ Perfect Exalted Orb  55.56 ex     +91%  ⟋
 Fetched from poe.ninja at 14:02.
 ```
 
 - Prices show in divine orbs from one divine up, and in exalted orbs below
   that, like on poe.ninja.
-- The last column is how much the price changed over the last 7 days.
+- *7 days* is how much the price changed over the last 7 days. The graph
+  after it shows the change day by day, green if the price rose and red
+  if it fell, like on poe.ninja. Early in a league, it shows only the days
+  with prices.
 - Hover over a name to see its category and how much of it was traded
   lately.
 - The item named exactly as you typed comes first, then names that start

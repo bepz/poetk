@@ -142,6 +142,7 @@ def test_reads_the_prices_of_a_category() -> None:
         exalted=None,
         volume=233.5,
         change=159.6,
+        history=(None, None, None, None, 0, 3.79, 159.6),
     )
     assert prices[0].exalted == pytest.approx(0.01101 * 100.1)
     assert prices[1].name == "Divine Orb"
@@ -174,6 +175,7 @@ def test_prices_may_lack_a_rate_for_exalted_orbs_and_a_change() -> None:
 
     assert rune.exalted is None
     assert rune.change is None
+    assert rune.history == ()
     assert rune.volume == 0
 
 

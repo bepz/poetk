@@ -88,6 +88,11 @@ class _Sparkline(_Response):
     total_change: float | None = Field(
         default=None, description="The change over the last 7 days, in percent."
     )
+    data: list[float | None] = Field(
+        default_factory=list,
+        description="The change since the first day of the 7 with a price, "
+        "in percent, for each day: None for days before it.",
+    )
 
 
 class _Line(_Response):
@@ -124,6 +129,9 @@ class Price:
     """How much of it was traded lately, in divine orbs."""
     change: float | None
     """How much its value changed over the last 7 days, in percent."""
+    history: tuple[float | None, ...] = ()
+    """How much its value changed by each of the last 7 days, in percent of
+    the first day with a value; `None` for days without one."""
 
 
 def parse_leagues(data: bytes) -> list[League]:
@@ -175,6 +183,7 @@ def parse_prices(data: bytes, category: Category) -> list[Price]:
             exalted=None if exalted_rate is None else line.primary_value * exalted_rate,
             volume=line.volume_primary_value,
             change=line.sparkline.total_change if line.sparkline else None,
+            history=tuple(line.sparkline.data) if line.sparkline else (),
         )
         for line in overview.lines
         if (item := items.get(line.id)) is not None

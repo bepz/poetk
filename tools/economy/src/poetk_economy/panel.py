@@ -19,14 +19,18 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import theme
+from poetk_economy.graph import HISTORY_ROLE, GraphDelegate
 from poetk_economy.ninja import Price, format_amount, format_change, format_price
 
 ICON = Path(__file__).with_name("icons") / "economy.svg"
 """Shown on the button of the minimized panel."""
 
-COLUMNS = ("Item", "Price", "7 days")
+COLUMNS = ("Item", "Price", "7 days", "")
+"""The last column has the graph of the last 7 days."""
 
-LIST_WIDTH = 340
+_GRAPH_COLUMN = 3
+
+LIST_WIDTH = 380
 """How wide the list is, until the user resizes the panel."""
 
 VISIBLE_ROWS = 12
@@ -82,9 +86,10 @@ class PriceList(QTreeWidget):
         for column in (1, 2):
             header.setTextAlignment(column, _RIGHT)
         header.setToolTip(2, "Change over the last 7 days")
+        self.setItemDelegateForColumn(_GRAPH_COLUMN, GraphDelegate(self))
         self.header().setStretchLastSection(False)
         self.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for column in (1, 2):
+        for column in (1, 2, _GRAPH_COLUMN):
             self.header().setSectionResizeMode(
                 column, QHeaderView.ResizeMode.ResizeToContents
             )
@@ -120,6 +125,7 @@ class PriceList(QTreeWidget):
             )
             row.setTextAlignment(1, _RIGHT)
             row.setTextAlignment(2, _RIGHT)
+            row.setData(_GRAPH_COLUMN, HISTORY_ROLE, list(price.history))
             self.addTopLevelItem(row)
             self._rows.append(row)
         self.updateGeometry()
