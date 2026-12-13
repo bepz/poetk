@@ -83,11 +83,13 @@ The options show these field types as editors:
 | `Path`                     | Text field with *Browse…* |
 | `Enum`                     | Drop-down list            |
 | `ZoneId`                   | Zones by name, grouped by act, with their area levels |
+| `LeagueId`                 | Leagues by name           |
 | `Hotkey`                   | Records the keys the user presses |
 
 Fields can also be optional, like `str | None`: an empty text field then
-means `None`, a `ZoneId | None` offers *None* as a choice, and a
-`Hotkey | None` can be cleared. Fields of other types are shown read-only.
+means `None`, a `ZoneId | None` offers *None* as a choice, a
+`LeagueId | None` offers *Current league*, and a `Hotkey | None` can be
+cleared. Fields of other types are shown read-only.
 
 An empty text or path field shows in gray what it stands for. For a field
 with a default, that's the default, and leaving the field empty keeps it.
@@ -130,6 +132,13 @@ from poetk import ZoneId
 class TimerConfig(BaseModel):
     start_zone: ZoneId = "G1_1"
 ```
+
+A `LeagueId` is a league, which the user picks from the leagues poetk
+knows. `bundled_leagues()` lists them, the current league first. poetk
+ships the list, so a league that started after the poetk the user runs
+isn't in it: a `LeagueId | None` lets the user choose *Current league*,
+which the tool can look up where it gets its data, like poe.ninja. See the
+[leagues reference](reference/leagues.md).
 
 Options are optional: a tool that needs none skips this step.
 

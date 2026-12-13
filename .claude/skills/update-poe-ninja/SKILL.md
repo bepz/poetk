@@ -38,6 +38,10 @@ When this skill was written (December 2026), the code used:
   `items[].id`, `name`, `image`.
 - Not used: `stash/current/item/overview` (unique items, tablets).
 
+`scripts/update_leagues.py` also reads `economy/leagues`, to update the
+leagues poetk ships in `src/poetk/leagues.json`: a change to that endpoint
+concerns it too. Updating the list itself is the `update-leagues` skill.
+
 ## 1. Read the API docs
 
 The docs are at https://poe.ninja/docs/api. Fetch the page once and turn

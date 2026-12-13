@@ -23,6 +23,7 @@ from pytestqt.qtbot import QtBot
 
 from poetk.app.model_form import ModelForm, create_editor
 from poetk.hotkeys import Hotkey
+from poetk.leagues import LeagueId, LeaguePicker
 from poetk.options import Editor, EditorContext, Group, Placeholder
 from poetk.zones import ZoneId, ZonePicker
 
@@ -48,6 +49,8 @@ class Options(BaseModel):
     toggle_hotkey: Hotkey = "Ctrl+F1"
     start_zone: ZoneId = "G1_1"
     finish_zone: ZoneId | None = None
+    league: LeagueId = "Standard"
+    price_league: LeagueId | None = None
     tags: list[str] = Field(default_factory=lambda: ["a", "b"])
     size: int | str = 1
     finish_hotkey: Hotkey | None = None
@@ -357,6 +360,27 @@ class TestEditors:
         picker.zone = "G_Endgame_Town"
 
         assert editor.value() == "G_Endgame_Town"
+
+    def test_league_is_chosen_by_name(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["league"], "Standard")
+        picker = editor.widget
+        assert isinstance(picker, LeaguePicker)
+        assert picker.currentText() == "Standard"
+
+        picker.league = "Hardcore"
+
+        assert editor.value() == "Hardcore"
+
+    def test_optional_league_can_be_the_current_one(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["price_league"], None)
+        picker = editor.widget
+        assert isinstance(picker, LeaguePicker)
+        assert picker.currentText() == "Current league"
+        assert editor.value() is None
+
+        picker.league = "Standard"
+
+        assert editor.value() == "Standard"
 
     def test_hotkey_is_recorded_from_the_keyboard(self, qtbot: QtBot) -> None:
         editor = create_editor(Options.model_fields["toggle_hotkey"], "Ctrl+F1")

@@ -24,6 +24,7 @@ from poetk.client_log import (
 from poetk.config import NoConfig
 from poetk.file_watcher import FileWatcher
 from poetk.hotkeys import Hotkey, HotkeyError
+from poetk.leagues import League, LeagueId, LeagueList, LeaguePicker, bundled_leagues
 from poetk.options import Group, Placeholder
 from poetk.overlay import OverlayMode
 from poetk.panel import Panel
@@ -56,6 +57,10 @@ __all__ = [
     "GroupedComboBox",
     "Hotkey",
     "HotkeyError",
+    "League",
+    "LeagueId",
+    "LeagueList",
+    "LeaguePicker",
     "LevelUp",
     "LogEvent",
     "LogLine",
@@ -77,6 +82,7 @@ __all__ = [
     "ZoneId",
     "ZoneList",
     "ZonePicker",
+    "bundled_leagues",
     "bundled_zones",
     "icon_button",
     "save_text",

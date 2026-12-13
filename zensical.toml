@@ -27,6 +27,7 @@ nav = [
     { "Options" = "reference/options.md" },
     { "Hotkeys" = "reference/hotkeys.md" },
     { "Zones" = "reference/zones.md" },
+    { "Leagues" = "reference/leagues.md" },
     { "Widgets" = "reference/widgets.md" },
     { "State" = "reference/state.md" },
     { "Timers" = "reference/timer.md" },

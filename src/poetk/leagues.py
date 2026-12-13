@@ -1,0 +1,105 @@
+"""The leagues of Path of Exile 2, to let the user choose one.
+
+Use `bundled_leagues` to list the leagues and `LeagueId` for options that
+hold a league: the options show a `LeaguePicker` for them.
+
+The list is shipped as ``leagues.json`` next to this module. It comes from
+poe.ninja, and poetk's developers update it with
+``scripts/update_leagues.py`` when leagues start or end. So a poetk that is
+older than a league doesn't know it: a tool that must know the league that
+runs now asks a service like poe.ninja.
+"""
+
+from functools import cache
+from importlib.resources import files
+from typing import Annotated, Any
+
+from pydantic import BaseModel, Field
+from PySide6.QtWidgets import QComboBox
+
+from poetk.options import Editor, EditorContext, OptionEditor
+
+LEAGUES_FILE_NAME = "leagues.json"
+
+
+class League(BaseModel):
+    """A league of Path of Exile 2, like *Standard*."""
+
+    id: str = Field(description="How poe.ninja's API names the league.")
+    name: str
+
+
+class LeagueList(BaseModel):
+    """The leagues of Path of Exile 2."""
+
+    source: str
+    leagues: list[League] = Field(
+        min_length=1,
+        description="The current league first, then the others in poe.ninja's "
+        "order: the challenge leagues, then the permanent ones.",
+    )
+
+    @property
+    def current(self) -> League:
+        """The current league: the challenge league while one runs."""
+        return self.leagues[0]
+
+    def league(self, league_id: str) -> League | None:
+        """The league with ``league_id``, or `None` if it is unknown."""
+        return next((league for league in self.leagues if league.id == league_id), None)
+
+
+@cache
+def bundled_leagues() -> LeagueList:
+    """The league list shipped with poetk."""
+    text = files(__package__).joinpath(LEAGUES_FILE_NAME).read_text(encoding="utf-8")
+    return LeagueList.model_validate_json(text)
+
+
+class LeagueEditor(OptionEditor):
+    """Lets the user choose a `LeagueId` option by the league's name."""
+
+    def create(self, current: Any, optional: bool, context: EditorContext) -> Editor:
+        """A `LeaguePicker`, with *Current league* first if the option is optional."""
+        picker = LeaguePicker(bundled_leagues())
+        if optional:
+            picker.insertItem(0, "Current league", "")
+        picker.league = current or ""
+
+        def value() -> str | None:
+            league = picker.league
+            return None if optional and not league else league
+
+        return Editor(picker, value)
+
+
+LeagueId = Annotated[str, LeagueEditor()]
+"""The id of a league, as an option the user chooses by the league's name.
+
+An optional one offers *Current league* first, which stands for `None`::
+
+    class MyConfig(BaseModel):
+        league: LeagueId = "Standard"
+        price_league: LeagueId | None = None
+"""
+
+
+class LeaguePicker(QComboBox):
+    """Chooses a league by name."""
+
+    def __init__(self, leagues: LeagueList) -> None:
+        """List the leagues of ``leagues``, in their order."""
+        super().__init__()
+        for league in leagues.leagues:
+            self.addItem(league.name, league.id)
+
+    @property
+    def league(self) -> str:
+        """The id of the chosen league. A league the list doesn't know is added."""
+        return self.currentData()
+
+    @league.setter
+    def league(self, league_id: str) -> None:
+        if self.findData(league_id) < 0:
+            self.insertItem(0, f"{league_id} (unknown league)", league_id)
+        self.setCurrentIndex(self.findData(league_id))

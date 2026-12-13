@@ -183,7 +183,7 @@ def pyinstaller_arguments(
         f"--distpath={DIST}",
         f"--workpath={BUILD / 'pyinstaller'}",
         f"--specpath={BUILD}",
-        # zones.json and the icons; the version on the About page.
+        # zones.json, leagues.json and the icons; the version on the About page.
         "--collect-data=poetk",
         "--copy-metadata=poetk",
     ]
