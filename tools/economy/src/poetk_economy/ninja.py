@@ -117,6 +117,9 @@ class _Overview(_Response):
 class Price:
     """What an item is worth on the exchange."""
 
+    id: str
+    """Identifies the item: its category's type and poe.ninja's id of it,
+    like ``Currency/alch``."""
     name: str
     category: str
     """The title of its category, like *Omens*."""
@@ -176,6 +179,7 @@ def parse_prices(data: bytes, category: Category) -> list[Price]:
     items = {item.id: item for item in overview.items}
     return [
         Price(
+            id=f"{category.type}/{item.id}",
             name=item.name,
             category=category.title,
             icon=item.image,

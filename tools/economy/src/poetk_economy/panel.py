@@ -1,10 +1,10 @@
 """The widgets of the Economy panel."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import override
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -22,13 +22,20 @@ from poetk import theme
 from poetk_economy.graph import HISTORY_ROLE, GraphDelegate
 from poetk_economy.ninja import Price, format_amount, format_change, format_price
 
-ICON = Path(__file__).with_name("icons") / "economy.svg"
+ICONS = Path(__file__).with_name("icons")
+
+ICON = ICONS / "economy.svg"
 """Shown on the button of the minimized panel."""
 
-COLUMNS = ("Item", "Price", "7 days", "")
-"""The last column has the graph of the last 7 days."""
+STAR_ICON = ICONS / "star.svg"
+FILLED_STAR_ICON = ICONS / "star-filled.svg"
 
-_GRAPH_COLUMN = 3
+COLUMNS = ("", "Item", "Price", "7 days", "")
+"""The first column has the stars, the last the graph of the last 7 days."""
+
+STAR_COLUMN, ITEM_COLUMN, PRICE_COLUMN, CHANGE_COLUMN, GRAPH_COLUMN = range(
+    len(COLUMNS)
+)
 
 LIST_WIDTH = 380
 """How wide the list is, until the user resizes the panel."""
@@ -44,6 +51,9 @@ ITEM_ICON_SIZE = 24
 
 _URL_ROLE = Qt.ItemDataRole.UserRole
 """Where a row keeps the address of its item's picture."""
+
+_ID_ROLE = Qt.ItemDataRole.UserRole
+"""Where a row keeps the id of its item, in the star's column."""
 
 _RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 
@@ -71,11 +81,16 @@ QHeaderView::section {{
 
 
 class PriceList(QTreeWidget):
-    """Prices in rows: each item's picture and name, its price and its change.
+    """Prices in rows: each item's star, picture and name, price and change.
+
+    A filled star marks a favorite. Clicking a star sends `star_clicked`
+    with the item's id.
 
     It's as tall as its rows, up to `VISIBLE_ROWS`; more scroll. In a panel
     the user made larger, it fills the space it gets.
     """
+
+    star_clicked = Signal(str)
 
     def __init__(self) -> None:
         """Create an empty list."""
@@ -83,13 +98,13 @@ class PriceList(QTreeWidget):
         self.setColumnCount(len(COLUMNS))
         self.setHeaderLabels(COLUMNS)
         header = self.headerItem()
-        for column in (1, 2):
+        for column in (PRICE_COLUMN, CHANGE_COLUMN):
             header.setTextAlignment(column, _RIGHT)
-        header.setToolTip(2, "Change over the last 7 days")
-        self.setItemDelegateForColumn(_GRAPH_COLUMN, GraphDelegate(self))
+        header.setToolTip(CHANGE_COLUMN, "Change over the last 7 days")
+        self.setItemDelegateForColumn(GRAPH_COLUMN, GraphDelegate(self))
         self.header().setStretchLastSection(False)
-        self.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for column in (1, 2, _GRAPH_COLUMN):
+        self.header().setSectionResizeMode(ITEM_COLUMN, QHeaderView.ResizeMode.Stretch)
+        for column in (STAR_COLUMN, PRICE_COLUMN, CHANGE_COLUMN, GRAPH_COLUMN):
             self.header().setSectionResizeMode(
                 column, QHeaderView.ResizeMode.ResizeToContents
             )
@@ -105,30 +120,57 @@ class PriceList(QTreeWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         theme.style(self, _list_style)
         self._rows: list[QTreeWidgetItem] = []
+        self._star = theme.icon(STAR_ICON)
+        self._filled_star = theme.icon(FILLED_STAR_ICON)
+        self.itemClicked.connect(self._clicked)
 
     @property
     def rows(self) -> list[QTreeWidgetItem]:
         """The rows, in order."""
         return list(self._rows)
 
-    def show_prices(self, prices: Sequence[Price]) -> None:
-        """Show a row for each of ``prices``, in order."""
+    def show_prices(self, prices: Sequence[Price], favorites: Collection[str]) -> None:
+        """Show a row for each of ``prices``, in order.
+
+        The items whose ids are in ``favorites`` get a filled star.
+        """
         self.clear()
         self._rows.clear()
         for price in prices:
             row = QTreeWidgetItem(
-                [price.name, format_price(price), format_change(price.change)]
+                ["", price.name, format_price(price), format_change(price.change)]
             )
-            row.setData(0, _URL_ROLE, price.icon)
+            row.setData(STAR_COLUMN, _ID_ROLE, price.id)
+            self._show_star(row, favorite=price.id in favorites)
+            row.setData(ITEM_COLUMN, _URL_ROLE, price.icon)
             row.setToolTip(
-                0, f"{price.category}\nTraded: {format_amount(price.volume)} div"
+                ITEM_COLUMN,
+                f"{price.category}\nTraded: {format_amount(price.volume)} div",
             )
-            row.setTextAlignment(1, _RIGHT)
-            row.setTextAlignment(2, _RIGHT)
-            row.setData(_GRAPH_COLUMN, HISTORY_ROLE, list(price.history))
+            row.setTextAlignment(PRICE_COLUMN, _RIGHT)
+            row.setTextAlignment(CHANGE_COLUMN, _RIGHT)
+            row.setData(GRAPH_COLUMN, HISTORY_ROLE, list(price.history))
             self.addTopLevelItem(row)
             self._rows.append(row)
         self.updateGeometry()
+
+    @property
+    def stars_visible(self) -> bool:
+        """Whether the stars show, so the user can choose favorites."""
+        return not self.isColumnHidden(STAR_COLUMN)
+
+    @stars_visible.setter
+    def stars_visible(self, visible: bool) -> None:
+        self.setColumnHidden(STAR_COLUMN, not visible)
+
+    def _show_star(self, row: QTreeWidgetItem, *, favorite: bool) -> None:
+        row.setIcon(STAR_COLUMN, self._filled_star if favorite else self._star)
+        tip = "Remove from favorites" if favorite else "Add to favorites"
+        row.setToolTip(STAR_COLUMN, tip)
+
+    def _clicked(self, row: QTreeWidgetItem, column: int) -> None:
+        if column == STAR_COLUMN:
+            self.star_clicked.emit(row.data(STAR_COLUMN, _ID_ROLE))
 
     @override
     def sizeHint(self) -> QSize:
@@ -146,7 +188,7 @@ class PriceList(QTreeWidget):
 
 
 class Results(QWidget):
-    """The prices found, and a note when nothing matched or not all show."""
+    """A list of prices, and a note when it's empty or not all show."""
 
     def __init__(self) -> None:
         """Create the view, showing no prices yet."""
@@ -156,7 +198,7 @@ class Results(QWidget):
         self.list = PriceList()
         layout.addWidget(self.list)
         self.note = QLabel()
-        """Says when nothing matched, or how many matches don't show."""
+        """Says why the list is empty, or how many prices don't show."""
         theme.style_dim(self.note)
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
@@ -170,38 +212,46 @@ class Results(QWidget):
     @property
     def urls(self) -> list[str]:
         """The addresses of the pictures of the items shown."""
-        return [row.data(0, _URL_ROLE) for row in self.rows]
+        return [row.data(ITEM_COLUMN, _URL_ROLE) for row in self.rows]
 
     def show_prices(
-        self, prices: Sequence[Price], icons: Mapping[str, QPixmap], *, query: str
+        self,
+        prices: Sequence[Price],
+        icons: Mapping[str, QPixmap],
+        *,
+        favorites: Collection[str],
+        if_empty: str,
     ) -> None:
-        """Show the first `MAX_RESULTS` of ``prices``, which match ``query``.
+        """Show the first `MAX_RESULTS` of ``prices``.
 
         Args:
-            prices: What the search found, best match first.
+            prices: What to show, in order.
             icons: The pictures loaded so far, by their address. Rows whose
                 picture isn't loaded yet get it from `set_icon`.
-            query: What the user searched for; empty hides the view.
+            favorites: The ids of the user's favorite items, which get a
+                filled star.
+            if_empty: The note to show if there are no ``prices``. Without
+                prices and a note, the view hides.
         """
-        self.list.show_prices(prices[:MAX_RESULTS])
+        self.list.show_prices(prices[:MAX_RESULTS], favorites)
         for row in self.rows:
-            pixmap = icons.get(row.data(0, _URL_ROLE))
+            pixmap = icons.get(row.data(ITEM_COLUMN, _URL_ROLE))
             if pixmap is not None:
-                row.setIcon(0, QIcon(pixmap))
+                row.setIcon(ITEM_COLUMN, QIcon(pixmap))
         hidden = len(prices) - len(self.rows)
         if not prices:
-            self.note.setText(f"Nothing on the exchange matches “{query}”.")
+            self.note.setText(if_empty)
         elif hidden:
             self.note.setText(f"{hidden} more. Type more to find them.")
         else:
             self.note.clear()
         self.list.setVisible(bool(prices))
         self.note.setVisible(bool(self.note.text()))
-        self.setVisible(bool(query))
+        self.setVisible(bool(prices or if_empty))
 
     def set_icon(self, url: str, pixmap: QPixmap) -> None:
         """Show ``pixmap`` in the rows of the items whose picture is at ``url``."""
         icon = QIcon(pixmap)
         for row in self.rows:
-            if row.data(0, _URL_ROLE) == url:
-                row.setIcon(0, icon)
+            if row.data(ITEM_COLUMN, _URL_ROLE) == url:
+                row.setIcon(ITEM_COLUMN, icon)

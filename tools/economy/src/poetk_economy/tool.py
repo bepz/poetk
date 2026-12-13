@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QLineEdit
 
-from poetk import LeagueId, Tool, theme
+from poetk import LeagueId, OverlayMode, Tool, theme
 from poetk_economy.downloader import Downloader
 from poetk_economy.ninja import (
     CATEGORIES,
@@ -37,7 +37,12 @@ RETRY_SECONDS = 60
 CACHE_FOLDER_NAME = "cache"
 """Where downloads are kept, in the tool's data folder."""
 
+CHECK_SECONDS = 60
+"""How often the prices of favorites are checked for being due to load again."""
+
 LOADS_WHEN_SEARCHING = "Prices load from poe.ninja when you search."
+
+NO_FAVORITES = "Star an item to keep its price here, also while you play."
 
 clock = time.monotonic
 """The clock that decides when prices load again. Tests replace it."""
@@ -54,19 +59,35 @@ class EconomyConfig(BaseModel):
     )
 
 
+class EconomyState(BaseModel):
+    """What the Economy tool keeps between sessions."""
+
+    favorites: list[str] = Field(
+        default_factory=list,
+        description="The ids of the user's favorite items, see `Price.id`, in "
+        "the order the user chose them.",
+    )
+
+
 class Economy(Tool[EconomyConfig]):
     """Searches the prices of poe.ninja's currency exchange.
 
+    The user stars favorite items, whose prices show while the search is
+    empty, and in passive mode. Without favorites, the panel shows in
+    interactive mode only.
+
     poe.ninja asks its users to keep their requests few. So the prices load
-    only when the user searches, one category after the other, and again
-    only once they are as old as poe.ninja's own.
+    only when the user searches or has favorites, one category after the
+    other, and again only once they are as old as poe.ninja's own.
     """
 
     name = "Economy"
     config_model = EconomyConfig
 
     def start(self) -> None:
-        """Show the search. The prices load on the first search."""
+        """Show the search and the favorites, and load their prices if there are any."""
+        self._state_file = self.context.state_file(EconomyState)
+        self._favorites = self._state_file.load().favorites
         self._downloader = Downloader(self.context.data_dir / CACHE_FOLDER_NAME)
         self._prices: dict[Category, list[Price]] = {}
         self._league_id: str | None = None
@@ -85,16 +106,21 @@ class Economy(Tool[EconomyConfig]):
         self.search_field = QLineEdit()
         self.search_field.setPlaceholderText("Search the exchange")
         self.search_field.setClearButtonEnabled(True)
-        self.search_field.textChanged.connect(lambda: self._search())
+        self.search_field.textChanged.connect(lambda: self._update())
         panel.add_widget(self.search_field)
         panel.set_interactive_only(self.search_field)
         self.results = Results()
+        self.results.list.star_clicked.connect(self._toggle_favorite)
         panel.add_widget(self.results)
         self.status = panel.add_label(LOADS_WHEN_SEARCHING)
         self.status.setWordWrap(True)
         theme.style_dim(self.status)
 
         self.context.on_config_changed(lambda _config: self._change_league())
+        self.context.on_mode_changed(self._change_mode)
+        self.context.add_timer(CHECK_SECONDS, self._load_if_due).start()
+        panel.interactive_only = not self._favorites
+        self._update()
 
     def stop(self) -> None:
         """Cancel the downloads."""
@@ -119,10 +145,37 @@ class Economy(Tool[EconomyConfig]):
             self._for_this_refresh(self._leagues_failed),
         )
 
-    def _search(self) -> None:
-        searching = bool(self.search_field.text().strip())
-        if searching and not self._loading and clock() >= self._refresh_due:
+    @property
+    def favorites(self) -> list[str]:
+        """The ids of the user's favorite items, see `Price.id`."""
+        return list(self._favorites)
+
+    def _update(self) -> None:
+        self._load_if_due()
+        self._show_results()
+
+    def _load_if_due(self) -> None:
+        """Load the prices if they're wanted and as old as poe.ninja's."""
+        wanted = self._favorites or self._query()
+        if wanted and not self._loading and clock() >= self._refresh_due:
             self.refresh()
+
+    def _query(self) -> str:
+        return self.search_field.text().strip()
+
+    def _change_mode(self, mode: OverlayMode) -> None:
+        """Show the favorites while the user plays, without stars to click."""
+        if mode is OverlayMode.PASSIVE:
+            self.search_field.clear()
+        self._show_results()
+
+    def _toggle_favorite(self, price_id: str) -> None:
+        if price_id in self._favorites:
+            self._favorites.remove(price_id)
+        else:
+            self._favorites.append(price_id)
+        self._state_file.save(EconomyState(favorites=self._favorites))
+        self.context.panel.interactive_only = not self._favorites
         self._show_results()
 
     def _change_league(self) -> None:
@@ -133,7 +186,7 @@ class Economy(Tool[EconomyConfig]):
         self._prices.clear()
         self.context.panel.title = self.name
         self.status.setText(LOADS_WHEN_SEARCHING)
-        self._search()
+        self._update()
 
     def _for_this_refresh[T](self, handler: Callable[[T], None]) -> Callable[[T], None]:
         """``handler``, which does nothing once a newer refresh started."""
@@ -244,9 +297,19 @@ class Economy(Tool[EconomyConfig]):
         self.status.setText(status)
 
     def _show_results(self) -> None:
-        query = self.search_field.text()
-        found = search(self.prices, query)
-        self.results.show_prices(found, self._icons, query=query)
+        """Show what the user searches for, else the favorites."""
+        query = self._query()
+        if query:
+            prices = search(self.prices, query)
+            if_empty = f"Nothing on the exchange matches “{query}”."
+        else:
+            by_id = {price.id: price for price in self.prices}
+            prices = [by_id[id] for id in self._favorites if id in by_id]
+            if_empty = "" if self._favorites else NO_FAVORITES
+        self.results.list.stars_visible = self.context.mode is OverlayMode.INTERACTIVE
+        self.results.show_prices(
+            prices, self._icons, favorites=self._favorites, if_empty=if_empty
+        )
         for url in self.results.urls:
             self._load_icon(url)
 

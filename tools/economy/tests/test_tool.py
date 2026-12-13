@@ -15,9 +15,17 @@ import pytest
 from poetk_economy import ninja
 from poetk_economy import tool as economy_tool
 from poetk_economy.ninja import CATEGORIES
-from poetk_economy.panel import MAX_RESULTS, VISIBLE_ROWS
+from poetk_economy.panel import (
+    CHANGE_COLUMN,
+    ITEM_COLUMN,
+    MAX_RESULTS,
+    PRICE_COLUMN,
+    STAR_COLUMN,
+    VISIBLE_ROWS,
+)
 from poetk_economy.tool import (
     LOADS_WHEN_SEARCHING,
+    NO_FAVORITES,
     REFRESH_SECONDS,
     RETRY_SECONDS,
     Economy,
@@ -212,7 +220,10 @@ def search(tool: Economy, qtbot: QtBot, query: str) -> None:
 
 
 def rows(tool: Economy) -> list[tuple[str, str, str]]:
-    return [(row.text(0), row.text(1), row.text(2)) for row in tool.results.rows]
+    return [
+        (row.text(ITEM_COLUMN), row.text(PRICE_COLUMN), row.text(CHANGE_COLUMN))
+        for row in tool.results.rows
+    ]
 
 
 def test_economy_is_registered_as_poetk_tool() -> None:
@@ -234,7 +245,7 @@ def test_finds_prices_in_every_category(
         ("Orb of Alchemy", "1.1 ex", "0%"),
         ("Omen of Light", "50 ex", "+12%"),
     ]
-    assert tool.results.rows[1].toolTip(0) == "Omens\nTraded: 10 div"
+    assert tool.results.rows[1].toolTip(ITEM_COLUMN) == "Omens\nTraded: 10 div"
 
 
 def test_loads_no_prices_before_the_first_search(
@@ -323,19 +334,20 @@ def test_tries_again_a_minute_after_loading_failed(
     qtbot.waitUntil(lambda: rows(tool) == [("Divine Orb", "1 div", "0%")])
 
 
-def test_shows_results_only_while_searching(
+def test_shows_results_while_searching_else_how_to_keep_prices(
     tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
 ) -> None:
     server.set_prices("Currency", Item("Divine Orb", 1))
     tool = tester.start()
-    assert tool.results.isHidden()
+    assert tool.results.note.text() == NO_FAVORITES
 
     search(tool, qtbot, "divine")
-    assert not tool.results.isHidden()
+    assert rows(tool) == [("Divine Orb", "1 div", "0%")]
     assert tool.results.note.isHidden()
 
     tool.search_field.clear()
-    assert tool.results.isHidden()
+    assert rows(tool) == []
+    assert tool.results.note.text() == NO_FAVORITES
 
 
 def test_says_when_nothing_matches(
@@ -374,6 +386,7 @@ def test_shows_twelve_results_and_scrolls_to_the_others(
     server.set_prices("Runes", *(Item(f"Rune {number}", 1) for number in range(found)))
     tool = tester.start()
     tester.show()
+    tester.mode = OverlayMode.INTERACTIVE
 
     search(tool, qtbot, "rune")
 
@@ -402,10 +415,10 @@ def test_shows_the_pictures_of_the_items(
     tool = tester.start()
 
     search(tool, qtbot, "divine")
-    qtbot.waitUntil(lambda: not tool.results.rows[0].icon(0).isNull())
+    qtbot.waitUntil(lambda: not tool.results.rows[0].icon(ITEM_COLUMN).isNull())
 
     tool.search_field.setText("divine orb")
-    assert not tool.results.rows[0].icon(0).isNull()
+    assert not tool.results.rows[0].icon(ITEM_COLUMN).isNull()
 
 
 def test_each_item_shows_its_own_picture(
@@ -420,9 +433,9 @@ def test_each_item_shows_its_own_picture(
 
     search(tool, qtbot, "divine")
     divine, shard = tool.results.rows
-    qtbot.waitUntil(lambda: not divine.icon(0).isNull())
+    qtbot.waitUntil(lambda: not divine.icon(ITEM_COLUMN).isNull())
 
-    assert shard.icon(0).isNull()
+    assert shard.icon(ITEM_COLUMN).isNull()
 
 
 def test_keeps_the_pictures_for_the_next_start(
@@ -432,11 +445,11 @@ def test_keeps_the_pictures_for_the_next_start(
     server.set_prices("Currency", Item("Divine Orb", 1, icon=icon))
     tool = tester.start()
     search(tool, qtbot, "divine")
-    qtbot.waitUntil(lambda: not tool.results.rows[0].icon(0).isNull())
+    qtbot.waitUntil(lambda: not tool.results.rows[0].icon(ITEM_COLUMN).isNull())
 
     tool = tester.start()
     search(tool, qtbot, "divine")
-    qtbot.waitUntil(lambda: not tool.results.rows[0].icon(0).isNull())
+    qtbot.waitUntil(lambda: not tool.results.rows[0].icon(ITEM_COLUMN).isNull())
 
     assert server.requests.count("/d.png") == 1
 
@@ -449,12 +462,12 @@ def test_tries_again_to_load_a_picture_that_failed(
     search(tool, qtbot, "divine")
     qtbot.waitUntil(lambda: "/d.png" in server.requests)
     qtbot.wait(200)
-    assert tool.results.rows[0].icon(0).isNull()
+    assert tool.results.rows[0].icon(ITEM_COLUMN).isNull()
 
     server.add_picture("/d.png")
     tool.search_field.setText("divine orb")
 
-    qtbot.waitUntil(lambda: not tool.results.rows[0].icon(0).isNull())
+    qtbot.waitUntil(lambda: not tool.results.rows[0].icon(ITEM_COLUMN).isNull())
 
 
 def test_shows_no_picture_for_what_isnt_one(
@@ -468,7 +481,7 @@ def test_shows_no_picture_for_what_isnt_one(
     qtbot.waitUntil(lambda: "/d.png" in server.requests)
     qtbot.wait(200)
 
-    assert tool.results.rows[0].icon(0).isNull()
+    assert tool.results.rows[0].icon(ITEM_COLUMN).isNull()
 
 
 def test_shows_the_prices_of_the_league_in_the_options(
@@ -720,3 +733,141 @@ def test_stops_while_loading(
     qtbot.wait(200)
 
     assert tester.tool is None
+
+
+def click_star(tool: Economy, row: int) -> None:
+    price_list = tool.results.list
+    price_list.itemClicked.emit(tool.results.rows[row], STAR_COLUMN)
+
+
+def save_favorites(tester: ToolTester[Economy], *favorites: str) -> None:
+    state = {"favorites": list(favorites)}
+    tester.data_dir.mkdir(parents=True, exist_ok=True)
+    (tester.data_dir / "state.json").write_text(json.dumps(state), encoding="utf-8")
+
+
+def test_shows_in_interactive_mode_only_without_favorites(
+    tester: ToolTester[Economy],
+) -> None:
+    tool = tester.start()
+
+    assert tool.favorites == []
+    assert tool.context.panel.interactive_only
+
+
+def test_starred_items_are_favorites_shown_while_not_searching(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
+) -> None:
+    server.set_prices("Currency", Item("Divine Orb", 1), Item("Chaos Orb", 0.05))
+    tool = tester.start()
+    search(tool, qtbot, "chaos")
+
+    click_star(tool, 0)
+
+    assert tool.favorites == ["Currency/item-1"]
+    assert not tool.context.panel.interactive_only
+    assert tool.results.rows[0].toolTip(STAR_COLUMN) == "Remove from favorites"
+    tool.search_field.clear()
+    assert rows(tool) == [("Chaos Orb", "5 ex", "0%")]
+    assert tool.results.note.isHidden()
+
+
+def test_clicking_a_starred_item_removes_the_favorite(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
+) -> None:
+    server.set_prices("Currency", Item("Divine Orb", 1))
+    save_favorites(tester, "Currency/item-0")
+    tool = tester.start()
+    wait_for_status(qtbot, tool, "^Fetched from poe.ninja")
+    assert tool.results.rows[0].toolTip(STAR_COLUMN) == "Remove from favorites"
+
+    click_star(tool, 0)
+
+    assert tool.favorites == []
+    assert tool.context.panel.interactive_only
+    assert rows(tool) == []
+    assert tool.results.note.text() == NO_FAVORITES
+
+
+def test_clicking_elsewhere_in_a_row_keeps_the_favorites(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
+) -> None:
+    server.set_prices("Currency", Item("Divine Orb", 1))
+    tool = tester.start()
+    search(tool, qtbot, "divine")
+
+    tool.results.list.itemClicked.emit(tool.results.rows[0], ITEM_COLUMN)
+
+    assert tool.favorites == []
+
+
+def test_keeps_the_favorites_in_their_order_for_the_next_start(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
+) -> None:
+    server.set_prices("Currency", Item("Divine Orb", 1), Item("Chaos Orb", 0.05))
+    tool = tester.start()
+    search(tool, qtbot, "orb")
+    click_star(tool, 1)
+    click_star(tool, 0)
+    tester.stop()
+
+    tool = tester.start()
+
+    assert tool.favorites == ["Currency/item-1", "Currency/item-0"]
+    wait_for_status(qtbot, tool, "^Fetched from poe.ninja")
+    assert [row[0] for row in rows(tool)] == ["Chaos Orb", "Divine Orb"]
+
+
+def test_favorites_load_their_prices_at_start_and_show_while_playing(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
+) -> None:
+    server.set_prices("Runes", Item("Iron Rune", 0.01), Item("Desert Rune", 0.02))
+    save_favorites(tester, "Runes/item-1", "Currency/gone")
+    tool = tester.start()
+    tester.show()
+
+    assert tool.status.text() == "Loading prices from poe.ninja…"
+    wait_for_status(qtbot, tool, "^Fetched from poe.ninja")
+    assert tester.frame(tool.context.panel).isVisible()
+    assert rows(tool) == [("Desert Rune", "2 ex", "0%")]
+    assert not tool.results.list.stars_visible
+
+
+def test_playing_shows_the_favorites_instead_of_the_search(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
+) -> None:
+    server.set_prices("Currency", Item("Divine Orb", 1), Item("Chaos Orb", 0.05))
+    save_favorites(tester, "Currency/item-0")
+    tool = tester.start()
+    tester.mode = OverlayMode.INTERACTIVE
+    search(tool, qtbot, "chaos")
+    assert tool.results.list.stars_visible
+
+    tester.mode = OverlayMode.PASSIVE
+
+    assert tool.search_field.text() == ""
+    assert rows(tool) == [("Divine Orb", "1 div", "0%")]
+    assert not tool.results.list.stars_visible
+
+
+def test_loads_the_prices_of_favorites_again_once_they_are_an_hour_old(
+    qapp: object,
+    tmp_path: Path,
+    server: NinjaServer,
+    qtbot: QtBot,
+    clock: FakeClock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(economy_tool, "CHECK_SECONDS", 0.01)
+    server.set_prices("Currency", Item("Divine Orb", 1, change=0))
+    tester = ToolTester(Economy, tmp_path, tool_id="economy")
+    save_favorites(tester, "Currency/item-0")
+    tool = tester.start()
+    wait_for_status(qtbot, tool, "^Fetched from poe.ninja")
+    server.set_prices("Currency", Item("Divine Orb", 1, change=5))
+
+    clock.now += REFRESH_SECONDS
+
+    qtbot.waitUntil(lambda: rows(tool) == [("Divine Orb", "1 div", "+5%")])
+    assert server.count("/economy/leagues") == 2
+    tester.stop()

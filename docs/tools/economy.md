@@ -17,11 +17,11 @@ typed, best match first, in a list with a row per item:
 
 ```text
 Economy (Conquerors of Wraeclast)
-[Search the exchange: exalted          ]
- Item                    Price   7 days
- Exalted Orb              1 ex     -71%  ⟍
- Greater Exalted Orb  11.92 ex     +39%  ⟋
- Perfect Exalted Orb  55.56 ex     +91%  ⟋
+[Search the exchange: exalted             ]
+    Item                    Price   7 days
+ ☆  Exalted Orb              1 ex     -71%  ⟍
+ ★  Greater Exalted Orb  11.92 ex     +39%  ⟋
+ ☆  Perfect Exalted Orb  55.56 ex     +91%  ⟋
 Fetched from poe.ninja at 14:02.
 ```
 
@@ -40,17 +40,27 @@ Fetched from poe.ninja at 14:02.
   larger to see more at once.
 - Up to 50 items show. If more match, type more to narrow the search.
 
-The results stay on the panel in passive mode, so you can keep an eye on
-prices while you play. The search field shows only in interactive mode.
+## Favorites
+
+Click the star in front of an item to make it a favorite, and again to
+remove it. While the search field is empty, the list shows your favorites,
+in the order you chose them, so the prices you check often are one look
+away.
+
+The favorites also show while you play: in passive mode, the panel shows
+them without the search field and the stars, and clears the search. Without
+favorites, the panel shows only in interactive mode. Economy remembers your
+favorites for the next start.
 
 ## Where the prices come from
 
 Economy loads the prices from poe.ninja's
-[public API](https://poe.ninja/docs/api) when you first search, one
-category after the other. After that, a search loads them again only once
-they are an hour old, as poe.ninja doesn't update them more often. If
-loading failed, a search tries again after a minute. This keeps the
-requests to poe.ninja, a community resource, to what you actually use.
+[public API](https://poe.ninja/docs/api) when you first search, or right
+away if you have favorites, one category after the other. After that, it
+loads them again only once they are an hour old, as poe.ninja doesn't
+update them more often: when you search, or by itself if you have
+favorites. If loading failed, it tries again after a minute. This keeps
+the requests to poe.ninja, a community resource, to what you actually use.
 
 The panel's title names the league of the prices, and the line below the
 results says when they were fetched, or what went wrong. poetk's log,

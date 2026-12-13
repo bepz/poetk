@@ -16,7 +16,7 @@ from pytestqt.qtbot import QtBot
 
 
 def price(name: str, history: Sequence[float | None]) -> Price:
-    return Price(name, "Currency", "", 1.0, 100.0, 1.0, None, tuple(history))
+    return Price(name, name, "Currency", "", 1.0, 100.0, 1.0, None, tuple(history))
 
 
 def test_days_spread_over_the_width_and_values_over_the_height() -> None:
@@ -109,7 +109,8 @@ def test_list_draws_a_graph_after_each_change(qtbot: QtBot) -> None:
             price("Orb of Alchemy", [None, 0, 3, 120]),
             price("Exalted Orb", [None, 0, -48, -73]),
             price("Divine Orb", [0]),
-        ]
+        ],
+        favorites=set(),
     )
     prices.resize(prices.sizeHint())
 

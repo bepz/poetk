@@ -58,6 +58,7 @@ CURRENCY_OVERVIEW = b"""{
 
 def price(name: str, *, divines: float = 1.0, volume: float = 1.0) -> Price:
     return Price(
+        id=name,
         name=name,
         category="Currency",
         icon="",
@@ -135,6 +136,7 @@ def test_reads_the_prices_of_a_category() -> None:
     prices = parse_prices(CURRENCY_OVERVIEW, CURRENCY)
 
     assert replace(prices[0], exalted=None) == Price(
+        id="Currency/alch",
         name="Orb of Alchemy",
         category="Currency",
         icon="https://assets.poe.ninja/poe2/items/stackablecurrency/currencyupgradetorare.webp",
@@ -262,7 +264,7 @@ def test_prices_show_in_divine_orbs_from_one_up_else_in_exalted_orbs(
 
 
 def test_prices_without_a_rate_for_exalted_orbs_show_in_divine_orbs() -> None:
-    cheap = Price("Rune", "Runes", "", 0.25, None, 0, None)
+    cheap = Price("rune", "Rune", "Runes", "", 0.25, None, 0, None)
 
     assert format_price(cheap) == "0.25 div"
 
