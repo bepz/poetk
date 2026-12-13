@@ -57,6 +57,12 @@ class EconomyConfig(BaseModel):
         description="The league whose prices to show. The current league is "
         "the challenge league while one runs.",
     )
+    favorites_while_playing: bool = Field(
+        default=True,
+        title="Favorites while playing",
+        description="Show the prices of your favorites in passive mode. Off: "
+        "the panel shows in interactive mode only.",
+    )
 
 
 class EconomyState(BaseModel):
@@ -116,10 +122,11 @@ class Economy(Tool[EconomyConfig]):
         self.status.setWordWrap(True)
         theme.style_dim(self.status)
 
-        self.context.on_config_changed(lambda _config: self._change_league())
+        self._league_option = self.context.config.league
+        self.context.on_config_changed(self._change_config)
         self.context.on_mode_changed(self._change_mode)
         self.context.add_timer(CHECK_SECONDS, self._load_if_due).start()
-        panel.interactive_only = not self._favorites
+        self._show_while_playing()
         self._update()
 
     def stop(self) -> None:
@@ -156,18 +163,36 @@ class Economy(Tool[EconomyConfig]):
 
     def _load_if_due(self) -> None:
         """Load the prices if they're wanted and as old as poe.ninja's."""
-        wanted = self._favorites or self._query()
+        wanted = self._query() or (self._favorites and self._favorites_shown())
         if wanted and not self._loading and clock() >= self._refresh_due:
             self.refresh()
 
     def _query(self) -> str:
         return self.search_field.text().strip()
 
+    def _favorites_shown(self) -> bool:
+        """Whether the favorites show now, in this mode, if there are any."""
+        interactive = self.context.mode is OverlayMode.INTERACTIVE
+        return interactive or self.context.config.favorites_while_playing
+
+    def _show_while_playing(self) -> None:
+        """Show the panel in passive mode only if it shows favorites there."""
+        shown = self._favorites and self.context.config.favorites_while_playing
+        self.context.panel.interactive_only = not shown
+
     def _change_mode(self, mode: OverlayMode) -> None:
         """Show the favorites while the user plays, without stars to click."""
         if mode is OverlayMode.PASSIVE:
             self.search_field.clear()
-        self._show_results()
+        self._update()
+
+    def _change_config(self, config: EconomyConfig) -> None:
+        self._show_while_playing()
+        if config.league != self._league_option:
+            self._league_option = config.league
+            self._change_league()
+        else:
+            self._update()
 
     def _toggle_favorite(self, price_id: str) -> None:
         if price_id in self._favorites:
@@ -175,7 +200,7 @@ class Economy(Tool[EconomyConfig]):
         else:
             self._favorites.append(price_id)
         self._state_file.save(EconomyState(favorites=self._favorites))
-        self.context.panel.interactive_only = not self._favorites
+        self._show_while_playing()
         self._show_results()
 
     def _change_league(self) -> None:

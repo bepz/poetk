@@ -49,17 +49,18 @@ away.
 
 The favorites also show while you play: in passive mode, the panel shows
 them without the search field and the stars, and clears the search. Without
-favorites, the panel shows only in interactive mode. Economy remembers your
-favorites for the next start.
+favorites, the panel shows only in interactive mode. To keep it that way
+with favorites too, turn off **Favorites while playing** in the options.
+Economy remembers your favorites for the next start.
 
 ## Where the prices come from
 
 Economy loads the prices from poe.ninja's
 [public API](https://poe.ninja/docs/api) when you first search, or right
-away if you have favorites, one category after the other. After that, it
-loads them again only once they are an hour old, as poe.ninja doesn't
-update them more often: when you search, or by itself if you have
-favorites. If loading failed, it tries again after a minute. This keeps
+away if you have favorites that show, one category after the other. After
+that, it loads them again only once they are an hour old, as poe.ninja
+doesn't update them more often: when you search, or by itself while
+favorites show. If loading failed, it tries again after a minute. This keeps
 the requests to poe.ninja, a community resource, to what you actually use.
 
 The panel's title names the league of the prices, and the line below the
@@ -73,6 +74,7 @@ kept in `%APPDATA%\poetk\tools\economy\cache`, so they load only once.
 | Option     | Meaning                                                                                           |
 | ---------- | ------------------------------------------------------------------------------------------------- |
 | **League** | The league whose prices to show, chosen from a list. *Current league*: the challenge league while one runs. |
+| **Favorites while playing** | Show the prices of your favorites in passive mode. Off: the panel shows in interactive mode only. On by default. |
 
 *Current league* follows poe.ninja, so it finds a new challenge league
 even before poetk lists it. If poe.ninja no longer has the league you

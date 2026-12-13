@@ -7,9 +7,11 @@ exchange categories. Type part of an item's name in interactive mode to see
 its price and how it changed over the last 7 days. Star the items you check
 often to keep their prices on the panel, also while you play.
 
-Its option:
+Its options:
 
 - **League:** the league whose prices to show. *Current league*: the
   challenge league while one runs.
+- **Favorites while playing:** show the prices of your favorites in passive
+  mode. Off: the panel shows in interactive mode only.
 
 See its [page in the docs](../../docs/tools/economy.md).

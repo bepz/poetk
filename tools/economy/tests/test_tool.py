@@ -871,3 +871,37 @@ def test_loads_the_prices_of_favorites_again_once_they_are_an_hour_old(
     qtbot.waitUntil(lambda: rows(tool) == [("Divine Orb", "1 div", "+5%")])
     assert server.count("/economy/leagues") == 2
     tester.stop()
+
+
+def test_favorites_can_stay_out_of_passive_mode(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
+) -> None:
+    server.set_prices("Currency", Item("Divine Orb", 1))
+    save_favorites(tester, "Currency/item-0")
+    tester.config = EconomyConfig(favorites_while_playing=False)
+    tool = tester.start()
+    qtbot.wait(100)
+
+    assert tool.context.panel.interactive_only
+    assert server.requests == []
+
+    tester.mode = OverlayMode.INTERACTIVE
+    wait_for_status(qtbot, tool, "^Fetched from poe.ninja")
+    assert rows(tool) == [("Divine Orb", "1 div", "0%")]
+
+
+def test_showing_favorites_while_playing_keeps_the_prices(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
+) -> None:
+    server.set_prices("Currency", Item("Divine Orb", 1))
+    save_favorites(tester, "Currency/item-0")
+    tool = tester.start()
+    wait_for_status(qtbot, tool, "^Fetched from poe.ninja")
+
+    tester.config = EconomyConfig(favorites_while_playing=False)
+    assert tool.context.panel.interactive_only
+    tester.config = EconomyConfig(favorites_while_playing=True)
+
+    assert not tool.context.panel.interactive_only
+    assert rows(tool) == [("Divine Orb", "1 div", "0%")]
+    assert server.count("/economy/leagues") == 1
