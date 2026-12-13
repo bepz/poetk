@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QLabel,
     QLayout,
     QPushButton,
+    QSizePolicy,
+    QSpacerItem,
     QVBoxLayout,
     QWidget,
 )
@@ -30,6 +32,33 @@ from poetk.overlay._style import (
     _title_button_style,
 )
 from poetk.theme import ICON_SIZE
+
+
+class _Filler(QSpacerItem):
+    """Takes the height of a resized panel that none of its widgets wants.
+
+    Qt gives the height of a panel the user made larger to the widgets that
+    may grow, like a text view. Without such a widget, it would share the
+    height among all widgets, the title too, which would drift apart. Below
+    them, the filler takes it instead.
+    """
+
+    def __init__(self, layout: QBoxLayout) -> None:
+        """Fill the space below the widgets of ``layout``, where it's added."""
+        super().__init__(0, 0, QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+        self._layout = layout
+
+    @override
+    def expandingDirections(self) -> Qt.Orientation:
+        """Grow only if no widget in the layout grows in height."""
+        items = (self._layout.itemAt(index) for index in range(self._layout.count()))
+        widgets_grow = any(
+            item is not None
+            and item is not self
+            and item.expandingDirections() & Qt.Orientation.Vertical
+            for item in items
+        )
+        return Qt.Orientation(0) if widgets_grow else Qt.Orientation.Vertical
 
 
 class _TitleBar(QLabel):
@@ -181,6 +210,7 @@ class OverlayPanel:
         row.addWidget(self.minimize_button)
         row.addWidget(self.close_button)
         self._layout.addWidget(title_row)
+        self._layout.addItem(_Filler(self._layout))
         self._widgets: list[QWidget] = []
         self._size: QSize | None = None
         """The size the user gave the panel, if they resized it."""
@@ -314,7 +344,8 @@ class OverlayPanel:
 
     def add_widget(self, widget: QWidget) -> None:
         """Add any Qt widget to the panel."""
-        self._layout.addWidget(widget)
+        # Before the filler, which stays last.
+        self._layout.insertWidget(self._layout.count() - 1, widget)
         self._widgets.append(widget)
 
     def clear(self) -> None:

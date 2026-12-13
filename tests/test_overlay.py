@@ -8,7 +8,9 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QPlainTextEdit,
     QPushButton,
+    QVBoxLayout,
     QWidget,
 )
 from pytestqt.qtbot import QtBot
@@ -1340,6 +1342,45 @@ class TestResizing:
 
         assert menu.panel is panel
         qtbot.mouseRelease(grip, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+
+    def test_resized_panel_keeps_its_widgets_together_at_the_top(
+        self, interactive: Overlay, panel: OverlayPanel, qtbot: QtBot
+    ) -> None:
+        first = panel.widgets[0]
+        second = panel.add_label("Act 1")
+        layout = panel.frame.layout()
+        assert layout is not None
+        natural_top = first.y()
+
+        interactive.restore_panel_sizes({"Area": (300, 400)})
+
+        below_first = first.geometry().bottom() + 1 + layout.spacing()
+        qtbot.waitUntil(lambda: panel.frame.height() == 400)
+        qtbot.waitUntil(lambda: second.isVisible() and second.y() == below_first)
+        assert first.y() == natural_top
+
+    @pytest.mark.parametrize("nested", [False, True])
+    def test_widgets_that_grow_fill_a_resized_panel(
+        self, interactive: Overlay, panel: OverlayPanel, qtbot: QtBot, nested: bool
+    ) -> None:
+        text = QPlainTextEdit()
+        if nested:
+            box = QWidget()
+            box_layout = QVBoxLayout(box)
+            box_layout.setContentsMargins(0, 0, 0, 0)
+            box_layout.addWidget(text)
+            panel.add_widget(box)
+        else:
+            panel.add_widget(text)
+        layout = panel.frame.layout()
+        assert layout is not None
+
+        interactive.restore_panel_sizes({"Area": (300, 400)})
+
+        def text_bottom() -> int:
+            return text.mapTo(panel.frame, QPoint(0, text.height() - 1)).y()
+
+        qtbot.waitUntil(lambda: text_bottom() == layout.contentsRect().bottom())
 
     def test_resized_panel_grows_when_its_content_needs_more(
         self, interactive: Overlay, panel: OverlayPanel, qtbot: QtBot
