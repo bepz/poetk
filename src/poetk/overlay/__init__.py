@@ -561,11 +561,14 @@ class Overlay:
         """Show ``panel``, which was added with ``on_demand=True``.
 
         It stays open until `close_panel`, but is hidden while the overlay is
-        passive.
+        passive. If the user minimized it, it shows again.
         """
         self._open_panels.add(panel)
-        self._update_panel_visibility(panel)
-        self._update_dock()
+        if self.is_minimized(panel):
+            self.set_minimized(panel, False)
+        else:
+            self._update_panel_visibility(panel)
+            self._update_dock()
 
     def close_panel(self, panel: OverlayPanel) -> None:
         """Hide ``panel``, which was opened with `open_panel`."""

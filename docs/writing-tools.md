@@ -342,7 +342,9 @@ panel added later with the same key.
 
 With `on_demand=True`, the panel works like the options: it is closed until
 the tool calls `self.editor.open()`, for example from a button on its main
-panel, and it stays open until the tool calls `self.editor.close()`. While the overlay is passive, it is hidden, and it comes back
+panel, and it stays open until the tool calls `self.editor.close()`. If
+the user minimized it, `open()` shows it again. While the overlay is
+passive, it is hidden, and it comes back
 in interactive mode. Panels shown on demand appear next to the options, as
 wide as their content, and the user can't hide them in passive mode, as they
 only show in interactive mode anyway.

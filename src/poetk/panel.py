@@ -108,7 +108,7 @@ class Panel:
         """Show a panel that was added with ``on_demand=True``.
 
         It stays open until `close`, but is hidden while the overlay is
-        passive.
+        passive. If the user minimized it, it shows again.
         """
         self._overlay.open_panel(self._panel)
 

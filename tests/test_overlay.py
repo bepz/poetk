@@ -1626,15 +1626,26 @@ class TestMinimizing:
         self, interactive: Overlay
     ) -> None:
         editor = interactive.add_panel("Editor", on_demand=True)
-        interactive.set_minimized(editor, True)
-        assert interactive.dock_buttons == []
-
         interactive.open_panel(editor)
-        assert editor.frame.isHidden()
+        interactive.set_minimized(editor, True)
         assert len(interactive.dock_buttons) == 1
 
         interactive.close_panel(editor)
         assert interactive.dock_buttons == []
+
+    def test_opening_a_minimized_panel_shows_it_again(
+        self, interactive: Overlay
+    ) -> None:
+        editor = interactive.add_panel("Editor", on_demand=True)
+        interactive.set_minimized(editor, True)
+        reports: list[Set[str]] = []
+        interactive.on_panels_minimized(reports.append)
+
+        interactive.open_panel(editor)
+
+        assert not editor.frame.isHidden()
+        assert interactive.dock_buttons == []
+        assert reports == [set()]
 
     def test_removed_panel_takes_its_button_along(
         self, interactive: Overlay, panel: OverlayPanel
