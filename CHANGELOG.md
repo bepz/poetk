@@ -4,6 +4,17 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.12.0 (2026-12-14)
+
+### Features
+
+- **Economy:** Show prices in the currencies the user chooses
+- **Options:** Show a set of an enum as a checkbox per member
+
+### Fixes
+
+- **Panel:** Show a minimized panel again when its tool opens it
+
 ## 0.11.0 (2026-12-13)
 
 ### Features
