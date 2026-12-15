@@ -31,6 +31,14 @@ class GlobalConfig(BaseModel):
         title="Theme",
         description="How the overlay looks. Applies as soon as you choose one.",
     )
+    show_startup_notice: bool = Field(
+        default=True,
+        title="Startup notification",
+        description=(
+            "When you switch to the game the first time, show that poetk is "
+            "ready, and any problems it found."
+        ),
+    )
     # Listed under their own heading, before the hotkeys.
     check_for_updates: Annotated[bool, Group("Updates")] = Field(
         default=True,

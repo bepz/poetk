@@ -23,6 +23,13 @@ Interactive mode
 You can change the shortcut in the options. poetk also returns to passive
 mode when the game loses focus.
 
+The first time you switch to the game after starting poetk, a banner at the
+top of the screen says that poetk is ready, and which shortcut opens the
+overlay. If poetk found problems on startup, such as a missing client log,
+the banner lists them too, and stays a little longer. It fades out by
+itself, and your clicks go through to the game meanwhile. Turn it off with
+*Startup notification* in the options.
+
 ## Arranging panels
 
 In interactive mode:
@@ -94,6 +101,7 @@ General
     | **Client log path**      | Where the game's `Client.txt` is. Leave it empty to detect it automatically; the empty field shows the file found, or that none was. |
     | **Overlay opacity**      | How opaque the overlay is, from 0.1 to 1.                                  |
     | **Theme**                | The overlay's colors: *Gold*, *Crimson*, *Azure*, *Jade* or *Ash*. The theme you choose shows right away; **Cancel** goes back to the saved one. |
+    | **Startup notification** | Show a banner when you switch to the game the first time, see [The overlay](#the-overlay). |
     | **Check for updates**    | Look for new poetk releases on GitHub and offer to install them, see [Updates](#updates). |
     | **Check interval (minutes)** | How long poetk waits between two looks for a new release, from 5 to 1440 minutes. Below it, **Check now** looks right away. |
 
@@ -169,10 +177,11 @@ tells you so.
 
 If the saved options become invalid, for example after you edited
 `config.json` by hand or a tool changed its options, poetk tells you on
-startup with a notification. The affected page in the options lists the
-invalid values and offers to fix them: keep the valid values and reset only
-the invalid ones, or reset all of them to their defaults. poetk makes a
-backup next to the file before it changes anything.
+startup with a notification, and in the banner over the game. The affected
+page in the options lists the invalid values and offers to fix them: keep
+the valid values and reset only the invalid ones, or reset all of them to
+their defaults. poetk makes a backup next to the file before it changes
+anything.
 
 Until then, a tool with invalid options doesn't start. If poetk's own options
 are invalid, it uses the valid ones and the defaults for the rest.

@@ -21,6 +21,7 @@ from poetk import Tool, theme
 from poetk.app.application import Application
 from poetk.app.game_focus import GameFocus
 from poetk.app.global_config import GlobalConfig
+from poetk.app.startup_notice import StartupNotice
 from poetk.app.updates import UpdateCheck
 from poetk.config import Resolution
 from poetk.hotkeys import parse_shortcut
@@ -128,6 +129,59 @@ class TestStart:
         app.start()
 
         assert app.overlay.window.windowOpacity() == pytest.approx(0.5, abs=0.01)
+
+
+def startup_notices(app: Application) -> list[StartupNotice]:
+    return [layer for layer in app.overlay.layers if isinstance(layer, StartupNotice)]
+
+
+def notice_texts(app: Application) -> list[str]:
+    (notice,) = startup_notices(app)
+    return [label.text() for label in notice.findChildren(QLabel)]
+
+
+class TestStartupNotice:
+    def test_shows_when_the_game_has_focus(self, app: Application) -> None:
+        assert "Ctrl+Shift+Space opens the overlay" in notice_texts(app)
+
+    def test_waits_until_the_game_has_focus(self, make_app: Any) -> None:
+        app = make_app()
+        app.game_focus.changed.emit(False)
+        app.start()
+        assert startup_notices(app) == []
+
+        app.game_focus.changed.emit(True)
+
+        assert len(startup_notices(app)) == 1
+
+    def test_shows_only_once(self, app: Application) -> None:
+        app.game_focus.changed.emit(False)
+        app.game_focus.changed.emit(True)
+
+        assert len(startup_notices(app)) == 1
+
+    def test_lists_the_problems(self, make_app: Any) -> None:
+        app = make_app(log_candidates=[])
+
+        app.start()
+
+        assert any("client log was not found" in text for text in notice_texts(app))
+
+    def test_shows_the_chosen_shortcut(self, make_app: Any, config_path: Path) -> None:
+        config_path.write_text(json.dumps({"poetk": {"toggle_shortcut": "F2"}}))
+        app = make_app()
+
+        app.start()
+
+        assert "F2 opens the overlay" in notice_texts(app)
+
+    def test_can_be_turned_off(self, make_app: Any, config_path: Path) -> None:
+        config_path.write_text(json.dumps({"poetk": {"show_startup_notice": False}}))
+        app = make_app()
+
+        app.start()
+
+        assert startup_notices(app) == []
 
 
 class TestInvalidOptionsOnStart:

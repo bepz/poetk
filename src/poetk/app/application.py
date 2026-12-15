@@ -2,7 +2,7 @@
 
 import json
 import logging
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +15,7 @@ from poetk.app.game_focus import GameFocus
 from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.app.hotkey import GlobalHotkeys
 from poetk.app.options_panel import OptionsPanel
+from poetk.app.startup_notice import StartupNotice
 from poetk.app.tool_manager import ToolManager
 from poetk.app.tray import TrayIcon
 from poetk.app.updates import (
@@ -192,6 +193,25 @@ class Application:
             )
         if problems:
             self.tray.showMessage("poetk", "\n".join(problems))
+        if self.global_config.value_with_defaults.show_startup_notice:
+            self._show_startup_notice_in_game(problems)
+
+    def _show_startup_notice_in_game(self, problems: Sequence[str]) -> None:
+        # The tray's notifications don't show over a game in fullscreen.
+        def show() -> None:
+            shortcut = self.global_config.value_with_defaults.toggle_shortcut
+            StartupNotice(shortcut, problems).show_on(self.overlay)
+
+        if self.overlay.game_focused:
+            show()
+            return
+
+        def show_when_focused(focused: bool) -> None:
+            # The game has no focus yet, so its first change gives it focus.
+            remove_handler()
+            show()
+
+        remove_handler = self.overlay.on_game_focus_changed(show_when_focused)
 
     def resolve(self, section: ConfigSection[Any], resolution: Resolution) -> None:
         """Resolve the invalid ``section`` and start what it kept from running."""
