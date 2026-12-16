@@ -1,8 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <rect width="64" height="64" rx="14" fill="#1c1a22"/>
   <g id="hexagon">
-    <polygon points="32,8 52.8,20 52.8,44 32,56 11.2,44 11.2,20" fill="#c9802a"/>
-    <polygon points="32,8 52.8,20 32,32 11.2,20" fill="#f2c25c"/>
-    <polygon points="32,32 52.8,20 52.8,44 32,56" fill="#a3611c"/>
+    <polygon points="32,9 52.78,21 52.78,45 32,57 11.22,45 11.22,21" fill="#141217" stroke="#c8aa6e" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="12.95,22 32,33 32,55 12.95,44" fill="#b3261e"/>
+    <polygon points="32,33 51.05,22 51.05,44 32,55" fill="#24509a"/>
+    <polygon points="32,11 32,33 12.95,22" fill="#e8685a"/>
+    <polygon points="32,11 51.05,22 32,33" fill="#7fb2ee"/>
+    <polygon points="15.5,21.4 30.6,12.7 30.6,15.3 16.5,22.6" fill="#ffffff" fill-opacity="0.75"/>
+    <polyline points="11.22,36 11.22,21 32,9 44,15.9" fill="none" stroke="#fbe7b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>
