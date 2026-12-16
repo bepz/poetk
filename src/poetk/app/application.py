@@ -11,6 +11,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
 from poetk import theme
+from poetk.app.autostart import Autostart
 from poetk.app.game_focus import GameFocus
 from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.app.hotkey import GlobalHotkeys
@@ -106,6 +107,7 @@ class Application:
         self.layout = self.layout_store.register("overlay", OverlayLayout)
         self.client_log = ClientLog()
         self.overlay = Overlay()
+        self.autostart = Autostart()
         self.hotkeys = GlobalHotkeys()
         self._remove_toggle_hotkey: Callable[[], None] = lambda: None
         self.tools = ToolManager(
@@ -136,6 +138,7 @@ class Application:
             on_recording=self._pause_hotkeys,
             detect_client_log=lambda: find_client_log(self._log_candidates),
             updater=self.updater,
+            can_start_with_windows=self.autostart.available,
         )
         self.game_focus = GameFocus()
         self.poll_timer = QTimer()
@@ -318,6 +321,7 @@ class Application:
     def _apply_global_config(self, config: GlobalConfig) -> None:
         theme._set_current(theme.THEMES[config.theme])
         self.overlay.opacity = config.overlay_opacity
+        self.autostart.enabled = config.start_with_windows
         self._set_toggle_shortcut(config.toggle_shortcut)
         log_path = config.client_log_path or find_client_log(self._log_candidates)
         if log_path != self.client_log.path:

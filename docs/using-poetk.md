@@ -102,6 +102,7 @@ General
     | **Overlay opacity**      | How opaque the overlay is, from 0.1 to 1.                                  |
     | **Theme**                | The overlay's colors: *Gold*, *Crimson*, *Azure*, *Jade* or *Ash*. The theme you choose shows right away; **Cancel** goes back to the saved one. |
     | **Startup notification** | Show a banner when you switch to the game the first time, see [The overlay](#the-overlay). |
+    | **Start with Windows**   | Start poetk when you sign in to Windows. Off by default. Works for installed and portable poetk; a portable one you moved is found again the next time you start it. Uninstalling poetk turns it off. Grayed out when you run poetk from source. |
     | **Check for updates**    | Look for new poetk releases on GitHub and offer to install them, see [Updates](#updates). |
     | **Check interval (minutes)** | How long poetk waits between two looks for a new release, from 5 to 1440 minutes. Below it, **Check now** looks right away. |
 

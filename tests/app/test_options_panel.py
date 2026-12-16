@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from pytestqt.qtbot import QtBot
 
 from poetk import Tool
+from poetk.app.autostart import CANT_START_WITH_WINDOWS
 from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.app.model_form import ModelForm
 from poetk.app.options_panel import (
@@ -357,6 +358,33 @@ def test_update_options_are_grayed_out_if_poetk_cant_update_itself(
     assert not any(form.editor(name).widget.isEnabled() for name in UPDATE_OPTIONS)
     assert form.values["check_for_updates"] is False
     assert form.values["update_check_interval"] == 30
+
+
+def test_start_with_windows_can_be_changed_if_poetk_can_start_with_windows(
+    qtbot: QtBot, global_config: ConfigSection[GlobalConfig], tools: ToolManager
+) -> None:
+    panel = OptionsPanel(
+        global_config,
+        tools,
+        lambda section, resolution: None,
+        can_start_with_windows=True,
+    )
+    qtbot.addWidget(panel)
+    panel.refresh()
+    general = panel.show_page("General")
+
+    assert find(general, ModelForm).editor("start_with_windows").widget.isEnabled()
+    assert CANT_START_WITH_WINDOWS not in texts(general)
+
+
+def test_start_with_windows_is_grayed_out_if_poetk_cant_start_with_windows(
+    panel: OptionsPanel,
+) -> None:
+    general = panel.show_page("General")
+
+    form = find(general, ModelForm)
+    assert not form.editor("start_with_windows").widget.isEnabled()
+    assert CANT_START_WITH_WINDOWS in texts(general)
 
 
 def test_clicking_the_name_shows_the_page(panel: OptionsPanel, qtbot: QtBot) -> None:

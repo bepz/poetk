@@ -21,6 +21,7 @@ from poetk import Tool, theme
 from poetk.app.application import Application
 from poetk.app.game_focus import GameFocus
 from poetk.app.global_config import GlobalConfig
+from poetk.app.model_form import ModelForm
 from poetk.app.startup_notice import StartupNotice
 from poetk.app.updates import UpdateCheck
 from poetk.config import Resolution
@@ -29,7 +30,7 @@ from poetk.overlay import IconBarDirection, OverlayMode
 from poetk.overlay._menu import _PanelMenu
 from poetk.radial_menu import RadialItem
 from poetk.theme import ThemeName
-from tests.app.conftest import FakeHotkeyBackend, FakeReleases
+from tests.app.conftest import FakeHotkeyBackend, FakeReleases, FakeRunKey
 
 
 @pytest.fixture
@@ -129,6 +130,46 @@ class TestStart:
         app.start()
 
         assert app.overlay.window.windowOpacity() == pytest.approx(0.5, abs=0.01)
+
+
+@pytest.mark.usefixtures("built")
+class TestStartWithWindows:
+    def test_is_off_by_default(self, app: Application, run_key: FakeRunKey) -> None:
+        assert run_key.command is None
+
+    def test_applies_the_saved_choice_on_start(
+        self, make_app: Any, config_path: Path, run_key: FakeRunKey
+    ) -> None:
+        config_path.write_text(json.dumps({"poetk": {"start_with_windows": True}}))
+        app = make_app()
+
+        app.start()
+
+        assert app.autostart.enabled
+
+    def test_applies_a_changed_choice_right_away(
+        self, app: Application, run_key: FakeRunKey
+    ) -> None:
+        app.global_config.update(GlobalConfig(start_with_windows=True))
+        assert app.autostart.enabled
+
+        app.global_config.update(GlobalConfig(start_with_windows=False))
+
+        assert run_key.command is None
+
+    def test_can_be_changed_in_the_options(self, app: Application) -> None:
+        assert start_with_windows_editor(app).isEnabled()
+
+
+def test_start_with_windows_is_grayed_out_from_source(app: Application) -> None:
+    assert not start_with_windows_editor(app).isEnabled()
+
+
+def start_with_windows_editor(app: Application) -> QWidget:
+    app.options.refresh()
+    form = app.options.show_page("General").findChild(ModelForm)
+    assert form is not None
+    return form.editor("start_with_windows").widget
 
 
 def startup_notices(app: Application) -> list[StartupNotice]:

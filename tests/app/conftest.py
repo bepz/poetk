@@ -1,5 +1,6 @@
 """Sample tools and fakes for the application tests."""
 
+import sys
 import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -10,7 +11,7 @@ import velopack
 from pydantic import BaseModel, Field
 
 from poetk import NoConfig, Placeholder, Tool
-from poetk.app import game_focus, hotkey
+from poetk.app import autostart, game_focus, hotkey
 from poetk.hotkeys import Shortcut, parse_shortcut
 
 
@@ -18,6 +19,38 @@ from poetk.hotkeys import Shortcut, parse_shortcut
 def no_foreground_tracking(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the real foreground window, e.g. the terminal, out of the tests."""
     monkeypatch.setattr(game_focus, "_create_backend", lambda on_change: None)
+
+
+class FakeRunKey:
+    """Stands in for the registry's list of programs to start on sign-in."""
+
+    def __init__(self) -> None:
+        self.command: str | None = None
+
+    def read(self) -> str | None:
+        return self.command
+
+    def write(self, command: str) -> None:
+        self.command = command
+
+    def delete(self) -> None:
+        assert self.command is not None, "Windows can't delete a missing value."
+        self.command = None
+
+
+@pytest.fixture(autouse=True)
+def run_key(monkeypatch: pytest.MonkeyPatch) -> FakeRunKey:
+    """Keep the real registry out of the tests."""
+    key = FakeRunKey()
+    monkeypatch.setattr(autostart, "_create_backend", lambda: key)
+    return key
+
+
+@pytest.fixture
+def built(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run the tests as if in a built poetk, not from source."""
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", r"C:\Users\me\poetk\current\poetk.exe")
 
 
 class FakeHotkeyBackend:

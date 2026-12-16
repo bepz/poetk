@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import theme
+from poetk.app.autostart import CANT_START_WITH_WINDOWS
 from poetk.app.global_config import GlobalConfig
 from poetk.app.model_form import ModelForm
 from poetk.app.tool_manager import ToolManager
@@ -212,6 +213,7 @@ class OptionsPanel(QWidget):
         on_recording: Callable[[bool], None] = lambda recording: None,
         detect_client_log: Callable[[], Path | None] = lambda: None,
         updater: Updater | None = None,
+        can_start_with_windows: bool = False,
     ) -> None:
         """Create the panel.
 
@@ -220,12 +222,14 @@ class OptionsPanel(QWidget):
         ``detect_client_log`` finds the client log poetk uses while the
         option for its path is empty. ``updater`` checks for updates right
         away from the options; without one, poetk can't update itself, and
-        its update options are grayed out.
+        its update options are grayed out. So is the option to start with
+        Windows unless ``can_start_with_windows``.
         """
         super().__init__()
         self._on_recording = on_recording
         self._detect_client_log = detect_client_log
         self._updater = updater
+        self._can_start_with_windows = can_start_with_windows
         self.setMinimumSize(760, 460)
         self._global_config = global_config
         self._tools = tools
@@ -407,6 +411,12 @@ class OptionsPanel(QWidget):
             for name in ("check_for_updates", "update_check_interval"):
                 form.editor(name).widget.setEnabled(False)
 
+    def _gray_out_start_with_windows(self, form: ModelForm) -> None:
+        if not self._can_start_with_windows:
+            # Shown as saved, so it still applies to an installed poetk.
+            form.editor("start_with_windows").widget.setEnabled(False)
+            form.add_row_below("start_with_windows", QLabel(CANT_START_WITH_WINDOWS))
+
     def _general_page(self) -> QWidget:
         page, layout = _page("General")
         if self._global_config.is_valid:
@@ -420,6 +430,7 @@ class OptionsPanel(QWidget):
             layout.addWidget(self._general_form)
             self._preview_themes(self._general_form)
             self._add_update_check(self._general_form)
+            self._gray_out_start_with_windows(self._general_form)
         else:
             layout.addWidget(self._resolution(self._global_config))
 
