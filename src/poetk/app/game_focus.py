@@ -1,5 +1,6 @@
 """Tracks whether the game is the foreground window, so the overlay shows."""
 
+import logging
 import os
 import sys
 from collections.abc import Callable
@@ -8,6 +9,8 @@ from typing import Protocol
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QScreen
+
+logger = logging.getLogger(__name__)
 
 GAME_EXECUTABLE_PREFIX = "pathofexile"
 """Covers the standalone and Steam clients of both games, e.g. PathOfExileSteam.exe."""
@@ -78,6 +81,7 @@ class GameFocus(QObject):
     def _update(self, focused: bool | None) -> None:
         if focused is not None and focused != self._focused:
             self._focused = focused
+            logger.info("The game %s focus.", "got" if focused else "lost")
             self.changed.emit(focused)
 
 

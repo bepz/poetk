@@ -1,3 +1,4 @@
+import logging
 import os
 import sys
 from collections.abc import Callable
@@ -115,6 +116,21 @@ class TestWithBackend:
 
         assert changes == [False, True]
         assert focus.focused
+
+    def test_logs_changes(
+        self,
+        qtbot: QtBot,
+        report: Callable[[bool | None], None],
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        GameFocus()
+        caplog.set_level(logging.INFO, logger=game_focus.__name__)
+
+        report(False)
+        report(False)
+        report(True)
+
+        assert caplog.messages == ["The game lost focus.", "The game got focus."]
 
     def test_ignores_repeated_state(
         self, qtbot: QtBot, report: Callable[[bool | None], None]
