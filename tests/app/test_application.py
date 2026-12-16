@@ -140,9 +140,14 @@ def notice_texts(app: Application) -> list[str]:
     return [label.text() for label in notice.findChildren(QLabel)]
 
 
+def notice_keys(app: Application) -> list[str]:
+    (notice,) = startup_notices(app)
+    return [label.text() for label in notice.findChildren(QLabel, "key")]
+
+
 class TestStartupNotice:
     def test_shows_when_the_game_has_focus(self, app: Application) -> None:
-        assert "Ctrl+Shift+Space opens the overlay" in notice_texts(app)
+        assert notice_keys(app) == ["Ctrl", "Shift", "Space"]
 
     def test_waits_until_the_game_has_focus(self, make_app: Any) -> None:
         app = make_app()
@@ -173,7 +178,7 @@ class TestStartupNotice:
 
         app.start()
 
-        assert "F2 opens the overlay" in notice_texts(app)
+        assert notice_keys(app) == ["F2"]
 
     def test_can_be_turned_off(self, make_app: Any, config_path: Path) -> None:
         config_path.write_text(json.dumps({"poetk": {"show_startup_notice": False}}))

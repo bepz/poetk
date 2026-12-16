@@ -4,9 +4,11 @@ from collections.abc import Sequence
 from typing import override
 
 from PySide6.QtCore import (
+    QPointF,
     QPropertyAnimation,
     QRectF,
     QSequentialAnimationGroup,
+    Qt,
 )
 from PySide6.QtGui import QColor, QFont, QPainter, QPaintEvent, QPen, QResizeEvent
 from PySide6.QtSvg import QSvgRenderer
@@ -15,6 +17,7 @@ from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -46,6 +49,9 @@ _HEXAGON = "hexagon"
 _HEXAGON_HEIGHT = 40
 
 _MAX_PROBLEM_WIDTH = 560
+
+_SIGN_SIZE = 14
+"""Width and height of the sign in front of each problem."""
 
 
 class StartupNotice(QWidget):
@@ -116,17 +122,16 @@ class _Banner(QWidget):
         # The name is always written in lowercase.
         text.addWidget(_label("poetk", "title", 20, bold=True, small_caps=False))
         text.addWidget(_label("Is ready and running in the background", "message", 15))
-        text.addWidget(_label(f"{shortcut} opens the overlay", "hint", 13))
+        text.addLayout(_shortcut_line(shortcut))
         for problem in problems:
-            label = _label(problem, "problem", 13)
-            label.setWordWrap(True)
-            label.setMaximumWidth(_MAX_PROBLEM_WIDTH)
-            text.addWidget(label)
+            text.addLayout(_problem_line(problem))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(inset, 0, 0, 0)
         layout.addWidget(self.card)
         self.setMinimumHeight(_EMBLEM_SIZE)
+        # Only as wide as the text needs, though the key caps' line stretches.
+        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
         self.emblem = _Emblem(self)
 
     @override
@@ -163,6 +168,71 @@ class _Emblem(QWidget):
         self._icon.render(painter, _HEXAGON, icon)
 
 
+def _shortcut_line(shortcut: str) -> QHBoxLayout:
+    """The shortcut's keys as key caps, then what it does."""
+    line = QHBoxLayout()
+    line.setSpacing(4)
+    # Shortcuts only take letters, digits, Space and F-keys, never a plus.
+    for index, key in enumerate(shortcut.split("+")):
+        if index:
+            line.addWidget(_label("+", "hint", 13, small_caps=False))
+        line.addWidget(_label(key, "key", 13, small_caps=False))
+    line.addSpacing(2)
+    line.addWidget(_label("opens the overlay", "hint", 13))
+    line.addStretch()
+    return line
+
+
+def _problem_line(problem: str) -> QHBoxLayout:
+    """The problem behind a sign that marks it as one."""
+    label = _label(problem, "problem", 13)
+    label.setWordWrap(True)
+    label.setMaximumWidth(_MAX_PROBLEM_WIDTH)
+    sign = _ProblemSign()
+    line = QHBoxLayout()
+    line.setSpacing(8)
+    # Centers the sign on the first line of the problem, however it wraps.
+    first_line = label.fontMetrics().height()
+    sign.setContentsMargins(0, max(0, (first_line - _SIGN_SIZE) // 2), 0, 0)
+    sign.setFixedHeight(max(first_line, _SIGN_SIZE))
+    line.addWidget(
+        sign, alignment=Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+    )
+    line.addWidget(label, stretch=1)
+    return line
+
+
+class _ProblemSign(QWidget):
+    """A ring with an exclamation mark in the theme's error color."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setObjectName("sign")
+        self.setFixedWidth(_SIGN_SIZE)
+        theme.follow(self, self._repaint)
+
+    def _repaint(self, _theme: Theme) -> None:
+        self.update()
+
+    @override
+    def paintEvent(self, event: QPaintEvent) -> None:
+        color = QColor(theme.current().error)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        top = self.contentsMargins().top()
+        ring = QRectF(0, top, _SIGN_SIZE, _SIGN_SIZE).adjusted(0.75, 0.75, -0.75, -0.75)
+        painter.setPen(QPen(color, 1.5))
+        painter.drawEllipse(ring)
+        center = ring.center().x()
+        unit = _SIGN_SIZE / 14
+        painter.drawLine(
+            QPointF(center, top + 3.5 * unit), QPointF(center, top + 8 * unit)
+        )
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(color)
+        painter.drawEllipse(QPointF(center, top + 10.5 * unit), 1.0, 1.0)
+
+
 def _label(
     text: str,
     name: str,
@@ -196,5 +266,13 @@ QLabel {{ background: transparent; }}
 QLabel#title {{ color: {colors.accent}; }}
 QLabel#message {{ color: {colors.text}; }}
 QLabel#hint {{ color: {colors.dim}; }}
+QLabel#key {{
+    color: {colors.text};
+    background-color: {translucent(colors.text, 22)};
+    border: 1px solid {translucent(colors.accent, 130)};
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    padding: 0 5px;
+}}
 QLabel#problem {{ color: {colors.error}; }}
 """

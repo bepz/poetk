@@ -1,6 +1,6 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QLabel, QWidget
 from pytestqt.qtbot import QtBot
 
 from poetk import theme
@@ -21,8 +21,21 @@ def test_says_poetk_is_ready_and_how_to_use_it(overlay: Overlay) -> None:
     assert texts(notice) == [
         "poetk",
         "Is ready and running in the background",
-        "Ctrl+Shift+Space opens the overlay",
+        "Ctrl",
+        "+",
+        "Shift",
+        "+",
+        "Space",
+        "opens the overlay",
     ]
+
+
+def test_shows_each_key_of_the_shortcut_as_a_key(overlay: Overlay) -> None:
+    notice = StartupNotice("Ctrl+Shift+Space", [])
+
+    keys = notice.findChildren(QLabel, "key")
+
+    assert [key.text() for key in keys] == ["Ctrl", "Shift", "Space"]
 
 
 def test_keeps_the_name_lowercase(overlay: Overlay) -> None:
@@ -40,6 +53,15 @@ def test_lists_the_problems(overlay: Overlay) -> None:
     assert texts(notice)[-2:] == [PROBLEM, "The saved options are invalid."]
 
 
+def test_marks_each_problem_with_a_sign(overlay: Overlay) -> None:
+    notice = StartupNotice("F2", [PROBLEM, "The saved options are invalid."])
+
+    signs = notice.findChildren(QWidget, "sign")
+
+    assert len(signs) == 2
+    assert all(not sign.grab().isNull() for sign in signs)
+
+
 def test_has_room_for_every_line_of_a_long_problem(qtbot: QtBot) -> None:
     long_problem = f"{PROBLEM} Set the path to Client.txt in the options."
     notice = StartupNotice("F2", [long_problem])
@@ -55,6 +77,30 @@ def test_has_room_for_every_line_of_a_long_problem(qtbot: QtBot) -> None:
             else label.sizeHint().height()
         )
         assert label.height() >= needed, label.text()
+
+
+def test_is_only_as_wide_as_its_text_needs(qtbot: QtBot) -> None:
+    notice = StartupNotice("Ctrl+Shift+Space", [PROBLEM])
+    qtbot.addWidget(notice)
+
+    notice.resize(2560, 1440)
+    notice.show()
+
+    assert notice.banner.width() == notice.banner.sizeHint().width()
+
+
+def test_puts_the_sign_right_before_its_problem(qtbot: QtBot) -> None:
+    notice = StartupNotice("F2", [PROBLEM])
+    qtbot.addWidget(notice)
+
+    notice.resize(2560, 1440)
+    notice.show()
+
+    (sign,) = notice.findChildren(QWidget, "sign")
+    (problem,) = notice.findChildren(QLabel, "problem")
+    (message,) = notice.findChildren(QLabel, "message")
+    assert sign.x() == message.x()
+    assert problem.x() - sign.geometry().right() <= 10
 
 
 def test_stays_longer_for_each_problem(overlay: Overlay) -> None:
