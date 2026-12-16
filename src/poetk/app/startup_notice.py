@@ -7,13 +7,13 @@ from PySide6.QtCore import (
     QPropertyAnimation,
     QRectF,
     QSequentialAnimationGroup,
-    Qt,
 )
 from PySide6.QtGui import QColor, QFont, QPainter, QPaintEvent, QPen, QResizeEvent
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QFrame,
     QGraphicsOpacityEffect,
+    QHBoxLayout,
     QLabel,
     QVBoxLayout,
     QWidget,
@@ -64,12 +64,16 @@ class StartupNotice(QWidget):
         """
         super().__init__()
         self.banner = _Banner(shortcut, problems)
+        # Centered between stretches rather than by alignment: a layout
+        # measures an aligned widget's height at its own full width, where
+        # wrapped problems take fewer lines than in the narrower banner.
+        row = QHBoxLayout()
+        row.addStretch()
+        row.addWidget(self.banner)
+        row.addStretch()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, _TOP_MARGIN, 0, 0)
-        layout.addWidget(
-            self.banner,
-            alignment=Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
-        )
+        layout.addLayout(row)
         layout.addStretch()
 
         fade = QGraphicsOpacityEffect(self.banner)

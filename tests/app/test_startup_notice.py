@@ -1,6 +1,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QLabel
+from pytestqt.qtbot import QtBot
 
 from poetk import theme
 from poetk.app.startup_notice import SHOW_MS, SHOW_MS_PER_PROBLEM, StartupNotice
@@ -37,6 +38,23 @@ def test_lists_the_problems(overlay: Overlay) -> None:
     notice = StartupNotice("F2", [PROBLEM, "The saved options are invalid."])
 
     assert texts(notice)[-2:] == [PROBLEM, "The saved options are invalid."]
+
+
+def test_has_room_for_every_line_of_a_long_problem(qtbot: QtBot) -> None:
+    long_problem = f"{PROBLEM} Set the path to Client.txt in the options."
+    notice = StartupNotice("F2", [long_problem])
+    qtbot.addWidget(notice)
+
+    notice.resize(1920, 1080)
+    notice.show()
+
+    for label in notice.banner.card.findChildren(QLabel):
+        needed = (
+            label.heightForWidth(label.width())
+            if label.wordWrap()
+            else label.sizeHint().height()
+        )
+        assert label.height() >= needed, label.text()
 
 
 def test_stays_longer_for_each_problem(overlay: Overlay) -> None:
