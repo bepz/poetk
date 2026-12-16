@@ -10,7 +10,7 @@ from PySide6.QtCore import (
     QSequentialAnimationGroup,
     Qt,
 )
-from PySide6.QtGui import QColor, QFont, QPainter, QPaintEvent, QPen, QResizeEvent
+from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPen, QResizeEvent
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QFrame,
@@ -119,8 +119,7 @@ class _Banner(QWidget):
         inset = _EMBLEM_SIZE - _EMBLEM_OVERLAP
         text.setContentsMargins(_EMBLEM_OVERLAP + 14, 12, 24, 12)
         text.setSpacing(4)
-        # The name is always written in lowercase.
-        text.addWidget(_label("poetk", "title", 20, bold=True, small_caps=False))
+        text.addWidget(_label("poetk", "title", 20, bold=True))
         text.addWidget(_label("Is ready and running in the background", "message", 15))
         text.addLayout(_shortcut_line(shortcut))
         for problem in problems:
@@ -175,8 +174,8 @@ def _shortcut_line(shortcut: str) -> QHBoxLayout:
     # Shortcuts only take letters, digits, Space and F-keys, never a plus.
     for index, key in enumerate(shortcut.split("+")):
         if index:
-            line.addWidget(_label("+", "hint", 13, small_caps=False))
-        line.addWidget(_label(key, "key", 13, small_caps=False))
+            line.addWidget(_label("+", "hint", 13))
+        line.addWidget(_label(key, "key", 13))
     line.addSpacing(2)
     line.addWidget(_label("opens the overlay", "hint", 13))
     line.addStretch()
@@ -233,22 +232,12 @@ class _ProblemSign(QWidget):
         painter.drawEllipse(QPointF(center, top + 10.5 * unit), 1.0, 1.0)
 
 
-def _label(
-    text: str,
-    name: str,
-    pixel_size: int,
-    *,
-    bold: bool = False,
-    small_caps: bool = True,
-) -> QLabel:
+def _label(text: str, name: str, pixel_size: int, *, bold: bool = False) -> QLabel:
     label = QLabel(text)
     label.setObjectName(name)
-    # Style sheets can't set small caps, and their font size would replace
-    # the whole font, so the font is set here and the style sheet only colors.
-    font = QFont("Georgia")
-    if small_caps:
-        font.setCapitalization(QFont.Capitalization.SmallCaps)
-    font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 104)
+    # The size is set here rather than in the style sheet, which applies only
+    # once the label shows, so that a problem's first line can be measured.
+    font = label.font()
     font.setPixelSize(pixel_size)
     font.setBold(bold)
     label.setFont(font)

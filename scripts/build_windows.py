@@ -38,6 +38,11 @@ DIST = ROOT / "dist"
 APP_ICON = ROOT / "src" / "poetk" / "app" / "icon.svg"
 LICENSES = Path(__file__).parent / "licenses"
 
+FONT_LICENSE = ROOT / "src" / "poetk" / "fonts" / "OFL.txt"
+"""The license of Inter, which poetk brings along as its font."""
+
+FONT_VERSION = "4.1"
+
 QT_DISTRIBUTIONS = frozenset({"pyside6-essentials", "shiboken6"})
 """Qt for Python, which comes with Qt and is used under the LGPLv3."""
 
@@ -166,6 +171,8 @@ def third_party_notices(
         ]
     )
     notices.append(_section(f"Qt {version('pyside6-essentials')}", "LGPL-3.0", qt))
+    font = FONT_LICENSE.read_text(encoding="utf-8")
+    notices.append(_section(f"Inter {FONT_VERSION}", "OFL-1.1", font))
     return "".join(notices)
 
 
@@ -183,7 +190,8 @@ def pyinstaller_arguments(
         f"--distpath={DIST}",
         f"--workpath={BUILD / 'pyinstaller'}",
         f"--specpath={BUILD}",
-        # zones.json, leagues.json and the icons; the version on the About page.
+        # zones.json, leagues.json, the icons and the font; the version on the
+        # About page.
         "--collect-data=poetk",
         "--copy-metadata=poetk",
     ]

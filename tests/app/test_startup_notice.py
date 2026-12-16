@@ -1,6 +1,5 @@
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QLabel, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QWidget
 from pytestqt.qtbot import QtBot
 
 from poetk import theme
@@ -38,13 +37,12 @@ def test_shows_each_key_of_the_shortcut_as_a_key(overlay: Overlay) -> None:
     assert [key.text() for key in keys] == ["Ctrl", "Shift", "Space"]
 
 
-def test_keeps_the_name_lowercase(overlay: Overlay) -> None:
-    notice = StartupNotice("F2", [])
+def test_uses_the_same_font_as_the_rest_of_poetk(overlay: Overlay) -> None:
+    notice = StartupNotice("F2", [PROBLEM])
 
-    (title, *rest) = notice.findChildren(QLabel)
+    families = {label.font().family() for label in notice.findChildren(QLabel)}
 
-    assert title.font().capitalization() == QFont.Capitalization.MixedCase
-    assert rest[0].font().capitalization() == QFont.Capitalization.SmallCaps
+    assert families == {QApplication.font().family()}
 
 
 def test_lists_the_problems(overlay: Overlay) -> None:

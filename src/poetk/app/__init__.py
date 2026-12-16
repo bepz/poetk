@@ -8,6 +8,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from poetk.app.application import Application
+from poetk.app.fonts import use_bundled_font
 from poetk.app.logs import LOG_FILE_NAME, setup_logging
 from poetk.app.single_instance import ALREADY_RUNNING, LOCK_FILE_NAME, claim
 from poetk.app.updates import find_releases
@@ -26,6 +27,7 @@ def main() -> None:  # pragma: no cover - runs the Qt event loop until the user 
         velopack.App().run()
     config_path = default_config_path()
     qt_app = QApplication(sys.argv)
+    use_bundled_font()
     # Before logging, so that the poetk that runs has its log to itself.
     lock = claim(config_path.with_name(LOCK_FILE_NAME))
     if lock is None:
