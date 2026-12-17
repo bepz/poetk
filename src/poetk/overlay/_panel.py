@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import override
 
-from PySide6.QtCore import QPoint, QSize, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt
 from PySide6.QtGui import (
     QMouseEvent,
 )
@@ -134,10 +134,38 @@ def _title_button(icon: str, tooltip: str) -> QPushButton:
 
 
 def _keep_inside(position: QPoint, widget: QWidget, area: QWidget) -> QPoint:
-    """Limit ``position`` so that ``widget`` stays fully inside ``area``."""
-    x = min(max(position.x(), 0), area.width() - widget.width())
-    y = min(max(position.y(), 0), area.height() - widget.height())
+    """Limit ``position`` so that ``widget`` stays fully inside ``area``.
+
+    A widget larger than ``area`` keeps its top left corner inside, where a
+    panel has its title to drag it by.
+    """
+    x = max(min(position.x(), area.width() - widget.width()), 0)
+    y = max(min(position.y(), area.height() - widget.height()), 0)
     return QPoint(x, y)
+
+
+class _ResizeWatcher(QObject):
+    """Calls a function whenever a watched widget changes its size."""
+
+    def __init__(self, parent: QObject) -> None:
+        super().__init__(parent)
+        self._handlers: dict[QObject, Callable[[], None]] = {}
+
+    def watch(self, widget: QWidget, on_resized: Callable[[], None]) -> None:
+        """Call ``on_resized`` whenever ``widget`` changes its size."""
+        self._handlers[widget] = on_resized
+        widget.installEventFilter(self)
+
+    def forget(self, widget: QWidget) -> None:
+        """Stop watching ``widget``."""
+        widget.removeEventFilter(self)
+        del self._handlers[widget]
+
+    @override
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.Resize:
+            self._handlers[watched]()
+        return False
 
 
 class OverlayPanel:

@@ -7,6 +7,7 @@ from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtGui import QScreen
 from PySide6.QtWidgets import (
     QHBoxLayout,
+    QLayout,
     QPushButton,
     QSizePolicy,
     QVBoxLayout,
@@ -17,7 +18,7 @@ from poetk import theme
 from poetk._handlers import Handlers
 from poetk.overlay._bar import IconBarDirection, _IconBar
 from poetk.overlay._menu import _PanelMenu
-from poetk.overlay._panel import OverlayPanel, _keep_inside
+from poetk.overlay._panel import OverlayPanel, _keep_inside, _ResizeWatcher
 from poetk.overlay._style import (
     _OVERLAY_MARGIN,
     _PANEL_MENU_BUTTON_SIZE,
@@ -110,6 +111,10 @@ class Overlay:
         layout.setContentsMargins(
             _OVERLAY_MARGIN, _OVERLAY_MARGIN, _OVERLAY_MARGIN, _OVERLAY_MARGIN
         )
+        # Panels that need more room than the screen has, e.g. many open ones
+        # on a small screen, mustn't grow the window past the screen and its
+        # icon bar with it.
+        layout.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
         # The icon bar's place by default. Panels stay below it, also when the
         # user moves the bar, so that they don't move with it.
         layout.addSpacing(_PANEL_MENU_BUTTON_SIZE)
@@ -148,6 +153,8 @@ class Overlay:
         self._icon_bar_handlers = Handlers[()]()
         self._panel_menu = _PanelMenu(self)
         self._panel_menu.watch(self._options_panel)
+        self._resize_watcher = _ResizeWatcher(self.window)
+        self._watch_size(self._options_panel)
         _set_click_through(self.window, True)
 
     def show(self) -> None:
@@ -172,7 +179,9 @@ class Overlay:
     def _fit_to_screen(self) -> None:
         self._bar.place()
         for panel in self._all_panels():
-            self._place(panel)  # The screen may be smaller than when it was moved.
+            # The screen may be smaller than when the panel was moved or resized.
+            self._apply_size(panel)
+            self._place(panel)
         for layer in self._layers:
             layer.setGeometry(self.window.rect())
         if self._cover is not None:
@@ -426,6 +435,7 @@ class Overlay:
             on_changed=lambda panel: self._update_dock(),
         )
         self._panel_menu.watch(panel)
+        self._watch_size(panel)
         if on_demand:
             # Like the options, don't grow into the free space next to them.
             panel.frame.setSizePolicy(
@@ -453,6 +463,7 @@ class Overlay:
         self._open_panels.discard(panel)
         self._interactive_only.discard(panel)
         self._panel_menu.forget(panel)
+        self._resize_watcher.forget(panel.frame)
         panel.frame.deleteLater()
         self._update_dock()
 
@@ -868,9 +879,25 @@ class Overlay:
         self._position_handlers.call(self.panel_positions)
 
     def _apply_size(self, panel: OverlayPanel) -> None:
-        """Give ``panel`` the size the user chose for it, if they did."""
-        panel._size = self._sizes.get(panel.id)
+        """Give ``panel`` the size the user chose for it, if they did.
+
+        On a screen too small for that size, the panel fills the screen.
+        """
+        size = self._sizes.get(panel.id)
+        if size is not None and self._shown:
+            size = size.boundedTo(self.window.size())
+        panel._size = size
         panel._fit_size()
+
+    def _watch_size(self, panel: OverlayPanel) -> None:
+        """Keep ``panel`` on the screen also when its content grows."""
+        self._resize_watcher.watch(panel.frame, lambda: self._keep_on_screen(panel))
+
+    def _keep_on_screen(self, panel: OverlayPanel) -> None:
+        position = self._positions.get(panel.id)
+        if position is not None and self._shown:
+            # From where the user put it, so it returns there as it shrinks.
+            panel.frame.move(_keep_inside(position, panel.frame, self.window))
 
     def _start_resize(self, panel: OverlayPanel) -> None:
         self._resize_start = panel.frame.size()

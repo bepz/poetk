@@ -204,6 +204,42 @@ class TestWindow:
         assert overlay.window.geometry() == screen
         assert overlay.screen is QGuiApplication.primaryScreen()
 
+    def test_stays_as_large_as_its_screen_with_panels_too_large_for_it(
+        self, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        panel = overlay.add_panel("Area")
+        large = QWidget()
+        large.setMinimumSize(100_000, 100_000)
+        panel.add_widget(large)
+
+        overlay.show()
+        qtbot.wait(10)
+
+        assert overlay.window.geometry() == overlay.screen.geometry()
+
+    def test_panels_too_large_for_the_screen_keep_their_titles_on_it(
+        self, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        # Three of them are higher than the screen, in each column.
+        panels = [
+            *(overlay.add_panel(f"Panel {number}") for number in range(3)),
+            *(overlay.add_panel(f"On demand {n}", on_demand=True) for n in range(3)),
+        ]
+        for panel in panels:
+            large = QWidget()
+            large.setMinimumSize(500, 500)
+            panel.add_widget(large)
+            overlay.open_panel(panel)
+
+        overlay.show()
+        qtbot.wait(10)
+
+        for panel in panels:
+            title = panel.frame.findChild(QLabel, "title")
+            assert title is not None
+            on_screen = QRect(title.mapToGlobal(QPoint(0, 0)), title.size())
+            assert overlay.screen.geometry().contains(on_screen), panel.title
+
     def test_moves_to_another_screen(
         self, overlay: Overlay, other_screen: QScreen
     ) -> None:
@@ -560,6 +596,50 @@ class TestRememberedPositions:
         overlay.show()
 
         assert overlay.window.rect().contains(panel.frame.geometry())
+
+    def test_panel_too_large_for_the_screen_keeps_its_title_on_it(
+        self, overlay: Overlay, qtbot: QtBot
+    ) -> None:
+        overlay.restore_panel_positions({"area": (300, 200)})
+        panel = overlay.add_panel("Area", "area")
+        large = QWidget()
+        large.setMinimumSize(100_000, 100_000)
+        panel.add_widget(large)
+
+        overlay.show()
+        qtbot.wait(10)
+
+        assert panel.frame.pos() == QPoint(0, 0)
+
+    def test_moved_panel_stays_on_the_screen_as_it_grows(
+        self, interactive: Overlay, qtbot: QtBot
+    ) -> None:
+        bottom_right = interactive.window.rect().bottomRight()
+        interactive.restore_panel_positions({"area": (bottom_right.x(), 0)})
+        panel = interactive.add_panel("Area", "area")
+        qtbot.wait(10)
+
+        wide = QWidget()
+        wide.setFixedWidth(400)
+        panel.add_widget(wide)
+        qtbot.wait(10)
+
+        assert interactive.window.rect().contains(panel.frame.geometry())
+
+    def test_moved_panel_returns_to_its_place_as_it_shrinks(
+        self, interactive: Overlay, qtbot: QtBot
+    ) -> None:
+        interactive.restore_panel_positions({"area": (300, 200)})
+        panel = interactive.add_panel("Area", "area")
+        wide = QWidget()
+        wide.setFixedWidth(interactive.window.width())
+        panel.add_widget(wide)
+        qtbot.wait(10)
+
+        wide.setFixedWidth(100)
+        qtbot.wait(10)
+
+        assert panel.frame.pos() == QPoint(300, 200)
 
     def test_reset_returns_panels_to_their_automatic_places(
         self, interactive: Overlay, qtbot: QtBot
@@ -1313,6 +1393,18 @@ class TestResizing:
         qtbot.wait(10)
 
         assert panel.frame.size() == panel.minimum_size
+
+    def test_restored_size_too_large_for_the_screen_fits_on_it(
+        self, interactive: Overlay, panel: OverlayPanel, qtbot: QtBot
+    ) -> None:
+        interactive.restore_panel_positions({"Area": (300, 200)})
+
+        interactive.restore_panel_sizes({"Area": (100_000, 100_000)})
+        qtbot.wait(10)
+
+        assert panel.frame.geometry() == interactive.window.rect()
+        # For a larger screen, e.g. once poetk is on a larger one again.
+        assert interactive.panel_sizes == {"Area": (100_000, 100_000)}
 
     def test_other_buttons_dont_resize(
         self, panel: OverlayPanel, menu: _PanelMenu, qtbot: QtBot
