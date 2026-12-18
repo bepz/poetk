@@ -87,6 +87,8 @@ skip_covered = true
 
 [tool.uv.workspace]
 members = ["tools/*"]
+# In design, not a package yet.
+exclude = ["tools/craft-assist"]
 
 [tool.uv.sources]
 poetk-speedrun-timer = { workspace = true }
