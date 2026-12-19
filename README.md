@@ -208,9 +208,29 @@ The zones are listed in campaign order, which tools can rely on: each
 act's stages one after another, each stage along its paths. Zones the
 game never opens through quest progress are left out.
 
+## Game data
+
+The game's items, mods, currency, translations and pictures are in
+`src/poetk/game_data/files/`. They come from poe-automine, our datamining tool.
+To update them after a patch of the game, let it export its minified files, then
+run:
+
+```sh
+uv run python scripts/update_game_data.py ../poe-automine/data
+```
+
+What can be used on which item is partly in the game's descriptions only, so
+`src/poetk/game_data/_usage.py` has rules written by hand. The script lists every
+description that changed. Check the rules, then confirm that with
+`scripts/update_game_data.py --rules-checked`. Until then, a test fails.
+
 ## License
 
-poetk is free software under the [MIT License](LICENSE). The Windows build
+poetk is free software under the [MIT License](LICENSE). That doesn't cover the
+game's data and pictures, which are © Grinding Gear Games, and the weights of
+mods in `src/poetk/game_data/files/weights.json`, which are by Krakenbul and the
+Prohibited Library Discord, from [poe2db](https://poe2db.tw/us/weightings), under
+[CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/). The Windows build
 bundles Python, Qt, and other open-source software under their own licenses,
 listed in its `THIRD-PARTY-NOTICES.txt`.
 

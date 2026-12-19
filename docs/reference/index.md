@@ -26,6 +26,7 @@ exports.
 | [Hotkeys](hotkeys.md)             | Shortcuts for global hotkeys, and the `Hotkey` option type.     |
 | [Zones](zones.md)                 | The campaign's zones by act, and a picker to choose one.        |
 | [Leagues](leagues.md)             | The leagues of Path of Exile 2, and a picker to choose one.     |
+| [Game data](game-data.md)         | Items, mods and currency, and what can be used on what.         |
 | [Widgets](widgets.md)             | Widgets for tools' panels: Markdown text, lists with headers.   |
 | [State](state.md)                 | State a tool keeps between sessions.                            |
 | [Timers](timer.md)                | Calling the tool back after a while, once or repeatedly.        |

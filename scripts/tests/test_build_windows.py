@@ -100,6 +100,8 @@ def test_runtime_distributions_follow_the_requirements() -> None:
         "https://download.qt.io/official_releases/QtForPython/",
         "Inter 4.1",
         "SIL OPEN FONT LICENSE Version 1.1",
+        "Krakenbul",
+        "https://creativecommons.org/licenses/by-nc-sa/3.0/",
     ],
 )
 def test_notices_name_the_bundled_software_and_licenses(

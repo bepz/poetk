@@ -6,7 +6,7 @@ Tool tests also use `poetk.testing`. The other modules are internal and may
 change without notice.
 """
 
-from poetk import theme
+from poetk import game_data, theme
 from poetk.client_log import (
     AfkModeChanged,
     AreaEntered,
@@ -84,6 +84,7 @@ __all__ = [
     "ZonePicker",
     "bundled_leagues",
     "bundled_zones",
+    "game_data",
     "icon_button",
     "save_text",
     "theme",

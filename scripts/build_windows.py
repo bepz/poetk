@@ -43,6 +43,16 @@ FONT_LICENSE = ROOT / "src" / "poetk" / "fonts" / "OFL.txt"
 
 FONT_VERSION = "4.1"
 
+WEIGHTS_NOTICE = """\
+How likely mods are, in poetk/game_data/files/weights.json in the _internal
+folder, was measured by Krakenbul and the Prohibited Library Discord, and comes
+from poe2db (https://poe2db.tw/us/weightings). The file is matched to the ids
+of the game's mods. It is under this license, which doesn't allow commercial
+use:
+
+  https://creativecommons.org/licenses/by-nc-sa/3.0/
+"""
+
 QT_DISTRIBUTIONS = frozenset({"pyside6-essentials", "shiboken6"})
 """Qt for Python, which comes with Qt and is used under the LGPLv3."""
 
@@ -173,6 +183,7 @@ def third_party_notices(
     notices.append(_section(f"Qt {version('pyside6-essentials')}", "LGPL-3.0", qt))
     font = FONT_LICENSE.read_text(encoding="utf-8")
     notices.append(_section(f"Inter {FONT_VERSION}", "OFL-1.1", font))
+    notices.append(_section("Weights of mods", "CC-BY-NC-SA-3.0", WEIGHTS_NOTICE))
     return "".join(notices)
 
 
@@ -190,8 +201,8 @@ def pyinstaller_arguments(
         f"--distpath={DIST}",
         f"--workpath={BUILD / 'pyinstaller'}",
         f"--specpath={BUILD}",
-        # zones.json, leagues.json, the icons and the font; the version on the
-        # About page.
+        # The game's data, leagues.json, the icons and the font; the version on
+        # the About page.
         "--collect-data=poetk",
         "--copy-metadata=poetk",
     ]

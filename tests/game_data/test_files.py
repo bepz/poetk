@@ -1,0 +1,100 @@
+import pytest
+
+from poetk import game_data
+from poetk.game_data import BaseItem, Language
+
+EXALTED_ORB = "Metadata/Items/Currency/CurrencyAddModToRare"
+
+
+def base(name: str) -> BaseItem:
+    return next(base for base in game_data.base_items().values() if base.name == name)
+
+
+def test_version_is_the_games() -> None:
+    assert game_data.version()[0].isdigit()
+
+
+def test_everything_is_found_by_its_id() -> None:
+    for entries in (
+        game_data.base_items(),
+        game_data.mods(),
+        game_data.essences(),
+        game_data.currency(),
+        game_data.omens(),
+        game_data.augments(),
+        game_data.traded_items(),
+        game_data.stat_lines(),
+    ):
+        assert entries
+        assert all(entry.id == key for key, entry in entries.items())
+
+
+def test_mods_include_those_that_only_currency_adds() -> None:
+    of_essences = {
+        mod
+        for essence in game_data.essences().values()
+        for target in essence.targets
+        for mod in target.mods
+    }
+    of_currency = {
+        mod
+        for used in game_data.currency().values()
+        for mods in (used.adds or {}).values()
+        for mod in mods
+    }
+
+    assert of_essences <= game_data.mods().keys()
+    assert of_currency <= game_data.mods().keys()
+
+
+def test_affix_limits_are_by_rarity() -> None:
+    limits = game_data.affix_limits()
+
+    assert (limits["Magic"].prefixes, limits["Magic"].suffixes) == (1, 1)
+    assert (limits["Rare"].prefixes, limits["Rare"].suffixes) == (3, 3)
+
+
+def test_item_classes_are_grouped() -> None:
+    assert game_data.class_groups()["jewellery"] == {"Amulet", "Ring", "Belt"}
+    assert "Ring" in game_data.recombinable_classes()
+
+
+def test_skills_have_their_name() -> None:
+    assert game_data.skills()["skill.spark"] == "Spark"
+
+
+@pytest.mark.parametrize("language", Language)
+def test_every_language_names_the_items_and_classes(language: Language) -> None:
+    translation = game_data.translation(language)
+
+    assert translation.items[EXALTED_ORB]
+    classes = {base.item_class for base in game_data.base_items().values()}
+    assert classes <= translation.item_classes.keys()
+
+
+def test_translations_are_english_without_a_language() -> None:
+    assert game_data.translation().items[EXALTED_ORB] == "Exalted Orb"
+
+
+def test_every_traded_item_has_a_picture() -> None:
+    pictures = [game_data.picture(item) for item in game_data.traded_items()]
+
+    assert all(picture is not None and picture.is_file() for picture in pictures)
+
+
+def test_other_items_have_no_picture() -> None:
+    assert game_data.picture("Metadata/Items/Rings/FourRing1") is None
+
+
+def test_weights_are_for_the_kind_of_item() -> None:
+    ring = game_data.weights(base("Sapphire Ring"))
+    robe = game_data.weights(base("Tattered Robe"))
+
+    assert ring is not None
+    assert ring.measured
+    assert robe is not None
+    assert robe.tag == "int_armour"
+
+
+def test_weights_are_unknown_for_jewels() -> None:
+    assert game_data.weights(base("Ruby")) is None

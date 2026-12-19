@@ -435,6 +435,43 @@ Only lines the game writes while poetk runs become events.
 `bundled_zones().name(area_id)` looks up the zone's name, and `ZonePicker`
 lets the user choose a zone by name. See the [zones reference](reference/zones.md).
 
+### Game data
+
+`game_data` has the game's items, mods, currency, essences, omens and runes,
+with pictures and the names in every language of the game:
+
+```python
+from poetk import game_data
+
+orb = "Metadata/Items/Currency/CurrencyAddModToRare"
+game_data.currency()[orb].name  # "Exalted Orb"
+game_data.picture(orb)  # the path of a PNG file
+game_data.translation(game_data.Language.GERMAN).items[orb]
+```
+
+Nearly everything is found by the game's id, as names aren't unique. The data is
+read when it is first needed, which takes a few milliseconds.
+
+It also knows what can be used on which item. Describe the item, and ask:
+
+```python
+ring = game_data.base_items()["Metadata/Items/Rings/FourRing1"]
+item = game_data.Item(base=ring, level=80, rarity=game_data.Rarity.MAGIC)
+
+game_data.obstacle(orb, item)  # "It needs a rare item, and this one is magic."
+game_data.usable_on(item)  # the ids of everything that can be used on it
+game_data.rollable_mods(ring, item.level)  # the mods that can roll on it
+```
+
+The data is from the version of the game that `game_data.version()` says. It is
+updated with poetk, so after a patch it can be older than the game.
+
+`game_data.weights` says how likely mods are. These are estimates of players
+from [poe2db](https://poe2db.tw/us/weightings), and their license,
+[CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/), applies to
+your tool too: name poe2db and Krakenbul where you show them, and don't use them
+commercially. See the [game data reference](reference/game-data.md).
+
 ### Game focus
 
 `self.context.game_focused` tells whether the game has focus, so the player
