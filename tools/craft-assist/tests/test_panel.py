@@ -8,13 +8,13 @@ from poetk_craft_assist.panel import (
     KIND_COLUMN,
     NOTHING_WORKS,
     ONLY_DESCRIBED,
+    PICK_ONE,
     STILL_ROLLS,
     CraftView,
     format_chance,
 )
 from poetk_craft_assist.results import BORROWED, CREDITS, INCOMPLETE, UNMEASURED
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QTreeWidgetItem
+from PySide6.QtWidgets import QCheckBox, QToolButton, QTreeWidgetItem
 from pytestqt.qtbot import QtBot
 
 from poetk import League
@@ -30,6 +30,11 @@ LIFE = """\
 --------
 { Fractured Prefix Modifier "Hale" (Tier: 9) — Life }
 +15(10-19) to maximum Life
+"""
+FIRE = """\
+--------
+{ Suffix Modifier "of the Whelpling" (Tier: 8) — Elemental, Fire, Resistance }
++8(6-10)% to Fire Resistance
 """
 
 
@@ -55,8 +60,26 @@ def rows(parent: QTreeWidgetItem) -> dict[str, QTreeWidgetItem]:
     return {child.text(0): child for child in children if child is not None}
 
 
-def groups(view: CraftView) -> dict[str, QTreeWidgetItem]:
-    return rows(view.crafts.invisibleRootItem())
+def button(view: CraftView, name: str) -> QToolButton:
+    """The button of the currency or essence called ``name``."""
+    return next(b for b in view.crafts.buttons.values() if b.text() == name)
+
+
+def crafts(view: CraftView) -> list[str]:
+    """Everything that can be picked."""
+    return [button.text() for button in view.crafts.buttons.values()]
+
+
+def omen(view: CraftView, name: str) -> QCheckBox:
+    return next(box for box in view.outcomes.omens.values() if box.text() == name)
+
+
+def omens(view: CraftView) -> list[str]:
+    return [box.text() for box in view.outcomes.omens.values()]
+
+
+def ticked(view: CraftView) -> list[str]:
+    return [box.text() for box in view.outcomes.omens.values() if box.isChecked()]
 
 
 def test_shows_the_item(view: CraftView) -> None:
@@ -108,45 +131,44 @@ def test_summary_says_in_which_state_the_item_is(view: CraftView) -> None:
     )
 
 
-def test_lists_what_works_on_the_item_in_groups(view: CraftView) -> None:
+def test_offers_what_works_on_the_item(view: CraftView) -> None:
     show(view, amulet("Magic", LAYERED))
 
-    currency, essences = groups(view).values()
-    assert "Regal Orb" in rows(currency)
-    assert "Orb of Augmentation" not in rows(currency)
-    assert "Lesser Essence of the Body" in rows(essences)
-    assert currency.text(0) == f"Currency ({currency.childCount()})"
+    assert "Regal Orb" in crafts(view)
+    assert "Lesser Essence of the Body" in crafts(view)
+    assert "Orb of Augmentation" not in crafts(view)
 
 
-def test_a_group_without_crafts_is_missing(view: CraftView) -> None:
-    show(view, amulet("Normal"))
-
-    (currency,) = groups(view).values()
-    assert "Orb of Transmutation" in rows(currency)
-
-
-def test_currency_has_its_omens_below(view: CraftView) -> None:
+def test_tooltip_has_the_name_and_the_description(view: CraftView) -> None:
     show(view, amulet("Magic", LAYERED))
 
-    currency = next(iter(groups(view).values()))
-    regal = rows(currency)["Regal Orb"]
-    assert not regal.isExpanded()
-    assert "Omen of Dextral Coronation" in rows(regal)
-    assert "rare" in regal.toolTip(0).lower()
+    assert button(view, "Regal Orb").toolTip() == (
+        "Regal Orb\nUpgrades a Magic item to a Rare item, adding 1 modifier"
+    )
 
 
 def test_shows_pictures(view: CraftView, monkeypatch: pytest.MonkeyPatch) -> None:
     show(view, amulet("Normal"))
-    (currency,) = groups(view).values()
-    assert not rows(currency)["Orb of Transmutation"].icon(0).isNull()
+    assert not button(view, "Orb of Transmutation").icon().isNull()
 
     def no_picture(item_id: str) -> Path | None:
         return None
 
     monkeypatch.setattr("poetk.game_data.picture", no_picture)
     show(view, amulet("Normal"))
-    (currency,) = groups(view).values()
-    assert rows(currency)["Orb of Transmutation"].icon(0).isNull()
+    assert button(view, "Orb of Transmutation").icon().isNull()
+
+
+def test_better_currency_is_marked(view: CraftView) -> None:
+    show(view, amulet("Rare", FIRE))
+
+    looks = [
+        button(view, name).grab().toImage()
+        for name in ("Chaos Orb", "Greater Chaos Orb", "Perfect Chaos Orb")
+    ]
+
+    assert looks[0] != looks[1]
+    assert looks[1] != looks[2]
 
 
 def test_says_so_if_nothing_works(view: CraftView) -> None:
@@ -158,30 +180,27 @@ def test_says_so_if_nothing_works(view: CraftView) -> None:
 
 
 def test_the_list_can_get_small(view: CraftView) -> None:
-    size, least = view.crafts.sizeHint(), view.crafts.minimumSizeHint()
+    size, least = view.outcomes.list.sizeHint(), view.outcomes.list.minimumSizeHint()
 
     assert least.width() < size.width()
     assert least.height() < size.height()
 
 
 def click(view: CraftView, name: str) -> None:
-    """Click the currency, essence or omen called ``name`` in the list."""
-    everywhere = Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive
-    row = view.crafts.findItems(name, everywhere)[0]
-    view.crafts.itemClicked.emit(row, 0)
+    """Click the currency or essence called ``name``."""
+    button(view, name).click()
 
 
 def outcome_groups(view: CraftView) -> dict[str, QTreeWidgetItem]:
     return rows(view.outcomes.list.invisibleRootItem())
 
 
-def test_clicked_currency_shows_what_it_can_do(view: CraftView) -> None:
+def test_picked_currency_shows_what_it_can_do(view: CraftView) -> None:
     show(view, amulet("Rare", LIFE.replace("Fractured ", "")))
 
     click(view, "Chaos Orb")
 
-    assert view.crafts.isHidden()
-    assert not view.outcomes.isHidden()
+    assert view.note.isHidden()
     assert view.outcomes.name.text() == "Chaos Orb"
     assert "random modifier" in view.outcomes.description.text()
     assert list(outcome_groups(view)) == ["Removes one of", "Adds one of"]
@@ -222,8 +241,7 @@ def test_unknown_chances_show_only_among_known_ones(view: CraftView) -> None:
     click(view, "Exalted Orb")
     assert shown_chances() == {""}
 
-    show(view, amulet("Rare"))
-    click(view, "Exalted Orb")
+    show(view, amulet("Rare"))  # The Exalted Orb stays picked.
     assert "?" in shown_chances()
 
 
@@ -236,24 +254,68 @@ def test_mod_that_only_currency_adds_has_no_tier_number(view: CraftView) -> None
     assert "(7-10)% increased Strength" in rows(added)
 
 
-def test_back_returns_to_the_list(view: CraftView) -> None:
-    show(view, amulet("Normal"))
-    click(view, "Orb of Transmutation")
+def test_says_which_mods_are_too_bad_for_better_currency(view: CraftView) -> None:
+    show(view, amulet("Rare", FIRE))
 
-    view.outcomes.back.click()
+    click(view, "Chaos Orb")
+    assert "Minimum" not in view.outcomes.description.text()
+
+    click(view, "Greater Chaos Orb")
+    assert view.outcomes.description.text().endswith("\nMinimum modifier level: 35")
+
+
+def test_only_one_is_picked(view: CraftView) -> None:
+    show(view, amulet("Magic", LAYERED))
+
+    click(view, "Regal Orb")
+    click(view, "Lesser Essence of the Body")
+
+    assert not button(view, "Regal Orb").isChecked()
+    assert view.outcomes.name.text() == "Lesser Essence of the Body"
+
+
+def test_without_a_pick_it_shows_what_can_still_roll(view: CraftView) -> None:
+    show(view, amulet("Rare", LAYERED))
+    assert view.note.text() == PICK_ONE
+    assert view.outcomes.name.text() == STILL_ROLLS
+    assert list(outcome_groups(view)) == ["Prefixes", "Suffixes"]
+
+    click(view, "Exalted Orb")
+    assert view.outcomes.name.text() == "Exalted Orb"
+
+    click(view, "Exalted Orb")
+    assert not view.note.isHidden()
+    assert view.outcomes.name.text() == STILL_ROLLS
+    assert view.outcomes.omens == {}
+
+
+def test_items_that_cant_change_have_no_rolls(view: CraftView) -> None:
+    show(view, amulet("Rare", "--------\nCorrupted"))
 
     assert view.outcomes.isHidden()
-    assert not view.crafts.isHidden()
 
 
-def test_another_item_returns_to_the_list(view: CraftView) -> None:
+def test_pick_and_omens_stay_for_the_next_item(view: CraftView) -> None:
+    show(view, amulet("Rare", LAYERED + FIRE))
+    click(view, "Chaos Orb")
+    omen(view, "Whittling").click()
+
+    show(view, amulet("Rare", FIRE))
+
+    assert view.outcomes.name.text() == "Chaos Orb"
+    assert ticked(view) == ["Whittling"]
+    removed = outcome_groups(view)["Removes one of"]
+    assert list(rows(removed)) == ["+8(6-10)% to Fire Resistance"]
+
+
+def test_pick_that_doesnt_work_on_the_next_item_is_gone(view: CraftView) -> None:
     show(view, amulet("Normal"))
     click(view, "Orb of Transmutation")
 
     show(view, amulet("Magic", LAYERED))
 
-    assert view.outcomes.isHidden()
-    assert not view.crafts.isHidden()
+    assert view.crafts.picked is None
+    assert view.outcomes.name.text() == STILL_ROLLS
 
 
 def test_says_so_if_the_outcomes_arent_known(view: CraftView) -> None:
@@ -265,48 +327,37 @@ def test_says_so_if_the_outcomes_arent_known(view: CraftView) -> None:
     assert view.outcomes.list.isHidden()
 
 
-def test_clicked_group_does_nothing(view: CraftView) -> None:
-    show(view, amulet("Magic", LAYERED))
-
-    view.crafts.itemClicked.emit(groups(view)["Essences and alloys (24)"], 0)
-
-    assert view.outcomes.isHidden()
-
-
 def kinds(view: CraftView) -> set[str]:
     """The kinds of mods that can be added."""
     added = outcome_groups(view)["Adds one of"]
     return {row.text(KIND_COLUMN) for row in rows(added).values()}
 
 
-def test_clicked_omen_shows_what_it_changes(view: CraftView) -> None:
-    show(view, amulet("Rare"))
-
-    click(view, "Omen of Dextral Exaltation")
-
-    assert view.outcomes.name.text() == "Exalted Orb"
-    ticked = [box.text() for box in view.outcomes.omens.values() if box.isChecked()]
-    assert ticked == ["Omen of Dextral Exaltation"]
-    assert kinds(view) == {"suffix"}
-
-
 def test_ticked_omens_change_the_outcomes(view: CraftView) -> None:
     show(view, amulet("Rare", LIFE))
     click(view, "Exalted Orb")
-    boxes = {box.text(): box for box in view.outcomes.omens.values()}
-    prefixes = boxes["Omen of Sinistral Exaltation"]
-    suffixes = boxes["Omen of Dextral Exaltation"]
-    same_type = boxes["Omen of Homogenising Exaltation"]
     assert kinds(view) == {"prefix", "suffix"}
 
-    same_type.click()
-    prefixes.click()
+    omen(view, "Homogenising Exaltation").click()
+    omen(view, "Sinistral Exaltation").click()
     assert kinds(view) == {"prefix"}
 
-    suffixes.click()
+    omen(view, "Dextral Exaltation").click()
     assert kinds(view) == {"suffix"}
-    assert not prefixes.isChecked()
-    assert same_type.isChecked()
+    assert ticked(view) == ["Dextral Exaltation", "Homogenising Exaltation"]
+
+
+def test_omens_stay_ticked_for_better_currency(view: CraftView) -> None:
+    show(view, amulet("Rare", LAYERED + FIRE))
+    click(view, "Chaos Orb")
+    omen(view, "Whittling").click()
+    omen(view, "Dextral Erasure").click()
+
+    click(view, "Perfect Chaos Orb")
+
+    assert ticked(view) == ["Whittling", "Dextral Erasure"]
+    removed = outcome_groups(view)["Removes one of"]
+    assert list(rows(removed)) == ["+8(6-10)% to Fire Resistance"]
 
 
 def test_omens_of_another_currency_replace_those_before(view: CraftView) -> None:
@@ -315,8 +366,7 @@ def test_omens_of_another_currency_replace_those_before(view: CraftView) -> None
 
     click(view, "Orb of Annulment")
 
-    names = [box.text() for box in view.outcomes.omens.values()]
-    assert names == ["Omen of Greater Annulment", "Omen of Sinistral Annulment"]
+    assert omens(view) == ["Greater Annulment", "Sinistral Annulment"]
 
 
 JEWEL = "Item Class: Jewels\nRarity: Rare\nRuby\n--------\nItem Level: 75\n"
@@ -352,13 +402,6 @@ def test_formats_chances(chance: float, text: str) -> None:
     assert format_chance(chance) == text
 
 
-FIRE = """\
---------
-{ Suffix Modifier "of the Whelpling" (Tier: 8) — Elemental, Fire, Resistance }
-+8(6-10)% to Fire Resistance
-"""
-
-
 def test_chosen_mod_decides_what_a_mark_does(view: CraftView) -> None:
     show(view, amulet("Rare", LAYERED + FIRE))
 
@@ -384,33 +427,10 @@ def test_other_currency_has_no_mod_to_choose(view: CraftView) -> None:
     assert view.outcomes.target.isHidden()
 
 
-def test_shows_what_can_still_roll(view: CraftView) -> None:
-    show(view, amulet("Rare", LAYERED))
-
-    view.rolls.click()
-
-    assert view.outcomes.name.text() == STILL_ROLLS
-    assert list(outcome_groups(view)) == ["Prefixes", "Suffixes"]
-    assert view.rolls.isHidden()
-    assert view.crafts.isHidden()
-
-    view.outcomes.back.click()
-    assert not view.rolls.isHidden()
-    assert not view.crafts.isHidden()
-
-
-def test_items_that_cant_change_have_no_rolls(view: CraftView) -> None:
-    show(view, amulet("Rare", "--------\nCorrupted"))
-
-    assert view.rolls.isHidden()
-
-
-def test_omens_and_choice_of_the_craft_before_are_gone(view: CraftView) -> None:
+def test_choice_of_the_craft_before_is_gone(view: CraftView) -> None:
     show(view, amulet("Rare", LAYERED))
     click(view, "Auric Gold")
-    view.outcomes.back.click()
 
-    view.rolls.click()
+    click(view, "Auric Gold")
 
     assert view.outcomes.target.isHidden()
-    assert view.outcomes.omens == {}

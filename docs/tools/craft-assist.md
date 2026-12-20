@@ -1,8 +1,12 @@
 # Craft assist
 
-Craft assist reads the item under the mouse. Its panel shows the item's mods, the
-room for more, and everything that you can use on the item. Click a currency to see
-what it can do to the item, and how likely each result is.
+Craft assist reads the item under the mouse, and shows what you can do with it, from
+top to bottom of its panel:
+
+1. The item with its mods, and the room for more.
+2. The currency and essences that work on it. Click one, such as a Chaos Orb.
+3. The omens for it. Tick those that you want to use, such as the Omen of Whittling.
+4. Which mods the item can lose and get then, and how likely each is.
 
 Enable it with its switch in the list of pages in the options, then set its
 hotkey under *Hotkeys* on its page.
@@ -21,24 +25,19 @@ Prefix T2             73(65-74)% increased Physical Damage
 Desecrated suffix T4  10(8-10)% increased Attack Speed
 Room for 2 prefixes and 2 suffixes.
 
-Currency (23)
-   Exalted Orb
-   Chaos Orb
-Essences and alloys (12)
-   …
+Currency
+[Exalted Orb] [Chaos Orb] [Greater Chaos Orb] …
+Essences and alloys
+[Perfect Essence of Battle] …
 ```
 
 - The numbers in brackets are the range that the mod can roll. *T1* is a mod's best
   tier.
 - The room for more mods takes into account what the item's base allows, like the
   *-1 Suffix Modifier allowed* of a Distorted Amulet.
-- Expand a currency or an essence to see the omens that change what it does and that
-  work on this item.
-- Some omens, like the *Homogenising* ones, are left over from earlier leagues. They
-  are only in the list if the **League** in poetk's [general
-  options](../using-poetk.md#options) is a permanent one, like *Standard*.
-- Hold the mouse over a row to read the game's description.
-- Click a currency or an essence to see [what it can do](#what-a-currency-can-do).
+- Hold the mouse over a picture to read what it is, and the game's description.
+  Greater and Perfect currency is marked with *II* and *III*.
+- As long as you picked nothing, you see [what can still roll](#what-can-still-roll).
 
 Runes and everything else for sockets aren't in the list. Craft assist doesn't know
 how much quality and how many sockets an item has, so it also lists currency for
@@ -53,11 +52,14 @@ is in `%APPDATA%\poetk\poetk.log`, which helps when you report a problem.
 
 ## What a currency can do
 
-Click a currency in the list to see which mods the item can lose and which it can
-get, the likeliest first. The arrow above goes back to the list.
+Click a currency or an essence to see which mods the item can lose and which it can
+get, the likeliest first. Click it again to pick nothing.
 
 ```text
-[<] Chaos Orb
+Greater Chaos Orb
+Removes a random modifier and augments a Rare item with a new random modifier
+Minimum modifier level: 35
+[ ] Whittling   [ ] Sinistral Erasure   [ ] Dextral Erasure
 Removes one of
    +15(10-19) to maximum Life       prefix   50.0%
    +8(6-10)% to Fire Resistance     suffix   50.0%
@@ -67,6 +69,10 @@ Adds one of
       +(150-164) to maximum Mana    T3        0.6%
    …
 ```
+
+What you picked stays when you read an item again, with its omens. So you can use the
+currency in the game, read the item, and see what the next one does. The omens also stay
+when you click a better or a worse version of the currency, to compare them.
 
 Some currency and omens add or remove several mods at once, such as *Adds four of* for
 an Orb of Alchemy. Each chance is then the one that a mod is among them.
@@ -97,9 +103,12 @@ This works for:
 
 For everything else, you only see the game's description.
 
-Below the description are the omens that change the mods which the item loses or gets.
-Tick them to see their effect, or click an omen in the list. Ticking one unticks those
-that it can't be combined with, such as the ones for only prefixes and for only suffixes.
+The omens are those that work on this item and change which mods it loses or gets. Hold
+the mouse over one to read the game's description. Ticking one unticks those that it can't
+be combined with, such as the ones for only prefixes and for only suffixes. Some omens,
+like the *Homogenising* ones, are left over from earlier leagues. They only show if the
+**League** in poetk's [general options](../using-poetk.md#options) is a permanent one,
+like *Standard*.
 
 The game doesn't tell how likely its mods are. The chances are estimates, based on
 what Krakenbul and the Prohibited Library Discord measured in patch 0.4, as
@@ -115,7 +124,7 @@ Each mod is as likely to be removed as the others, so these chances are exact.
 
 ## What can still roll
 
-*What can still roll* above the list shows every prefix and suffix that goes together
+As long as you picked no currency, you see every prefix and suffix that goes together
 with the mods on the item, also if it has no room for more right now. Each chance is the
 one among all prefixes, or among all suffixes. Expand a mod to see its tiers for the
 item's level.

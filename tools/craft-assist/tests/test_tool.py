@@ -12,7 +12,6 @@ from poetk_craft_assist.tool import (
     CraftAssist,
     CraftAssistConfig,
 )
-from PySide6.QtCore import Qt
 
 from poetk import League
 from poetk.testing import ToolTester
@@ -24,6 +23,7 @@ Distorted Amulet
 --------
 Item Level: 75
 """
+REGAL_ORB = "Metadata/Items/Currency/CurrencyUpgradeMagicToRare"
 MAGIC_AMULET = """\
 Item Class: Amulets
 Rarity: Magic
@@ -111,22 +111,22 @@ def test_hotkey_shows_and_logs_the_item(
     assert tool.status.isHidden()
     assert not tool.view.isHidden()
     assert tool.view.item.name.text() == "Distorted Amulet"
-    everywhere = Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive
-    assert tool.view.crafts.findItems("Orb of Transmutation", everywhere)
+    crafts = [button.text() for button in tool.view.crafts.buttons.values()]
+    assert "Orb of Transmutation" in crafts
 
 
 def test_another_league_updates_the_shown_item(
     tester: ToolTester[CraftAssist], tool: CraftAssist, reader: FakeReader
 ) -> None:
-    omen = "Omen of Dextral Coronation"
-    everywhere = Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive
     reader.item = MAGIC_AMULET
     tester.hotkeys.press("Ctrl+D")
-    assert not tool.view.crafts.findItems(omen, everywhere)
+    tool.view.crafts.buttons[REGAL_ORB].click()
+    assert not tool.view.outcomes.omens
 
     tester.league = League(id="Standard", name="Standard")
 
-    assert tool.view.crafts.findItems(omen, everywhere)
+    omens = [box.text() for box in tool.view.outcomes.omens.values()]
+    assert "Dextral Coronation" in omens
 
 
 def test_another_league_shows_nothing_without_an_item(
