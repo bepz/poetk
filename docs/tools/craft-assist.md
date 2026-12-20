@@ -65,9 +65,15 @@ Adds one of
 Expand a mod to see its tiers that the item can get. Only those show that the item's
 level allows, and for Greater and Perfect currency only those that are good enough.
 
-This works for Orbs of Transmutation, Augmentation and Annulment, and for Regal,
-Exalted and Chaos Orbs. For everything else, you only see the game's description.
-The chances are those without an omen.
+This works for:
+
+- Orbs of Transmutation, Augmentation and Annulment, and Regal, Exalted and Chaos Orbs
+- Essences and alloys. Those that replace a mod only remove one if the new mod fits
+  afterwards: if all suffixes are taken, an essence that adds a suffix removes a suffix.
+  This is an assumption, and the panel says so where it matters.
+
+For everything else, you only see the game's description. The chances are those without
+an omen.
 
 The game doesn't tell how likely its mods are. The chances are estimates, based on
 what Krakenbul and the Prohibited Library Discord measured in patch 0.4, as

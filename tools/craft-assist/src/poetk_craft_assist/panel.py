@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 from poetk import game_data, icon_button, theme
 from poetk_craft_assist.crafts import Craft, Crafts
 from poetk_craft_assist.item_text import CopiedItem, CopiedMod
-from poetk_craft_assist.outcomes import Family, Outcomes, Removal, outcomes_of
+from poetk_craft_assist.outcomes import Family, Outcomes, OwnMod, Tier, outcomes_of
 
 ICONS = Path(__file__).with_name("icons")
 
@@ -44,18 +44,7 @@ LOWEST_CHANCE = 0.001
 """Lower chances all look the same."""
 
 NOTHING_WORKS = "Nothing can change this item."
-UNKNOWN_OUTCOMES = "Craft assist can't tell yet what this can do to the item."
-UNKNOWN_CHANCES = "Nobody has measured the chances for this kind of item."
-CREDITS = (
-    "The chances are estimates from poe2db, measured by Krakenbul and the Prohibited "
-    "Library Discord."
-)
-BORROWED_CHANCES = (
-    "Those that were only measured on similar items are from there, and less certain."
-)
-INCOMPLETE_CHANCES = (
-    "Nobody knows how likely the mods with a “?” are, so the others are a bit too high."
-)
+ONLY_DESCRIBED = "Craft assist only knows what the game says about this."
 
 _NUMBER = re.compile(r"\([\d.-]+\)|\d+(?:\.\d+)?")
 """A number in the text of a mod, or a range of them."""
@@ -285,36 +274,36 @@ class OutcomeList(_Tree):
     def show_outcomes(self, outcomes: Outcomes) -> None:
         """Show ``outcomes`` instead of those before."""
         self.clear()
-        self.add_group(
-            "Removes one of", [_removal_row(removal) for removal in outcomes.removed]
-        )
-        self.add_group(
-            "Adds one of", [_family_row(family) for family in outcomes.added]
-        )
+        for group in outcomes.groups:
+            unknown = "?" if group.measured else ""
+            rows = [_result_row(result, unknown) for result in group.results]
+            self.add_group(group.title, rows)
         self.scrollToTop()
 
 
-def _removal_row(removal: Removal) -> QTreeWidgetItem:
-    copied = removal.mod
-    return _chance_row(copied.text, copied.mod.mod.kind, removal.chance)
-
-
-def _family_row(family: Family) -> QTreeWidgetItem:
-    best = _mod_text(family.tiers[0].mod)
-    if len(family.tiers) == 1:
-        return _chance_row(best, family.kind, family.chance)
-    row = _chance_row(_NUMBER.sub("#", best), family.kind, family.chance)
-    row.addChildren(
-        [
-            _chance_row(_mod_text(tier.mod), f"T{tier.number}", tier.chance)
-            for tier in family.tiers
-        ]
-    )
+def _result_row(result: OwnMod | Family, unknown: str) -> QTreeWidgetItem:
+    """A row for ``result``, with ``unknown`` in place of chances nobody knows."""
+    if isinstance(result, OwnMod):
+        mod = result.mod
+        return _chance_row(mod.text, mod.mod.mod.kind, result.chance, unknown)
+    best = _mod_text(result.tiers[0].mod)
+    if len(result.tiers) == 1:
+        return _chance_row(best, result.kind, result.chance, unknown)
+    row = _chance_row(_NUMBER.sub("#", best), result.kind, result.chance, unknown)
+    row.addChildren([_tier_row(tier, unknown) for tier in result.tiers])
     return row
 
 
-def _chance_row(text: str, kind: str, chance: float | None) -> QTreeWidgetItem:
-    row = QTreeWidgetItem([text, kind, format_chance(chance)])
+def _tier_row(tier: Tier, unknown: str) -> QTreeWidgetItem:
+    number = "" if tier.number is None else f"T{tier.number}"
+    return _chance_row(_mod_text(tier.mod), number, tier.chance, unknown)
+
+
+def _chance_row(
+    text: str, kind: str, chance: float | None, unknown: str
+) -> QTreeWidgetItem:
+    shown = unknown if chance is None else format_chance(chance)
+    row = QTreeWidgetItem([text, kind, shown])
     row.setToolTip(MOD_COLUMN, text)  # The column can be too narrow for it.
     row.setTextAlignment(CHANCE_COLUMN, _RIGHT)
     return row
@@ -324,10 +313,8 @@ def _mod_text(mod: game_data.Mod) -> str:
     return "\n".join(line.text for line in mod.lines)
 
 
-def format_chance(chance: float | None) -> str:
-    """``chance``, from 0 to 1, in percent, or ``?`` if it isn't known."""
-    if chance is None:
-        return "?"
+def format_chance(chance: float) -> str:
+    """``chance``, from 0 to 1, in percent."""
     if chance < LOWEST_CHANCE:
         return f"<{LOWEST_CHANCE:.1%}"
     return f"{chance:.1%}"
@@ -347,7 +334,7 @@ class OutcomeView(QWidget):
         self.description.setWordWrap(True)
         self.list = OutcomeList()
         self.note = QLabel()
-        """Says how far to trust the chances."""
+        """Says what to know about the outcomes."""
         self.note.setWordWrap(True)
         theme.style_dim(self.note)
         head = QHBoxLayout()
@@ -369,25 +356,10 @@ class OutcomeView(QWidget):
         if outcomes is not None:
             self.list.show_outcomes(outcomes)
         self.list.setVisible(outcomes is not None)
-        note = _note(outcomes)
+        notes = (ONLY_DESCRIBED,) if outcomes is None else outcomes.notes
+        note = " ".join(notes)
         self.note.setText(note)
         self.note.setVisible(bool(note))
-
-
-def _note(outcomes: Outcomes | None) -> str:
-    """How far to trust the chances of ``outcomes``."""
-    if outcomes is None:
-        return UNKNOWN_OUTCOMES
-    if not outcomes.added:
-        return ""  # Each mod is as likely to be removed as the others.
-    if all(family.chance is None for family in outcomes.added):
-        return UNKNOWN_CHANCES
-    notes = [CREDITS]
-    if outcomes.borrowed:
-        notes.append(BORROWED_CHANCES)
-    if outcomes.incomplete:
-        notes.append(INCOMPLETE_CHANCES)
-    return " ".join(notes)
 
 
 class CraftView(QWidget):

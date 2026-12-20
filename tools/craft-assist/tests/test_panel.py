@@ -3,15 +3,12 @@ from pathlib import Path
 import pytest
 from poetk_craft_assist.crafts import Crafts, crafts_for
 from poetk_craft_assist.item_text import CopiedItem, parse_item
+from poetk_craft_assist.outcomes import BORROWED, CREDITS, INCOMPLETE, UNMEASURED
 from poetk_craft_assist.panel import (
-    BORROWED_CHANCES,
     CHANCE_COLUMN,
-    CREDITS,
-    INCOMPLETE_CHANCES,
     KIND_COLUMN,
     NOTHING_WORKS,
-    UNKNOWN_CHANCES,
-    UNKNOWN_OUTCOMES,
+    ONLY_DESCRIBED,
     CraftView,
     format_chance,
 )
@@ -211,6 +208,29 @@ def test_mod_with_one_tier_shows_its_numbers(view: CraftView) -> None:
     assert view.outcomes.note.isHidden()
 
 
+def test_unknown_chances_show_only_among_known_ones(view: CraftView) -> None:
+    def shown_chances() -> set[str]:
+        (added,) = outcome_groups(view).values()
+        return {row.text(CHANCE_COLUMN) for row in rows(added).values()}
+
+    show(view, parse_item(JEWEL))
+    click(view, "Exalted Orb")
+    assert shown_chances() == {""}
+
+    show(view, amulet("Rare"))
+    click(view, "Exalted Orb")
+    assert "?" in shown_chances()
+
+
+def test_mod_that_only_currency_adds_has_no_tier_number(view: CraftView) -> None:
+    show(view, amulet("Rare", LIFE.replace("Fractured ", "")))
+
+    click(view, "Perfect Essence of the Infinite")
+
+    _, added = outcome_groups(view).values()
+    assert "(7-10)% increased Strength" in rows(added)
+
+
 def test_back_returns_to_the_list(view: CraftView) -> None:
     show(view, amulet("Normal"))
     click(view, "Orb of Transmutation")
@@ -234,9 +254,9 @@ def test_another_item_returns_to_the_list(view: CraftView) -> None:
 def test_says_so_if_the_outcomes_arent_known(view: CraftView) -> None:
     show(view, amulet("Magic", LAYERED))
 
-    click(view, "Lesser Essence of the Body")
+    click(view, "Mirror of Kalandra")
 
-    assert view.outcomes.note.text() == UNKNOWN_OUTCOMES
+    assert view.outcomes.note.text() == ONLY_DESCRIBED
     assert view.outcomes.list.isHidden()
 
 
@@ -258,9 +278,9 @@ SWORD = (
 @pytest.mark.parametrize(
     ("copied", "note"),
     [
-        (parse_item(JEWEL), UNKNOWN_CHANCES),
-        (amulet("Rare"), f"{CREDITS} {INCOMPLETE_CHANCES}"),
-        (parse_item(SWORD), f"{CREDITS} {BORROWED_CHANCES} {INCOMPLETE_CHANCES}"),
+        (parse_item(JEWEL), UNMEASURED),
+        (amulet("Rare"), f"{CREDITS} {INCOMPLETE}"),
+        (parse_item(SWORD), f"{CREDITS} {BORROWED} {INCOMPLETE}"),
     ],
 )
 def test_note_says_how_far_to_trust_the_chances(
@@ -275,7 +295,7 @@ def test_note_says_how_far_to_trust_the_chances(
 
 @pytest.mark.parametrize(
     ("chance", "text"),
-    [(None, "?"), (0.0004, "<0.1%"), (0.1234, "12.3%"), (1, "100.0%")],
+    [(0.0004, "<0.1%"), (0.1234, "12.3%"), (1, "100.0%")],
 )
-def test_formats_chances(chance: float | None, text: str) -> None:
+def test_formats_chances(chance: float, text: str) -> None:
     assert format_chance(chance) == text

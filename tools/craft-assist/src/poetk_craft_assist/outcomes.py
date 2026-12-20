@@ -1,19 +1,28 @@
-"""What a currency can do to an item, and how likely each result is.
+"""What a currency or an essence can do to an item, and how likely it is."""
 
-The game's files don't say how likely a mod is, so the chances of new mods are
-estimates, see `poetk.game_data.weights`.
-"""
-
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from functools import cache
-from itertools import chain
 
 from poetk import game_data
+from poetk_craft_assist import rolling
 from poetk_craft_assist.item_text import HIGHEST_LEVEL, CopiedItem, CopiedMod
+from poetk_craft_assist.rolling import Chances
 
-type _Chances = dict[str, float | None]
-"""How likely each mod is, by its id, or `None` if nobody knows."""
+UNMEASURED = "Nobody knows how likely each of these is."
+CREDITS = (
+    "The chances are estimates from poe2db, measured by Krakenbul and the Prohibited "
+    "Library Discord."
+)
+BORROWED = (
+    "Those that were only measured on similar items are from there, and less certain."
+)
+INCOMPLETE = (
+    "Nobody knows how likely the mods with a “?” are, so the others are a bit too high."
+)
+MAKES_ROOM = (
+    "This assumes that the game only removes a mod if the new one fits afterwards."
+)
 
 _ADDS_ONE: Mapping[str, game_data.Rarity] = {
     "transmute_to_magic": game_data.Rarity.MAGIC,
@@ -28,12 +37,20 @@ _REMOVES_ONE = "remove_random_mod"
 
 
 @dataclass(frozen=True)
+class OwnMod:
+    """A mod that the item has, and that something can happen to."""
+
+    mod: CopiedMod
+    chance: float | None
+
+
+@dataclass(frozen=True)
 class Tier:
     """A tier of a mod that an item can get."""
 
     mod: game_data.Mod
-    number: int
-    """As the game counts them, 1 for the best."""
+    number: int | None
+    """As the game counts them, 1 for the best. `None` for mods without tiers."""
     chance: float | None
 
 
@@ -57,28 +74,27 @@ class Family:
 
 
 @dataclass(frozen=True)
-class Removal:
-    """A mod that an item can lose."""
+class Group:
+    """Mods that the same can happen to, like *Adds one of*."""
 
-    mod: CopiedMod
-    chance: float
+    title: str
+    results: Sequence[OwnMod | Family]
+    """The likeliest first."""
+
+    @property
+    def measured(self) -> bool:
+        """Whether the chance of any of them is known."""
+        return any(result.chance is not None for result in self.results)
 
 
 @dataclass(frozen=True)
 class Outcomes:
-    """What can happen to an item. It loses one mod, gets one, or both."""
+    """What can happen to an item."""
 
-    removed: Sequence[Removal]
-    added: Sequence[Family]
-    """The likeliest first."""
-    borrowed: bool
-    """Whether the chances are those of similar items."""
-
-    @property
-    def incomplete(self) -> bool:
-        """Whether some chances aren't known, which makes the others too high."""
-        tiers = chain.from_iterable(family.tiers for family in self.added)
-        return any(tier.chance is None for tier in tiers)
+    groups: tuple[Group, ...]
+    """What is removed, added or changed, in this order. None is empty."""
+    notes: tuple[str, ...] = ()
+    """What to know about it, like how far to trust the chances."""
 
 
 def outcomes_of(
@@ -86,89 +102,145 @@ def outcomes_of(
 ) -> Outcomes | None:
     """What ``used`` can do to an item it works on, or `None` if poetk can't tell."""
     if isinstance(used, game_data.Essence):
-        return None
-    item = copied.item
+        added = _essence_mods(used, copied.item)
+        return _swap(copied, added) if used.needs_rare else _add(copied.item, added)
     min_level = used.min_mod_level or 0
     if used.action in _ADDS_ONE:
-        added = _added(item, _ADDS_ONE[used.action], min_level)
-        return _outcomes(item, [], added)
+        item = replace(copied.item, rarity=_ADDS_ONE[used.action])
+        return _rolled(item.base, [], rolling.added(item, min_level))
     if used.action == _REPLACES_ONE:
-        removed = _removed(copied)
-        return _outcomes(item, removed, _replaced(item, removed, min_level))
+        return _replace(copied, min_level)
     if used.action == _REMOVES_ONE:
-        return _outcomes(item, _removed(copied), {})
+        return _outcomes([_removed(_removable(copied))])
     return None
 
 
-def _outcomes(
-    item: game_data.Item, removed: Sequence[Removal], added: _Chances
+def _outcomes(groups: Iterable[Group], notes: Iterable[str] = ()) -> Outcomes:
+    return Outcomes(tuple(group for group in groups if group.results), tuple(notes))
+
+
+def _rolled(
+    base: game_data.BaseItem, before: Sequence[Group], chances: Chances
 ) -> Outcomes:
-    weights = game_data.weights(item.base)
-    return Outcomes(
-        removed=removed,
-        added=_families(item.base, added),
-        borrowed=weights is not None and not weights.borrowed.keys().isdisjoint(added),
-    )
+    """What happens ``before``, and the random mods that the item gets then."""
+    added = Group("Adds one of", _families(base, chances))
+    return _outcomes([*before, added], _notes_on_estimates(base, chances))
 
 
-def _removed(copied: CopiedItem) -> Sequence[Removal]:
-    """The mods that can be removed, each as likely as the others."""
-    removable = [mod for mod in copied.mods if not mod.mod.fractured]
-    return [Removal(mod, 1 / len(removable)) for mod in removable]
+def _notes_on_estimates(base: game_data.BaseItem, chances: Chances) -> Sequence[str]:
+    """How far to trust ``chances``, which come from the weights of mods."""
+    if all(chance is None for chance in chances.values()):
+        return [UNMEASURED]
+    notes = [CREDITS]
+    weights = game_data.weights(base)
+    if weights is not None and not weights.borrowed.keys().isdisjoint(chances):
+        notes.append(BORROWED)
+    if None in chances.values():
+        notes.append(INCOMPLETE)
+    return notes
 
 
-def _added(
-    item: game_data.Item, rarity: game_data.Rarity, min_mod_level: int
-) -> _Chances:
-    """The mods that ``item`` can get once it is of ``rarity``."""
-    free = item.free_affixes(rarity)
-    present = [mod.mod for mod in item.mods]
-    mods = [
-        mod.id
-        for mod in game_data.rollable_mods(
-            item.base, item.level, present, min_mod_level=min_mod_level
-        )
-        if mod.kind in free
-    ]
-    weights = _weights(item.base)
-    total = sum(weights.get(mod, 0) for mod in mods)
-    return {mod: weights[mod] / total if mod in weights else None for mod in mods}
+def _removable(copied: CopiedItem) -> Sequence[CopiedMod]:
+    return [mod for mod in copied.mods if not mod.mod.fractured]
 
 
-def _replaced(
-    item: game_data.Item, removed: Sequence[Removal], min_mod_level: int
-) -> _Chances:
-    """The mods that ``item`` can get after it lost one of ``removed``.
+def _removed(mods: Sequence[CopiedMod]) -> Group:
+    """One of ``mods`` is removed, each as likely as the others."""
+    return Group("Removes one of", [OwnMod(mod, 1 / len(mods)) for mod in mods])
 
-    What it lost decides on which side there is room, and which mods are no
+
+def _replace(copied: CopiedItem, min_mod_level: int) -> Outcomes:
+    """Remove a random mod, and add a random one to what is left.
+
+    What was removed decides on which side there is room, and which mods are no
     longer kept away.
     """
-    chances: _Chances = {}
-    for removal in removed:
-        left = item.without(removal.mod.mod)
-        for mod, chance in _added(left, item.rarity, min_mod_level).items():
+    removable = _removable(copied)
+    chances: Chances = {}
+    for mod in removable:
+        left = copied.item.without(mod.mod)
+        for mod_id, chance in rolling.added(left, min_mod_level).items():
             if chance is None:
-                chances[mod] = None
+                chances[mod_id] = None
             else:
-                chances[mod] = (chances.get(mod) or 0) + removal.chance * chance
-    return chances
+                before = chances.get(mod_id) or 0
+                chances[mod_id] = before + chance / len(removable)
+    return _rolled(copied.item.base, [_removed(removable)], chances)
 
 
-def _weights(base: game_data.BaseItem) -> Mapping[str, int]:
-    weights = game_data.weights(base)
-    return {} if weights is None else {**weights.borrowed, **weights.measured}
+def _essence_mods(
+    used: game_data.Essence, item: game_data.Item
+) -> Sequence[game_data.Mod]:
+    """The mods that ``used`` can add to ``item``, of which it gets one.
+
+    Some are for armour of every kind. Those for the item's base count then.
+    """
+    ids = [
+        mod_id
+        for target in used.targets
+        if item.base.item_class in target.classes
+        for mod_id in target.mods
+    ]
+    on_base = [mod_id for mod_id in ids if mod_id in _tier_numbers(item.base.id)]
+    return [game_data.mods()[mod_id] for mod_id in on_base or ids]
 
 
-def _families(base: game_data.BaseItem, chances: _Chances) -> Sequence[Family]:
+def _add(item: game_data.Item, mods: Sequence[game_data.Mod]) -> Outcomes:
+    """Add one of ``mods``."""
+    taken = {group for mod in item.mods for group in mod.mod.groups}
+    fitting = [mod.id for mod in mods if taken.isdisjoint(mod.groups)]
+    return _certain(item.base, [], _one_of(fitting))
+
+
+def _swap(copied: CopiedItem, mods: Sequence[game_data.Mod]) -> Outcomes:
+    """Remove a random mod, and add one of ``mods`` to what is left."""
+    removable = _removable(copied)
+    fitting = {mod: _fitting(copied.item.without(mod.mod), mods) for mod in removable}
+    makes_room = [mod for mod in removable if fitting[mod]]
+    chances: Chances = {}
+    for mod in makes_room:
+        for mod_id, chance in _one_of(fitting[mod]).items():
+            if chance is None:
+                chances[mod_id] = None
+            else:
+                chances[mod_id] = (chances.get(mod_id) or 0) + chance / len(makes_room)
+    result = _certain(copied.item.base, [_removed(makes_room)], chances)
+    if len(makes_room) == len(removable):
+        return result
+    return replace(result, notes=(*result.notes, MAKES_ROOM))
+
+
+def _fitting(item: game_data.Item, mods: Sequence[game_data.Mod]) -> Sequence[str]:
+    """Those of ``mods`` that the item has room for, and that nothing keeps away."""
+    free = item.free_affixes()
+    taken = {group for mod in item.mods for group in mod.mod.groups}
+    return [mod.id for mod in mods if mod.kind in free and taken.isdisjoint(mod.groups)]
+
+
+def _one_of(mods: Collection[str]) -> Chances:
+    """One of ``mods`` is added, but only a single one is certain."""
+    return dict.fromkeys(mods, 1.0 if len(mods) == 1 else None)
+
+
+def _certain(
+    base: game_data.BaseItem, before: Sequence[Group], chances: Chances
+) -> Outcomes:
+    """What happens ``before``, and the mods of which the item gets one then."""
+    title = "Adds" if len(chances) == 1 else "Adds one of"
+    notes = [UNMEASURED] if None in chances.values() else []
+    return _outcomes([*before, Group(title, _families(base, chances))], notes)
+
+
+def _families(base: game_data.BaseItem, chances: Chances) -> Sequence[Family]:
     """The mods in ``chances`` with their tiers together, the likeliest first."""
     numbers = _tier_numbers(base.id)
     tiers: dict[tuple[str, str], list[Tier]] = {}
     for mod_id, chance in chances.items():
         mod = game_data.mods()[mod_id]
-        tier = Tier(mod, numbers[mod_id], chance)
+        tier = Tier(mod, numbers.get(mod_id), chance)
         tiers.setdefault((mod.kind, mod.type), []).append(tier)
     families = [
-        Family(tuple(sorted(family, key=lambda tier: tier.number)))
+        Family(tuple(sorted(family, key=lambda tier: tier.number or 0)))
         for family in tiers.values()
     ]
     return sorted(families, key=lambda family: family.chance or 0, reverse=True)
@@ -176,7 +248,10 @@ def _families(base: game_data.BaseItem, chances: _Chances) -> Sequence[Family]:
 
 @cache
 def _tier_numbers(base_id: str) -> Mapping[str, int]:
-    """The number of each mod's tier on a base, as the game shows it."""
+    """The number of each mod's tier on a base, as the game shows it.
+
+    It has all the base's own mods, but not those that only some currency adds.
+    """
     base = game_data.base_items()[base_id]
     by_level = sorted(
         game_data.rollable_mods(base, HIGHEST_LEVEL),

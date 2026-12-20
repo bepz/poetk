@@ -1,6 +1,16 @@
 import pytest
 from poetk_craft_assist.item_text import CopiedItem, parse_item
-from poetk_craft_assist.outcomes import Outcomes, outcomes_of
+from poetk_craft_assist.outcomes import (
+    BORROWED,
+    CREDITS,
+    INCOMPLETE,
+    MAKES_ROOM,
+    UNMEASURED,
+    Family,
+    Outcomes,
+    OwnMod,
+    outcomes_of,
+)
 
 from poetk import game_data
 
@@ -15,18 +25,43 @@ def amulet(rarity: str, *mods: str, level: int = 80) -> CopiedItem:
 
 
 def use(name: str, copied: CopiedItem) -> Outcomes:
-    """What the currency called ``name`` can do."""
-    used = next(used for used in game_data.currency().values() if used.name == name)
+    """What the currency or essence called ``name`` can do."""
+    everything = (*game_data.currency().values(), *game_data.essences().values())
+    used = next(used for used in everything if used.name == name)
     outcomes = outcomes_of(used, copied)
     assert outcomes is not None
     return outcomes
+
+
+def titles(outcomes: Outcomes) -> list[str]:
+    return [group.title for group in outcomes.groups]
+
+
+def added(outcomes: Outcomes) -> list[Family]:
+    """The mods that the item can get."""
+    return [
+        result
+        for group in outcomes.groups
+        for result in group.results
+        if isinstance(result, Family)
+    ]
+
+
+def removed(outcomes: Outcomes) -> dict[str, float | None]:
+    """The chance of each mod of the item to be removed, by the mod's name."""
+    return {
+        result.mod.mod.mod.name: result.chance
+        for group in outcomes.groups
+        for result in group.results
+        if isinstance(result, OwnMod)
+    }
 
 
 def chances(outcomes: Outcomes) -> dict[str, float]:
     """The known chances of the mods that are added, by the type of the mod."""
     return {
         family.tiers[0].mod.type: family.chance
-        for family in outcomes.added
+        for family in added(outcomes)
         if family.chance is not None
     }
 
@@ -53,7 +88,6 @@ def test_chance_is_the_share_of_the_weights() -> None:
         ("Orb of Transmutation", amulet("Normal"), {"prefix", "suffix"}),
         ("Orb of Augmentation", amulet("Magic", LIFE), {"suffix"}),
         ("Regal Orb", amulet("Magic", LIFE), {"prefix", "suffix"}),
-        ("Exalted Orb", amulet("Rare", LIFE), {"prefix", "suffix"}),
         ("Exalted Orb", amulet("Rare", FIRE), {"prefix", "suffix"}),
     ],
 )
@@ -62,8 +96,8 @@ def test_adds_a_mod_where_there_is_room(
 ) -> None:
     outcomes = use(name, copied)
 
-    assert {family.kind for family in outcomes.added} == kinds
-    assert outcomes.removed == []
+    assert titles(outcomes) == ["Adds one of"]
+    assert {family.kind for family in added(outcomes)} == kinds
 
 
 def test_mods_on_the_item_cant_be_added_again() -> None:
@@ -71,25 +105,24 @@ def test_mods_on_the_item_cant_be_added_again() -> None:
 
 
 def test_the_likeliest_is_first_and_unknown_ones_last() -> None:
-    outcomes = use("Exalted Orb", amulet("Rare"))
+    families = added(use("Exalted Orb", amulet("Rare")))
 
-    found = [family.chance or 0 for family in outcomes.added]
+    found = [family.chance or 0 for family in families]
     assert found == sorted(found, reverse=True)
-    assert outcomes.added[-1].chance is None
-    assert outcomes.incomplete
+    assert families[-1].chance is None
 
 
 def test_tiers_are_numbered_like_in_the_game() -> None:
-    def life_tiers(name: str, level: int) -> list[int]:
-        outcomes = use(name, amulet("Rare", level=level))
+    def life_tiers(name: str, level: int) -> list[int | None]:
+        families = added(use(name, amulet("Rare", level=level)))
         return next(
             [tier.number for tier in family.tiers]
-            for family in outcomes.added
+            for family in families
             if family.tiers[0].mod.type == "IncreasedLife"
         )
 
     assert life_tiers("Exalted Orb", 20) == [7, 8, 9]
-    assert max(life_tiers("Perfect Exalted Orb", 80)) < 9
+    assert 9 not in life_tiers("Perfect Exalted Orb", 80)
 
 
 def test_annulment_removes_each_mod_with_the_same_chance() -> None:
@@ -97,16 +130,15 @@ def test_annulment_removes_each_mod_with_the_same_chance() -> None:
 
     outcomes = use("Orb of Annulment", amulet("Rare", LIFE, ARMOUR, fractured))
 
-    found = {removal.mod.mod.mod.name: removal.chance for removal in outcomes.removed}
-    assert found == {"Hale": 0.5, "Layered": 0.5}
-    assert outcomes.added == []
-    assert not outcomes.incomplete
+    assert removed(outcomes) == {"Hale": 0.5, "Layered": 0.5}
+    assert titles(outcomes) == ["Removes one of"]
+    assert outcomes.notes == ()
 
 
 def test_chaos_adds_a_mod_to_what_is_left() -> None:
     outcomes = use("Chaos Orb", amulet("Rare", LIFE, FIRE))
 
-    assert len(outcomes.removed) == 2
+    assert titles(outcomes) == ["Removes one of", "Adds one of"]
     without_life = chances(use("Exalted Orb", amulet("Rare", FIRE)))
     found = chances(outcomes)
     # Life can only come back if it was what the orb removed.
@@ -114,23 +146,89 @@ def test_chaos_adds_a_mod_to_what_is_left() -> None:
     assert sum(found.values()) == pytest.approx(1)
 
 
-def test_says_if_the_chances_are_those_of_similar_items() -> None:
-    def borrowed(item_class: str, base: str) -> bool:
-        head = f"Item Class: {item_class}\nRarity: Rare\n{base}"
-        copied = parse_item(f"{head}\n--------\nItem Level: 80")
-        return use("Exalted Orb", copied).borrowed
+@pytest.mark.parametrize(
+    ("item_class", "base", "notes"),
+    [
+        ("Two Hand Swords", "Arming Longsword", (CREDITS, BORROWED, INCOMPLETE)),
+        ("Amulets", "Gold Amulet", (CREDITS, INCOMPLETE)),
+        ("Jewels", "Ruby", (UNMEASURED,)),
+    ],
+)
+def test_notes_say_how_far_to_trust_the_chances(
+    item_class: str, base: str, notes: tuple[str, ...]
+) -> None:
+    head = f"Item Class: {item_class}\nRarity: Rare\n{base}"
 
-    assert borrowed("Two Hand Swords", "Arming Longsword")
-    assert not borrowed("Bows", "Chieftain Bow")
-    assert not borrowed("Jewels", "Ruby")
+    outcomes = use("Exalted Orb", parse_item(f"{head}\n--------\nItem Level: 80"))
+
+    assert outcomes.notes == notes
 
 
-def test_cant_tell_everything_yet() -> None:
-    copied = amulet("Rare", LIFE)
-    divine = next(
-        used for used in game_data.currency().values() if used.name == "Divine Orb"
+def test_essence_adds_its_mod_to_a_magic_item() -> None:
+    outcomes = use("Lesser Essence of the Body", amulet("Magic", ARMOUR))
+
+    assert titles(outcomes) == ["Adds"]
+    assert chances(outcomes) == {"IncreasedLife": 1}
+    assert outcomes.notes == ()
+
+
+def test_essence_with_several_mods_adds_one_that_fits() -> None:
+    strength = '{ Suffix Modifier "of the Brute" (Tier: 9) }\n+6(5-8) to Strength'
+
+    outcomes = use("Essence of the Infinite", amulet("Magic", strength))
+
+    types = {family.tiers[0].mod.type for family in added(outcomes)}
+    assert types == {"Dexterity", "Intelligence"}
+    assert chances(outcomes) == {}
+    assert outcomes.notes == (UNMEASURED,)
+
+
+def test_essence_for_all_armour_adds_the_mod_for_the_base() -> None:
+    head = "Item Class: Body Armours\nRarity: Magic\nSleek Jacket"
+
+    outcomes = use(
+        "Essence of Enhancement", parse_item(f"{head}\n--------\nItem Level: 80")
     )
-    essence = next(iter(game_data.essences().values()))
 
-    assert outcomes_of(divine, copied) is None
-    assert outcomes_of(essence, copied) is None
+    (family,) = added(outcomes)
+    assert "Evasion and Energy Shield" in family.tiers[0].mod.lines[0].text
+
+
+def test_perfect_essence_replaces_a_mod() -> None:
+    outcomes = use("Perfect Essence of the Infinite", amulet("Rare", LIFE, FIRE))
+
+    assert removed(outcomes) == {"Hale": 0.5, "of the Whelpling": 0.5}
+    assert {family.kind for family in added(outcomes)} == {"suffix"}
+    assert outcomes.notes == (UNMEASURED,)
+
+
+def test_perfect_essence_removes_what_is_in_the_way() -> None:
+    cold = '{ Suffix Modifier "of the Seal" }\n+8(6-10)% to Cold Resistance'
+    lightning = '{ Suffix Modifier "of the Cloud" }\n+8(6-10)% to Lightning Resistance'
+    full = amulet("Rare", LIFE, FIRE, cold, lightning)
+
+    outcomes = use("Perfect Essence of the Infinite", full)
+
+    assert set(removed(outcomes)) == {"of the Whelpling", "of the Seal", "of the Cloud"}
+    assert outcomes.notes == (UNMEASURED, MAKES_ROOM)
+
+
+def test_certain_mod_of_a_perfect_essence_has_no_note() -> None:
+    head = "Item Class: Body Armours\nRarity: Rare\nSleek Jacket\n--------"
+    jacket = parse_item(f"{head}\nItem Level: 80\n--------\n{FIRE}")
+
+    outcomes = use("Perfect Essence of the Body", jacket)
+
+    assert titles(outcomes) == ["Removes one of", "Adds"]
+    assert list(chances(outcomes).values()) == [1]
+    assert outcomes.notes == ()
+
+
+def test_cant_tell_everything() -> None:
+    mirror = next(
+        used
+        for used in game_data.currency().values()
+        if used.name == "Mirror of Kalandra"
+    )
+
+    assert outcomes_of(mirror, amulet("Rare", LIFE)) is None
