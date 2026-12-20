@@ -87,6 +87,7 @@ class Notes(Tool[NotesConfig]):
     """Shows Markdown notes, and lets the user write and manage them."""
 
     name = "Notes"
+    icon = NOTE_ICON
     config_model = NotesConfig
 
     def start(self) -> None:

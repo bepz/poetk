@@ -41,6 +41,7 @@ from poetk.app.model_form import ModelForm
 from poetk.app.tool_manager import ToolManager
 from poetk.app.updates import UpdateCheck, Updater
 from poetk.config import ConfigSection, Resolution
+from poetk.theme import ICON_SIZE
 
 type Resolve = Callable[[ConfigSection[Any], Resolution], None]
 
@@ -65,6 +66,8 @@ _SWITCH_MARGIN = 4
 _SWITCH_OFF_ALPHA = 60
 _KNOB_INSET = 2
 _DISABLED_TOOL_ALPHA = 120
+_ICON_GAP = 6
+"""Space between a tool's icon and its name."""
 _SEPARATOR_HEIGHT = 13
 _SEPARATOR_ALPHA = 100
 
@@ -93,10 +96,11 @@ _NAVIGATION_STYLE = "QListWidget::item { padding: 6px 0; }"
 
 
 class _PageListDelegate(QStyledItemDelegate):
-    """Draws the separator lines, and the pages' names, tools with a switch.
+    """Draws the separator lines, and the pages' names, tools with an icon and a switch.
 
     The names start at the list's left edge, so they line up with the panel's
-    title: no box shows the chosen page, only its color. The switch behind a
+    title: no box shows the chosen page, only its color. Tools have their icon
+    before the name, or its space if they have none. The switch behind a
     tool's name enables or disables the tool; the rest of the entry chooses
     its page.
     """
@@ -142,12 +146,17 @@ class _PageListDelegate(QStyledItemDelegate):
         switch = _switch_rect(item.rect)
         is_tool = bool(index.data(TOOL_PAGE_ROLE))
         if is_tool:
+            name_rect.setLeft(name_rect.left() + ICON_SIZE.width() + _ICON_GAP)
             name_rect.setRight(switch.left() - _SWITCH_GAP)
             if not _is_checked(index):
                 text_color.setAlpha(_DISABLED_TOOL_ALPHA)
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if is_tool and not item.icon.isNull():
+            painter.setOpacity(text_color.alphaF())
+            item.icon.paint(painter, _icon_rect(item.rect))
+            painter.setOpacity(1)
         painter.setPen(text_color)
         painter.setFont(item.font)
         painter.drawText(name_rect, Qt.AlignmentFlag.AlignVCenter, item.text)
@@ -291,6 +300,8 @@ class OptionsPanel(QWidget):
             name = self._tools.name(tool_id)
             item = self._add_page(name, self._tool_page(name, tool_id, section))
             item.setData(TOOL_PAGE_ROLE, True)
+            if (icon := self._tools.icon(tool_id)) is not None:
+                item.setIcon(theme.icon(icon))
             item.setCheckState(
                 Qt.CheckState.Checked
                 if enabled.is_tool_enabled(tool_id)
@@ -522,6 +533,12 @@ class OptionsPanel(QWidget):
         current = self.navigation.currentItem().text()
         self.refresh()
         self.show_page(current)
+
+
+def _icon_rect(rect: QRect) -> QRect:
+    """Where the icon of a tool's entry in the page list is: at its start."""
+    top = rect.top() + (rect.height() - ICON_SIZE.height()) // 2
+    return QRect(rect.left(), top, ICON_SIZE.width(), ICON_SIZE.height())
 
 
 def _switch_rect(rect: QRect) -> QRectF:

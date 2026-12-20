@@ -164,6 +164,15 @@ class ClockTool(Tool):
 Its page in the options only says that it has no options, and has the box to
 enable or disable it, like every tool.
 
+`icon` shows before the tool's name in the options. An SVG icon shows in the
+theme's accent:
+
+```python
+class ClockTool(Tool):
+    name = "Clock"
+    icon = Path(__file__).with_name("icons") / "clock.svg"
+```
+
 poetk calls `start` when the tool is enabled, and `stop` when it's disabled
 or poetk closes. Everything the tool may use comes through `self.context`,
 a `ToolContext`:

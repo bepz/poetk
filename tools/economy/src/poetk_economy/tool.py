@@ -86,6 +86,7 @@ class Economy(Tool[EconomyConfig]):
     """
 
     name = "Economy"
+    icon = ICON
     config_model = EconomyConfig
 
     def start(self) -> None:

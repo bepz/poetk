@@ -459,6 +459,12 @@ class Tool[C: BaseModel = NoConfig](ABC):
     name: ClassVar[str]
     """Human-readable name, shown in the options panel and the overlay."""
 
+    icon: ClassVar[Path | None] = None
+    """An image file, shown before `name` in the options panel.
+
+    An SVG icon shows in the theme's accent, see `poetk.theme.icon`.
+    """
+
     config_model: type[C] = NoConfig  # ty: ignore[invalid-assignment] - only tools without options use it, and their C defaults to NoConfig
     """Pydantic model of the tool's options. Tools without options keep the default."""
 

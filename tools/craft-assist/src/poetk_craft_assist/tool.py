@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable
+from pathlib import Path
 from typing import override
 
 from pydantic import BaseModel, Field
@@ -39,6 +40,7 @@ class CraftAssist(Tool[CraftAssistConfig]):
     """
 
     name = "Craft assist"
+    icon = Path(__file__).with_name("icons") / "craft-assist.svg"
     config_model = CraftAssistConfig
 
     def start(self) -> None:

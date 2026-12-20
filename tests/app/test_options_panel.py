@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 from pytestqt.qtbot import QtBot
 
-from poetk import Tool
+from poetk import Tool, theme
 from poetk.app.autostart import CANT_START_WITH_WINDOWS
 from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.app.model_form import ModelForm
@@ -526,6 +526,7 @@ def test_reset_positions_button_requests_reset(
 
 class ToolWithoutOptions(Tool):
     name = "Without options"
+    icon = Path(theme.__file__).with_name("icons") / "gear.svg"
 
     def start(self) -> None:
         pass
@@ -548,6 +549,28 @@ def test_tool_without_options_says_so(
     assert panel.page_titles == ["General", "Without options", "About"]
     assert NO_OPTIONS in texts(panel.show_page("Without options"))
     assert panel.apply()
+
+
+def test_tool_shows_its_icon(
+    make_panel: Any,
+    config_store: ConfigStore,
+    client_log: ClientLog,
+    overlay: Overlay,
+    tool_data_root: Path,
+) -> None:
+    tools = ToolManager(
+        config_store, client_log, overlay, {"plain": ToolWithoutOptions}, tool_data_root
+    )
+    panel = make_panel(tools)
+
+    set_enabled(panel, "plain", False)
+
+    assert not panel.tool_item("plain").icon().isNull()
+    assert not panel.navigation.grab().isNull()  # Draws the icon, faded.
+
+
+def test_tool_without_an_icon_has_none(panel: OptionsPanel) -> None:
+    assert panel.tool_item("counter").icon().isNull()
 
 
 def test_apply_before_refresh_saves_nothing(

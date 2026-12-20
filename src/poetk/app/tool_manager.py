@@ -59,6 +59,10 @@ class ToolManager:
         """The human-readable name of the tool with ``tool_id``."""
         return self._tools[tool_id].name
 
+    def icon(self, tool_id: str) -> Path | None:
+        """The icon of the tool with ``tool_id``, if it has one."""
+        return self._tools[tool_id].icon
+
     def data_dir(self, tool_id: str) -> Path:
         """The data folder of the tool with ``tool_id``."""
         return self._data_root / tool_id

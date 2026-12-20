@@ -189,6 +189,7 @@ class CampaignGuide(Tool[CampaignGuideConfig]):
     """Shows the notes for where the player is on their route."""
 
     name = "Campaign Guide"
+    icon = PANEL_ICON
     config_model = CampaignGuideConfig
 
     def start(self) -> None:

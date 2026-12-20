@@ -34,6 +34,7 @@ class Clipboard(Tool[ClipboardConfig]):
     """Writes the text, or uses the hotkey, that the player picks from a radial menu."""
 
     name = "Clipboard"
+    icon = PANEL_ICON
     config_model = ClipboardConfig
 
     def start(self) -> None:

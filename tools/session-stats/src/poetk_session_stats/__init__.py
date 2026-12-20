@@ -67,6 +67,7 @@ class SessionStatsTool(Tool[SessionStatsConfig]):
     """Counts the time played, deaths, level-ups and areas of the session."""
 
     name = "Session Stats"
+    icon = ICONS / "session-stats.svg"
     config_model = SessionStatsConfig
 
     def start(self) -> None:

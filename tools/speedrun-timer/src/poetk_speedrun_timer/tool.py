@@ -98,6 +98,7 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
     """Times the run and lists what happened."""
 
     name = "Speedrun Timer"
+    icon = PANEL_ICON
     config_model = SpeedrunTimerConfig
 
     def start(self) -> None:
