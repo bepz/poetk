@@ -2,7 +2,13 @@ import pytest
 from pydantic import ValidationError
 from pytestqt.qtbot import QtBot
 
-from poetk.leagues import League, LeagueList, LeaguePicker, bundled_leagues
+from poetk.leagues import (
+    League,
+    LeagueList,
+    LeaguePicker,
+    PlayedLeague,
+    bundled_leagues,
+)
 
 LEAGUES = LeagueList(
     source="test",
@@ -68,3 +74,21 @@ def test_picker_adds_unknown_league(qtbot: QtBot) -> None:
     assert picker.currentText() == "Settlers (unknown league)"
     assert picker.league == "Settlers"
     assert picker.count() == 3
+
+
+def test_only_leagues_that_dont_end_are_permanent() -> None:
+    assert [league.is_permanent for league in LEAGUES.leagues] == [False, True]
+
+
+def test_played_league_is_the_current_one_until_it_changes() -> None:
+    played = PlayedLeague()
+    changes: list[League] = []
+    played.on_changed(changes.append)
+    standard = LEAGUES.leagues[1]
+    assert played.league == bundled_leagues().current
+
+    played.league = standard
+    played.league = standard
+
+    assert played.league == standard
+    assert changes == [standard]

@@ -1,7 +1,8 @@
 """The leagues of Path of Exile 2, to let the user choose one.
 
-Use `bundled_leagues` to list the leagues and `LeagueId` for options that
-hold a league: the options show a `LeaguePicker` for them.
+The league that the user plays in is an option of poetk, which tools read with
+`ToolContext.league`. Use `bundled_leagues` to list the leagues and `LeagueId`
+for options that hold another league: the options show a `LeaguePicker` for them.
 
 The list is shipped as ``leagues.json`` next to this module. It comes from
 poe.ninja, and poetk's developers update it with
@@ -10,6 +11,7 @@ older than a league doesn't know it: a tool that must know the league that
 runs now asks a service like poe.ninja.
 """
 
+from collections.abc import Callable
 from functools import cache
 from importlib.resources import files
 from typing import Annotated, Any
@@ -17,9 +19,15 @@ from typing import Annotated, Any
 from pydantic import BaseModel, Field
 from PySide6.QtWidgets import QComboBox
 
+from poetk._handlers import Handlers
 from poetk.options import Editor, EditorContext, OptionEditor
 
 LEAGUES_FILE_NAME = "leagues.json"
+
+PERMANENT_LEAGUES = frozenset(
+    {"Standard", "Hardcore", "Early Access", "HC Early Access"}
+)
+"""The ids of the leagues that don't end. poe.ninja doesn't tell them apart."""
 
 
 class League(BaseModel):
@@ -27,6 +35,11 @@ class League(BaseModel):
 
     id: str = Field(description="How poe.ninja's API names the league.")
     name: str
+
+    @property
+    def is_permanent(self) -> bool:
+        """Whether it doesn't end, like *Standard*, unlike a challenge league."""
+        return self.id in PERMANENT_LEAGUES
 
 
 class LeagueList(BaseModel):
@@ -54,6 +67,34 @@ def bundled_leagues() -> LeagueList:
     """The league list shipped with poetk."""
     text = files(__package__).joinpath(LEAGUES_FILE_NAME).read_text(encoding="utf-8")
     return LeagueList.model_validate_json(text)
+
+
+class PlayedLeague:
+    """The league that the user plays in. poetk shares it between the tools."""
+
+    def __init__(self) -> None:
+        """Start with the current league."""
+        self._league = bundled_leagues().current
+        self._changed = Handlers[League]()
+
+    @property
+    def league(self) -> League:
+        """The league. Setting it tells the handlers if it is another one."""
+        return self._league
+
+    @league.setter
+    def league(self, league: League) -> None:
+        if league != self._league:
+            self._league = league
+            self._changed.call(league)
+
+    def on_changed(self, handler: Callable[[League], None]) -> Callable[[], None]:
+        """Call ``handler`` with the league whenever it changes.
+
+        Returns:
+            A function that removes the handler.
+        """
+        return self._changed.add(handler)
 
 
 class LeagueEditor(OptionEditor):

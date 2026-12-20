@@ -6,6 +6,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from poetk.hotkeys import Hotkey
+from poetk.leagues import League, LeagueId, bundled_leagues
 from poetk.options import Group
 from poetk.theme import ThemeName
 
@@ -15,6 +16,12 @@ GLOBAL_SECTION = "poetk"
 class GlobalConfig(BaseModel):
     """Options that configure poetk itself."""
 
+    league: LeagueId | None = Field(
+        default=None,
+        title="League",
+        description="The league you play in, for the tools. The current league is "
+        "the softcore challenge league while one runs.",
+    )
     client_log_path: Path | None = Field(
         default=None,
         title="Client log path",
@@ -67,6 +74,17 @@ class GlobalConfig(BaseModel):
         title="Enabled tools",
         description="Tools that are not listed are enabled.",
     )
+
+    @property
+    def played_league(self) -> League:
+        """The league that the user chose, or the current one.
+
+        A league that ended isn't in poetk's list anymore, but stays chosen.
+        """
+        leagues = bundled_leagues()
+        if self.league is None:
+            return leagues.current
+        return leagues.league(self.league) or League(id=self.league, name=self.league)
 
     def is_tool_enabled(self, tool_id: str) -> bool:
         """Whether the tool with ``tool_id`` should run."""

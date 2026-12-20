@@ -32,6 +32,7 @@ from poetk.actions import Actions
 from poetk.client_log import ClientLog
 from poetk.config import ConfigSection, ConfigStore
 from poetk.hotkeys import HotkeyError
+from poetk.leagues import League, PlayedLeague
 from poetk.overlay import Overlay, OverlayMode
 from poetk.panel import Panel
 from poetk.tool import Tool, ToolContext
@@ -98,6 +99,7 @@ class ToolTester[T: Tool[Any]]:
         self._overlay = Overlay()
         self._hotkeys = FakeHotkeys()
         self._actions = Actions()
+        self._league = PlayedLeague()
         self._data_dir = folder / "tools" / tool_id
         self._tool: T | None = None
         self._context: ToolContext[Any] | None = None
@@ -136,6 +138,15 @@ class ToolTester[T: Tool[Any]]:
     def config(self, config: BaseModel) -> None:
         self._config.update(config)
 
+    @property
+    def league(self) -> League:
+        """The league the user plays in; setting it is like the user choosing it."""
+        return self._league.league
+
+    @league.setter
+    def league(self, league: League) -> None:
+        self._league.league = league
+
     def start(self) -> T:
         """Start the tool, or start it again like after a restart of poetk."""
         self.stop()
@@ -148,6 +159,7 @@ class ToolTester[T: Tool[Any]]:
             data_dir=self._data_dir,
             hotkeys=self._hotkeys,
             actions=self._actions,
+            league=self._league,
         )
         self._tool = self._tool_class(self._context)
         self._tool.start()

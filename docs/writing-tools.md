@@ -134,11 +134,13 @@ class TimerConfig(BaseModel):
     start_zone: ZoneId = "G1_1"
 ```
 
-A `LeagueId` is a league, which the user picks from the leagues poetk
-knows. `bundled_leagues()` lists them, the current league first. poetk
-ships the list, so a league that started after the poetk the user runs
-isn't in it: a `LeagueId | None` lets the user choose *Current league*,
-which the tool can look up where it gets its data, like poe.ninja. See the
+The user chooses the league they play in once, in poetk's general options, and
+[`self.context.league`](#the-league) has it. For another league, a tool can have
+a `LeagueId` option, which the user picks from the leagues poetk knows.
+`bundled_leagues()` lists them, the current league first. poetk ships the list,
+so a league that started after the poetk the user runs isn't in it: a
+`LeagueId | None` lets the user choose *Current league*, which the tool can look
+up where it gets its data, like poe.ninja. See the
 [leagues reference](reference/leagues.md).
 
 Options are optional: a tool that needs none skips this step.
@@ -182,6 +184,8 @@ a `ToolContext`:
 | `on_mode_changed`        | React when the overlay switches between passive and interactive mode. |
 | `game_focused`           | Check whether the game has focus, without waiting for the client log. |
 | `on_game_focus_changed`  | React right away when the game gains or loses focus.               |
+| `league`                 | Know which league the user plays in.                               |
+| `on_league_changed`      | React when the user chooses another league in poetk's options.     |
 | `state_file`             | Keep state that isn't an option, like progress, between sessions.  |
 | `data_dir`               | Keep the tool's own files.                                         |
 | `add_hotkey`             | React to a keyboard shortcut, even while the game has focus.       |
@@ -476,6 +480,19 @@ from [poe2db](https://poe2db.tw/us/weightings), and their license,
 your tool too: name poe2db and Krakenbul where you show them, and don't use them
 commercially. See the [game data reference](reference/game-data.md).
 
+### The league
+
+`self.context.league` is the league that the user plays in. Unless they chose
+another in poetk's options, it is the current softcore challenge league.
+`self.context.on_league_changed` calls a handler when they choose another one:
+
+```python
+self._show(self.context.league)
+self.context.on_league_changed(self._show)
+```
+
+`League.is_permanent` tells leagues like *Standard* from challenge leagues.
+
 ### Game focus
 
 `self.context.game_focused` tells whether the game has focus, so the player
@@ -768,6 +785,7 @@ in a folder of the test. Each test does what the user or the game would:
 - `tester.hotkeys.press` presses one of the tool's hotkeys.
 - `tester.run_action` runs the action of one of the tool's hotkeys, and
   `tester.actions` holds those of all tools, to add some of other tools.
+- `tester.league = ...` chooses another league.
 - `tester.mode` and `tester.game_focused` switch the overlay's mode and
   the game's focus.
 - `tester.panels` are the tool's panels. `tester.resize` resizes one like

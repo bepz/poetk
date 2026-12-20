@@ -12,6 +12,7 @@ from poetk.config import (
     Resolution,
     default_config_path,
 )
+from poetk.leagues import League, bundled_leagues
 
 
 class SampleConfig(BaseModel):
@@ -34,6 +35,15 @@ def test_global_options_have_documented_defaults(config_store: ConfigStore) -> N
 
     assert section.value.toggle_shortcut == "Ctrl+Shift+Space"
     assert section.value.client_log_path is None
+    assert section.value.played_league == bundled_leagues().current
+
+
+def test_played_league_is_the_chosen_one_even_after_it_ended() -> None:
+    standard = GlobalConfig(league="Standard").played_league
+    ended = GlobalConfig(league="Settlers").played_league
+
+    assert standard.name == "Standard"
+    assert ended == League(id="Settlers", name="Settlers")
 
 
 def test_updated_values_survive_a_restart(tmp_path: Path) -> None:

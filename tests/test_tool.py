@@ -10,6 +10,7 @@ from pytestqt.qtbot import QtBot
 from poetk.client_log import AreaGenerated, ClientLog
 from poetk.config import ConfigSection, ConfigStore
 from poetk.hotkeys import Hotkey, HotkeyError
+from poetk.leagues import League, PlayedLeague
 from poetk.overlay import Overlay, OverlayMode
 from poetk.radial_menu import RadialItem
 from poetk.tool import ToolContext, discover_tools
@@ -227,6 +228,34 @@ class TestToolContext:
         context._close()
 
         assert context.actions == []
+
+    def test_league_is_the_one_the_user_plays_in(
+        self,
+        config: ConfigSection[SampleConfig],
+        client_log: ClientLog,
+        overlay: Overlay,
+        data_dir: Path,
+    ) -> None:
+        played = PlayedLeague()
+        context = ToolContext(
+            "Sample",
+            config,
+            client_log,
+            overlay,
+            tool_id="sample",
+            data_dir=data_dir,
+            league=played,
+        )
+        standard, hardcore = (League(id=name, name=name) for name in ("Std", "HC"))
+        changes: list[League] = []
+        context.on_league_changed(changes.append)
+
+        played.league = standard
+        assert context.league == standard
+
+        context._close()
+        played.league = hardcore
+        assert changes == [standard]
 
     def test_action_changes_reach_handlers(
         self, context: ToolContext[SampleConfig]

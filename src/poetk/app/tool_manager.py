@@ -9,6 +9,7 @@ from poetk.actions import Actions
 from poetk.app.global_config import GlobalConfig
 from poetk.client_log import ClientLog
 from poetk.config import ConfigSection, ConfigStore
+from poetk.leagues import PlayedLeague
 from poetk.overlay import Overlay, OverlayPanel
 from poetk.tool import Hotkeys, Tool, ToolContext
 
@@ -40,6 +41,7 @@ class ToolManager:
         self._data_root = data_root
         self._hotkeys = hotkeys
         self._actions = Actions()
+        self._league = PlayedLeague()
         self._overlay = overlay
         self._tools = dict(tools)
         self.sections: Mapping[str, ConfigSection[Any]] = {
@@ -79,7 +81,11 @@ class ToolManager:
         )
 
     def sync(self, config: GlobalConfig) -> None:
-        """Start and stop tools so exactly the enabled, valid ones run."""
+        """Start and stop tools so exactly the enabled, valid ones run.
+
+        Also tells them which league the user plays in.
+        """
+        self._league.league = config.played_league
         for tool_id in self._tools:
             should_run = (
                 config.is_tool_enabled(tool_id) and self.sections[tool_id].is_valid
@@ -105,6 +111,7 @@ class ToolManager:
             data_dir=self.data_dir(tool_id),
             hotkeys=self._hotkeys,
             actions=self._actions,
+            league=self._league,
         )
         tool = tool_class(context)
         try:

@@ -25,6 +25,7 @@ from poetk.client_log import ClientLog, LogEvent
 from poetk.config import ConfigSection, NoConfig
 from poetk.file_watcher import FileWatcher
 from poetk.hotkeys import HotkeyError
+from poetk.leagues import League, PlayedLeague
 from poetk.options import field_title
 from poetk.overlay import Overlay, OverlayMode, OverlayPanel
 from poetk.panel import Panel
@@ -73,6 +74,7 @@ class ToolContext[C: BaseModel]:
         data_dir: Path,
         hotkeys: Hotkeys | None = None,
         actions: Actions | None = None,
+        league: PlayedLeague | None = None,
     ) -> None:
         """Create a context. poetk does this for every tool it starts.
 
@@ -89,6 +91,8 @@ class ToolContext[C: BaseModel]:
                 `add_hotkey` always fails.
             actions: The actions of all tools. Without it, the tool only sees
                 its own.
+            league: The league that the user plays in. Without it, it is the
+                current one.
         """
         self._name = name
         self._config = config
@@ -97,6 +101,7 @@ class ToolContext[C: BaseModel]:
         self._data_dir = data_dir
         self._hotkeys = hotkeys or _NoHotkeys()
         self._actions = actions or Actions()
+        self._league = league or PlayedLeague()
         self._tool_id = tool_id
         self._panel: Panel | None = None
         self._extra_panels: list[Panel] = []
@@ -333,6 +338,25 @@ class ToolContext[C: BaseModel]:
             A function that cancels it, like `subscribe`.
         """
         return self._keep(self._actions.on_changed(handler))
+
+    @property
+    def league(self) -> League:
+        """The league that the user plays in, as poetk's options say.
+
+        Unless they chose another, it is the current softcore challenge league.
+        See `on_league_changed` to follow changes.
+        """
+        return self._league.league
+
+    def on_league_changed(
+        self, handler: Callable[[League], None]
+    ) -> Callable[[], None]:
+        """Call ``handler`` with `league` whenever the user chooses another.
+
+        Returns:
+            A function that cancels it, like `subscribe`.
+        """
+        return self._keep(self._league.on_changed(handler))
 
     @property
     def mode(self) -> OverlayMode:

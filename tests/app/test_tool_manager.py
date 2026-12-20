@@ -12,6 +12,7 @@ from poetk.app.hotkey import GlobalHotkeys
 from poetk.app.tool_manager import ToolManager
 from poetk.client_log import ClientLog
 from poetk.config import ConfigStore
+from poetk.leagues import League
 from poetk.overlay import Overlay
 from tests.app.conftest import FakeHotkeyBackend
 
@@ -256,3 +257,34 @@ def test_tools_see_the_actions_of_running_tools(
 
     manager.sync(GlobalConfig(enabled_tools={"reset": False}))
     assert overlay.panels[0].title == ""
+
+
+class LeagueTool(Tool):
+    """Has the league as the title of its panel."""
+
+    name = "League"
+
+    def start(self) -> None:
+        self.context.panel.title = self.context.league.id
+        self.context.on_league_changed(self._show)
+
+    def _show(self, league: League) -> None:
+        self.context.panel.title = league.id
+
+
+def test_tools_know_the_league_the_user_plays_in(
+    config_store: ConfigStore,
+    client_log: ClientLog,
+    overlay: Overlay,
+    tool_data_root: Path,
+) -> None:
+    manager = ToolManager(
+        config_store, client_log, overlay, {"league": LeagueTool}, tool_data_root
+    )
+
+    manager.sync(GlobalConfig(league="Standard"))
+    (panel,) = overlay.panels
+    assert panel.title == "Standard"
+
+    manager.sync(GlobalConfig(league="Hardcore"))
+    assert panel.title == "Hardcore"

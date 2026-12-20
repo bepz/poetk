@@ -9,6 +9,7 @@ from pytestqt.qtbot import QtBot
 
 from poetk import Action, AreaGenerated, OverlayMode, Tool
 from poetk.hotkeys import HotkeyError
+from poetk.leagues import League
 from poetk.testing import LOG_TIME, FakeHotkeys, ToolTester
 
 
@@ -120,6 +121,17 @@ def test_game_focus_changes_reach_the_tool(tester: ToolTester[Recorder]) -> None
 
     assert not tester.game_focused
     assert tool.focus == [False]
+
+
+def test_league_changes_reach_the_tool(tester: ToolTester[Recorder]) -> None:
+    tool = tester.start()
+    leagues: list[str] = []
+    tool.context.on_league_changed(lambda league: leagues.append(league.name))
+
+    tester.league = League(id="Standard", name="Standard")
+
+    assert tester.league.is_permanent
+    assert leagues == ["Standard"]
 
 
 def test_panels_are_the_tools_panels(tester: ToolTester[Recorder]) -> None:
