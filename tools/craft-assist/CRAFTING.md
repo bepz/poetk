@@ -72,7 +72,7 @@ Corrupted, sanctified and mirrored items can't be changed at all.
 | Essences and alloys | Lesser to Greater: magic. Perfect, corrupted and alloys: rare | magic: makes it rare with the essence's mod. Rare: replaces a random mod with it |
 | Abyssal bones (desecration) | rare, no desecrated mod yet | adds a desecrated mod, removing a random one first on a full item. The bone is by item class: jawbone for weapons and quivers, rib for armour, collarbone for jewellery, cranium for jewels and vertebrae for maps (both Preserved only) |
 | Reforging | material by item class | forgemarks replace mods of your choice with random fractured ones, upgrading forgemarks raise a mod's tier, bloodmarks replace a suffix with a bloodforged mod, one per item; marks can't go on fractured items. Jewels must be rare |
-| Liquid emotions | rare jewel | removes a random mod, adds a certain crafted one, by the kind of jewel |
+| Liquid emotions | rare jewel with a mod of the kind that is added | replaces a prefix by a certain crafted prefix, or a suffix by a suffix, by the kind of jewel |
 | Fluxes | magic or rare, with an elemental resistance | changes a random one to another element or to chaos |
 | Catalysts | ring, amulet or jewel | adds quality that strengthens the mods with a tag |
 | Chance | | which unique it gives can't be known in advance |
@@ -146,6 +146,7 @@ both leave room, the rules follow other sources:
 | --- | --- |
 | Forgemarks and bloodmarks also work on magic items, except for jewels | directions; confirmed by a player |
 | Forgemarks can replace a desecrated mod | confirmed by a player |
+| Liquid emotions need a mod to replace of the kind that they add | tried in the game with a Liquid Paranoia, which adds a suffix: it replaced the suffix of a jewel, but not on one with only prefixes: "Item does not meet the required number of mods" |
 | A second crafted mod is refused | confirmed by a player; the game says that an item can only have one |
 | Mirrors work on "an equipable non-unique item", so not on waystones | directions |
 | Baubles work on "a flask", not on charms | directions; confirmed by a player |
@@ -186,8 +187,3 @@ languages need later.
 The item's mods, with what can still roll, on one side, and the currency, essences
 and omens that work on the item on the other. Picking one of these shows what it
 can do, with the chances.
-
-## Open questions
-
-- Whether an emotion that only adds one kind, such as a suffix, works on a jewel
-  that only has mods of the other kind. The rules allow it.

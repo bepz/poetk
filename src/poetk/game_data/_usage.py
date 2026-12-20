@@ -22,7 +22,7 @@ from poetk.game_data._files import (
     recombinable_classes,
     translation,
 )
-from poetk.game_data._item import JEWEL, Item, ItemMod, Rarity
+from poetk.game_data._item import AFFIX_KINDS, JEWEL, Item, ItemMod, Rarity
 from poetk.game_data._models import (
     AffixKind,
     Augment,
@@ -323,10 +323,8 @@ RULES: Mapping[str, _Rule] = {
     "incursion_extract_all_socketables_currency": _Rule((_equipment,), corrupted=None),
     "apply_incubator": _Rule((_rare, _loses_any), ("jewellery",), corrupted=True),
     # Liquid emotions and fluxes
-    "use_liquid_emotion": _Rule((_rare, _not_crafted, _loses_any)),
-    "use_liquid_emotion_then_fracture": _Rule(
-        (_rare, _not_crafted, _not_fractured, _loses_any)
-    ),
+    "use_liquid_emotion": _Rule((_rare, _not_crafted)),
+    "use_liquid_emotion_then_fracture": _Rule((_rare, _not_crafted, _not_fractured)),
     "convert_elemental_resists_to_fire": _FLUX,
     "convert_elemental_resists_to_cold": _FLUX,
     "convert_elemental_resists_to_lightning": _FLUX,
@@ -537,6 +535,7 @@ def _currency_obstacle(used: Currency, item: Item) -> str | None:
         or _state_obstacle(item, rule.corrupted)
         or _data_obstacle(used, item)
         or _first(rule.needs, item, used.min_mod_level or 0)
+        or _swap_obstacle(used, item)
     )
 
 
@@ -574,6 +573,14 @@ def _data_obstacle(used: Currency, item: Item) -> str | None:
     ):
         return "The item has no resistance that it can change."
     return None
+
+
+def _swap_obstacle(used: Currency, item: Item) -> str | None:
+    """A liquid emotion replaces a prefix by a prefix, or a suffix by a suffix."""
+    if used.adds is None:
+        return None
+    added = {mods()[mod_id].kind for mod_id in used.adds[item.base.id]}
+    return _loses(*(kind for kind in AFFIX_KINDS if kind in added))(item, 0)
 
 
 def _essence_obstacle(used: Essence, item: Item) -> str | None:

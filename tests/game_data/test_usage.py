@@ -128,6 +128,8 @@ FIRE_RESISTANCE = ItemMod(game_data.mods()["FireResist1"])
         ("Orb of Extraction", CORRUPTED_RING),
         ("Ancient Infuser", NORMAL_TABLET),
         ("Diluted Liquid Ire", RARE_JEWEL),
+        ("Liquid Despair", item("Sapphire", Rarity.RARE, "prefix", "suffix")),
+        ("Potent Liquid Contempt", RARE_JEWEL),
         (
             "Blazing Flux",
             with_mods(MAGIC_RING, [ItemMod(game_data.mods()["ColdResist1"])]),
@@ -186,6 +188,11 @@ def test_usable(name: str, used_on: Item) -> None:
             "on Time",
         ),
         ("Diluted Liquid Ire", CRAFTED_JEWEL, "already has a crafted mod"),
+        (
+            "Liquid Despair",
+            item("Sapphire", Rarity.RARE, "prefix", "prefix"),
+            "no suffix that can be removed",
+        ),
         ("Potent Liquid Contempt", CRAFTED_JEWEL, "already has a crafted mod"),
         ("Blazing Flux", with_mods(RARE_RING, [FIRE_RESISTANCE]), "no resistance"),
         (
