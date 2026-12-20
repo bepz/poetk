@@ -34,6 +34,9 @@ Essences and alloys (12)
   *-1 Suffix Modifier allowed* of a Distorted Amulet.
 - Expand a currency or an essence to see the omens that change what it does and that
   work on this item.
+- Some omens, like the *Homogenising* ones, are left over from earlier leagues. They
+  are only in the list if the **League** in poetk's [general
+  options](../using-poetk.md#options) is a permanent one, like *Standard*.
 - Hold the mouse over a row to read the game's description.
 - Click a currency or an essence to see [what it can do](#what-a-currency-can-do).
 

@@ -99,7 +99,9 @@ or changed, and desecrated ones can't be fractured, but a forgemark can replace
 them.
 
 Omens change what the next currency does, such as which side an Exalted Orb
-adds to. Some combine.
+adds to. Some combine. Eight of them, such as the Homogenising ones, are left over
+from earlier leagues: the game's exchange only has them in Standard, so Craft assist
+only shows them in permanent leagues (`game_data.is_standard_only`).
 
 ## Chances
 

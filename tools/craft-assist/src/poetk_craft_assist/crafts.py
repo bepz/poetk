@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from poetk import game_data
+from poetk import League, game_data
 
 
 @dataclass(frozen=True)
@@ -24,9 +24,13 @@ class Crafts:
     """Alloys are among them, as they work the same."""
 
 
-def crafts_for(item: game_data.Item) -> Crafts:
-    """What can be used on ``item``."""
-    usable = frozenset(game_data.usable_on(item))
+def crafts_for(item: game_data.Item, league: League) -> Crafts:
+    """What can be used on ``item`` by someone who plays in ``league``."""
+    usable = frozenset(
+        used_id
+        for used_id in game_data.usable_on(item)
+        if league.is_permanent or not game_data.is_standard_only(used_id)
+    )
 
     def craft(used: game_data.Currency | game_data.Essence) -> Craft:
         omens = game_data.omens_for(used.id)

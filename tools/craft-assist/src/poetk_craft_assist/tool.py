@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from poetk import Hotkey, HotkeyError, Tool
 from poetk_craft_assist.crafts import crafts_for
-from poetk_craft_assist.item_text import UnknownItemError, parse_item
+from poetk_craft_assist.item_text import CopiedItem, UnknownItemError, parse_item
 from poetk_craft_assist.panel import ICONS, CraftView
 from poetk_craft_assist.reader import COPY_SHORTCUT, ItemReader
 
@@ -46,6 +46,8 @@ class CraftAssist(Tool[CraftAssistConfig]):
         self.status.setWordWrap(True)
         self.view = CraftView()
         self.context.panel.add_widget(self.view)
+        self._copied: CopiedItem | None = None
+        self.context.on_league_changed(lambda _: self._show_item())
         self._reader = ItemReader(self._read)
         self._remove_hotkey: Callable[[], None] = lambda: None
         self.context.on_config_changed(self._set_hotkey)
@@ -88,12 +90,18 @@ class CraftAssist(Tool[CraftAssistConfig]):
             return
         logger.info("Copied an item:\n%s", text)
         try:
-            copied = parse_item(text)
+            self._copied = parse_item(text)
         except UnknownItemError as error:
             logger.info("Can't show the item: %s", error)
+            self._copied = None
             self.status.setText(str(error))
             self.status.show()
             self.view.hide()
             return
         self.status.hide()
-        self.view.show_item(copied, crafts_for(copied.item))
+        self._show_item()
+
+    def _show_item(self) -> None:
+        if self._copied is not None:
+            crafts = crafts_for(self._copied.item, self.context.league)
+            self.view.show_item(self._copied, crafts)

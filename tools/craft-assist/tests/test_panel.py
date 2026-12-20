@@ -17,6 +17,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QTreeWidgetItem
 from pytestqt.qtbot import QtBot
 
+from poetk import League
+
+STANDARD = League(id="Standard", name="Standard")
 HEAD = "Item Class: Amulets\nRarity: {rarity}\n{name}\n--------\nItem Level: 75\n"
 LAYERED = """\
 --------
@@ -42,7 +45,8 @@ def view(qtbot: QtBot) -> CraftView:
 
 
 def show(view: CraftView, copied: CopiedItem) -> None:
-    view.show_item(copied, crafts_for(copied.item))
+    """Show an item as in Standard, where every omen is available."""
+    view.show_item(copied, crafts_for(copied.item, STANDARD))
 
 
 def rows(parent: QTreeWidgetItem) -> dict[str, QTreeWidgetItem]:
