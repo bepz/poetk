@@ -13,7 +13,9 @@ The menu appears around the mouse cursor, above the game, also while the
 overlay is passive. A click on an item chooses it; an item with sub-items
 shows them instead, and the center then goes back. A click in the center or
 outside the ring, Esc, or switching to another window closes the menu
-without a choice. Afterwards, poetk gives the game the focus back.
+without a choice. Afterwards, poetk gives the game the focus back. After a
+choice, the mouse also goes back to where it was when the menu opened, so that
+the tool can act on what the player pointed at, like an item in the game.
 """
 
 import math
@@ -198,6 +200,8 @@ class _RadialMenuWindow(QWidget):
         self._path: list[RadialItem] = []
         """The items whose sub-items show, outermost first."""
         self.hovered: int | None = None
+        self._mouse_before = QPoint()
+        """Where the mouse was when the menu opened."""
 
     @property
     def shown(self) -> Sequence[RadialItem]:
@@ -217,6 +221,7 @@ class _RadialMenuWindow(QWidget):
     def open(self, at: QPoint, items: Sequence[RadialItem]) -> None:
         self.show_items(items)
         self.hovered = None
+        self._mouse_before = QCursor.pos()
         self.move(self._keep_on_screen(at - self.rect().center()))
         self.show()
         self.raise_()
@@ -242,6 +247,7 @@ class _RadialMenuWindow(QWidget):
                 self.update()
             else:
                 self._close()
+                QCursor.setPos(self._mouse_before)
                 self._on_chosen(item)
 
     def _back(self) -> None:

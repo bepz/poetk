@@ -576,7 +576,8 @@ sub-items, which open as a new ring with a click; its center then goes back.
 Disabled items show dimmed and can't be chosen. A click in the center or
 outside the ring, Esc, or switching to another window closes the menu
 without a choice. `on_chosen` gets the chosen item after the menu closed and
-the game has the focus again. `menu.open` opens the menu around the mouse,
+the game has the focus again, with the mouse back where it was when the menu
+opened. `menu.open` opens the menu around the mouse,
 or around a point given as `menu.open((x, y))`. Setting `menu.items` changes
 the items. poetk removes the menu when the tool stops, or before with
 `self.context.remove_radial_menu(menu)`.

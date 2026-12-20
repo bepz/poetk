@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QGuiApplication, QMouseEvent
+from PySide6.QtGui import QCursor, QGuiApplication, QMouseEvent
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
@@ -132,6 +132,31 @@ class TestMenu:
 
         assert not menu.is_open
         assert recorder.events == ["closed", "hideout"]
+
+    def test_choosing_an_item_moves_the_mouse_back(self, qtbot: QtBot) -> None:
+        before = QPoint(*screen_center())
+        mouse_when_chosen: list[QPoint] = []
+        menu = RadialMenu(ITEMS, lambda item: mouse_when_chosen.append(QCursor.pos()))
+        QCursor.setPos(before)
+        menu.open()
+        QCursor.setPos(before + QPoint(0, -round(MIDDLE)))
+
+        click_item(menu, qtbot, 0)
+
+        assert mouse_when_chosen == [before]
+        menu._delete()
+
+    def test_closing_without_a_choice_leaves_the_mouse(
+        self, menu: RadialMenu, qtbot: QtBot
+    ) -> None:
+        moved = QPoint(*screen_center()) + QPoint(10, 10)
+        QCursor.setPos(QPoint(*screen_center()))
+        menu.open()
+        QCursor.setPos(moved)
+
+        click_item(menu, qtbot, CENTER)
+
+        assert QCursor.pos() == moved
 
     def test_disabled_items_cant_be_chosen(
         self, menu: RadialMenu, recorder: Recorder, qtbot: QtBot
