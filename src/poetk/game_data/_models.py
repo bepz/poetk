@@ -237,6 +237,11 @@ class TradedItem(_Data):
     id: str
     name: str
     trade_id: str = Field(description="Its id on the trade site's exchange.")
+    standard_only: bool = Field(
+        default=False,
+        description="Whether it is left over from an earlier league, so that players "
+        "of challenge leagues can't get it.",
+    )
 
 
 class StatText(_Data):

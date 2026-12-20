@@ -143,6 +143,16 @@ def traded_items() -> Mapping[str, TradedItem]:
     return _by_id(TradedItem, _read("exchange")["items"])
 
 
+def is_standard_only(item_id: str) -> bool:
+    """Whether players can only get an item in permanent leagues, like *Standard*.
+
+    It is left over from an earlier league. This is only known of `traded_items`:
+    it is False for all others. See `League.is_permanent` in `poetk.leagues`.
+    """
+    item = traded_items().get(item_id)
+    return item is not None and item.standard_only
+
+
 @cache
 def stat_lines() -> Mapping[str, StatLine]:
     """Every line that items can have, by its id on the trade site."""

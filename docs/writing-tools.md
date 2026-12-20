@@ -491,7 +491,14 @@ self._show(self.context.league)
 self.context.on_league_changed(self._show)
 ```
 
-`League.is_permanent` tells leagues like *Standard* from challenge leagues.
+`League.is_permanent` tells leagues like *Standard* from challenge leagues. Some
+currency and omens are left over from earlier leagues, and players can only get
+them in permanent ones:
+
+```python
+if game_data.is_standard_only(omen.id) and not self.context.league.is_permanent:
+    ...  # the player can't have it
+```
 
 ### Game focus
 

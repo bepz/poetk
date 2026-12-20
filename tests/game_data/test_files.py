@@ -76,6 +76,20 @@ def test_translations_are_english_without_a_language() -> None:
     assert game_data.translation().items[EXALTED_ORB] == "Exalted Orb"
 
 
+def test_omens_of_earlier_leagues_are_only_in_standard() -> None:
+    omens = {
+        omen.name: game_data.is_standard_only(omen.id)
+        for omen in game_data.omens().values()
+    }
+
+    assert omens["Omen of Homogenising Exaltation"]
+    assert not omens["Omen of Dextral Exaltation"]
+
+
+def test_items_that_arent_traded_arent_only_in_standard() -> None:
+    assert not game_data.is_standard_only("Metadata/Items/Rings/FourRing1")
+
+
 def test_every_traded_item_has_a_picture() -> None:
     pictures = [game_data.picture(item) for item in game_data.traded_items()]
 
