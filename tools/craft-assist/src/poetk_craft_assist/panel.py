@@ -12,6 +12,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
+    QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -29,6 +30,7 @@ from poetk_craft_assist.crafts import Craft, Crafts
 from poetk_craft_assist.item_text import CopiedItem, CopiedMod
 from poetk_craft_assist.omens import EFFECTS, exclude_each_other
 from poetk_craft_assist.outcomes import outcomes_of
+from poetk_craft_assist.reforging import is_mark, targets_of
 from poetk_craft_assist.results import Family, Outcomes, OwnMod, Tier
 
 ICONS = Path(__file__).with_name("icons")
@@ -342,7 +344,8 @@ class OutcomeView(QWidget):
     """What a currency or an essence can do to the item.
 
     The omens that change it can be ticked. Ticking one unticks those that it
-    doesn't work together with.
+    doesn't work together with. Where the player chooses which mod it changes,
+    there is a list of these.
     """
 
     def __init__(self) -> None:
@@ -357,6 +360,11 @@ class OutcomeView(QWidget):
         self._omens = QVBoxLayout()
         self.omens: dict[str, QCheckBox] = {}
         """The boxes for the omens, by the omen's id."""
+        self.target = QComboBox()
+        """The mod that the player chooses, with the `CopiedMod` as its data."""
+        # A long mod doesn't make the panel wider.
+        self.target.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.target.activated.connect(lambda: self._update())
         self.list = OutcomeList()
         self.note = QLabel()
         """Says what to know about the outcomes."""
@@ -370,6 +378,7 @@ class OutcomeView(QWidget):
         layout.addLayout(head)
         layout.addWidget(self.description)
         layout.addLayout(self._omens)
+        layout.addWidget(self.target)
         layout.addWidget(self.list, 1)
         layout.addWidget(self.note)
 
@@ -380,10 +389,13 @@ class OutcomeView(QWidget):
         self.name.setText(craft.used.name)
         self.description.setText(craft.used.description)
         self._show_omens(craft, omen)
+        targets = targets_of(craft.used, copied) if is_mark(craft.used) else ()
+        self._show_targets(targets)
 
         def update() -> None:
             ticked = [omen for omen, box in self.omens.items() if box.isChecked()]
-            self._show_outcomes(outcomes_of(craft.used, copied, ticked))
+            target = self.target.currentData()
+            self._show_outcomes(outcomes_of(craft.used, copied, ticked, target))
 
         self._update = update
         update()
@@ -403,6 +415,13 @@ class OutcomeView(QWidget):
             box.clicked.connect(partial(self._omen_clicked, omen.id))
             self._omens.addWidget(box)
             self.omens[omen.id] = box
+
+    def _show_targets(self, targets: Sequence[CopiedMod]) -> None:
+        self.target.clear()
+        for mod in targets:
+            text = mod.text.replace("\n", ", ")
+            self.target.addItem(f"{_kind(mod)}: {text}", mod)
+        self.target.setVisible(bool(targets))
 
     def _omen_clicked(self, clicked: str) -> None:
         for omen, box in self.omens.items():

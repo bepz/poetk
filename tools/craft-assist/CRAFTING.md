@@ -166,6 +166,8 @@ both leave room, the rules follow other sources:
 | Abyssal bones also offer ordinary mods, with at least the bone's lowest level | desecrated mods like *of Ease* on players' items |
 | An omen for only prefixes or suffixes removes a mod of that kind if there is no room for another | assumed |
 | The Omen of Putrefaction keeps fractured mods | assumed |
+| A forgemark's new mod is of the same kind as the one it replaces | assumed |
+| An upgrading mark raises a mod by exactly one tier, and the player chooses the mods for all marks | guides |
 | A second crafted mod is refused | confirmed by a player; the game says that an item can only have one |
 | Mirrors work on "an equipable non-unique item", so not on waystones | directions |
 | Baubles work on "a flask", not on charms | directions; confirmed by a player |

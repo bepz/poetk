@@ -80,6 +80,9 @@ This works for:
 - Fluxes, which turn one resistance into another
 - Abyssal bones: the mods that you can be offered at the Well of Souls, of which some
   only come from bones
+- Forgemarks, upgrading marks and bloodmarks. Choose the mod that the mark goes on in
+  the list above the results. This assumes that a forgemark replaces a prefix by a
+  prefix and a suffix by a suffix, which nobody has confirmed.
 - Fracturing Orbs, which lock one of the mods
 - Divine Orbs: the mods whose numbers change
 - Catalysts: the mods that their quality strengthens

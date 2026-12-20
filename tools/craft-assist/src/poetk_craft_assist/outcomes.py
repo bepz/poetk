@@ -8,32 +8,21 @@ from poetk import game_data
 from poetk_craft_assist import own_mods, rolling
 from poetk_craft_assist.certain_mods import convert, use_emotion, use_essence
 from poetk_craft_assist.desecration import desecrate, is_bone
-from poetk_craft_assist.item_text import CopiedItem
+from poetk_craft_assist.item_text import CopiedItem, CopiedMod
 from poetk_craft_assist.omens import OmenEffect, combined
+from poetk_craft_assist.reforging import is_mark, reforge
 from poetk_craft_assist.results import (
-    NOTHING_FITS,
     NOTHING_TO_REMOVE,
-    UNMEASURED,
     Group,
     Outcomes,
     adds,
     happens_to,
     happens_to_all,
+    notes_on_estimates,
     outcomes,
     removable,
 )
 from poetk_craft_assist.rolling import Chances
-
-CREDITS = (
-    "The chances are estimates from poe2db, measured by Krakenbul and the Prohibited "
-    "Library Discord."
-)
-BORROWED = (
-    "Those that were only measured on similar items are from there, and less certain."
-)
-INCOMPLETE = (
-    "Nobody knows how likely the mods with a “?” are, so the others are a bit too high."
-)
 
 _MODS_OF_ALCHEMY = 4
 
@@ -42,6 +31,7 @@ def outcomes_of(
     used: game_data.Currency | game_data.Essence,
     copied: CopiedItem,
     omens: Collection[str] = (),
+    target: CopiedMod | None = None,
 ) -> Outcomes | None:
     """What ``used`` can do to an item, or `None` if poetk can't tell.
 
@@ -49,12 +39,15 @@ def outcomes_of(
         used: What is used. It has to work on the item.
         copied: The item.
         omens: The ids of the active omens, which have to be in `omens.EFFECTS`.
+        target: The mod that a mark goes on, one of `reforging.targets_of`.
     """
     effect = combined(omens)
     if isinstance(used, game_data.Essence):
         return use_essence(used, copied, effect)
     if is_bone(used):
         return desecrate(used, copied, effect)
+    if is_mark(used):
+        return reforge(used, copied, target)
     use = _USES.get(used.action)
     return None if use is None else use(used, copied, effect)
 
@@ -109,7 +102,7 @@ def _replace(
     base = copied.item.base
     return outcomes(
         [happens_to("Removes", mods), adds(base, chances)],
-        _notes_on_estimates(base, chances),
+        notes_on_estimates(base, chances),
     )
 
 
@@ -159,20 +152,5 @@ def _roll(
     fitting = len(rolling.draws_of(item, effect, count))
     return outcomes(
         [*before, adds(item.base, chances, fitting)],
-        _notes_on_estimates(item.base, chances),
+        notes_on_estimates(item.base, chances),
     )
-
-
-def _notes_on_estimates(base: game_data.BaseItem, chances: Chances) -> Sequence[str]:
-    """How far to trust ``chances``, which come from the weights of mods."""
-    if not chances:
-        return [NOTHING_FITS]
-    if all(chance is None for chance in chances.values()):
-        return [UNMEASURED]
-    notes = [CREDITS]
-    weights = game_data.weights(base)
-    if weights is not None and not weights.borrowed.keys().isdisjoint(chances):
-        notes.append(BORROWED)
-    if None in chances.values():
-        notes.append(INCOMPLETE)
-    return notes

@@ -3,7 +3,6 @@ from pathlib import Path
 import pytest
 from poetk_craft_assist.crafts import Crafts, crafts_for
 from poetk_craft_assist.item_text import CopiedItem, parse_item
-from poetk_craft_assist.outcomes import BORROWED, CREDITS, INCOMPLETE
 from poetk_craft_assist.panel import (
     CHANCE_COLUMN,
     KIND_COLUMN,
@@ -12,7 +11,7 @@ from poetk_craft_assist.panel import (
     CraftView,
     format_chance,
 )
-from poetk_craft_assist.results import UNMEASURED
+from poetk_craft_assist.results import BORROWED, CREDITS, INCOMPLETE, UNMEASURED
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QTreeWidgetItem
 from pytestqt.qtbot import QtBot
@@ -346,3 +345,35 @@ def test_note_says_how_far_to_trust_the_chances(
 )
 def test_formats_chances(chance: float, text: str) -> None:
     assert format_chance(chance) == text
+
+
+FIRE = """\
+--------
+{ Suffix Modifier "of the Whelpling" (Tier: 8) — Elemental, Fire, Resistance }
++8(6-10)% to Fire Resistance
+"""
+
+
+def test_chosen_mod_decides_what_a_mark_does(view: CraftView) -> None:
+    show(view, amulet("Rare", LAYERED + FIRE))
+
+    click(view, "Auric Gold")
+    target = view.outcomes.target
+    texts = [target.itemText(index) for index in range(target.count())]
+    assert texts == [
+        "Prefix T6: 16(15-20)% increased Armour",
+        "Suffix T8: +8(6-10)% to Fire Resistance",
+    ]
+    assert kinds(view) == {"prefix"}
+
+    target.setCurrentIndex(1)
+    target.activated.emit(1)
+    assert kinds(view) == {"suffix"}
+
+
+def test_other_currency_has_no_mod_to_choose(view: CraftView) -> None:
+    show(view, amulet("Rare", LAYERED))
+
+    click(view, "Exalted Orb")
+
+    assert view.outcomes.target.isHidden()

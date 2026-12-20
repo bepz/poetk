@@ -12,6 +12,16 @@ from poetk_craft_assist.rolling import Chances
 UNMEASURED = "Nobody knows how likely each of these is."
 NOTHING_FITS = "No mod that it could add fits on the item."
 NOTHING_TO_REMOVE = "The item has no mod that it could remove."
+CREDITS = (
+    "The chances are estimates from poe2db, measured by Krakenbul and the Prohibited "
+    "Library Discord."
+)
+BORROWED = (
+    "Those that were only measured on similar items are from there, and less certain."
+)
+INCOMPLETE = (
+    "Nobody knows how likely the mods with a “?” are, so the others are a bit too high."
+)
 
 _NUMBERS = ("none", "one", "two", "three", "four")
 
@@ -115,6 +125,21 @@ def removable(copied: CopiedItem, effect: OmenEffect) -> Sequence[CopiedMod]:
         return mods
     lowest = min((mod.mod.mod.level for mod in mods), default=0)
     return [mod for mod in mods if mod.mod.mod.level == lowest]
+
+
+def notes_on_estimates(base: game_data.BaseItem, chances: Chances) -> Sequence[str]:
+    """How far to trust ``chances``, which come from the weights of mods."""
+    if not chances:
+        return [NOTHING_FITS]
+    if all(chance is None for chance in chances.values()):
+        return [UNMEASURED]
+    notes = [CREDITS]
+    weights = game_data.weights(base)
+    if weights is not None and not weights.borrowed.keys().isdisjoint(chances):
+        notes.append(BORROWED)
+    if None in chances.values():
+        notes.append(INCOMPLETE)
+    return notes
 
 
 def families(base: game_data.BaseItem, chances: Chances) -> Sequence[Family]:
