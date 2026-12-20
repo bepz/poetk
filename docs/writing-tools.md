@@ -575,6 +575,23 @@ def _show_actions(self) -> None:
     self._label.setText("\n".join(titles))
 ```
 
+### Pressing keys
+
+`press_keys` presses key combinations for the player, for example to copy the
+item under the mouse with the game's own shortcut:
+
+```python
+from poetk import press_keys
+
+if self.context.game_focused:
+    press_keys("Ctrl+Alt+C")
+```
+
+The keys go to the program that has the focus, so check that it is the game. Keys
+that the player still holds, like those of the hotkey, don't get in the way. Only
+press keys when the player asks for it, with one action in the game for each press
+of a hotkey: the game's terms of use don't allow more.
+
 ### Radial menus
 
 A radial menu shows items in a ring around the mouse, above the game, and

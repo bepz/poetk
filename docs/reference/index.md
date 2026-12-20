@@ -25,6 +25,7 @@ exports.
 | [Options](options.md)             | What an empty option stands for, shown in its field.            |
 | [Hotkeys](hotkeys.md)             | Shortcuts for global hotkeys, and the `Hotkey` option type.     |
 | [Actions](actions.md)             | What the hotkeys of tools do, for other tools to offer.         |
+| [Keyboard](keyboard.md)           | Pressing keys for the player, so that the game does something.  |
 | [Zones](zones.md)                 | The campaign's zones by act, and a picker to choose one.        |
 | [Leagues](leagues.md)             | The leagues of Path of Exile 2, and a picker to choose one.     |
 | [Game data](game-data.md)         | Items, mods and currency, and what can be used on what.         |

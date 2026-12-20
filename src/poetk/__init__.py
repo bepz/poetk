@@ -25,6 +25,7 @@ from poetk.client_log import (
 from poetk.config import NoConfig
 from poetk.file_watcher import FileWatcher
 from poetk.hotkeys import Hotkey, HotkeyError
+from poetk.keyboard import press_keys
 from poetk.leagues import League, LeagueId, LeagueList, LeaguePicker, bundled_leagues
 from poetk.options import Group, Placeholder
 from poetk.overlay import OverlayMode
@@ -88,6 +89,7 @@ __all__ = [
     "bundled_zones",
     "game_data",
     "icon_button",
+    "press_keys",
     "save_text",
     "theme",
 ]
