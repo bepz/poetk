@@ -124,12 +124,14 @@ class TestStart:
         assert app.overlay.window.isVisible()
 
     def test_applies_overlay_opacity(self, make_app: Any, config_path: Path) -> None:
-        config_path.write_text(json.dumps({"poetk": {"overlay_opacity": 0.5}}))
+        options = {"overlay_opacity": 0.5, "interactive_opacity": 0.8}
+        config_path.write_text(json.dumps({"poetk": options}))
         app = make_app()
 
         app.start()
 
         assert app.overlay.window.windowOpacity() == pytest.approx(0.5, abs=0.01)
+        assert app.overlay.interactive_opacity == 0.8
 
 
 @pytest.mark.usefixtures("built")

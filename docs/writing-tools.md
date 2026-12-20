@@ -123,6 +123,17 @@ class TimerConfig(BaseModel):
 Groups come after the options without one, in the order of their first
 option.
 
+A `PercentSlider` shows a number from 0 to 1 as a slider in percent. Give it
+the same bounds as the field:
+
+```python
+from poetk import PercentSlider
+
+
+class MapConfig(BaseModel):
+    opacity: Annotated[float, Field(ge=0.2, le=1), PercentSlider(0.2, 1)] = 0.6
+```
+
 A `ZoneId` is the area id of a zone, such as `G1_1`, which the user picks by
 the zone's name:
 

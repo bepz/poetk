@@ -284,17 +284,39 @@ class TestWindow:
         assert overlay.screen is QGuiApplication.primaryScreen()
 
     def test_opacity_applies_to_the_window(self, overlay: Overlay) -> None:
-        overlay.opacity = 0.5
+        overlay.passive_opacity = 0.5
 
         # Qt stores opacity in steps of 1/255.
         assert overlay.window.opacity == pytest.approx(0.5, abs=0.01)
+
+    def test_interactive_mode_has_its_own_opacity(self, overlay: Overlay) -> None:
+        overlay.passive_opacity = 0.5
+        overlay.interactive_opacity = 0.8
+
+        overlay.mode = OverlayMode.INTERACTIVE
+        assert overlay.window.opacity == pytest.approx(0.8, abs=0.01)
+
+        overlay.mode = OverlayMode.PASSIVE
+        assert overlay.passive_opacity == 0.5
+        assert overlay.window.opacity == pytest.approx(0.5, abs=0.01)
+
+    def test_temporary_panel_has_the_interactive_opacity(
+        self, overlay: Overlay
+    ) -> None:
+        overlay.passive_opacity = 0.5
+        overlay.interactive_opacity = 0.8
+        check = overlay.add_panel("Check", temporary=True)
+
+        overlay.open_panel(check, (10, 10))
+
+        assert overlay.window.opacity == pytest.approx(0.8, abs=0.01)
 
     @pytest.mark.parametrize("opacity", [0.1, 0.37, 1.0])
     def test_background_is_never_fully_transparent(
         self, overlay: Overlay, opacity: float
     ) -> None:
         # Windows lets clicks on fully transparent pixels fall through.
-        overlay.opacity = opacity
+        overlay.passive_opacity = opacity
 
         assert background_alpha(overlay) >= 1
 
@@ -302,7 +324,7 @@ class TestWindow:
     def test_interactive_mode_darkens_the_game(
         self, overlay: Overlay, opacity: float
     ) -> None:
-        overlay.opacity = opacity
+        overlay.passive_opacity = opacity
         passive = background_alpha(overlay)
 
         overlay.mode = OverlayMode.INTERACTIVE
@@ -1086,7 +1108,7 @@ class TestOptionsPanel:
     def test_overlay_keeps_its_opacity_while_the_panel_is_hidden(
         self, interactive: Overlay
     ) -> None:
-        interactive.opacity = 0.5
+        interactive.passive_opacity = 0.5
         interactive.show_options(QLabel("options"))
 
         interactive.mode = OverlayMode.PASSIVE
@@ -1094,11 +1116,11 @@ class TestOptionsPanel:
         assert interactive.window.opacity == pytest.approx(0.5, abs=0.01)
 
     def test_overlay_is_opaque_while_shown(self, interactive: Overlay) -> None:
-        interactive.opacity = 0.5
+        interactive.interactive_opacity = 0.5
 
         interactive.show_options(QLabel("options"))
         assert interactive.window.opacity == 1.0
-        assert interactive.opacity == 0.5
+        assert interactive.interactive_opacity == 0.5
 
         interactive.hide_options()
         assert interactive.window.opacity == pytest.approx(0.5, abs=0.01)
@@ -1841,7 +1863,7 @@ class TestCover:
         assert overlay.mode is OverlayMode.INTERACTIVE
 
     def test_overlay_is_opaque_while_covered(self, overlay: Overlay) -> None:
-        overlay.opacity = 0.5
+        overlay.passive_opacity = 0.5
         overlay.cover = QWidget()
 
         overlay.mode = OverlayMode.INTERACTIVE

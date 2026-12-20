@@ -27,7 +27,7 @@ from poetk.file_watcher import FileWatcher
 from poetk.hotkeys import Hotkey, HotkeyError
 from poetk.keyboard import hold_keys, press_keys
 from poetk.leagues import League, LeagueId, LeagueList, LeaguePicker, bundled_leagues
-from poetk.options import Group, Placeholder
+from poetk.options import Group, PercentSlider, Placeholder
 from poetk.overlay import OverlayMode
 from poetk.panel import Panel
 from poetk.radial_menu import RadialItem, RadialMenu
@@ -71,6 +71,7 @@ __all__ = [
     "NoConfig",
     "OverlayMode",
     "Panel",
+    "PercentSlider",
     "Placeholder",
     "PlayerJoinedArea",
     "PlayerLeftArea",

@@ -18,7 +18,8 @@ from types import NoneType, UnionType
 from typing import Annotated, Any, Union, get_args, get_origin
 
 from pydantic.fields import FieldInfo
-from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QWidget
 
 
 @dataclass(frozen=True)
@@ -94,6 +95,42 @@ class OptionEditor(ABC):
                 ``Color | None``.
             context: What poetk tells the editor about the options.
         """
+
+
+@dataclass(frozen=True)
+class PercentSlider(OptionEditor):
+    """Edits a number option with a slider that shows it in percent.
+
+    Put it in the metadata of a `float` option, with the bounds of the option,
+    e.g. ``Annotated[float, Field(ge=0.1, le=1), PercentSlider(0.1, 1)]``.
+    """
+
+    minimum: float = 0.0
+    """The lowest value, like 0.1 for 10%."""
+    maximum: float = 1.0
+    """The highest value, like 1 for 100%."""
+
+    def create(self, current: Any, optional: bool, context: EditorContext) -> Editor:
+        """A slider in steps of 1%, with the value in percent beside it."""
+        slider = QSlider(Qt.Orientation.Horizontal)
+        slider.setRange(round(self.minimum * 100), round(self.maximum * 100))
+        slider.setPageStep(10)
+        slider.setValue(round(current * 100))
+        percent = QLabel()
+        percent.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        # As wide as the widest value, so the slider doesn't change its width.
+        widest = f"{slider.maximum()}%"
+        percent.setMinimumWidth(percent.fontMetrics().horizontalAdvance(widest))
+        slider.valueChanged.connect(lambda value: percent.setText(f"{value}%"))
+        percent.setText(f"{slider.value()}%")
+        widget = QWidget()
+        layout = QHBoxLayout(widget)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(slider, stretch=1)
+        layout.addWidget(percent)
+        return Editor(widget, lambda: slider.value() / 100)
 
 
 def unwrap_optional(annotation: Any) -> tuple[Any, bool]:

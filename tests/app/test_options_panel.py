@@ -7,12 +7,12 @@ import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import (
     QDialogButtonBox,
-    QDoubleSpinBox,
     QFormLayout,
     QLabel,
     QLineEdit,
     QListWidgetItem,
     QPushButton,
+    QSlider,
     QWidget,
 )
 from pytestqt.qtbot import QtBot
@@ -186,7 +186,7 @@ def test_choosing_a_page_shows_it(panel: OptionsPanel) -> None:
 def test_general_options_are_saved(
     panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
 ) -> None:
-    find(panel.show_page("General"), QDoubleSpinBox).setValue(0.5)
+    find(panel.show_page("General"), QSlider).setValue(50)
 
     assert panel.apply()
 
@@ -409,7 +409,7 @@ def test_unchanged_options_are_not_saved_again(
 def test_invalid_values_are_shown_and_nothing_is_saved(
     panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
 ) -> None:
-    find(panel.show_page("General"), QDoubleSpinBox).setValue(0.5)
+    find(panel.show_page("General"), QSlider).setValue(50)
     find(panel.show_page("Counter"), QLineEdit).setText("Monsters slain")
 
     assert not panel.apply()
@@ -445,7 +445,7 @@ def click(
 def test_ok_saves_and_closes(
     panel: OptionsPanel, global_config: ConfigSection[GlobalConfig], closes: list[None]
 ) -> None:
-    find(panel.show_page("General"), QDoubleSpinBox).setValue(0.5)
+    find(panel.show_page("General"), QSlider).setValue(50)
 
     click(panel, QDialogButtonBox.StandardButton.Ok)
 
@@ -504,7 +504,7 @@ def test_empty_client_log_path_shows_the_detected_log(
 def test_cancel_closes_without_saving(
     panel: OptionsPanel, config_store: ConfigStore, closes: list[None]
 ) -> None:
-    find(panel.show_page("General"), QDoubleSpinBox).setValue(0.5)
+    find(panel.show_page("General"), QSlider).setValue(50)
 
     click(panel, QDialogButtonBox.StandardButton.Cancel)
 
@@ -631,7 +631,7 @@ class TestInvalidToolOptions:
     def test_other_options_can_still_be_saved(
         self, panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
     ) -> None:
-        find(panel.show_page("General"), QDoubleSpinBox).setValue(0.5)
+        find(panel.show_page("General"), QSlider).setValue(50)
 
         assert panel.apply()
 
@@ -654,7 +654,7 @@ class TestInvalidGlobalOptions:
     def test_general_page_shows_the_problems(self, panel: OptionsPanel) -> None:
         page = panel.show_page("General")
 
-        assert page.findChild(QDoubleSpinBox) is None
+        assert page.findChild(QSlider) is None
         assert "overlay_opacity" in texts(page)
 
     def test_tools_cannot_be_switched_until_resolved(
@@ -689,5 +689,19 @@ class TestInvalidGlobalOptions:
         button(panel.show_page("General"), "Reset to defaults").click()
 
         assert global_config.value == GlobalConfig()
-        assert find(current_page(panel), QDoubleSpinBox).value() == 0.9
+        assert find(current_page(panel), QSlider).value() == 90
         assert panel.tool_item("counter").flags() & Qt.ItemFlag.ItemIsUserCheckable
+
+
+def test_opacities_are_sliders_in_percent(
+    panel: OptionsPanel, global_config: ConfigSection[GlobalConfig]
+) -> None:
+    page = panel.show_page("General")
+    passive, interactive = page.findChildren(QSlider)
+
+    interactive.setValue(75)
+
+    assert "75%" in texts(page)
+    assert (passive.minimum(), passive.maximum()) == (10, 100)
+    assert panel.apply()
+    assert global_config.value.interactive_opacity == 0.75

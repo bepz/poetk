@@ -7,10 +7,18 @@ from pydantic import BaseModel, Field
 
 from poetk.hotkeys import Hotkey
 from poetk.leagues import League, LeagueId, bundled_leagues
-from poetk.options import Group
+from poetk.options import Group, PercentSlider
 from poetk.theme import ThemeName
 
 GLOBAL_SECTION = "poetk"
+
+
+_LEAST_OPACITY = 0.1
+"""Less would make the overlay hard to find again."""
+
+_Opacity = Annotated[
+    float, Field(ge=_LEAST_OPACITY, le=1.0), PercentSlider(_LEAST_OPACITY)
+]
 
 
 class GlobalConfig(BaseModel):
@@ -27,11 +35,16 @@ class GlobalConfig(BaseModel):
         title="Client log path",
         description="Path to the game's Client.txt. Leave empty to auto-detect.",
     )
-    overlay_opacity: float = Field(
+    overlay_opacity: _Opacity = Field(
         default=0.9,
-        ge=0.1,
-        le=1.0,
-        title="Overlay opacity",
+        title="Opacity in passive mode",
+        description="How opaque the overlay is while you play.",
+    )
+    interactive_opacity: _Opacity = Field(
+        default=1.0,
+        title="Opacity in interactive mode",
+        description="How opaque the overlay is while you use it, also with a "
+        "temporary panel like that of Craft assist. The options are always opaque.",
     )
     theme: ThemeName = Field(
         default=ThemeName.GOLD,

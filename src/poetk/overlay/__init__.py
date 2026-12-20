@@ -132,7 +132,8 @@ class Overlay:
         )
         layout.addLayout(self._content, stretch=1)
 
-        self._opacity = 1.0
+        self._passive_opacity = 1.0
+        self._interactive_opacity = 1.0
         self._shown = False
         self._game_focused = True
         self._mode = OverlayMode.PASSIVE
@@ -228,17 +229,28 @@ class Overlay:
         self.window.setVisible(self._shown and self._game_focused)
 
     @property
-    def opacity(self) -> float:
-        """The opacity of the whole overlay, from 0 (invisible) to 1.
+    def passive_opacity(self) -> float:
+        """The opacity of the whole overlay in passive mode, from 0 (invisible) to 1."""
+        return self._passive_opacity
 
+    @passive_opacity.setter
+    def passive_opacity(self, opacity: float) -> None:
+        self._passive_opacity = opacity
+        self._update_opacity()
+
+    @property
+    def interactive_opacity(self) -> float:
+        """The opacity of the whole overlay in interactive mode, from 0 to 1.
+
+        This includes a temporary panel, which makes the overlay interactive.
         While the options or a cover are shown, the overlay stays fully opaque
         so they remain readable at any opacity.
         """
-        return self._opacity
+        return self._interactive_opacity
 
-    @opacity.setter
-    def opacity(self, opacity: float) -> None:
-        self._opacity = opacity
+    @interactive_opacity.setter
+    def interactive_opacity(self, opacity: float) -> None:
+        self._interactive_opacity = opacity
         self._update_opacity()
 
     def on_options_requested(self, handler: Callable[[], None]) -> None:
@@ -288,8 +300,12 @@ class Overlay:
 
     def _update_opacity(self) -> None:
         covered = self._cover is not None and not self._cover.isHidden()
-        opaque = self.options_visible or covered
-        self.window.opacity = 1.0 if opaque else self._opacity
+        if self.options_visible or covered:
+            self.window.opacity = 1.0
+        elif self._mode is OverlayMode.INTERACTIVE:
+            self.window.opacity = self._interactive_opacity
+        else:
+            self.window.opacity = self._passive_opacity
 
     @property
     def mode(self) -> OverlayMode:
