@@ -98,6 +98,7 @@ class SessionStatsTool(Tool[SessionStatsConfig]):
         self.context.on_config_changed(self._apply_config)
         self.context.on_game_focus_changed(self._follow_focus)
         self._set_hotkey(self.context.config.reset_hotkey)
+        self.context.add_action("reset_hotkey", self.reset)
 
         self.context.add_timer(TICK_SECONDS, self.tick).start()
         self._show()

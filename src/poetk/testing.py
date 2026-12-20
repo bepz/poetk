@@ -28,6 +28,7 @@ from pydantic import BaseModel
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 
+from poetk.actions import Actions
 from poetk.client_log import ClientLog
 from poetk.config import ConfigSection, ConfigStore
 from poetk.hotkeys import HotkeyError
@@ -96,6 +97,7 @@ class ToolTester[T: Tool[Any]]:
         self._client_log = ClientLog(self._log_path)
         self._overlay = Overlay()
         self._hotkeys = FakeHotkeys()
+        self._actions = Actions()
         self._data_dir = folder / "tools" / tool_id
         self._tool: T | None = None
         self._context: ToolContext[Any] | None = None
@@ -114,6 +116,16 @@ class ToolTester[T: Tool[Any]]:
     def hotkeys(self) -> FakeHotkeys:
         """The global hotkeys, which the test presses."""
         return self._hotkeys
+
+    @property
+    def actions(self) -> Actions:
+        """The actions of all tools; add some to stand in for other tools."""
+        return self._actions
+
+    def run_action(self, option: str) -> None:
+        """Run the tool's action for its `Hotkey` option, like another tool does."""
+        action_id = f"{self._tool_id}.{option}"
+        next(action for action in self._actions.all if action.id == action_id).run()
 
     @property
     def config(self) -> BaseModel:
@@ -135,6 +147,7 @@ class ToolTester[T: Tool[Any]]:
             tool_id=self._tool_id,
             data_dir=self._data_dir,
             hotkeys=self._hotkeys,
+            actions=self._actions,
         )
         self._tool = self._tool_class(self._context)
         self._tool.start()

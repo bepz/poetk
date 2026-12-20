@@ -989,6 +989,13 @@ class TestHotkeys:
 
         assert hidden(tester) == {"note-1", "note-2"}
 
+    def test_other_tools_toggle_without_a_key(
+        self, two_notes: Notes, tester: ToolTester[Notes]
+    ) -> None:
+        tester.run_action("toggle_hotkey")
+
+        assert hidden(tester) == {"note-1"}
+
     def test_no_hotkeys_by_default(self, tool: Notes, hotkeys: FakeHotkeys) -> None:
         assert hotkeys.handlers == {}
 

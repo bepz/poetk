@@ -105,6 +105,11 @@ def unwrap_optional(annotation: Any) -> tuple[Any, bool]:
     return annotation, False
 
 
+def field_title(name: str, field: FieldInfo) -> str:
+    """What the options call ``field``: its title, or else its ``name``."""
+    return field.title or name.replace("_", " ").capitalize()
+
+
 def option_editor(field: FieldInfo) -> OptionEditor | None:
     """The editor the type of ``field`` brings, if any."""
     return _find(field, OptionEditor)

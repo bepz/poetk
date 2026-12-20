@@ -537,6 +537,22 @@ class TestHotkeys:
         tester.hotkeys.press("Ctrl+F2")
         assert tool.step_view.breadcrumbs.text() == "Act 1 / Mud Burrow"
 
+    def test_other_tools_move_and_dismiss_without_keys(
+        self,
+        tool: CampaignGuide,
+        tester: ToolTester[CampaignGuide],
+        level_up: Callable[[str, int], None],
+    ) -> None:
+        tester.run_action("next_step_hotkey")
+        assert tool.step_view.breadcrumbs.text() == "Act 1 / Mud Burrow"
+
+        tester.run_action("previous_step_hotkey")
+        assert tool.step_view.breadcrumbs.text() != "Act 1 / Mud Burrow"
+
+        level_up("Exile", 13)
+        tester.run_action("dismiss_hotkey")
+        assert tool.level_view.isHidden()
+
     def test_step_hotkeys_do_nothing_without_a_route(
         self, tool: CampaignGuide, tester: ToolTester[CampaignGuide], data_dir: Path
     ) -> None:

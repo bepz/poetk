@@ -5,6 +5,7 @@ from collections.abc import Mapping, Set
 from pathlib import Path
 from typing import Any
 
+from poetk.actions import Actions
 from poetk.app.global_config import GlobalConfig
 from poetk.client_log import ClientLog
 from poetk.config import ConfigSection, ConfigStore
@@ -38,6 +39,7 @@ class ToolManager:
         self._client_log = client_log
         self._data_root = data_root
         self._hotkeys = hotkeys
+        self._actions = Actions()
         self._overlay = overlay
         self._tools = dict(tools)
         self.sections: Mapping[str, ConfigSection[Any]] = {
@@ -102,6 +104,7 @@ class ToolManager:
             tool_id=tool_id,
             data_dir=self.data_dir(tool_id),
             hotkeys=self._hotkeys,
+            actions=self._actions,
         )
         tool = tool_class(context)
         try:

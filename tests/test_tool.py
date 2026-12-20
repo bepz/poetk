@@ -3,13 +3,13 @@ from pathlib import Path
 
 import pytest
 from poetk_session_stats import SessionStatsTool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from PySide6.QtWidgets import QWidget
 from pytestqt.qtbot import QtBot
 
 from poetk.client_log import AreaGenerated, ClientLog
 from poetk.config import ConfigSection, ConfigStore
-from poetk.hotkeys import HotkeyError
+from poetk.hotkeys import Hotkey, HotkeyError
 from poetk.overlay import Overlay, OverlayMode
 from poetk.radial_menu import RadialItem
 from poetk.tool import ToolContext, discover_tools
@@ -17,6 +17,7 @@ from poetk.tool import ToolContext, discover_tools
 
 class SampleConfig(BaseModel):
     greeting: str = "Hello, exile"
+    reset_hotkey: Hotkey | None = Field(default=None, title="Start over")
 
 
 @pytest.fixture
@@ -202,6 +203,43 @@ class TestToolContext:
 
         with pytest.raises(HotkeyError, match="aren't available"):
             context.add_hotkey("Ctrl+F1", lambda: None)
+
+    def test_actions_do_what_a_hotkey_without_a_key_does(
+        self, context: ToolContext[SampleConfig]
+    ) -> None:
+        runs: list[None] = []
+
+        context.add_action("reset_hotkey", lambda: runs.append(None))
+
+        [action] = context.actions
+        assert (action.id, action.tool) == ("sample.reset_hotkey", "Sample")
+        assert action.title == "Start over"
+        action.run()
+        assert runs == [None]
+
+    def test_actions_need_an_option(self, context: ToolContext[SampleConfig]) -> None:
+        with pytest.raises(ValueError, match="Sample has no option 'other_hotkey'"):
+            context.add_action("other_hotkey", lambda: None)
+
+    def test_close_removes_actions(self, context: ToolContext[SampleConfig]) -> None:
+        context.add_action("reset_hotkey", lambda: None)
+
+        context._close()
+
+        assert context.actions == []
+
+    def test_action_changes_reach_handlers(
+        self, context: ToolContext[SampleConfig]
+    ) -> None:
+        counts: list[int] = []
+        cancel = context.on_actions_changed(lambda: counts.append(len(context.actions)))
+
+        remove = context.add_action("reset_hotkey", lambda: None)
+        remove()
+        cancel()
+        context.add_action("reset_hotkey", lambda: None)
+
+        assert counts == [1, 0]
 
     def test_subscriptions_can_be_cancelled_early(
         self,

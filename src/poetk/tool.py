@@ -20,10 +20,12 @@ from typing import Any, ClassVar, Protocol
 from pydantic import BaseModel
 from PySide6.QtWidgets import QWidget
 
+from poetk.actions import Action, Actions
 from poetk.client_log import ClientLog, LogEvent
 from poetk.config import ConfigSection, NoConfig
 from poetk.file_watcher import FileWatcher
 from poetk.hotkeys import HotkeyError
+from poetk.options import field_title
 from poetk.overlay import Overlay, OverlayMode, OverlayPanel
 from poetk.panel import Panel
 from poetk.radial_menu import RadialItem, RadialMenu
@@ -70,6 +72,7 @@ class ToolContext[C: BaseModel]:
         tool_id: str,
         data_dir: Path,
         hotkeys: Hotkeys | None = None,
+        actions: Actions | None = None,
     ) -> None:
         """Create a context. poetk does this for every tool it starts.
 
@@ -84,6 +87,8 @@ class ToolContext[C: BaseModel]:
                 the tool first accesses it.
             hotkeys: Registers the tool's global hotkeys. Without it,
                 `add_hotkey` always fails.
+            actions: The actions of all tools. Without it, the tool only sees
+                its own.
         """
         self._name = name
         self._config = config
@@ -91,6 +96,7 @@ class ToolContext[C: BaseModel]:
         self._overlay = overlay
         self._data_dir = data_dir
         self._hotkeys = hotkeys or _NoHotkeys()
+        self._actions = actions or Actions()
         self._tool_id = tool_id
         self._panel: Panel | None = None
         self._extra_panels: list[Panel] = []
@@ -277,6 +283,56 @@ class ToolContext[C: BaseModel]:
                 another program or the overlay's mode toggle.
         """
         return self._keep(self._hotkeys.add(shortcut, handler))
+
+    def add_action(
+        self, option: str, handler: Callable[[], None]
+    ) -> Callable[[], None]:
+        """Let other tools offer what a hotkey of this tool does, see `actions`.
+
+        For example, the player can put it in the Clipboard's radial menu. This
+        works without a key, so add the action whether or not the player set
+        one. `add_hotkey` still has to register the key.
+
+        Args:
+            option: The name of the `Hotkey` option in the tool's options. The
+                action has its title.
+            handler: Does what the hotkey does.
+
+        Returns:
+            A function that removes the action. Actions are also removed when
+            the tool stops.
+
+        Raises:
+            ValueError: If the tool has no such option, or already added an
+                action for it.
+        """
+        field = self._config.model.model_fields.get(option)
+        if field is None:
+            raise ValueError(f"{self._name} has no option {option!r}.")
+        action = Action(
+            id=f"{self._tool_id}.{option}",
+            tool=self._name,
+            title=field_title(option, field),
+            run=handler,
+        )
+        return self._keep(self._actions.add(action))
+
+    @property
+    def actions(self) -> Sequence[Action]:
+        """What the hotkeys of all running tools do, see `add_action`.
+
+        They come and go as tools start and stop. See `on_actions_changed` to
+        follow changes.
+        """
+        return self._actions.all
+
+    def on_actions_changed(self, handler: Callable[[], None]) -> Callable[[], None]:
+        """Call ``handler`` whenever `actions` changes.
+
+        Returns:
+            A function that cancels it, like `subscribe`.
+        """
+        return self._keep(self._actions.on_changed(handler))
 
     @property
     def mode(self) -> OverlayMode:

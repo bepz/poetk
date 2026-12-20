@@ -238,6 +238,9 @@ class CampaignGuide(Tool[CampaignGuideConfig]):
         self._remove_hotkeys: list[Callable[[], None]] = []
         self._hotkeys: tuple[str | None, ...] | None = None
         self._set_hotkeys(self.context.config)
+        self.context.add_action("next_step_hotkey", lambda: self._move(1))
+        self.context.add_action("previous_step_hotkey", lambda: self._move(-1))
+        self.context.add_action("dismiss_hotkey", self._dismiss_level_notes)
         self._open_route(self.context.config.route_file)
 
     def start_over(self) -> None:

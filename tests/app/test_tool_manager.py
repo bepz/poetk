@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-from poetk import NoConfig, Tool
+from poetk import Hotkey, NoConfig, Tool
 from poetk.app.global_config import GlobalConfig
 from poetk.app.hotkey import GlobalHotkeys
 from poetk.app.tool_manager import ToolManager
@@ -209,3 +209,50 @@ def test_tool_failing_to_stop_is_still_cleaned_up(
     assert manager.running == set()
     assert overlay.panels == []
     assert "Tool 'stop' failed to stop cleanly." in caplog.text
+
+
+class ResetConfig(BaseModel):
+    reset_hotkey: Hotkey | None = None
+
+
+class ResetTool(Tool[ResetConfig]):
+    name = "Reset"
+    config_model = ResetConfig
+
+    def start(self) -> None:
+        self.context.add_action("reset_hotkey", lambda: None)
+
+
+class ActionListTool(Tool):
+    """Shows the actions of all tools in its panel's title."""
+
+    name = "Action list"
+
+    def start(self) -> None:
+        self.context.on_actions_changed(self._show)
+        self._show()
+
+    def _show(self) -> None:
+        ids = [action.id for action in self.context.actions]
+        self.context.panel.title = ", ".join(ids)
+
+
+def test_tools_see_the_actions_of_running_tools(
+    config_store: ConfigStore,
+    client_log: ClientLog,
+    overlay: Overlay,
+    tool_data_root: Path,
+) -> None:
+    manager = ToolManager(
+        config_store,
+        client_log,
+        overlay,
+        {"list": ActionListTool, "reset": ResetTool},
+        tool_data_root,
+    )
+
+    manager.sync(ALL_ENABLED)
+    assert overlay.panels[0].title == "reset.reset_hotkey"
+
+    manager.sync(GlobalConfig(enabled_tools={"reset": False}))
+    assert overlay.panels[0].title == ""

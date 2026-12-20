@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from PySide6.QtCore import QSize
 from pytestqt.qtbot import QtBot
 
-from poetk import AreaGenerated, OverlayMode, Tool
+from poetk import Action, AreaGenerated, OverlayMode, Tool
 from poetk.hotkeys import HotkeyError
 from poetk.testing import LOG_TIME, FakeHotkeys, ToolTester
 
@@ -79,6 +79,18 @@ def test_hotkeys_are_pressed_by_the_test(tester: ToolTester[Recorder]) -> None:
     tester.hotkeys.press("Ctrl+F1")
 
     assert tool.presses == 1
+
+
+def test_actions_are_shared_with_other_tools(tester: ToolTester[Recorder]) -> None:
+    tool = tester.start()
+    tester.actions.add(Action("other.reset", "Other", "Reset", lambda: None))
+    tool.context.add_action("shortcut", tool._press)
+
+    tester.run_action("shortcut")
+
+    assert tool.presses == 1
+    ids = [action.id for action in tool.context.actions]
+    assert ids == ["other.reset", "recorder.shortcut"]
 
 
 def test_mode_changes_reach_the_tool(tester: ToolTester[Recorder]) -> None:

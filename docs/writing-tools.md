@@ -185,6 +185,9 @@ a `ToolContext`:
 | `state_file`             | Keep state that isn't an option, like progress, between sessions.  |
 | `data_dir`               | Keep the tool's own files.                                         |
 | `add_hotkey`             | React to a keyboard shortcut, even while the game has focus.       |
+| `add_action`             | Let other tools offer what a hotkey does, also without a key.      |
+| `actions`                | Find what the hotkeys of all running tools do, and run it.         |
+| `on_actions_changed`     | React when tools with actions start or stop.                       |
 | `add_layer`              | Draw over the whole screen, below the panels.                      |
 | `add_timer`              | Do something after a while, once or repeatedly, like a clock.      |
 | `add_file_watcher`       | React when files or folders change, also outside poetk.            |
@@ -223,6 +226,7 @@ and starts a clock that counts the seconds played:
         self.context.on_config_changed(self._apply_config)
         self.context.on_game_focus_changed(self._follow_focus)
         self._set_hotkey(self.context.config.reset_hotkey)
+        self.context.add_action("reset_hotkey", self.reset)
 
         self.context.add_timer(TICK_SECONDS, self.tick).start()
         self._show()
@@ -547,6 +551,30 @@ this for its reset hotkey, at the start and whenever the options change:
             self._show_status(f"Reset hotkey: {error}")
 ```
 
+### Actions
+
+Players can also use a tool's hotkeys without a key, for example from the
+[Clipboard](tools/clipboard.md)'s radial menu. For that, add an action for each
+`Hotkey` option once, when the tool starts, whether or not the player set a key:
+
+```python
+self.context.add_action("reset_hotkey", self.reset)
+```
+
+The first argument is the name of the option, whose title the action gets. A tool
+that only calls `add_hotkey` isn't offered to other tools. Leave out hotkeys that
+make no sense there, like the one that opens the Clipboard's menu itself.
+
+To offer the actions of other tools yourself, read `self.context.actions`. Each has
+an `id` to save, the name of its `tool`, a `title`, and `run` to do it. They come and
+go as the player enables and disables tools, which `on_actions_changed` tells:
+
+```python
+def _show_actions(self) -> None:
+    titles = [f"{action.tool}: {action.title}" for action in self.context.actions]
+    self._label.setText("\n".join(titles))
+```
+
 ### Radial menus
 
 A radial menu shows items in a ring around the mouse, above the game, and
@@ -713,6 +741,8 @@ in a folder of the test. Each test does what the user or the game would:
 - `tester.log` writes a line to the client log like the game does.
 - `tester.config = ...` changes the options.
 - `tester.hotkeys.press` presses one of the tool's hotkeys.
+- `tester.run_action` runs the action of one of the tool's hotkeys, and
+  `tester.actions` holds those of all tools, to add some of other tools.
 - `tester.mode` and `tester.game_focused` switch the overlay's mode and
   the game's focus.
 - `tester.panels` are the tool's panels. `tester.resize` resizes one like

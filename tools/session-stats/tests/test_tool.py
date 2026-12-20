@@ -221,3 +221,13 @@ def test_panel_has_its_icon(tester: ToolTester[SessionStatsTool]) -> None:
 
     assert panel.icon is not None
     assert panel.icon.is_file()
+
+
+def test_resets_from_other_tools_without_a_key(
+    tester: ToolTester[SessionStatsTool],
+) -> None:
+    play(tester, 30)
+
+    tester.run_action("reset_hotkey")
+
+    assert panel_texts(tester)[0] == "Played: 0:00"

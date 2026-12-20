@@ -39,6 +39,7 @@ from poetk import theme
 from poetk.options import (
     Editor,
     EditorContext,
+    field_title,
     option_editor,
     option_group,
     placeholder,
@@ -92,7 +93,7 @@ class ModelForm(QWidget):
         editor = create_editor(
             field, current, self._context, self._placeholders.get(name)
         )
-        label = QLabel(field.title or name.replace("_", " ").capitalize())
+        label = QLabel(field_title(name, field))
         label.setToolTip(field.description or "")
         editor.widget.setToolTip(field.description or "")
         self._layout.addRow(label, editor.widget)

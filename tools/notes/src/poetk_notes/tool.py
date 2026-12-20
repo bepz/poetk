@@ -135,6 +135,7 @@ class Notes(Tool[NotesConfig]):
         self._hotkey: str | None = None
         self._remove_hotkey: Callable[[], None] | None = None
         self._set_hotkey(self.context.config)
+        self.context.add_action("toggle_hotkey", self._toggle_note_panels)
         self.context.on_mode_changed(self._apply_mode)
         for shown in self._state.panels:
             self._add_note_panel(shown)

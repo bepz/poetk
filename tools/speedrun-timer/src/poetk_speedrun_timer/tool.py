@@ -131,6 +131,8 @@ class SpeedrunTimer(Tool[SpeedrunTimerConfig]):
         self._remove_hotkeys: list[Callable[[], None]] = []
         self._hotkeys: tuple[str | None, str | None] | None = None
         self._set_hotkeys(self.context.config)
+        self.context.add_action("start_pause_hotkey", self._toggle)
+        self.context.add_action("finish_hotkey", self._finish)
         self._changed()
 
     def stop(self) -> None:

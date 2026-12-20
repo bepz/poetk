@@ -493,6 +493,15 @@ class TestHotkeys:
         hotkeys.press("Ctrl+F2")
         assert with_hotkeys.timer.state is TimerState.FINISHED
 
+    def test_other_tools_start_and_finish_without_keys(
+        self, tester: ToolTester[SpeedrunTimer], tool: SpeedrunTimer
+    ) -> None:
+        tester.run_action("start_pause_hotkey")
+        assert tool.timer.state is TimerState.RUNNING
+
+        tester.run_action("finish_hotkey")
+        assert tool.timer.state is TimerState.FINISHED
+
     def test_no_hotkeys_by_default(
         self, tool: SpeedrunTimer, hotkeys: FakeHotkeys
     ) -> None:

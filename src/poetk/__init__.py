@@ -7,6 +7,7 @@ change without notice.
 """
 
 from poetk import game_data, theme
+from poetk.actions import Action
 from poetk.client_log import (
     AfkModeChanged,
     AreaEntered,
@@ -45,6 +46,7 @@ from poetk.zones import (
 
 __all__ = [
     "TOWN_ICON",
+    "Action",
     "AfkModeChanged",
     "AreaEntered",
     "AreaGenerated",
