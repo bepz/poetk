@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from poetk_craft_assist import tool as tool_module
+from poetk_craft_assist.panel import LIST_HEIGHT, CraftView
 from poetk_craft_assist.tool import (
     NO_HOTKEY_HINT,
     NOTHING_COPIED,
@@ -12,8 +13,9 @@ from poetk_craft_assist.tool import (
     CraftAssist,
     CraftAssistConfig,
 )
+from pytestqt.qtbot import QtBot
 
-from poetk import League
+from poetk import League, OverlayMode
 from poetk.testing import ToolTester
 
 AMULET = """\
@@ -23,6 +25,8 @@ Distorted Amulet
 --------
 Item Level: 75
 """
+MIRROR = "Metadata/Items/Currency/CurrencyDuplicate"
+TRANSMUTATION = "Metadata/Items/Currency/CurrencyUpgradeToMagic"
 REGAL_ORB = "Metadata/Items/Currency/CurrencyUpgradeMagicToRare"
 MAGIC_AMULET = """\
 Item Class: Amulets
@@ -113,6 +117,36 @@ def test_hotkey_shows_and_logs_the_item(
     assert tool.view.item.name.text() == "Distorted Amulet"
     crafts = [button.text() for button in tool.view.crafts.buttons.values()]
     assert "Orb of Transmutation" in crafts
+
+
+@pytest.fixture
+def tall_view(
+    tester: ToolTester[CraftAssist], tool: CraftAssist, reader: FakeReader, qtbot: QtBot
+) -> CraftView:
+    """The view of an amulet, on a panel that the user made much taller."""
+    reader.item = AMULET
+    tester.hotkeys.press("Ctrl+D")
+    tester.show()
+    tester.mode = OverlayMode.INTERACTIVE
+    (panel,) = tester.panels
+    tester.resize(panel, (600, 750))
+    qtbot.waitUntil(lambda: tester.frame(panel).height() == 750)
+    return tool.view
+
+
+def test_labels_stay_together_on_a_resized_panel(
+    tall_view: CraftView, qtbot: QtBot
+) -> None:
+    tall_view.crafts.buttons[MIRROR].click()
+
+    assert tall_view.outcomes.list.isHidden()
+    qtbot.waitUntil(lambda: tall_view.height() <= tall_view.sizeHint().height())
+
+
+def test_list_fills_a_resized_panel(tall_view: CraftView, qtbot: QtBot) -> None:
+    tall_view.crafts.buttons[TRANSMUTATION].click()
+
+    qtbot.waitUntil(lambda: tall_view.outcomes.list.height() > LIST_HEIGHT)
 
 
 def test_another_league_updates_the_shown_item(

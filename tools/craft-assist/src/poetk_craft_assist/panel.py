@@ -454,7 +454,7 @@ class OutcomeView(QWidget):
         layout.addWidget(self.description)
         layout.addLayout(self._omens)
         layout.addWidget(self.target)
-        layout.addWidget(self.list, 1)
+        layout.addWidget(self.list)
         layout.addWidget(self.note)
 
     def show_craft(self, craft: Craft, copied: CopiedItem) -> None:
@@ -556,7 +556,7 @@ class CraftView(QWidget):
         layout.addWidget(self.item)
         layout.addWidget(self.crafts)
         layout.addWidget(self.note)
-        layout.addWidget(self.outcomes, 1)
+        layout.addWidget(self.outcomes)
         self._copied: CopiedItem | None = None
         self.crafts.picked_changed.connect(self._show_outcomes)
         self.hide()
