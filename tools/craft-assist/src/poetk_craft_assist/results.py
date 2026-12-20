@@ -101,7 +101,8 @@ def removable(copied: CopiedItem, effect: OmenEffect) -> Sequence[CopiedMod]:
     mods = [
         mod
         for mod in copied.mods
-        if not mod.mod.fractured
+        if mod.mod.mod.kind != "corrupted"
+        and not mod.mod.fractured
         and effect.removes in (None, mod.mod.mod.kind)
         and (mod.mod.desecrated or not effect.removes_desecrated)
     ]

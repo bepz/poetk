@@ -76,6 +76,12 @@ This works for:
   afterwards: if all suffixes are taken, an essence that adds a suffix removes a suffix.
   This is an assumption, and the panel says so where it matters.
 
+- Fracturing Orbs, which lock one of the mods
+- Divine Orbs: the mods whose numbers change
+- Catalysts: the mods that their quality strengthens
+- Vaal Orbs: the enchantments that the item can get. Other results are possible too.
+- Orbs of Sacrifice and Vaal Siphoners, which remove a mod of a corrupted item
+
 For everything else, you only see the game's description.
 
 Below the description are the omens that change the mods which the item loses or gets.

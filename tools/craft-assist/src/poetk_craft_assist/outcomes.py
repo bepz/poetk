@@ -5,7 +5,7 @@ from dataclasses import replace
 from functools import partial
 
 from poetk import game_data
-from poetk_craft_assist import rolling
+from poetk_craft_assist import own_mods, rolling
 from poetk_craft_assist.certain_mods import use_essence
 from poetk_craft_assist.item_text import CopiedItem
 from poetk_craft_assist.omens import OmenEffect, combined
@@ -120,6 +120,15 @@ _USES: Mapping[
     "transmute_to_rare": _make_rare,
     "reroll": _replace,
     "remove_random_mod": _remove,
+    "fracture_random_mod": own_mods.fracture,
+    "reroll_mod_values": own_mods.reroll_values,
+    "add_alternate_quality": own_mods.add_quality,
+    "corrupt_item": own_mods.corrupt,
+    "incursion_mutate_corruption_enchant_weapon": own_mods.sacrifice,
+    "incursion_mutate_corruption_enchant_armour": own_mods.sacrifice,
+    "incursion_mutate_corruption_enchant_jewellery": own_mods.sacrifice,
+    "incursion_mutate_corruption_enchant_jewel": own_mods.sacrifice,
+    "apply_incubator": own_mods.siphon,
 }
 """What using a currency does, by `Currency.action`."""
 

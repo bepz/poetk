@@ -63,3 +63,13 @@ def test_the_tag_of_a_bone_allows_more_mods() -> None:
     with_tag = rollable_mods(RING, 80, domain="desecrated", item_tag=altered.item_tag)
 
     assert set(with_tag) > set(without)
+
+
+def test_corrupting_adds_enchantments_for_the_base() -> None:
+    amulet = game_data.corruption_mods(base("Gold Amulet"))
+    ruby = game_data.corruption_mods(base("Ruby"))
+
+    assert {mod.kind for mod in (*amulet, *ruby)} == {"corrupted"}
+    assert "CorruptionLifeLeech1" in {mod.id for mod in amulet}
+    assert "CorruptionJewelStrength1" in {mod.id for mod in ruby}
+    assert {mod.id for mod in amulet}.isdisjoint(mod.id for mod in ruby)

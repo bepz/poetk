@@ -60,7 +60,7 @@ from poetk.game_data._models import (
     Translation,
     Weights,
 )
-from poetk.game_data._rolls import rollable_mods
+from poetk.game_data._rolls import corruption_mods, rollable_mods
 from poetk.game_data._usage import obstacle, omens_for, usable_on
 
 __all__ = [
@@ -92,6 +92,7 @@ __all__ = [
     "augments",
     "base_items",
     "class_groups",
+    "corruption_mods",
     "currency",
     "essences",
     "mods",

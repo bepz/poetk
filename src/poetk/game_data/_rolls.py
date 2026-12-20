@@ -6,6 +6,7 @@ from functools import cache
 from poetk.game_data._files import mods
 from poetk.game_data._models import BaseItem, Mod
 
+CORRUPTED = "corrupted"
 DESECRATED = "desecrated"
 
 
@@ -51,13 +52,24 @@ def rollable_mods(
     ]
 
 
+def corruption_mods(base: BaseItem) -> Sequence[Mod]:
+    """The enchantments that an item of the type ``base`` can get when corrupted."""
+    return [
+        mod
+        for mod in mods().values()
+        if mod.kind == CORRUPTED
+        and mod.domain == base.domain
+        and _is_allowed(mod, frozenset(base.tags))
+    ]
+
+
 @cache
 def _allowed_mods(domain: str, tags: Set[str]) -> Sequence[Mod]:
     """The prefixes and suffixes of ``domain`` for items with ``tags``."""
     return tuple(
         mod
         for mod in mods().values()
-        if mod.domain == domain and mod.kind != "corrupted" and _is_allowed(mod, tags)
+        if mod.domain == domain and mod.kind != CORRUPTED and _is_allowed(mod, tags)
     )
 
 

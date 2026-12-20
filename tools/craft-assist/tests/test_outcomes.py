@@ -2,6 +2,7 @@ import pytest
 from poetk_craft_assist.certain_mods import MAKES_ROOM
 from poetk_craft_assist.item_text import CopiedItem, parse_item
 from poetk_craft_assist.outcomes import BORROWED, CREDITS, INCOMPLETE, outcomes_of
+from poetk_craft_assist.own_mods import CORRUPTS, IMPLICITS, NOTHING_TO_ENHANCE
 from poetk_craft_assist.results import (
     NOTHING_FITS,
     NOTHING_TO_REMOVE,
@@ -370,3 +371,77 @@ def test_greater_omens_change_no_more_than_possible() -> None:
 
     assert titles(addition) == ["Adds one of"]
     assert removed(removal) == {"Hale": 1}
+
+
+ENCHANTMENT = "{ Corruption Enhancement }\n+13(10-15) to Strength"
+
+
+def test_fracturing_orb_locks_one_of_the_mods() -> None:
+    desecrated = ARMOUR.replace("{ ", "{ Desecrated ")
+
+    outcomes = use("Fracturing Orb", amulet("Rare", LIFE, desecrated, *SUFFIXES))
+
+    assert titles(outcomes) == ["Fractures one of"]
+    assert removed(outcomes) == dict.fromkeys(
+        ["Hale", "of the Whelpling", "of the Seal", "of the Cloud"], 0.25
+    )
+
+
+def test_divine_orb_rerolls_all_numbers_but_those_of_fractured_mods() -> None:
+    fractured = FIRE.replace("{ ", "{ Fractured ")
+
+    outcomes = use("Divine Orb", amulet("Rare", LIFE, ARMOUR, fractured))
+
+    assert titles(outcomes) == ["Rerolls the numbers of"]
+    assert removed(outcomes) == {"Hale": 1, "Layered": 1}
+    assert outcomes.notes == (IMPLICITS,)
+
+
+def test_mods_of_unique_items_arent_known() -> None:
+    divine = game_data.currency()["Metadata/Items/Currency/CurrencyModValues"]
+
+    assert outcomes_of(divine, amulet("Unique")) is None
+
+
+def test_catalyst_strengthens_the_mods_of_its_type() -> None:
+    copied = amulet("Rare", LIFE, FIRE)
+
+    life = use("Flesh Catalyst", copied)
+    mana = use("Neural Catalyst", copied)
+
+    assert titles(life) == ["Strengthens"]
+    assert removed(life) == {"Hale": 1}
+    assert mana == Outcomes((), (NOTHING_TO_ENHANCE,))
+
+
+def test_vaal_orb_can_add_an_enchantment() -> None:
+    outcomes = use("Vaal Orb", amulet("Rare", LIFE))
+
+    assert titles(outcomes) == ["Can add one of"]
+    assert {family.kind for family in added(outcomes)} == {"corrupted"}
+    assert chances(outcomes) == {}
+    assert outcomes.notes == (CORRUPTS,)
+
+
+def test_vaal_orb_is_unpredictable_without_enchantments() -> None:
+    head = "Item Class: Waystones\nRarity: Normal\nWaystone (Tier 1)"
+    vaal = game_data.currency()["Metadata/Items/Currency/CurrencyCorrupt"]
+
+    assert outcomes_of(vaal, parse_item(f"{head}\n--------\nItem Level: 65")) is None
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Kamasa's Orb of Sacrifice", ["Upgrades one of", "Removes one of"]),
+        ("Vaal Siphoner", ["Removes one of"]),
+    ],
+)
+def test_some_currency_costs_a_corrupted_item_a_mod(
+    name: str, expected: list[str]
+) -> None:
+    outcomes = use(name, amulet("Rare", ENCHANTMENT, LIFE, FIRE, "Corrupted"))
+
+    assert titles(outcomes) == expected
+    assert len(outcomes.groups[-1].results) == 2
+    assert removed(outcomes)["Hale"] == 0.5

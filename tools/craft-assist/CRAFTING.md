@@ -70,7 +70,7 @@ Corrupted, sanctified and mirrored items can't be changed at all.
 | Exalted | rare, room on a side | adds a mod; omens can rule out a side |
 | Chaos | rare | removes a random mod that isn't fractured, adds one |
 | Annulment | magic or rare | removes a random mod; the Light omen only desecrated ones |
-| Divine | magic or rare with mods | rerolls values within their tiers |
+| Divine | magic, rare or unique | rerolls values within their tiers, not those of fractured mods |
 | Fracturing | rare, not fractured, 4 or more mods that can fracture | fractures a random mod, each 1 in N; desecrated mods can't |
 | Vaal | | corrupts it: enchantments from the base's corruption pool |
 | Essences and alloys | Lesser to Greater: magic. Perfect, corrupted and alloys: rare | magic: makes it rare with the essence's mod. Rare: replaces a random mod with it |
@@ -160,6 +160,8 @@ both leave room, the rules follow other sources:
 | Homogenising omens add a mod that has a tag in common with one on the item, such as *fire* | assumed: the game only says "of the same type as an existing Modifier" |
 | The Alchemy omens give the most prefixes or suffixes that the base allows, and the rest of the 4 mods on the other side | the omens' descriptions; the 4 mods are from the orb's |
 | Omens that change different things work together, such as Whittling and Sinistral Erasure | assumed |
+| Divine Orbs don't change fractured mods | guides say that nothing but reforging can change them |
+| Divine Orbs also reroll implicit mods | the Omen of the Blessed makes them reroll *only* these |
 | A second crafted mod is refused | confirmed by a player; the game says that an item can only have one |
 | Mirrors work on "an equipable non-unique item", so not on waystones | directions |
 | Baubles work on "a flask", not on charms | directions; confirmed by a player |
