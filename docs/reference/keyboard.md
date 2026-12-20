@@ -4,3 +4,4 @@
     options:
       members:
         - press_keys
+        - hold_keys

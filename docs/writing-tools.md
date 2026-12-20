@@ -577,14 +577,22 @@ def _show_actions(self) -> None:
 
 ### Pressing keys
 
-`press_keys` presses key combinations for the player, for example to copy the
-item under the mouse with the game's own shortcut:
+`press_keys` presses key combinations for the player, for example to paste a text:
 
 ```python
 from poetk import press_keys
 
 if self.context.game_focused:
-    press_keys("Ctrl+Alt+C")
+    press_keys("Ctrl+V")
+```
+
+It lets go of the keys right away, which the game can miss for keys that do
+something as long as they are down. Alt, for example, shows the details of an item.
+Use `hold_keys` for these. It copies the item under the mouse with the game's own
+shortcut, and lets go after 50 milliseconds:
+
+```python
+hold_keys("Ctrl+Alt+C", 50)
 ```
 
 The keys go to the program that has the focus, so check that it is the game. Keys

@@ -16,8 +16,9 @@ class FakeGame:
         self.copies: list[str] = []
         self.pressed: list[str] = []
 
-    def press_keys(self, *combinations: str) -> None:
-        self.pressed += combinations
+    def hold_keys(self, combination: str, duration_ms: int) -> None:
+        assert duration_ms > 0
+        self.pressed.append(combination)
         for text in self.copies:
             QGuiApplication.clipboard().setText(text)
 
@@ -25,7 +26,7 @@ class FakeGame:
 @pytest.fixture
 def game(monkeypatch: pytest.MonkeyPatch) -> FakeGame:
     game = FakeGame()
-    monkeypatch.setattr(reader_module, "press_keys", game.press_keys)
+    monkeypatch.setattr(reader_module, "hold_keys", game.hold_keys)
     return game
 
 

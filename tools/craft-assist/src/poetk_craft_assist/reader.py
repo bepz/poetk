@@ -9,10 +9,14 @@ from collections.abc import Callable
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QGuiApplication
 
-from poetk import press_keys
+from poetk import hold_keys
 
 COPY_SHORTCUT = "Ctrl+Alt+C"
 """The game's shortcut to copy an item with the details of its mods."""
+
+HOLD_MS = 50
+"""How long to hold the shortcut. If it comes up at once, the game misses that Alt
+is no longer held, and goes on showing the details of items."""
 
 TIMEOUT_MS = 500
 """How long the game has to copy the item. It doesn't without one to copy."""
@@ -41,7 +45,7 @@ class ItemReader:
         self._previous = self._clipboard.text()
         self._clipboard.dataChanged.connect(self._copied)
         self._timeout.start()
-        press_keys(COPY_SHORTCUT)
+        hold_keys(COPY_SHORTCUT, HOLD_MS)
 
     def stop(self) -> None:
         """Stop waiting for the game, so that nothing else is taken for an item."""

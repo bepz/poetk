@@ -1,13 +1,15 @@
 """Pressing keys for the player, so that the game does something.
 
-Keys are pressed with Windows' ``SendInput``, all at once, so they arrive in
-order and without gaps.
+Keys are pressed with Windows' ``SendInput``. `press_keys` sends them all at once, so
+they arrive in order and without gaps. `hold_keys` gives the game time to notice.
 """
 
 import sys
-from collections.abc import Sequence, Set
+from collections.abc import Iterable, Sequence, Set
 from dataclasses import dataclass
 from typing import Protocol
+
+from PySide6.QtCore import QTimer
 
 from poetk.hotkeys import (
     MOD_ALT,
@@ -76,6 +78,47 @@ def press_keys(*combinations: str) -> None:
     backend.send(_events(shortcuts, held))
 
 
+def hold_keys(combination: str, duration_ms: int) -> None:
+    """Press a key combination, and let go of it after ``duration_ms``.
+
+    Use it instead of `press_keys` for what the game does as long as a key is
+    down: it can miss that a key came up right after it went down, and then goes
+    on as if it was still held.
+
+    This returns right away, and the keys come up later. Those that the player
+    holds themselves stay down, except for modifiers that aren't in
+    ``combination``: these have to be pressed again.
+
+    Only Windows is supported. Elsewhere, this does nothing.
+
+    Args:
+        combination: What to press, see `press_keys`.
+        duration_ms: How long to hold it, in milliseconds.
+
+    Raises:
+        HotkeyError: If ``combination`` isn't a supported combination.
+    """
+    shortcut = _parse(combination)
+    backend = _create_backend()
+    if backend is None:
+        return
+    keys = _keys(shortcut)
+    held = {key for key in _HELD_WITH_OTHERS.union(keys) if backend.is_held(key)}
+    backend.send([*_up(sorted(held)), *_down(keys)])
+    players = held & _HELD_WITH_OTHERS.intersection(keys)
+    QTimer.singleShot(duration_ms, lambda: _let_go(backend, keys, players))
+
+
+def _let_go(backend: _Backend, keys: Sequence[int], players: Set[int]) -> None:
+    """Let go of ``keys``, but not of those of ``players`` that are still held.
+
+    The player can have let go of some in the meantime. Pressing them again
+    instead would leave them stuck then.
+    """
+    still_held = {key for key in players if backend.is_held(key)}
+    backend.send(_up(key for key in reversed(keys) if key not in still_held))
+
+
 def _parse(combination: str) -> Shortcut:
     if combination == _ENTER:
         return Shortcut(modifiers=0, virtual_key=VK_RETURN)
@@ -84,19 +127,29 @@ def _parse(combination: str) -> Shortcut:
 
 def _events(shortcuts: Sequence[Shortcut], held: Set[int]) -> Sequence[KeyEvent]:
     """Press ``shortcuts`` as if no key was ``held``, and hold modifiers again."""
-    events = [KeyEvent(key, down=False) for key in sorted(held)]
+    events = _up(sorted(held))
     for shortcut in shortcuts:
-        keys = [
-            key
-            for modifier, key in _MODIFIER_KEYS.items()
-            if shortcut.modifiers & modifier
-        ]
-        keys.append(shortcut.virtual_key)
-        events += [KeyEvent(key, down=True) for key in keys]
-        events += [KeyEvent(key, down=False) for key in reversed(keys)]
+        keys = _keys(shortcut)
+        events += [*_down(keys), *_up(reversed(keys))]
     # The player can press a hotkey again without letting go of its modifiers.
-    events += [KeyEvent(key, down=True) for key in sorted(held & _HELD_WITH_OTHERS)]
+    events += _down(sorted(held & _HELD_WITH_OTHERS))
     return events
+
+
+def _keys(shortcut: Shortcut) -> Sequence[int]:
+    """The keys of ``shortcut`` in the order to press them, modifiers first."""
+    modifiers = [
+        key for modifier, key in _MODIFIER_KEYS.items() if shortcut.modifiers & modifier
+    ]
+    return [*modifiers, shortcut.virtual_key]
+
+
+def _down(keys: Iterable[int]) -> list[KeyEvent]:
+    return [KeyEvent(key, down=True) for key in keys]
+
+
+def _up(keys: Iterable[int]) -> list[KeyEvent]:
+    return [KeyEvent(key, down=False) for key in keys]
 
 
 def _create_backend() -> _Backend | None:
