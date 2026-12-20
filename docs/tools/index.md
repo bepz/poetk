@@ -6,7 +6,7 @@ the switch behind its name to enable it.
 | Tool                                  | What it does                                                         |
 | ------------------------------------- | -------------------------------------------------------------------- |
 | [Campaign Guide](campaign-guide.md)   | Follows your own route through the campaign, with notes for each zone and level. |
-| [Clipboard](clipboard.md)             | Keeps texts like chat commands and writes them into the game from a radial menu. |
+| [Clipboard](clipboard.md)             | Keeps texts like chat commands and writes them into the game from a radial menu, which also holds hotkeys of other tools. |
 | [Economy](economy.md)                 | Searches the prices of the currency exchange, as poe.ninja collects them. |
 | [Notes](notes.md)                     | Shows your Markdown notes while you play, and lets you write and manage them on the overlay. |
 | [Session Stats](session-stats.md)     | Shows how long you've played this session, your deaths, levels gained and areas entered. |

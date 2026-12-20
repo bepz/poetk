@@ -1,17 +1,31 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from importlib.metadata import entry_points
 from pathlib import Path
 
 import pytest
 from poetk_clipboard import tool as tool_module
-from poetk_clipboard.entries import Entries, Entry
-from poetk_clipboard.panel import SEND_HINT, TEXT_HINT, EntriesEditor
-from poetk_clipboard.tool import NO_HOTKEY_HINT, NO_TEXTS, Clipboard, ClipboardConfig
+from poetk_clipboard.entries import Entries, Entry, ToolHotkey
+from poetk_clipboard.panel import (
+    HOTKEY_HINT,
+    SEND_HINT,
+    TEXT_HINT,
+    WRITE_TEXT,
+    EntriesEditor,
+)
+from poetk_clipboard.tool import (
+    ACTION_DELAY_MS,
+    NO_HOTKEY_HINT,
+    NO_TEXTS,
+    Clipboard,
+    ClipboardConfig,
+)
 from PySide6.QtCore import QModelIndex, Qt, qInstallMessageHandler
 from pytestqt.qtbot import QtBot
 
-from poetk import OverlayMode, RadialItem, StateFile
+from poetk import Action, OverlayMode, RadialItem, StateFile
 from poetk.testing import ToolTester
+
+RESET = ToolHotkey(action="stats.reset", title="Reset")
 
 
 class FakeKeyboard:
@@ -58,6 +72,19 @@ def clipboard(tester: ToolTester[Clipboard], saved: StateFile[Entries]) -> Clipb
 
 def menu_labels(tool: Clipboard) -> list[str]:
     return [item.label for item in tool.menu.items]
+
+
+def action_choices(tool: Clipboard) -> list[str]:
+    picker = tool.editor.hotkey
+    return [picker.itemText(row) for row in range(picker.count())]
+
+
+def choose_action(tool: Clipboard, text: str) -> None:
+    """Choose ``text`` in the list of actions, like the user does."""
+    picker = tool.editor.hotkey
+    row = picker.findText(text)
+    picker.setCurrentIndex(row)
+    picker.activated.emit(row)
 
 
 def test_is_registered_as_poetk_tool() -> None:
@@ -236,7 +263,7 @@ def test_icons_tell_sending_texts_apart(clipboard: Clipboard) -> None:
     assert editor.list.item(1).toolTip() == SEND_HINT
 
 
-def test_label_comes_before_the_text(
+def test_tab_goes_from_the_label_over_the_action_to_the_text(
     tester: ToolTester[Clipboard], clipboard: Clipboard, qtbot: QtBot
 ) -> None:
     editor = clipboard.editor
@@ -247,6 +274,8 @@ def test_label_comes_before_the_text(
 
     editor.label.setFocus()
     qtbot.keyClick(editor.label, Qt.Key.Key_Tab)
+    qtbot.waitUntil(lambda: editor.hotkey.hasFocus())
+    qtbot.keyClick(editor.hotkey, Qt.Key.Key_Tab)
     qtbot.waitUntil(lambda: editor.text.hasFocus())
 
 
@@ -270,3 +299,120 @@ def test_panels_have_their_icons(
 
     assert len(icons) == 1
     assert all(icon is not None and icon.is_file() for icon in icons)
+
+
+class TestToolHotkeys:
+    """The hotkeys of other tools, used without pressing their keys."""
+
+    @pytest.fixture
+    def runs(self) -> list[str]:
+        """The titles of the actions run."""
+        return []
+
+    @pytest.fixture
+    def stop_stats(
+        self, tester: ToolTester[Clipboard], runs: list[str]
+    ) -> Callable[[], None]:
+        """Let other tools run, and return what stops Session Stats."""
+        tester.actions.add(
+            Action("timer.finish", "Timer", "Finish", lambda: runs.append("Finish"))
+        )
+        return tester.actions.add(
+            Action("stats.reset", "Stats", "Reset", lambda: runs.append("Reset"))
+        )
+
+    @pytest.fixture
+    def with_reset(
+        self, stop_stats: Callable[[], None], clipboard: Clipboard
+    ) -> Clipboard:
+        """The Clipboard, with a third entry that resets Session Stats."""
+        clipboard.editor.new.click()
+        choose_action(clipboard, "  Reset")
+        return clipboard
+
+    def test_hotkeys_are_grouped_by_tool(
+        self, stop_stats: Callable[[], None], clipboard: Clipboard
+    ) -> None:
+        assert action_choices(clipboard) == [
+            WRITE_TEXT,
+            "Stats",
+            "  Reset",
+            "Timer",
+            "  Finish",
+        ]
+        assert clipboard.editor.hotkey.currentText() == WRITE_TEXT
+
+    def test_chosen_hotkey_is_saved_and_listed(
+        self, with_reset: Clipboard, saved: StateFile[Entries]
+    ) -> None:
+        assert saved.load().entries[-1] == Entry(hotkey=RESET)
+        assert menu_labels(with_reset) == ["/hideout", "Trade", "Reset"]
+        assert with_reset.editor.list.item(2).toolTip() == HOTKEY_HINT
+
+    def test_item_runs_the_hotkey_without_a_key(
+        self,
+        with_reset: Clipboard,
+        tester: ToolTester[Clipboard],
+        runs: list[str],
+        keyboard: FakeKeyboard,
+        qtbot: QtBot,
+    ) -> None:
+        assert tester.hotkeys.handlers == {}
+        with_reset.menu.open()
+
+        with_reset.menu._window.click(2)
+
+        qtbot.waitUntil(lambda: runs == ["Reset"])
+        assert keyboard.written == []
+
+    def test_text_fields_show_only_for_texts(self, with_reset: Clipboard) -> None:
+        editor = with_reset.editor
+        assert editor.text.isHidden()
+        assert editor.send.isHidden()
+
+        editor.list.setCurrentRow(0)
+        assert not editor.text.isHidden()
+        assert editor.hotkey.currentText() == WRITE_TEXT
+
+        editor.list.setCurrentRow(2)
+        assert editor.hotkey.currentText() == "  Reset"
+
+    def test_entry_can_write_a_text_again(
+        self, with_reset: Clipboard, saved: StateFile[Entries]
+    ) -> None:
+        choose_action(with_reset, WRITE_TEXT)
+
+        assert saved.load().entries[-1] == Entry()
+        assert not with_reset.editor.text.isHidden()
+
+    def test_hotkey_of_a_stopped_tool_waits_for_it(
+        self,
+        with_reset: Clipboard,
+        stop_stats: Callable[[], None],
+        tester: ToolTester[Clipboard],
+        saved: StateFile[Entries],
+    ) -> None:
+        stop_stats()
+
+        assert [item.enabled for item in with_reset.menu.items] == [True, True, False]
+        assert with_reset.editor.hotkey.currentText() == "Reset (tool is off)"
+        assert saved.load().entries[-1] == Entry(hotkey=RESET)
+
+        tester.actions.add(Action("stats.reset", "Stats", "Reset", lambda: None))
+
+        assert with_reset.menu.items[2].enabled
+        assert with_reset.editor.hotkey.currentText() == "  Reset"
+
+    def test_tool_that_stops_after_the_choice_is_left_alone(
+        self,
+        with_reset: Clipboard,
+        stop_stats: Callable[[], None],
+        runs: list[str],
+        qtbot: QtBot,
+    ) -> None:
+        with_reset._chosen(with_reset.menu.items[2])
+
+        stop_stats()
+
+        qtbot.wait(2 * ACTION_DELAY_MS)
+        assert runs == []

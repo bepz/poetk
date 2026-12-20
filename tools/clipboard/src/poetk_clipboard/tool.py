@@ -1,8 +1,9 @@
-"""The Clipboard tool: saved texts, written into the game from a radial menu."""
+"""The Clipboard tool: saved texts and tools' hotkeys, in a radial menu."""
 
 from collections.abc import Callable
 
 from pydantic import BaseModel, Field
+from PySide6.QtCore import QTimer
 
 from poetk import Hotkey, HotkeyError, RadialItem, Tool
 from poetk_clipboard.entries import Entries, Entry
@@ -11,6 +12,10 @@ from poetk_clipboard.panel import PANEL_ICON, EntriesEditor
 
 NO_TEXTS = "No texts yet"
 """Shown in the menu while there is nothing to choose."""
+
+ACTION_DELAY_MS = 50
+"""A moment for the game to take the focus back, and to notice that the mouse is
+back where it was, e.g. over an item, before a tool's hotkey does its work."""
 
 NO_HOTKEY_HINT = "Set a hotkey in the options to open the menu while you play."
 
@@ -26,7 +31,7 @@ class ClipboardConfig(BaseModel):
 
 
 class Clipboard(Tool[ClipboardConfig]):
-    """Keeps texts, and writes the one the player picks from a radial menu."""
+    """Writes the text, or uses the hotkey, that the player picks from a radial menu."""
 
     name = "Clipboard"
     config_model = ClipboardConfig
@@ -37,6 +42,7 @@ class Clipboard(Tool[ClipboardConfig]):
         self.keyboard = Keyboard()
 
         self.editor = EntriesEditor()
+        self.editor.show_actions(self.context.actions)
         self.editor.show_entries(self._state_file.load().entries)
         self.editor.changed.connect(self._changed)
         # Shown in interactive mode only, where the texts can be edited.
@@ -49,12 +55,25 @@ class Clipboard(Tool[ClipboardConfig]):
         self._remove_hotkey: Callable[[], None] = lambda: None
         self.context.on_config_changed(self._set_hotkey)
         self._set_hotkey(self.context.config)
+        self.context.on_actions_changed(self._actions_changed)
 
     def _menu_items(self) -> list[RadialItem]:
-        entries = [entry for entry in self.editor.entries if entry.text]
+        entries = [entry for entry in self.editor.entries if entry.text or entry.hotkey]
         if not entries:
             return [RadialItem(NO_TEXTS, enabled=False)]
-        return [RadialItem(entry.title, value=entry) for entry in entries]
+        return [
+            RadialItem(entry.title, value=entry, enabled=self._is_usable(entry))
+            for entry in entries
+        ]
+
+    def _is_usable(self, entry: Entry) -> bool:
+        """Whether ``entry`` is a text, or a hotkey of a tool that runs."""
+        running = {action.id for action in self.context.actions}
+        return entry.hotkey is None or entry.hotkey.action in running
+
+    def _actions_changed(self) -> None:
+        self.editor.show_actions(self.context.actions)
+        self.menu.items = self._menu_items()
 
     def _changed(self) -> None:
         self._state_file.save(Entries(entries=self.editor.entries))
@@ -62,7 +81,17 @@ class Clipboard(Tool[ClipboardConfig]):
 
     def _chosen(self, item: RadialItem) -> None:
         entry: Entry = item.value
-        self.keyboard.write(entry.text, send=entry.send)
+        if entry.hotkey is None:
+            self.keyboard.write(entry.text, send=entry.send)
+            return
+        action_id = entry.hotkey.action
+        QTimer.singleShot(ACTION_DELAY_MS, lambda: self._run_action(action_id))
+
+    def _run_action(self, action_id: str) -> None:
+        # Looked up only now, as the tool may have stopped in the meantime.
+        for action in self.context.actions:
+            if action.id == action_id:
+                action.run()
 
     def _set_hotkey(self, config: ClipboardConfig) -> None:
         self._remove_hotkey()
