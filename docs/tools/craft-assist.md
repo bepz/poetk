@@ -112,7 +112,7 @@ like *Standard*.
 
 The game doesn't tell how likely its mods are. The chances are estimates, based on
 what Krakenbul and the Prohibited Library Discord measured in patch 0.4, as
-[poe2db](https://poe2db.tw) lists it:
+[poe2db](https://poe2db.tw) lists it. Hold the mouse over a chance to read this too:
 
 - Some kinds of items, such as swords and axes, have the numbers of similar ones.
 - A **?** stands for a mod that nobody has measured, often a newer one. The chances of

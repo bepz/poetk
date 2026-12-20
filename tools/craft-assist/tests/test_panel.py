@@ -377,21 +377,43 @@ SWORD = (
 
 
 @pytest.mark.parametrize(
-    ("copied", "note"),
+    ("copied", "about"),
     [
-        (parse_item(JEWEL), UNMEASURED),
         (amulet("Rare"), f"{CREDITS} {INCOMPLETE}"),
         (parse_item(SWORD), f"{CREDITS} {BORROWED} {INCOMPLETE}"),
     ],
 )
-def test_note_says_how_far_to_trust_the_chances(
-    view: CraftView, copied: CopiedItem, note: str
+def test_tooltip_of_chances_says_how_far_to_trust_them(
+    view: CraftView, copied: CopiedItem, about: str
 ) -> None:
     show(view, copied)
 
     click(view, "Exalted Orb")
 
-    assert view.outcomes.note.text() == note
+    (added,) = outcome_groups(view).values()
+    accuracy = rows(added)["+# to Accuracy Rating"]
+    (best_tier, *_) = rows(accuracy).values()
+    assert accuracy.toolTip(CHANCE_COLUMN) == about
+    assert best_tier.toolTip(CHANCE_COLUMN) == about
+    assert view.outcomes.note.isHidden()
+
+
+def test_exact_chances_have_no_tooltip(view: CraftView) -> None:
+    show(view, amulet("Rare", FIRE))
+
+    click(view, "Chaos Orb")
+
+    removed = outcome_groups(view)["Removes one of"]
+    (fire,) = rows(removed).values()
+    assert fire.toolTip(CHANCE_COLUMN) == ""
+
+
+def test_says_so_if_nobody_knows_the_chances(view: CraftView) -> None:
+    show(view, parse_item(JEWEL))
+
+    click(view, "Exalted Orb")
+
+    assert view.outcomes.note.text() == UNMEASURED
 
 
 @pytest.mark.parametrize(

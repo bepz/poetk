@@ -31,7 +31,13 @@ from poetk_craft_assist.item_text import CopiedItem, CopiedMod
 from poetk_craft_assist.omens import EFFECTS, exclude_each_other
 from poetk_craft_assist.outcomes import outcomes_of, still_rolls
 from poetk_craft_assist.reforging import is_mark, targets_of
-from poetk_craft_assist.results import Family, Outcomes, OwnMod, Tier
+from poetk_craft_assist.results import (
+    ABOUT_ESTIMATES,
+    Family,
+    Outcomes,
+    OwnMod,
+    Tier,
+)
 
 ICONS = Path(__file__).with_name("icons")
 
@@ -317,7 +323,8 @@ def _picture(item_id: str) -> QIcon:
 class OutcomeList(QTreeWidget):
     """The mods that an item can lose and get, with how likely each is.
 
-    The tiers of a mod are below it, and show when it is expanded.
+    The tiers of a mod are below it, and show when it is expanded. The tooltip of a
+    chance that is an estimate says where it comes from.
     """
 
     def __init__(self) -> None:
@@ -341,9 +348,10 @@ class OutcomeList(QTreeWidget):
     def show_outcomes(self, outcomes: Outcomes) -> None:
         """Show ``outcomes`` instead of those before."""
         self.clear()
+        about = " ".join(note for note in outcomes.notes if note in ABOUT_ESTIMATES)
         for group in outcomes.groups:
             unknown = "?" if group.measured else ""
-            rows = [_result_row(result, unknown) for result in group.results]
+            rows = [_result_row(result, unknown, about) for result in group.results]
             self._add_group(group.title, rows)
         self.scrollToTop()
 
@@ -367,30 +375,35 @@ class OutcomeList(QTreeWidget):
         return QSize(theme.MIN_TEXT_WIDTH, theme.MIN_TEXT_HEIGHT)
 
 
-def _result_row(result: OwnMod | Family, unknown: str) -> QTreeWidgetItem:
-    """A row for ``result``, with ``unknown`` in place of chances nobody knows."""
-    if isinstance(result, OwnMod):
+def _result_row(result: OwnMod | Family, unknown: str, about: str) -> QTreeWidgetItem:
+    """A row for ``result``, with ``unknown`` in place of chances nobody knows.
+
+    The tooltip of chances that are estimates says something ``about`` them.
+    """
+    if isinstance(result, OwnMod):  # Its chance is exact.
         mod = result.mod
         return _chance_row(mod.text, mod.mod.mod.kind, result.chance, unknown)
     best = _mod_text(result.tiers[0].mod)
     if len(result.tiers) == 1:
-        return _chance_row(best, result.kind, result.chance, unknown)
-    row = _chance_row(_NUMBER.sub("#", best), result.kind, result.chance, unknown)
-    row.addChildren([_tier_row(tier, unknown) for tier in result.tiers])
+        return _chance_row(best, result.kind, result.chance, unknown, about)
+    text = _NUMBER.sub("#", best)
+    row = _chance_row(text, result.kind, result.chance, unknown, about)
+    row.addChildren([_tier_row(tier, unknown, about) for tier in result.tiers])
     return row
 
 
-def _tier_row(tier: Tier, unknown: str) -> QTreeWidgetItem:
+def _tier_row(tier: Tier, unknown: str, about: str) -> QTreeWidgetItem:
     number = "" if tier.number is None else f"T{tier.number}"
-    return _chance_row(_mod_text(tier.mod), number, tier.chance, unknown)
+    return _chance_row(_mod_text(tier.mod), number, tier.chance, unknown, about)
 
 
 def _chance_row(
-    text: str, kind: str, chance: float | None, unknown: str
+    text: str, kind: str, chance: float | None, unknown: str, about: str = ""
 ) -> QTreeWidgetItem:
     shown = unknown if chance is None else format_chance(chance)
     row = QTreeWidgetItem([text, kind, shown])
     row.setToolTip(MOD_COLUMN, text)  # The column can be too narrow for it.
+    row.setToolTip(CHANCE_COLUMN, about)
     row.setTextAlignment(CHANCE_COLUMN, _RIGHT)
     return row
 
@@ -511,7 +524,7 @@ class OutcomeView(QWidget):
             self.list.show_outcomes(outcomes)
         self.list.setVisible(outcomes is not None)
         notes = (ONLY_DESCRIBED,) if outcomes is None else outcomes.notes
-        note = " ".join(notes)
+        note = " ".join(note for note in notes if note not in ABOUT_ESTIMATES)
         self.note.setText(note)
         self.note.setVisible(bool(note))
 

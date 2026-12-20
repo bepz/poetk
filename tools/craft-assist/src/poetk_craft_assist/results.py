@@ -22,6 +22,8 @@ BORROWED = (
 INCOMPLETE = (
     "Nobody knows how likely the mods with a “?” are, so the others are a bit too high."
 )
+ABOUT_ESTIMATES = frozenset({CREDITS, BORROWED, INCOMPLETE})
+"""The notes on where chances come from, and how far to trust them."""
 
 _NUMBERS = ("none", "one", "two", "three", "four")
 
