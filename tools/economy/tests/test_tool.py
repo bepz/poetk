@@ -30,6 +30,7 @@ from poetk_economy.tool import (
     NO_FAVORITES,
     REFRESH_SECONDS,
     RETRY_SECONDS,
+    SEARCH_HINT,
     Economy,
     EconomyConfig,
 )
@@ -417,6 +418,14 @@ def test_searching_is_for_interactive_mode(tester: ToolTester[Economy]) -> None:
 
     tester.mode = OverlayMode.INTERACTIVE
     assert tool.search_field.isVisible()
+
+
+def test_search_field_explains_regular_expressions(
+    tester: ToolTester[Economy],
+) -> None:
+    tool = tester.start()
+
+    assert tool.search_field.toolTip() == SEARCH_HINT
 
 
 def test_shows_the_pictures_of_the_items(

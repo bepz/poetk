@@ -9,7 +9,8 @@ poe.ninja asks clients to respect its cache headers, and to keep the number
 of requests low: its PoE 2 prices change about once an hour.
 """
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+import re
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
 from urllib.parse import urlencode
@@ -162,18 +163,37 @@ def _convert(divines: float, rate: float | None) -> float | None:
     return None if rate is None else divines * rate
 
 
+_TERM = re.compile(r'(!?)(?:"([^"]*)"?|(\S+))')
+"""A word of a search, or a phrase in quotes, either after a ``!`` to leave
+out the names that match it."""
+
+
+@dataclass(frozen=True)
+class _Term:
+    pattern: re.Pattern[str]
+    excludes: bool
+
+    def matches(self, name: str) -> bool:
+        return bool(self.pattern.search(name)) != self.excludes
+
+
 def search(prices: Iterable[Price], query: str) -> list[Price]:
-    """The prices of the items whose names contain every word of ``query``.
+    """The prices of the items whose names match every word of ``query``.
+
+    As in the game's search, each word is a regular expression, like
+    ``aug|trans``, and ignores case. A ``!`` before a word leaves out the
+    names that match it, and quotes keep a phrase with spaces together. A
+    word that isn't a valid expression, like ``orb(``, is plain text.
 
     The best matches come first: the item named ``query``, then names that
     start with it, then the others. Among equal matches, what is traded more
     comes first. An empty ``query`` matches nothing.
     """
-    query = " ".join(query.casefold().split())
-    words = query.split()
-    if not words:
+    terms = _terms(query)
+    if not terms:
         return []
-    found = [price for price in prices if _contains(price.name.casefold(), words)]
+    found = [price for price in prices if all(t.matches(price.name) for t in terms)]
+    query = " ".join(query.casefold().split())
 
     def rank(price: Price) -> tuple[bool, bool, float]:
         name = price.name.casefold()
@@ -182,8 +202,19 @@ def search(prices: Iterable[Price], query: str) -> list[Price]:
     return sorted(found, key=rank)
 
 
-def _contains(name: str, words: Sequence[str]) -> bool:
-    return all(word in name for word in words)
+def _terms(query: str) -> list[_Term]:
+    return [
+        _Term(_pattern(phrase or word), excludes=bool(exclude))
+        for exclude, phrase, word in _TERM.findall(query)
+        if phrase or word
+    ]
+
+
+def _pattern(text: str) -> re.Pattern[str]:
+    try:
+        return re.compile(text, re.IGNORECASE)
+    except re.error:
+        return re.compile(re.escape(text), re.IGNORECASE)
 
 
 class PriceUnit(Enum):

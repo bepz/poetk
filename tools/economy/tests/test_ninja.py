@@ -205,7 +205,42 @@ def test_the_exact_name_comes_first_then_names_that_start_with_it() -> None:
     ]
 
 
-@pytest.mark.parametrize("query", ["", "   "])
+@pytest.mark.parametrize(
+    ("query", "names"),
+    [
+        ("aug|trans", ["Orb of Augmentation", "Orb of Transmutation"]),
+        ("^exalted", ["Exalted Orb"]),
+        ("orb !exalted", ["Orb of Augmentation", "Orb of Transmutation"]),
+        ('"exalted orb"', ["Exalted Orb", "Greater Exalted Orb"]),
+        ('"orb of', ["Orb of Augmentation", "Orb of Transmutation"]),
+        ('!"orb of" orb', ["Exalted Orb", "Greater Exalted Orb"]),
+        ("ted orb$", ["Exalted Orb", "Greater Exalted Orb"]),
+    ],
+)
+def test_words_are_regular_expressions_as_in_the_game(
+    query: str, names: list[str]
+) -> None:
+    prices = [
+        price("Orb of Augmentation", volume=3),
+        price("Orb of Transmutation", volume=2),
+        price("Exalted Orb", volume=1),
+        price("Greater Exalted Orb", volume=0.5),
+    ]
+
+    found = search(prices, query)
+
+    assert [found.name for found in found] == names
+
+
+def test_a_word_that_isnt_an_expression_is_plain_text() -> None:
+    prices = [price("Orb (broken)"), price("Orb")]
+
+    found = search(prices, "orb (")
+
+    assert [found.name for found in found] == ["Orb (broken)"]
+
+
+@pytest.mark.parametrize("query", ["", "   ", '""'])
 def test_an_empty_search_finds_nothing(query: str) -> None:
     assert search([price("Divine Orb")], query) == []
 

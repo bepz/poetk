@@ -41,6 +41,12 @@ LOADS_WHEN_SEARCHING = "Prices load from poe.ninja when you search."
 
 NO_FAVORITES = "Star an item to keep its price here, also while you play."
 
+SEARCH_HINT = (
+    "Each word is a regular expression, as in the game: aug|trans finds both orbs, "
+    "^exalted only names that start with it. !word leaves out the names with the "
+    'word, and quotes keep a phrase together, like "exalted orb".'
+)
+
 clock = time.monotonic
 """The clock that decides when prices load again. Tests replace it."""
 
@@ -108,6 +114,7 @@ class Economy(Tool[EconomyConfig]):
         self.search_field = QLineEdit()
         self.search_field.setPlaceholderText("Search the exchange")
         self.search_field.setClearButtonEnabled(True)
+        self.search_field.setToolTip(SEARCH_HINT)
         self.search_field.textChanged.connect(lambda: self._update())
         panel.add_widget(self.search_field)
         panel.set_interactive_only(self.search_field)

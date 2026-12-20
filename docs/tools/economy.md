@@ -51,6 +51,18 @@ Fetched from poe.ninja at 14:02.
   larger to see more at once.
 - Up to 50 items show. If more match, type more to narrow the search.
 
+As in the game's search, each word is a
+[regular expression](https://regexr.com/), and case doesn't matter:
+
+- `aug|trans` finds names with *aug* or *trans*: both orbs.
+- `^exalted` finds names that start with *exalted*.
+- `shard$` finds names that end with *shard*.
+- `orb !exalted` finds names with *orb*, but not *exalted*.
+- `"exalted orb"` finds names with *exalted orb*, space included.
+
+A word that isn't a valid expression, like `orb(`, is searched as it is.
+Hover over the search field to see this in short.
+
 ## Favorites
 
 Click the star in front of an item to make it a favorite, and again to
