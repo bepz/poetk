@@ -78,6 +78,8 @@ This works for:
 
 - Liquid emotions, which replace a mod of a jewel by one of the same kind
 - Fluxes, which turn one resistance into another
+- Abyssal bones: the mods that you can be offered at the Well of Souls, of which some
+  only come from bones
 - Fracturing Orbs, which lock one of the mods
 - Divine Orbs: the mods whose numbers change
 - Catalysts: the mods that their quality strengthens

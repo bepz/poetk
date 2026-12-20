@@ -29,6 +29,10 @@ class OmenEffect:
     """The kind of mod of which the item gets as many as it can have."""
     same_type: bool = False
     """Whether only mods are added that are about the same as one on the item."""
+    lord: str | None = None
+    """The tag of the mods of which an abyssal bone offers one for certain."""
+    replaces_all: bool = False
+    """Whether an abyssal bone replaces all mods."""
 
     def changes(self) -> dict[str, Any]:
         """The fields that it changes, with their values."""
@@ -57,6 +61,12 @@ EFFECTS: Mapping[str, OmenEffect] = {
     f"{_OMEN}OnAnnulRemoveAbyssMod": OmenEffect(removes_desecrated=True),
     f"{_OMEN}OnPerfectEssencePrefix": OmenEffect(removes="prefix"),
     f"{_OMEN}OnPerfectEssenceSuffix": OmenEffect(removes="suffix"),
+    f"{_OMEN}OnAbyssGuarenteeLichTypeMod1": OmenEffect(lord="ulaman_mod"),
+    f"{_OMEN}OnAbyssGuarenteeLichTypeMod2": OmenEffect(lord="amanamu_mod"),
+    f"{_OMEN}OnAbyssGuarenteeLichTypeMod3": OmenEffect(lord="kurgal_mod"),
+    f"{_OMEN}OnAbyssAddPrefixes": OmenEffect(adds="prefix"),
+    f"{_OMEN}OnAbyssAddSuffixes": OmenEffect(adds="suffix"),
+    f"{_OMEN}OnAbyssVeilAllAndCorrupt": OmenEffect(replaces_all=True),
 }
 """What each omen changes, by its id."""
 

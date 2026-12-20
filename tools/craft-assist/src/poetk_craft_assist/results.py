@@ -91,6 +91,11 @@ def happens_to(verb: str, mods: Sequence[CopiedMod], count: int = 1) -> Group:
     return Group(title, [OwnMod(mod, count / len(mods)) for mod in mods])
 
 
+def happens_to_all(verb: str, mods: Sequence[CopiedMod]) -> Group:
+    """Something happens to every one of ``mods``."""
+    return Group(verb, [OwnMod(mod, 1) for mod in mods])
+
+
 def adds(base: game_data.BaseItem, chances: Chances, count: int = 1) -> Group:
     """An item of the type ``base`` gets ``count`` of the mods in ``chances``."""
     return Group(f"Adds {_NUMBERS[count]} of", families(base, chances))

@@ -11,9 +11,9 @@ from poetk_craft_assist.omens import OmenEffect
 from poetk_craft_assist.results import (
     Group,
     Outcomes,
-    OwnMod,
     families,
     happens_to,
+    happens_to_all,
     outcomes,
     removable,
 )
@@ -45,7 +45,7 @@ def reroll_values(
         for mod in _affixes(copied)
         if not mod.mod.fractured and any("(" in line.text for line in mod.mod.mod.lines)
     ]
-    return outcomes([_happens_to_all("Rerolls the numbers of", mods)], [IMPLICITS])
+    return outcomes([happens_to_all("Rerolls the numbers of", mods)], [IMPLICITS])
 
 
 def add_quality(
@@ -56,7 +56,7 @@ def add_quality(
     mods = [mod for mod in _affixes(copied) if enhanced.intersection(mod.mod.mod.tags)]
     if not mods:
         return Outcomes((), (NOTHING_TO_ENHANCE,))
-    return outcomes([_happens_to_all("Strengthens", mods)])
+    return outcomes([happens_to_all("Strengthens", mods)])
 
 
 def corrupt(
@@ -93,7 +93,3 @@ def siphon(
 
 def _affixes(copied: CopiedItem) -> Sequence[CopiedMod]:
     return [mod for mod in copied.mods if mod.mod.mod.kind != "corrupted"]
-
-
-def _happens_to_all(verb: str, mods: Sequence[CopiedMod]) -> Group:
-    return Group(verb, [OwnMod(mod, 1) for mod in mods])

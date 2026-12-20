@@ -13,7 +13,8 @@ from poetk_craft_assist.omens import OmenEffect
 
 NO_OMENS = OmenEffect()
 
-_BOTH: Set[game_data.AffixKind] = frozenset({"prefix", "suffix"})
+BOTH: Set[game_data.AffixKind] = frozenset({"prefix", "suffix"})
+"""The kinds of mods that an item can get, if nothing rules one out."""
 
 type Chances = dict[str, float | None]
 """How likely each mod is, by its id, or `None` if nobody knows."""
@@ -66,10 +67,10 @@ def draws_of(
 ) -> Sequence[Set[game_data.AffixKind]]:
     """The kinds that each new mod can be of, for as many of ``count`` as fit."""
     if effect.maximum is not None:
-        (other,) = _BOTH - {effect.maximum}
+        (other,) = BOTH - {effect.maximum}
         most = [{effect.maximum}] * item.room_for(effect.maximum)
         return [*most, *[{other}] * item.room_for(other)][:count]
-    kinds = _BOTH if effect.adds is None else {effect.adds}
+    kinds = BOTH if effect.adds is None else {effect.adds}
     return [kinds] * min(count, sum(item.room_for(kind) for kind in kinds))
 
 

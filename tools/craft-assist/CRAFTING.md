@@ -74,7 +74,7 @@ Corrupted, sanctified and mirrored items can't be changed at all.
 | Fracturing | rare, not fractured, 4 or more mods that can fracture | fractures a random mod, each 1 in N; desecrated mods can't |
 | Vaal | | corrupts it: enchantments from the base's corruption pool |
 | Essences and alloys | Lesser to Greater: magic. Perfect, corrupted and alloys: rare | magic: makes it rare with the essence's mod. Rare: replaces a random mod with it |
-| Abyssal bones (desecration) | rare, no desecrated mod yet | adds a desecrated mod, removing a random one first on a full item. The bone is by item class: jawbone for weapons and quivers, rib for armour, collarbone for jewellery, cranium for jewels and vertebrae for maps (both Preserved only) |
+| Abyssal bones (desecration) | rare, no desecrated mod yet | adds a desecrated mod, removing a random one first on a full item. The player chooses it from three at the Well of Souls. The bone is by item class: jawbone for weapons and quivers, rib for armour, collarbone for jewellery, cranium for jewels and vertebrae for maps (both Preserved only) |
 | Reforging | material by item class | forgemarks replace mods of your choice with random fractured ones, upgrading forgemarks raise a mod's tier, bloodmarks replace a suffix with a bloodforged mod, one per item; marks can't go on fractured items. Jewels must be rare |
 | Liquid emotions | rare jewel with a mod of the kind that is added | replaces a prefix by a certain crafted prefix, or a suffix by a suffix, by the kind of jewel |
 | Fluxes | magic or rare, with an elemental resistance | changes a random one to another element or to chaos |
@@ -163,6 +163,9 @@ both leave room, the rules follow other sources:
 | Divine Orbs don't change fractured mods | guides say that nothing but reforging can change them |
 | Divine Orbs also reroll implicit mods | the Omen of the Blessed makes them reroll *only* these |
 | Fluxes also work if the item has the resistance that they change to | assumed |
+| Abyssal bones also offer ordinary mods, with at least the bone's lowest level | desecrated mods like *of Ease* on players' items |
+| An omen for only prefixes or suffixes removes a mod of that kind if there is no room for another | assumed |
+| The Omen of Putrefaction keeps fractured mods | assumed |
 | A second crafted mod is refused | confirmed by a player; the game says that an item can only have one |
 | Mirrors work on "an equipable non-unique item", so not on waystones | directions |
 | Baubles work on "a flask", not on charms | directions; confirmed by a player |

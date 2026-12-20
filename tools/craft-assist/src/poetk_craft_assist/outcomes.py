@@ -7,6 +7,7 @@ from functools import partial
 from poetk import game_data
 from poetk_craft_assist import own_mods, rolling
 from poetk_craft_assist.certain_mods import convert, use_emotion, use_essence
+from poetk_craft_assist.desecration import desecrate, is_bone
 from poetk_craft_assist.item_text import CopiedItem
 from poetk_craft_assist.omens import OmenEffect, combined
 from poetk_craft_assist.results import (
@@ -15,9 +16,9 @@ from poetk_craft_assist.results import (
     UNMEASURED,
     Group,
     Outcomes,
-    OwnMod,
     adds,
     happens_to,
+    happens_to_all,
     outcomes,
     removable,
 )
@@ -52,6 +53,8 @@ def outcomes_of(
     effect = combined(omens)
     if isinstance(used, game_data.Essence):
         return use_essence(used, copied, effect)
+    if is_bone(used):
+        return desecrate(used, copied, effect)
     use = _USES.get(used.action)
     return None if use is None else use(used, copied, effect)
 
@@ -72,7 +75,7 @@ def _make_rare(
 ) -> Outcomes:
     """Replace all mods."""
     item = replace(copied.item, rarity=game_data.Rarity.RARE, mods=())
-    before = Group("Removes", [OwnMod(mod, 1) for mod in copied.mods])
+    before = happens_to_all("Removes", copied.mods)
     return _roll(used, item, [before], effect, _MODS_OF_ALCHEMY)
 
 
