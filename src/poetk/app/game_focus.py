@@ -178,7 +178,9 @@ if sys.platform == "win32":  # pragma: no cover - testing needs a faked Win32 AP
             thread_id: int,
             time: int,
         ) -> None:
-            self._report(window)
+            # Not `window`: the notification can come late, when the game is
+            # already in front again, and no other one would follow.
+            self._report(self._user32.GetForegroundWindow())
 
         def _overlay_visibility(self, window: int | None) -> bool | None:
             if not window:
