@@ -23,6 +23,7 @@ def test_bundles_every_built_in_tool() -> None:
     assert [tool.id for tool in tools] == [
         "campaign-guide",
         "clipboard",
+        "craft-assist",
         "economy",
         "notes",
         "session-stats",

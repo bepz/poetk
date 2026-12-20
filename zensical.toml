@@ -11,6 +11,7 @@ nav = [
     "tools/index.md",
     { "Campaign Guide" = "tools/campaign-guide.md" },
     { "Clipboard" = "tools/clipboard.md" },
+    { "Craft assist" = "tools/craft-assist.md" },
     { "Economy" = "tools/economy.md" },
     { "Notes" = "tools/notes.md" },
     { "Session Stats" = "tools/session-stats.md" },

@@ -1,0 +1,158 @@
+import logging
+from collections.abc import Callable, Iterator
+from importlib.metadata import entry_points
+from pathlib import Path
+
+import pytest
+from poetk_craft_assist import tool as tool_module
+from poetk_craft_assist.tool import (
+    COPIED,
+    NO_HOTKEY_HINT,
+    NOTHING_COPIED,
+    OWN_SHORTCUT_HINT,
+    CraftAssist,
+    CraftAssistConfig,
+)
+
+from poetk.testing import ToolTester
+
+
+class FakeReader:
+    """Reads `item` right away instead of asking the game for it."""
+
+    def __init__(self, on_read: Callable[[str | None], None]) -> None:
+        self._on_read = on_read
+        self.item: str | None = None
+        self.reads = 0
+        self.stopped = False
+
+    def read(self) -> None:
+        self.reads += 1
+        self._on_read(self.item)
+
+    def stop(self) -> None:
+        self.stopped = True
+
+
+@pytest.fixture
+def readers(monkeypatch: pytest.MonkeyPatch) -> list[FakeReader]:
+    """The readers that the tool made."""
+    readers: list[FakeReader] = []
+
+    def create(on_read: Callable[[str | None], None]) -> FakeReader:
+        readers.append(FakeReader(on_read))
+        return readers[-1]
+
+    monkeypatch.setattr(tool_module, "ItemReader", create)
+    return readers
+
+
+@pytest.fixture
+def tester(
+    qapp: object, tmp_path: Path, readers: list[FakeReader]
+) -> Iterator[ToolTester[CraftAssist]]:
+    tester = ToolTester(CraftAssist, tmp_path, tool_id="craft-assist")
+    tester.game_focused = True
+    yield tester
+    tester.stop()
+
+
+@pytest.fixture
+def tool(tester: ToolTester[CraftAssist]) -> CraftAssist:
+    tester.config = CraftAssistConfig(copy_hotkey="Ctrl+D")
+    return tester.start()
+
+
+@pytest.fixture
+def reader(tool: CraftAssist, readers: list[FakeReader]) -> FakeReader:
+    """The reader of the running `tool`."""
+    return readers[-1]
+
+
+def test_is_registered_as_poetk_tool() -> None:
+    (entry_point,) = entry_points(group="poetk.tools", name="craft-assist")
+
+    assert entry_point.load() is CraftAssist
+
+
+def test_hotkey_logs_the_item(
+    tester: ToolTester[CraftAssist],
+    tool: CraftAssist,
+    reader: FakeReader,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO)
+    reader.item = "Item Class: Jewels\nRarity: Rare"
+    assert tool.status.text() == "Press Ctrl+D to copy the item under the mouse."
+
+    tester.hotkeys.press("Ctrl+D")
+
+    assert "Copied an item:\nItem Class: Jewels\nRarity: Rare" in caplog.text
+    assert tool.status.text() == COPIED
+
+
+def test_without_an_item_the_panel_says_so(
+    tester: ToolTester[CraftAssist], tool: CraftAssist, reader: FakeReader
+) -> None:
+    tester.hotkeys.press("Ctrl+D")
+
+    assert tool.status.text() == NOTHING_COPIED
+
+
+def test_no_keys_are_pressed_in_other_programs(
+    tester: ToolTester[CraftAssist], reader: FakeReader
+) -> None:
+    tester.game_focused = False
+
+    tester.hotkeys.press("Ctrl+D")
+
+    assert reader.reads == 0
+
+
+def test_stopping_the_tool_stops_reading(
+    tester: ToolTester[CraftAssist], reader: FakeReader
+) -> None:
+    tester.stop()
+
+    assert reader.stopped
+
+
+def test_changed_hotkey_replaces_the_old_one(
+    tester: ToolTester[CraftAssist], tool: CraftAssist
+) -> None:
+    tester.config = CraftAssistConfig(copy_hotkey="Ctrl+E")
+
+    assert list(tester.hotkeys.handlers) == ["Ctrl+E"]
+
+
+@pytest.mark.parametrize(
+    ("shortcut", "status"),
+    [
+        (None, NO_HOTKEY_HINT),
+        ("Ctrl+Alt+C", OWN_SHORTCUT_HINT),
+        (
+            "Ctrl+Shift+Space",
+            "Copy item hotkey: The shortcut 'Ctrl+Shift+Space' is already in use.",
+        ),
+    ],
+)
+def test_panel_says_why_there_is_no_hotkey(
+    tester: ToolTester[CraftAssist],
+    tool: CraftAssist,
+    shortcut: str | None,
+    status: str,
+) -> None:
+    tester.config = CraftAssistConfig(copy_hotkey=shortcut)
+
+    assert tool.status.text() == status
+    assert tester.hotkeys.handlers == {}
+
+
+def test_copies_from_other_tools_without_a_key(
+    tester: ToolTester[CraftAssist], reader: FakeReader
+) -> None:
+    tester.config = CraftAssistConfig()
+
+    tester.run_action("copy_hotkey")
+
+    assert reader.reads == 1
