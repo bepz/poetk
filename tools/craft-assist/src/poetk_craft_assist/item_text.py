@@ -26,6 +26,12 @@ HIGHEST_LEVEL = 100
 """Items don't get a higher level, so every mod can roll at this one."""
 
 
+OUTDATED = (
+    "Its data is from version {version} of the game. If yours is newer, wait for an "
+    "update of poetk."
+)
+
+
 class UnknownItemError(Exception):
     """The text isn't an item to craft on, or not one that poetk understands.
 
@@ -111,7 +117,7 @@ def _base(
         # What else is in the name, and where, isn't known for other languages.
         found = max((known for known in bases if known in name), key=len, default="")
     if found not in bases:
-        raise UnknownItemError(f"poetk doesn't know how to craft on “{head[-1]}”.")
+        raise _not_in_data(f"how to craft on “{head[-1]}”")
     return bases[found]
 
 
@@ -159,10 +165,15 @@ def _find_mod(
         # no doubt.
         matches = [mod for mod in named if mod.id in _rollable_ids(base.id)]
         if len(matches) != 1:
-            raise UnknownItemError(f"poetk doesn't know the mod “{text}”.")
+            raise _not_in_data(f"the mod “{text}”")
     return next(
         (mod for mod in matches if mod.id in _rollable_ids(base.id)), matches[0]
     )
+
+
+def _not_in_data(what: str) -> UnknownItemError:
+    outdated = OUTDATED.format(version=game_data.version())
+    return UnknownItemError(f"poetk doesn't know {what}. {outdated}")
 
 
 @cache

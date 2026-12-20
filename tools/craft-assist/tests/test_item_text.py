@@ -278,3 +278,8 @@ def test_reads_a_mod_that_a_negative_number_words_differently() -> None:
     (mod,) = parse_item(reduced).mods
 
     assert mod.mod.mod.id == "ReducedLocalAttributeRequirements1"
+
+
+def test_says_how_old_the_data_is_if_it_doesnt_know_something() -> None:
+    with pytest.raises(UnknownItemError, match=re.escape(game_data.version())):
+        parse_item(ring(name="Ring of Nothing"))

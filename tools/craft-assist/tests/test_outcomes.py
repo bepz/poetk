@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 from poetk_craft_assist.certain_mods import MAKES_ROOM
 from poetk_craft_assist.item_text import CopiedItem, CopiedMod, parse_item
-from poetk_craft_assist.outcomes import outcomes_of, still_rolls
+from poetk_craft_assist.outcomes import ATLAS, outcomes_of, still_rolls
 from poetk_craft_assist.own_mods import CORRUPTS, IMPLICITS, NOTHING_TO_ENHANCE
 from poetk_craft_assist.results import (
     BORROWED,
@@ -533,3 +533,14 @@ def test_nothing_rolls_on_bases_without_mods() -> None:
     item = replace(copied.item, base=no_mods)
 
     assert still_rolls(replace(copied, item=item)) is None
+
+
+def test_says_that_tablets_need_a_passive_skill_for_some_currency() -> None:
+    tablet = next(
+        base for base in game_data.base_items().values() if base.domain == "tablet"
+    )
+    item = game_data.Item(base=tablet, level=80, rarity=game_data.Rarity.MAGIC)
+    copied = CopiedItem(tablet.name, item, ())
+
+    assert ATLAS in use("Regal Orb", copied).notes
+    assert ATLAS not in use("Orb of Augmentation", copied).notes

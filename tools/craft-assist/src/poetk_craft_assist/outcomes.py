@@ -25,7 +25,13 @@ from poetk_craft_assist.results import (
 )
 from poetk_craft_assist.rolling import Chances, shares
 
+ATLAS = "Tablets need a passive skill of the Atlas for this."
+
 _MODS_OF_ALCHEMY = 4
+_NEEDS_ATLAS = frozenset(
+    {"transmute_to_rare", "upgrade_magic_to_rare", "add_mod_to_rare", "reroll"}
+)
+"""The actions of currency that only work on tablets with a passive skill."""
 
 
 def outcomes_of(
@@ -50,7 +56,14 @@ def outcomes_of(
     if is_mark(used):
         return reforge(used, copied, target)
     use = _USES.get(used.action)
-    return None if use is None else use(used, copied, effect)
+    found = None if use is None else use(used, copied, effect)
+    if (
+        found is not None
+        and copied.item.base.domain == "tablet"
+        and used.action in _NEEDS_ATLAS
+    ):
+        return replace(found, notes=(ATLAS, *found.notes))
+    return found
 
 
 def still_rolls(copied: CopiedItem) -> Outcomes | None:
