@@ -155,12 +155,12 @@ def test_another_league_updates_the_shown_item(
     reader.item = MAGIC_AMULET
     tester.hotkeys.press("Ctrl+D")
     tool.view.crafts.buttons[REGAL_ORB].click()
-    assert not tool.view.outcomes.omens
+    assert not tool.view.outcomes.omens.buttons
 
     tester.league = League(id="Standard", name="Standard")
 
-    omens = [box.text() for box in tool.view.outcomes.omens.values()]
-    assert "Dextral Coronation" in omens
+    omens = [omen.text() for omen in tool.view.outcomes.omens.buttons.values()]
+    assert "Omen of Dextral Coronation" in omens
 
 
 def test_another_league_shows_nothing_without_an_item(

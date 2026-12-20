@@ -14,7 +14,7 @@ from poetk_craft_assist.panel import (
     format_chance,
 )
 from poetk_craft_assist.results import BORROWED, CREDITS, INCOMPLETE, UNMEASURED
-from PySide6.QtWidgets import QCheckBox, QToolButton, QTreeWidgetItem
+from PySide6.QtWidgets import QToolButton, QTreeWidgetItem
 from pytestqt.qtbot import QtBot
 
 from poetk import League
@@ -70,16 +70,14 @@ def crafts(view: CraftView) -> list[str]:
     return [button.text() for button in view.crafts.buttons.values()]
 
 
-def omen(view: CraftView, name: str) -> QCheckBox:
-    return next(box for box in view.outcomes.omens.values() if box.text() == name)
+def omen(view: CraftView, name: str) -> QToolButton:
+    """The button of the omen called ``name``, without *Omen of*."""
+    buttons = view.outcomes.omens.buttons.values()
+    return next(b for b in buttons if b.text() == f"Omen of {name}")
 
 
 def omens(view: CraftView) -> list[str]:
-    return [box.text() for box in view.outcomes.omens.values()]
-
-
-def ticked(view: CraftView) -> list[str]:
-    return [box.text() for box in view.outcomes.omens.values() if box.isChecked()]
+    return [button.text() for button in view.outcomes.omens.buttons.values()]
 
 
 def test_shows_the_item(view: CraftView) -> None:
@@ -337,7 +335,7 @@ def test_without_a_pick_it_shows_what_can_still_roll(view: CraftView) -> None:
     click(view, "Exalted Orb")
     assert not view.note.isHidden()
     assert view.outcomes.name.text() == STILL_ROLLS
-    assert view.outcomes.omens == {}
+    assert view.outcomes.omens.isHidden()
 
 
 def test_items_that_cant_change_have_no_rolls(view: CraftView) -> None:
@@ -354,7 +352,7 @@ def test_pick_and_omens_stay_for_the_next_item(view: CraftView) -> None:
     show(view, amulet("Rare", FIRE))
 
     assert view.outcomes.name.text() == "Chaos Orb"
-    assert ticked(view) == ["Whittling"]
+    assert view.outcomes.omens.heading.text() == "Omens: Whittling"
     removed = outcome_groups(view)["Removes one of"]
     assert list(rows(removed)) == ["+8(6-10)% to Fire Resistance"]
 
@@ -384,21 +382,39 @@ def kinds(view: CraftView) -> set[str]:
     return {row.text(KIND_COLUMN) for row in rows(added).values()}
 
 
-def test_ticked_omens_change_the_outcomes(view: CraftView) -> None:
+def test_picked_omens_change_the_outcomes(view: CraftView) -> None:
     show(view, amulet("Rare", LIFE))
     click(view, "Exalted Orb")
     assert kinds(view) == {"prefix", "suffix"}
+    assert view.outcomes.omens.heading.text() == "Omens"
 
     omen(view, "Homogenising Exaltation").click()
     omen(view, "Sinistral Exaltation").click()
+
     assert kinds(view) == {"prefix"}
+    assert view.outcomes.omens.heading.text() == (
+        "Omens: Sinistral Exaltation, Homogenising Exaltation"
+    )
 
-    omen(view, "Dextral Exaltation").click()
-    assert kinds(view) == {"suffix"}
-    assert ticked(view) == ["Dextral Exaltation", "Homogenising Exaltation"]
+
+def test_omens_that_dont_work_together_are_disabled(view: CraftView) -> None:
+    show(view, amulet("Rare", LIFE))
+    click(view, "Exalted Orb")
+    suffixes = omen(view, "Dextral Exaltation")
+    why = "Doesn't work together with the Omen of Sinistral Exaltation."
+
+    omen(view, "Sinistral Exaltation").click()
+    assert not suffixes.isEnabled()
+    assert suffixes.toolTip().endswith(why)
+    assert omen(view, "Greater Exaltation").isEnabled()
+
+    omen(view, "Sinistral Exaltation").click()
+    assert suffixes.isEnabled()
+    assert why not in suffixes.toolTip()
+    assert kinds(view) == {"prefix", "suffix"}
 
 
-def test_omens_stay_ticked_for_better_currency(view: CraftView) -> None:
+def test_omens_stay_picked_for_better_currency(view: CraftView) -> None:
     show(view, amulet("Rare", LAYERED + FIRE))
     click(view, "Chaos Orb")
     omen(view, "Whittling").click()
@@ -406,7 +422,8 @@ def test_omens_stay_ticked_for_better_currency(view: CraftView) -> None:
 
     click(view, "Perfect Chaos Orb")
 
-    assert ticked(view) == ["Whittling", "Dextral Erasure"]
+    assert view.outcomes.omens.heading.text() == "Omens: Whittling, Dextral Erasure"
+    assert not omen(view, "Sinistral Erasure").isEnabled()
     removed = outcome_groups(view)["Removes one of"]
     assert list(rows(removed)) == ["+8(6-10)% to Fire Resistance"]
 
@@ -417,7 +434,7 @@ def test_omens_of_another_currency_replace_those_before(view: CraftView) -> None
 
     click(view, "Orb of Annulment")
 
-    assert omens(view) == ["Greater Annulment", "Sinistral Annulment"]
+    assert omens(view) == ["Omen of Greater Annulment", "Omen of Sinistral Annulment"]
 
 
 JEWEL = "Item Class: Jewels\nRarity: Rare\nRuby\n--------\nItem Level: 75\n"

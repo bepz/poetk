@@ -8,10 +8,9 @@ from pathlib import Path
 from typing import override
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QIcon, QPainter, QPaintEvent
+from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QCheckBox,
     QComboBox,
     QFrame,
     QGridLayout,
@@ -53,8 +52,9 @@ PICTURE_SIZE = 28
 
 TAB_PICTURE_SIZE = 32
 RANK_SIZE = 11
+DISABLED_ALPHA = 100
+"""How much of a disabled picture shows, up to 255."""
 CRAFTS_IN_A_ROW = 10
-OMENS_IN_A_ROW = 2
 INDENT = 14
 
 MOD_COLUMN, KIND_COLUMN, CHANCE_COLUMN = range(3)
@@ -232,9 +232,11 @@ def _room(item: game_data.Item) -> str:
 
 
 class _CraftButton(QToolButton):
-    """A currency or an essence to pick, with its rank in the corner."""
+    """A currency, an essence or an omen to pick, with its rank in the corner."""
 
-    def __init__(self, used: game_data.Currency | game_data.Essence) -> None:
+    def __init__(
+        self, used: game_data.Currency | game_data.Essence | game_data.Omen
+    ) -> None:
         super().__init__()
         is_currency = isinstance(used, game_data.Currency)
         self._rank = _RANKS.get(used.name.split()[0], "") if is_currency else ""
@@ -348,6 +350,7 @@ class CraftPicker(QWidget):
         tab.setCheckable(True)
         tab.setIcon(_picture(_TAB_PICTURES[category]))
         tab.setIconSize(QSize(TAB_PICTURE_SIZE, TAB_PICTURE_SIZE))
+        _fade_if_disabled(tab)
         tab.setToolTip(category)
         tab.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         tab.clicked.connect(partial(self._open, category))
@@ -385,6 +388,21 @@ class CraftPicker(QWidget):
 def _picture(item_id: str) -> QIcon:
     path = game_data.picture(item_id)
     return QIcon() if path is None else QIcon(str(path))
+
+
+def _fade_if_disabled(button: QToolButton) -> None:
+    """Make the picture of ``button`` faint while it is disabled.
+
+    Qt only makes it gray, which can be brighter than the dark pictures of omens.
+    """
+    icon = button.icon()
+    gray = icon.pixmap(button.iconSize(), QIcon.Mode.Disabled)
+    painter = QPainter(gray)
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
+    painter.fillRect(gray.rect(), QColor(0, 0, 0, DISABLED_ALPHA))
+    painter.end()
+    icon.addPixmap(gray, QIcon.Mode.Disabled)
+    button.setIcon(icon)
 
 
 class OutcomeList(QTreeWidget):
@@ -486,12 +504,81 @@ def format_chance(chance: float) -> str:
     return f"{chance:.1%}"
 
 
+class OmenPicker(QWidget):
+    """The omens that change what a currency does, to pick some of them.
+
+    They are pictures, like in `CraftPicker`. Those that don't work together with the
+    picked ones are disabled.
+    """
+
+    picked_changed = Signal()
+
+    def __init__(self) -> None:
+        """Create the picker, without any omens yet."""
+        super().__init__()
+        self.heading = QLabel()
+        """Names the picked omens."""
+        self.heading.setWordWrap(True)
+        theme.style_dim(self.heading)
+        self.buttons: dict[str, QToolButton] = {}
+        """The buttons, by the omen's id."""
+        self._omens: dict[str, game_data.Omen] = {}
+        self._grid = QGridLayout()
+        self._grid.setSpacing(2)
+        self._grid.setColumnStretch(CRAFTS_IN_A_ROW, 1)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.heading)
+        layout.addLayout(self._grid)
+        theme.style(self, _craft_style)
+
+    @property
+    def picked(self) -> Sequence[str]:
+        """The ids of the omens that the player picked."""
+        return [omen for omen, button in self.buttons.items() if button.isChecked()]
+
+    def show_omens(self, omens: Sequence[game_data.Omen]) -> None:
+        """Show ``omens`` instead of those before. The picked ones stay if they can."""
+        picked = self.picked
+        for button in self.buttons.values():
+            self._grid.removeWidget(button)
+            button.hide()
+            button.deleteLater()
+        self._omens = {omen.id: omen for omen in omens}
+        self.buttons = {omen.id: _CraftButton(omen) for omen in omens}
+        for index, (omen, button) in enumerate(self.buttons.items()):
+            _fade_if_disabled(button)
+            button.setChecked(omen in picked)
+            button.clicked.connect(self._clicked)
+            self._grid.addWidget(button, *divmod(index, CRAFTS_IN_A_ROW))
+        self._show_picked()
+        self.setVisible(bool(omens))
+
+    def _clicked(self) -> None:
+        self._show_picked()
+        self.picked_changed.emit()
+
+    def _show_picked(self) -> None:
+        picked = [self._omens[omen] for omen in self.picked]
+        names = ", ".join(omen.name.removeprefix("Omen of ") for omen in picked)
+        self.heading.setText(f"Omens: {names}" if picked else "Omens")
+        for omen_id, button in self.buttons.items():
+            omen = self._omens[omen_id]
+            others = [
+                other.name
+                for other in picked
+                if other is not omen and exclude_each_other(omen_id, other.id)
+            ]
+            button.setEnabled(not others)
+            why = [f"Doesn't work together with the {name}." for name in others]
+            button.setToolTip("\n".join([omen.name, omen.description, *why]))
+
+
 class OutcomeView(QWidget):
     """What a currency or an essence can do to the item.
 
-    The omens that change it can be ticked. Ticking one unticks those that it
-    doesn't work together with. Where the player chooses which mod it changes,
-    there is a list of these.
+    The player can pick the omens that change it. Where the player chooses which mod
+    it changes, there is a list of these.
     """
 
     def __init__(self) -> None:
@@ -502,9 +589,8 @@ class OutcomeView(QWidget):
         self.description = QLabel()
         self.description.setTextFormat(Qt.TextFormat.PlainText)
         self.description.setWordWrap(True)
-        self._omens = QGridLayout()
-        self.omens: dict[str, QCheckBox] = {}
-        """The boxes for the omens, by the omen's id."""
+        self.omens = OmenPicker()
+        self.omens.picked_changed.connect(lambda: self._update())
         self.target = QComboBox()
         """The mod that the player chooses, with the `CopiedMod` as its data."""
         # A long mod doesn't make the panel wider.
@@ -519,7 +605,7 @@ class OutcomeView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.name)
         layout.addWidget(self.description)
-        layout.addLayout(self._omens)
+        layout.addWidget(self.omens)
         layout.addWidget(self.target)
         layout.addWidget(self.list)
         layout.addWidget(self.note)
@@ -527,17 +613,18 @@ class OutcomeView(QWidget):
     def show_craft(self, craft: Craft, copied: CopiedItem) -> None:
         """Show what ``craft`` can do to ``copied``.
 
-        Omens stay ticked if they work with it too, to compare different currency.
+        Omens stay picked if they work with it too, to compare different currency.
         """
         self.name.setText(craft.used.name)
         self.description.setText(_description(craft.used))
-        self._show_omens(craft.omens)
+        self.omens.show_omens([omen for omen in craft.omens if omen.id in EFFECTS])
         targets = targets_of(craft.used, copied) if is_mark(craft.used) else ()
         self._show_targets(targets)
 
         def update() -> None:
             target = self.target.currentData()
-            self._show_outcomes(outcomes_of(craft.used, copied, self._ticked(), target))
+            picked = self.omens.picked
+            self._show_outcomes(outcomes_of(craft.used, copied, picked, target))
 
         self._update = update
         update()
@@ -546,31 +633,9 @@ class OutcomeView(QWidget):
         """Show ``outcomes``, which are the mods that the item can still get."""
         self.name.setText(STILL_ROLLS)
         self.description.setText(SHARES)
-        self._show_omens(())
+        self.omens.show_omens(())
         self._show_targets(())
         self._show_outcomes(outcomes)
-
-    def _ticked(self) -> Sequence[str]:
-        return [omen for omen, box in self.omens.items() if box.isChecked()]
-
-    def _show_omens(self, omens: Sequence[game_data.Omen]) -> None:
-        ticked = self._ticked()
-        for box in self.omens.values():
-            self._omens.removeWidget(box)
-            box.hide()
-            box.deleteLater()
-        known = [omen for omen in omens if omen.id in EFFECTS]
-        self.omens = {omen.id: self._omen_box(omen) for omen in known}
-        for index, box in enumerate(self.omens.values()):
-            box.setChecked(known[index].id in ticked)
-            self._omens.addWidget(box, *divmod(index, OMENS_IN_A_ROW))
-
-    def _omen_box(self, omen: game_data.Omen) -> QCheckBox:
-        box = QCheckBox(omen.name.removeprefix("Omen of "))
-        box.setIcon(_picture(omen.id))
-        box.setToolTip(f"{omen.name}\n{omen.description}")
-        box.clicked.connect(partial(self._omen_clicked, omen.id))
-        return box
 
     def _show_targets(self, targets: Sequence[CopiedMod]) -> None:
         self.target.clear()
@@ -578,12 +643,6 @@ class OutcomeView(QWidget):
             text = mod.text.replace("\n", ", ")
             self.target.addItem(f"{_kind(mod)}: {text}", mod)
         self.target.setVisible(bool(targets))
-
-    def _omen_clicked(self, clicked: str) -> None:
-        for omen, box in self.omens.items():
-            if omen != clicked and exclude_each_other(omen, clicked):
-                box.setChecked(False)
-        self._update()
 
     def _show_outcomes(self, outcomes: Outcomes | None) -> None:
         """Show ``outcomes``, or that they aren't known."""

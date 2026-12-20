@@ -5,7 +5,7 @@ top to bottom of its panel:
 
 1. The item with its mods, and the room for more.
 2. The currency that works on it, in tabs. Click one, such as a Chaos Orb.
-3. The omens for it. Tick those that you want to use, such as the Omen of Whittling.
+3. The omens for it. Click those that you want to use, such as the Omen of Whittling.
 4. Which mods the item can lose and get then, and how likely each is.
 
 Enable it with its switch in the list of pages in the options, then set its
@@ -60,7 +60,8 @@ get, the likeliest first. Click it again to pick nothing.
 Greater Chaos Orb
 Removes a random modifier and augments a Rare item with a new random modifier
 Minimum modifier level: 35
-[ ] Whittling   [ ] Sinistral Erasure   [ ] Dextral Erasure
+Omens
+[Whittling] [Sinistral Erasure] [Dextral Erasure]
 Removes one of
    +15(10-19) to maximum Life       prefix   50.0%
    +8(6-10)% to Fire Resistance     suffix   50.0%
@@ -105,8 +106,9 @@ This works for:
 For everything else, you only see the game's description.
 
 The omens are those that work on this item and change which mods it loses or gets. Hold
-the mouse over one to read the game's description. Ticking one unticks those that it can't
-be combined with, such as the ones for only prefixes and for only suffixes. Some omens,
+the mouse over one to read the game's description. You can pick several. Those that don't
+work together with a picked one are grayed out, such as the one for only suffixes after
+you picked the one for only prefixes. Click the picked one again to free them. Some omens,
 like the *Homogenising* ones, are left over from earlier leagues. They only show if the
 **League** in poetk's [general options](../using-poetk.md#options) is a permanent one,
 like *Standard*.
