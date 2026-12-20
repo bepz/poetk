@@ -155,7 +155,9 @@ class ToolContext[C: BaseModel]:
         main = [] if self._panel is None else [self._panel]
         return [*main, *self._extra_panels]
 
-    def add_panel(self, key: str, title: str, *, on_demand: bool = False) -> Panel:
+    def add_panel(
+        self, key: str, title: str, *, on_demand: bool = False, temporary: bool = False
+    ) -> Panel:
         """Add another panel besides `panel`, e.g. for an editor.
 
         Args:
@@ -164,11 +166,19 @@ class ToolContext[C: BaseModel]:
             title: Shown at the top of the panel.
             on_demand: Show the panel only while it is opened with
                 `Panel.open` and the overlay is interactive, like the options.
+            temporary: Show the panel alone, from when `Panel.open` makes the
+                overlay interactive until the user clicks next to it. It sits
+                next to the game's inventory or stash, and poetk doesn't
+                remember it.
+
+        Raises:
+            ValueError: If the panel is to be both on demand and temporary.
         """
         panel_id = f"{self._tool_id}.{key}"
-        panel = self._wrap(
-            self._overlay.add_panel(title, panel_id, on_demand=on_demand), key
+        added = self._overlay.add_panel(
+            title, panel_id, on_demand=on_demand, temporary=temporary
         )
+        panel = self._wrap(added, key)
         self._extra_panels.append(panel)
         return panel
 

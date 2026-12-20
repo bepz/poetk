@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence, Set
 from enum import Enum, auto
 
 from PySide6.QtCore import QPoint, QSize, Qt
-from PySide6.QtGui import QScreen
+from PySide6.QtGui import QCursor, QScreen
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLayout,
@@ -20,9 +20,11 @@ from poetk.overlay._bar import IconBarDirection, _IconBar
 from poetk.overlay._menu import _PanelMenu
 from poetk.overlay._panel import OverlayPanel, _keep_inside, _ResizeWatcher
 from poetk.overlay._style import (
+    _GAME_PANEL_WIDTH,
     _OVERLAY_MARGIN,
     _PANEL_MENU_BUTTON_SIZE,
     _PANEL_MENU_GAP,
+    _TEMPORARY_PANEL_WIDTH,
     _dock_button_style,
 )
 from poetk.overlay._window import _OverlayWindow, _set_click_through
@@ -71,6 +73,9 @@ class Overlay:
     minimize a panel with the button in its title. It is then hidden in both
     modes, and a button in the icon bar brings it back. The user can move the
     icon bar by its grip, and turn it with the menu that shows next to it.
+
+    A temporary panel shows alone, while the overlay is interactive, see
+    `add_panel`.
     """
 
     def __init__(self) -> None:
@@ -138,6 +143,10 @@ class Overlay:
         self._cover: QWidget | None = None
         self._panels: list[OverlayPanel] = []
         self._open_panels: set[OverlayPanel] = set()
+        self._temporary: OverlayPanel | None = None
+        """The temporary panel that is open, if one is."""
+        self._next_to_inventory = False
+        """Whether `_temporary` is next to the game's inventory, else its stash."""
         self._interactive_only: set[OverlayPanel] = set()
         self._options_open = False
         self._panel_options: PanelOptions = lambda panel: None
@@ -254,6 +263,10 @@ class Overlay:
             self._options_panel.clear()
             self._options_panel.add_widget(widget)
         self._options_open = True
+        if self._temporary is not None:
+            # The options belong to the overlay with all its panels.
+            self._close_temporary()
+            self._show_mode()
         self._update_options_visibility()
         self._place(self._options_panel)  # Next to the options icon, by its size.
 
@@ -267,7 +280,10 @@ class Overlay:
     def _update_options_visibility(self) -> None:
         interactive = self._mode is OverlayMode.INTERACTIVE
         self._options_panel.interactive = interactive
-        self._options_panel.frame.setVisible(self._options_open and interactive)
+        alone = self._temporary is not None
+        self._options_panel.frame.setVisible(
+            self._options_open and interactive and not alone
+        )
         self._update_opacity()
 
     def _update_opacity(self) -> None:
@@ -295,15 +311,11 @@ class Overlay:
         self._mode = mode
         interactive = mode is OverlayMode.INTERACTIVE
         _set_click_through(self.window, not interactive)
-        self.window.dimmed = interactive
-        self._bar.setVisible(interactive)
         if not interactive:
+            self._close_temporary()
             self._panel_menu.close_menu()
             self._bar.menu.close_menu()
-        self._update_options_visibility()
-        self._update_cover_visibility()
-        for panel in self._panels:
-            self._update_panel_visibility(panel)
+        self._show_mode()
         if interactive:
             self.window.activateWindow()
 
@@ -313,6 +325,18 @@ class Overlay:
         for panel in self._all_panels():
             if self.is_resized(panel):
                 panel._fit_size()
+
+    def _show_mode(self) -> None:
+        """Show what the mode shows, and with a temporary panel only that."""
+        alone = self._temporary is not None
+        interactive = self._mode is OverlayMode.INTERACTIVE
+        # The player looks at the game next to a temporary panel.
+        self.window.dimmed = interactive and not alone
+        self._bar.setVisible(interactive and not alone)
+        self._update_options_visibility()
+        self._update_cover_visibility()
+        for panel in self._panels:
+            self._update_panel_visibility(panel)
 
     def toggle_mode(self) -> None:
         """Switch between passive and interactive mode."""
@@ -412,7 +436,12 @@ class Overlay:
         return list(self._panels)
 
     def add_panel(
-        self, title: str, panel_id: str | None = None, *, on_demand: bool = False
+        self,
+        title: str,
+        panel_id: str | None = None,
+        *,
+        on_demand: bool = False,
+        temporary: bool = False,
     ) -> OverlayPanel:
         """Add an empty panel with ``title`` and return it.
 
@@ -424,18 +453,36 @@ class Overlay:
                 `open_panel` and the overlay is interactive, like the options.
                 Such panels sit next to the options and can't be hidden in
                 passive mode by the user.
+            temporary: Show the panel alone, from when `open_panel` makes the
+                overlay interactive until it is passive again, e.g. after a
+                click next to the panel. It is as tall as the screen, next to
+                the game's inventory or stash, and the user can only resize it,
+                until poetk quits.
+
+        Raises:
+            ValueError: If the panel is to be both on demand and temporary.
         """
+        if on_demand and temporary:
+            raise ValueError("A panel can't be both on demand and temporary.")
         panel = OverlayPanel(
             title,
             panel_id,
             self._start_drag,
             self._finish_drag,
             on_demand=on_demand,
-            on_minimize=lambda panel: self.set_minimized(panel, True),
+            temporary=temporary,
+            on_minimize=(
+                None if temporary else lambda panel: self.set_minimized(panel, True)
+            ),
             on_changed=lambda panel: self._update_dock(),
         )
         self._panel_menu.watch(panel)
         self._watch_size(panel)
+        if temporary:
+            panel.frame.setParent(self.window)
+            panel.frame.hide()
+            self._panels.append(panel)
+            return panel
         if on_demand:
             # Like the options, don't grow into the free space next to them.
             panel.frame.setSizePolicy(
@@ -459,6 +506,8 @@ class Overlay:
 
     def remove_panel(self, panel: OverlayPanel) -> None:
         """Remove ``panel`` and its widgets from the overlay."""
+        if panel is self._temporary:
+            self.mode = OverlayMode.PASSIVE
         self._panels.remove(panel)
         self._open_panels.discard(panel)
         self._interactive_only.discard(panel)
@@ -515,11 +564,14 @@ class Overlay:
     def panel_sizes(self) -> Mapping[str, Size]:
         """The sizes the user gave panels, by panel id.
 
-        Panels that aren't listed are as large as their content.
+        Panels that aren't listed are as large as their content. Temporary
+        panels aren't listed either: they keep their size only until poetk quits.
         """
+        temporary = {panel.id for panel in self._panels if panel.temporary}
         return {
             panel_id: (size.width(), size.height())
             for panel_id, size in self._sizes.items()
+            if panel_id not in temporary
         }
 
     def restore_panel_sizes(self, sizes: Mapping[str, Size]) -> None:
@@ -563,17 +615,26 @@ class Overlay:
     def can_hide(self, panel: OverlayPanel) -> bool:
         """Whether ``panel`` can be hidden in passive mode.
 
-        Panels shown on demand, like the options, can't: they close when the
-        overlay becomes passive anyway.
+        Panels shown on demand, like the options, can't, nor can temporary
+        panels: they don't show in passive mode anyway.
         """
-        return not panel.on_demand
+        return not (panel.on_demand or panel.temporary)
 
-    def open_panel(self, panel: OverlayPanel) -> None:
-        """Show ``panel``, which was added with ``on_demand=True``.
+    def open_panel(self, panel: OverlayPanel, at: Position | None = None) -> None:
+        """Show ``panel``, which is on demand or temporary, see `add_panel`.
 
-        It stays open until `close_panel`, but is hidden while the overlay is
-        passive. If the user minimized it, it shows again.
+        A panel shown on demand stays open until `close_panel`, but is hidden
+        while the overlay is passive. If the user minimized it, it shows again.
+
+        A temporary panel makes the overlay interactive, if the game has focus,
+        and shows alone until the overlay is passive again. It opens next to
+        the game's inventory if ``at`` is on the right half of the overlay, else
+        next to its stash. ``at`` defaults to the mouse, e.g. on the item that
+        the panel is about. Opening it again moves it.
         """
+        if panel.temporary:
+            self._open_temporary(panel, at)
+            return
         self._open_panels.add(panel)
         if self.is_minimized(panel):
             self.set_minimized(panel, False)
@@ -582,7 +643,14 @@ class Overlay:
             self._update_dock()
 
     def close_panel(self, panel: OverlayPanel) -> None:
-        """Hide ``panel``, which was opened with `open_panel`."""
+        """Hide ``panel``, which was opened with `open_panel`.
+
+        Closing a temporary panel makes the overlay passive.
+        """
+        if panel.temporary:
+            if panel is self._temporary:
+                self.mode = OverlayMode.PASSIVE
+            return
         self._open_panels.discard(panel)
         if self._panel_menu.panel is panel:
             self._panel_menu.close_menu()
@@ -590,8 +658,33 @@ class Overlay:
         self._update_dock()
 
     def is_open(self, panel: OverlayPanel) -> bool:
-        """Whether ``panel``, added with ``on_demand=True``, is open."""
-        return panel in self._open_panels
+        """Whether ``panel``, which is on demand or temporary, is open."""
+        return panel in self._open_panels or panel is self._temporary
+
+    def _open_temporary(self, panel: OverlayPanel, at: Position | None) -> None:
+        if not self._game_focused:
+            return  # The overlay is hidden.
+        cursor = self.window.mapFromGlobal(QCursor.pos()) if at is None else QPoint(*at)
+        self._next_to_inventory = cursor.x() > self.window.width() / 2
+        if self._temporary is not None and self._temporary is not panel:
+            self._close_temporary()
+        self._temporary = panel
+        self._panel_menu.close_menu()
+        self._apply_size(panel)
+        self._place(panel)
+        panel.frame.raise_()
+        if self._mode is OverlayMode.INTERACTIVE:
+            self._show_mode()
+        else:
+            self.mode = OverlayMode.INTERACTIVE
+
+    def _close_temporary(self) -> None:
+        if self._temporary is None:
+            return
+        panel, self._temporary = self._temporary, None
+        if self._panel_menu.panel is panel:
+            self._panel_menu.close_menu()
+        self._update_panel_visibility(panel)
 
     @property
     def panel_options(self) -> PanelOptions:
@@ -775,6 +868,9 @@ class Overlay:
     def _update_panel_visibility(self, panel: OverlayPanel) -> None:
         interactive = self._mode is OverlayMode.INTERACTIVE
         panel.interactive = interactive
+        if self._temporary is not None or panel.temporary:
+            panel.frame.setVisible(panel is self._temporary and interactive)
+            return
         minimized = self.is_minimized(panel)
         if panel.on_demand:
             panel.frame.setVisible(
@@ -803,6 +899,9 @@ class Overlay:
 
     def _place(self, panel: OverlayPanel) -> None:
         """Move ``panel`` to its remembered position, if it has one."""
+        if panel.temporary:
+            self._place_temporary(panel)
+            return
         position = self._positions.get(panel.id)
         if position is None:
             if panel is self._options_panel:
@@ -840,6 +939,16 @@ class Overlay:
             y = icon.top() if at_the_top else icon.bottom() + 1 - options.height()
         options.move(_keep_inside(QPoint(x, y), options, self.window))
 
+    def _place_temporary(self, panel: OverlayPanel) -> None:
+        """Put ``panel`` next to the game's inventory or stash, at the top."""
+        game_panel = round(self.window.height() * _GAME_PANEL_WIDTH)
+        if self._next_to_inventory:
+            x = self.window.width() - game_panel - panel.frame.width()
+        else:
+            x = game_panel
+        position = QPoint(x, 0)
+        panel.frame.move(_keep_inside(position, panel.frame, self.window))
+
     def _release_from_layout(self, panel: OverlayPanel) -> None:
         """Let a moved panel stay where the user puts it."""
         self._panel_column.removeWidget(panel.frame)
@@ -853,6 +962,10 @@ class Overlay:
 
     def _return_to_layout(self, panel: OverlayPanel) -> None:
         self._positions.pop(panel.id, None)
+        if panel.temporary:
+            self._apply_size(panel)
+            self._place(panel)
+            return
         if panel is self._options_panel:
             self._place_options_next_to_icon()
         else:
@@ -884,6 +997,8 @@ class Overlay:
         On a screen too small for that size, the panel fills the screen.
         """
         size = self._sizes.get(panel.id)
+        if size is None and panel.temporary:
+            size = QSize(_TEMPORARY_PANEL_WIDTH, self.window.height())
         if size is not None and self._shown:
             size = size.boundedTo(self.window.size())
         panel._size = size

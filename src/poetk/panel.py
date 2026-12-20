@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QLabel, QWidget
 
-from poetk.overlay import Overlay, OverlayPanel
+from poetk.overlay import Overlay, OverlayPanel, Position
 
 
 class Panel:
@@ -101,19 +101,28 @@ class Panel:
 
     @property
     def is_open(self) -> bool:
-        """Whether a panel added with ``on_demand=True`` is open."""
+        """Whether a panel that is on demand or temporary is open."""
         return self._overlay.is_open(self._panel)
 
-    def open(self) -> None:
-        """Show a panel that was added with ``on_demand=True``.
+    def open(self, at: Position | None = None) -> None:
+        """Show a panel that was added with ``on_demand=True`` or ``temporary=True``.
 
-        It stays open until `close`, but is hidden while the overlay is
-        passive. If the user minimized it, it shows again.
+        A panel shown on demand stays open until `close`, but is hidden while
+        the overlay is passive. If the user minimized it, it shows again.
+
+        A temporary panel makes the overlay interactive and shows alone, until
+        the user clicks next to it or the overlay becomes passive otherwise. It
+        opens next to the game's inventory if ``at`` is on the right half of the
+        overlay, else next to its stash. ``at`` is the mouse unless given, e.g.
+        on the item the panel is about.
         """
-        self._overlay.open_panel(self._panel)
+        self._overlay.open_panel(self._panel, at)
 
     def close(self) -> None:
-        """Hide a panel that was opened with `open`."""
+        """Hide a panel that was opened with `open`.
+
+        Closing a temporary panel makes the overlay passive.
+        """
         self._overlay.close_panel(self._panel)
 
     @property

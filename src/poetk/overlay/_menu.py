@@ -176,6 +176,7 @@ class _PanelMenu(QFrame):
 
     def _show_for(self, panel: OverlayPanel) -> None:
         self._panel = panel
+        self.reset_button.setVisible(not panel.temporary)
         self.reset_button.setEnabled(
             self._overlay.is_moved(panel) or self._overlay.is_resized(panel)
         )

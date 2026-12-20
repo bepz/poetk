@@ -1860,3 +1860,235 @@ class TestCover:
             overlay.cover = None
 
         assert overlay.cover is None
+
+
+class TestTemporaryPanels:
+    @pytest.fixture
+    def shown(self, overlay: Overlay, qtbot: QtBot) -> Overlay:
+        overlay.show()
+        qtbot.waitExposed(overlay.window)
+        return overlay
+
+    @pytest.fixture
+    def check(self, shown: Overlay) -> OverlayPanel:
+        return shown.add_panel("Check", temporary=True)
+
+    def left(self, overlay: Overlay) -> Position:
+        return (10, overlay.window.height() // 2)
+
+    def right(self, overlay: Overlay) -> Position:
+        return (overlay.window.width() - 10, overlay.window.height() // 2)
+
+    def test_starts_closed(self, check: OverlayPanel, shown: Overlay) -> None:
+        assert not shown.is_open(check)
+        assert check.frame.isHidden()
+
+    def test_opening_makes_the_overlay_interactive_with_only_this_panel(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        other = shown.add_panel("Area")
+
+        shown.open_panel(check, self.left(shown))
+
+        assert shown.mode is OverlayMode.INTERACTIVE
+        assert shown.is_open(check)
+        assert check.frame.isVisible()
+        assert other.frame.isHidden()
+        assert not options_button(shown).isVisible()
+        assert not shown.window.dimmed
+
+    def test_passive_mode_closes_it_and_shows_the_others(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        other = shown.add_panel("Area")
+        shown.open_panel(check, self.left(shown))
+
+        shown.mode = OverlayMode.PASSIVE
+
+        assert not shown.is_open(check)
+        assert check.frame.isHidden()
+        assert other.frame.isVisible()
+
+    def test_closes_on_a_click_next_to_it(
+        self, check: OverlayPanel, shown: Overlay, qtbot: QtBot
+    ) -> None:
+        shown.open_panel(check, self.left(shown))
+
+        qtbot.mouseClick(shown.window, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+
+        assert not shown.is_open(check)
+        assert shown.mode is OverlayMode.PASSIVE
+
+    def test_stays_closed_in_interactive_mode(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        shown.open_panel(check, self.left(shown))
+        shown.mode = OverlayMode.PASSIVE
+
+        shown.mode = OverlayMode.INTERACTIVE
+
+        assert check.frame.isHidden()
+        assert shown.window.dimmed
+
+    def test_close_makes_the_overlay_passive(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        shown.open_panel(check, self.left(shown))
+
+        shown.close_panel(check)
+
+        assert not shown.is_open(check)
+        assert shown.mode is OverlayMode.PASSIVE
+
+    def test_closing_a_closed_one_keeps_the_mode(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        shown.mode = OverlayMode.INTERACTIVE
+
+        shown.close_panel(check)
+
+        assert shown.mode is OverlayMode.INTERACTIVE
+
+    def test_doesnt_open_while_the_game_has_no_focus(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        shown.game_focused = False
+
+        shown.open_panel(check, self.left(shown))
+
+        assert not shown.is_open(check)
+
+    def test_opens_at_the_mouse_by_default(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        shown.open_panel(check)
+
+        assert shown.is_open(check)
+
+    def test_another_one_replaces_it(self, check: OverlayPanel, shown: Overlay) -> None:
+        other = shown.add_panel("Other check", temporary=True)
+        shown.open_panel(check, self.left(shown))
+
+        shown.open_panel(other, self.left(shown))
+
+        assert not shown.is_open(check)
+        assert check.frame.isHidden()
+        assert other.frame.isVisible()
+
+    def test_is_as_tall_as_the_screen(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        shown.open_panel(check, self.left(shown))
+
+        width = min(460, shown.window.width())
+        assert check.frame.size() == QSize(width, shown.window.height())
+        assert check.frame.y() == 0
+
+    def game_panel(self, overlay: Overlay) -> int:
+        """How wide the game's inventory and stash are."""
+        return round(overlay.window.height() * 986 / 1600)
+
+    def test_opens_next_to_the_stash_on_the_left(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        shown.restore_panel_sizes({"Check": (200, 300)})  # Fits beside the stash.
+
+        shown.open_panel(check, self.left(shown))
+
+        assert check.frame.x() == self.game_panel(shown)
+
+    def test_opens_next_to_the_inventory_on_the_right(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        shown.restore_panel_sizes({"Check": (200, 300)})
+
+        shown.open_panel(check, self.right(shown))
+
+        right = shown.window.width() - self.game_panel(shown)
+        assert check.frame.geometry().right() + 1 == right
+
+    def test_resize_lasts_only_until_poetk_quits(
+        self, check: OverlayPanel, shown: Overlay, qtbot: QtBot
+    ) -> None:
+        sizes: list[Mapping[str, Size]] = []
+        shown.on_panels_resized(sizes.append)
+        shown.open_panel(check, self.left(shown))
+        menu = shown.window.findChild(_PanelMenu)
+        assert menu is not None
+        hover(check.frame)
+
+        width = check.frame.width()
+
+        resize_with(qtbot, menu, QPoint(-100, -100))
+        shown.mode = OverlayMode.PASSIVE
+        shown.open_panel(check, self.left(shown))
+
+        assert check.frame.width() == width - 100
+        assert shown.panel_sizes == {}
+        assert sizes == [{}]
+
+    def test_menu_offers_only_options_and_resizing(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        shown.panel_options = lambda panel: lambda: None
+        shown.open_panel(check, self.left(shown))
+        menu = shown.window.findChild(_PanelMenu)
+        assert menu is not None
+
+        hover(check.frame)
+
+        assert menu.panel is check
+        assert menu.options_button.isVisible()
+        assert menu.resize_grip.isVisible()
+        assert menu.hide_button.isHidden()
+        assert menu.reset_button.isHidden()
+        assert check.minimize_button.isHidden()
+        assert not shown.can_hide(check)
+
+    def test_cant_be_moved(
+        self, check: OverlayPanel, shown: Overlay, qtbot: QtBot
+    ) -> None:
+        shown.open_panel(check, self.left(shown))
+        place = check.frame.pos()
+
+        drag(qtbot, check.frame, QPoint(-200, 100))
+
+        assert check.frame.pos() == place
+        assert shown.panel_positions == {}
+
+    def test_options_close_it_but_stay_interactive(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        other = shown.add_panel("Area")
+        shown.open_panel(check, self.left(shown))
+
+        shown.show_options(QLabel("Options"))
+
+        assert not shown.is_open(check)
+        assert shown.mode is OverlayMode.INTERACTIVE
+        assert shown.options_visible
+        assert other.frame.isVisible()
+
+    def test_reset_keeps_it_in_its_place(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        shown.open_panel(check, self.left(shown))
+        place = check.frame.geometry()
+
+        shown.reset_panel_positions()
+
+        assert check.frame.geometry() == place
+        assert check.frame.parentWidget() is shown.window
+
+    def test_removing_the_open_one_makes_the_overlay_passive(
+        self, check: OverlayPanel, shown: Overlay
+    ) -> None:
+        shown.open_panel(check, self.left(shown))
+
+        shown.remove_panel(check)
+
+        assert shown.mode is OverlayMode.PASSIVE
+
+    def test_cant_be_on_demand_too(self, shown: Overlay) -> None:
+        with pytest.raises(ValueError, match="both"):
+            shown.add_panel("Check", on_demand=True, temporary=True)

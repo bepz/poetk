@@ -352,6 +352,25 @@ in interactive mode. Panels shown on demand appear next to the options, as
 wide as their content, and the user can't hide them in passive mode, as they
 only show in interactive mode anyway.
 
+With `temporary=True`, the panel shows only for a moment, like the price
+check of Exiled Exchange 2. `open()` makes the overlay interactive and shows
+the panel alone, without the other panels and the icon bar, and without
+darkening the game. As soon as the overlay is passive again, for example
+because the user clicked next to the panel, the panel is closed. Open it from
+a hotkey, for the item under the mouse:
+
+```python
+self.check = self.context.add_panel("check", "Price check", temporary=True)
+self.context.add_hotkey("Ctrl+D", self.check.open)
+```
+
+A temporary panel is as tall as the screen. It opens next to the game's
+inventory if the mouse is on the right half of the screen, else next to its
+stash. `open(at=(x, y))` decides by another point than the mouse. The user
+can't move, minimize or hide it, and can resize it only until poetk quits.
+`close()` closes it and makes the overlay passive. Opening the options from its
+menu closes it too.
+
 To let the user close a panel, give it a close handler: a × then shows in
 its title in interactive mode, and calls the handler, which does the
 closing:

@@ -342,6 +342,14 @@ class TestToolContext:
         assert shown.id == "sample.editor"
         assert not shown.on_demand
 
+    def test_extra_panels_can_be_temporary(
+        self, context: ToolContext[SampleConfig], overlay: Overlay
+    ) -> None:
+        context.add_panel("check", "Sample check", temporary=True)
+
+        [shown] = overlay.panels
+        assert shown.temporary
+
     def test_panels_lists_the_main_panel_first(
         self, context: ToolContext[SampleConfig]
     ) -> None:

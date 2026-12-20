@@ -70,10 +70,14 @@ class _TitleBar(QLabel):
         frame: QFrame,
         on_drag_started: Callable[[], None],
         on_drag_finished: Callable[[bool], None],
+        *,
+        movable: bool = True,
     ) -> None:
         super().__init__(title)
         self.setObjectName("title")
-        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        self._movable = movable
+        if movable:
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
         self._frame = frame
         self._on_drag_started = on_drag_started
         self._on_drag_finished = on_drag_finished
@@ -82,7 +86,7 @@ class _TitleBar(QLabel):
 
     @override
     def mousePressEvent(self, ev: QMouseEvent) -> None:
-        if ev.button() == Qt.MouseButton.LeftButton:
+        if self._movable and ev.button() == Qt.MouseButton.LeftButton:
             self._grab_point = self.mapTo(self._frame, ev.position().toPoint())
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             self._on_drag_started()
@@ -171,7 +175,8 @@ class _ResizeWatcher(QObject):
 class OverlayPanel:
     """A region of the overlay that belongs to one tool.
 
-    The user can move the panel by dragging its title in interactive mode.
+    The user can move the panel by dragging its title in interactive mode, unless
+    it is temporary.
     Buttons at the right of the title minimize the panel and, if the panel
     has a close handler, close it; they show in interactive mode only.
     """
@@ -186,6 +191,7 @@ class OverlayPanel:
         ),
         *,
         on_demand: bool = False,
+        temporary: bool = False,
         on_minimize: Callable[[OverlayPanel], None] | None = None,
         on_changed: Callable[[OverlayPanel], None] = lambda panel: None,
     ) -> None:
@@ -200,6 +206,8 @@ class OverlayPanel:
                 whether the mouse is still over the panel.
             on_demand: Whether the panel is only shown while opened, see
                 `Overlay.open_panel`.
+            temporary: Whether the panel is only shown while opened, alone and in
+                a place of its own, see `Overlay.add_panel`.
             on_minimize: Called with the panel when the user clicks its
                 minimize button. Without it, the panel has none.
             on_changed: Called with the panel when its title or icon changes.
@@ -207,6 +215,7 @@ class OverlayPanel:
         self._title = title
         self.id = panel_id or title
         self.on_demand = on_demand
+        self.temporary = temporary
         self._icon: Path | None = None
         self._on_changed = on_changed
         self.frame = QFrame()
@@ -222,6 +231,7 @@ class OverlayPanel:
             self.frame,
             on_drag_started=lambda: on_drag_started(self),
             on_drag_finished=lambda over: on_drag_finished(self, over),
+            movable=not temporary,
         )
         self.minimize_button = _title_button("minimize.svg", "Minimize")
         self._minimizable = on_minimize is not None

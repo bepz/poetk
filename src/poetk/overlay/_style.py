@@ -106,6 +106,15 @@ _OVERLAY_MARGIN = 16
 _PANEL_MENU_HIDE_DELAY_MS = 300
 """Leaves time to move the mouse from a panel to its menu."""
 
+_GAME_PANEL_WIDTH = 986 / 1600
+"""How wide the game's inventory and stash are, for each pixel of its height.
+
+Exiled Exchange 2 measured 986 pixels at a height of 1600.
+"""
+
+_TEMPORARY_PANEL_WIDTH = 460
+"""How wide a temporary panel is, until the user resizes it, as in Exiled Exchange 2."""
+
 _PANEL_MENU_GAP = 4
 
 

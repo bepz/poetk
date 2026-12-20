@@ -116,3 +116,15 @@ def test_removed_panel_is_no_longer_interactive_only(overlay: Overlay) -> None:
     overlay.remove_panel(frame)
 
     assert not overlay.is_interactive_only(frame)
+
+
+def test_temporary_panel_opens_and_closes(overlay: Overlay) -> None:
+    panel = Panel(overlay.add_panel("Check", temporary=True), overlay)
+
+    panel.open(at=(10, 10))
+    assert panel.is_open
+    assert overlay.mode is OverlayMode.INTERACTIVE
+
+    panel.close()
+    assert not panel.is_open
+    assert overlay.mode is OverlayMode.PASSIVE
