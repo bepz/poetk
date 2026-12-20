@@ -208,7 +208,8 @@ def test_reads_a_number_that_something_changed() -> None:
     ("text", "reason"),
     [
         ("Hello there", "something that isn't an item"),
-        ("Objektklasse: Ringe\n--------\nx", "is the game in English?"),
+        ("Item Class: Rings\nRarity: Rare", "something that isn't an item"),
+        ("Item Class: Rings\nRarity: Rare\n--------", "isn't an item to craft on"),
         (ring(rarity="Currency"), "isn't an item to craft on"),
         (ring(name="Ring of Nothing"), "how to craft on “Ring of Nothing”"),
         (ring('{ Prefix Modifier "New" (Tier: 1) }\nA new mod'), "the mod “A new mod”"),
@@ -217,3 +218,63 @@ def test_reads_a_number_that_something_changed() -> None:
 def test_says_why_it_doesnt_understand_an_item(text: str, reason: str) -> None:
     with pytest.raises(UnknownItemError, match=re.escape(reason)):
         parse_item(text)
+
+
+def translated(language: game_data.Language) -> str:
+    """A corrupted magic ring in ``language``, put together from the game's words."""
+    translation = game_data.translation(language)
+    words = translation.words
+    base = next(b for b in game_data.base_items().values() if b.name == "Sapphire Ring")
+
+    def mod(mod_id: str, kind: str, mark: str, number: str) -> str:
+        (line,) = game_data.mods()[mod_id].lines
+        name = translation.mods[mod_id][-1]
+        title = words[f"ModDescriptionLine{kind}"].replace("{0}", name)
+        title = words[f"ModDescriptionLine{mark}"].replace("{0}", title)
+        tier = words["ModDescriptionLineTier"].replace("{0}", "3")
+        text = translation.stats[line.trade_id][0].text.replace("#", number)
+        return f"{{ {title} {tier} — Tag }}\n{text}"
+
+    return "\n--------\n".join(
+        [
+            f"{words['ItemDisplayStringClass']}: {translation.item_classes['Ring']}\n"
+            f"{words['ItemDisplayStringRarity']}: {words['ItemDisplayStringMagic']}\n"
+            f"Abc {translation.items[base.id]} xyz",
+            f"{words['ItemDisplayStringItemLevel']}: 80",
+            mod("IncreasedLife1", "Prefix", "Fractured", "+15(10-19)"),
+            mod("FireResist1", "Suffix", "Desecrated", "+8(6-10)"),
+            words["ItemPopupCorrupted"],
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "language",
+    [other for other in game_data.Language if other is not game_data.Language.ENGLISH],
+)
+def test_reads_items_in_other_languages(language: game_data.Language) -> None:
+    copied = parse_item(translated(language))
+
+    life, fire = copied.mods
+    assert copied.item.base.name == "Sapphire Ring"
+    assert copied.item.rarity is game_data.Rarity.MAGIC
+    assert copied.item.level == 80
+    assert copied.item.corrupted
+    assert (life.mod.mod.id, life.mod.fractured, life.tier) == (
+        "IncreasedLife1",
+        True,
+        3,
+    )
+    assert (fire.mod.mod.id, fire.mod.desecrated) == ("FireResist1", True)
+
+
+def test_reads_a_mod_that_a_negative_number_words_differently() -> None:
+    reduced = ring(
+        '{ Suffix Modifier "of the Worthy" (Tier: 5) }\n'
+        "15% reduced Attribute Requirements",
+        name="Sapphire Ring",
+    )
+
+    (mod,) = parse_item(reduced).mods
+
+    assert mod.mod.mod.id == "ReducedLocalAttributeRequirements1"

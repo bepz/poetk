@@ -200,8 +200,19 @@ under MIT.
 
 ## Languages
 
-Craft assist reads English items first. `translations` has what the game's other
-languages need later.
+`translations` has the words that the game writes around an item, and the names and
+texts of bases and mods, in each of its languages. The first line, *Item Class:*,
+tells which one it is. Craft assist reads all of them in the same way:
+
+- A mod is found by its name, its words with a `#` for each number, and its numbers.
+- The base is the longest known name in the item's name. English is stricter, see
+  [Reading the item](#reading-the-item): the words for better bases, such as
+  *Exceptional*, aren't in the data for other languages. So a base that is newer than
+  the data can be taken for another one there.
+- Some translations give the same name to a few different bases. The first counts.
+
+This was only tried with English items from the game. Those in other languages were put
+together from the data, so it isn't certain that the game writes them like this.
 
 ## What it shows
 

@@ -41,7 +41,9 @@ Runes and everything else for sockets aren't in the list. Craft assist doesn't k
 how much quality and how many sockets an item has, so it also lists currency for
 these on an item that already has the most.
 
-The game has to be in English. If Craft assist doesn't know an item, for example
+Craft assist reads items in every language of the game, but shows the currency, and the
+mods that an item can get, in English. Only English items have been tested. Please
+report it if your language doesn't work. If Craft assist doesn't know an item, for example
 because a new patch added it, the panel says so. The text of each item that it read
 is in `%APPDATA%\poetk\poetk.log`, which helps when you report a problem.
 
