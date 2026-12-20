@@ -3,7 +3,6 @@
 import re
 from collections.abc import Mapping, Sequence
 from functools import partial
-from pathlib import Path
 from typing import override
 
 from PySide6.QtCore import QSize, Qt, Signal
@@ -40,8 +39,6 @@ from poetk_craft_assist.results import (
     Tier,
     format_chance,
 )
-
-ICONS = Path(__file__).with_name("icons")
 
 LIST_WIDTH = 380
 """How wide the list of outcomes is, until the user resizes the panel."""

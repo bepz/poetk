@@ -114,6 +114,8 @@ def test_hotkey_shows_and_logs_the_item(
     assert f"Copied an item:\n{AMULET}" in caplog.text
     assert tool.status.isHidden()
     assert not tool.view.isHidden()
+    assert tool.panel.is_open
+    assert tester.mode is OverlayMode.INTERACTIVE
     assert tool.view.item.name.text() == "Distorted Amulet"
     crafts = [button.text() for button in tool.view.crafts.buttons.values()]
     assert "Orb of Transmutation" in crafts
@@ -191,6 +193,7 @@ def test_without_an_item_the_panel_says_so(
     tester.hotkeys.press("Ctrl+D")
 
     assert tool.status.text() == NOTHING_COPIED
+    assert tool.panel.is_open
 
 
 def test_no_keys_are_pressed_in_other_programs(
@@ -250,3 +253,18 @@ def test_copies_from_other_tools_without_a_key(
     tester.run_action("copy_hotkey")
 
     assert reader.reads == 1
+
+
+def test_click_next_to_the_panel_closes_it(
+    tester: ToolTester[CraftAssist], tool: CraftAssist, reader: FakeReader
+) -> None:
+    reader.item = MAGIC_AMULET
+    tester.hotkeys.press("Ctrl+D")
+    tool.view.crafts.buttons[REGAL_ORB].click()
+
+    tester.mode = OverlayMode.PASSIVE
+    assert not tool.panel.is_open
+
+    tester.hotkeys.press("Ctrl+D")
+    assert tool.panel.is_open
+    assert tool.view.outcomes.name.text() == "Regal Orb"

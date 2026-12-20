@@ -1,7 +1,7 @@
 # Craft assist
 
-Craft assist reads the item under the mouse, and shows what you can do with it, from
-top to bottom of its panel:
+Craft assist reads the item under the mouse, and shows what you can do with it on a
+panel next to the game's inventory or stash, from top to bottom:
 
 1. The item with its mods, the room for more, and the mods that the picked currency can
    remove.
@@ -17,6 +17,13 @@ hotkey under *Hotkeys* on its page.
 Hold the mouse over an item in the game and press the *Read item* hotkey. Craft
 assist presses the game's own shortcut, ++ctrl+alt+c++, which copies the item with
 the details of its mods, and puts back the text that was on the clipboard before.
+
+The panel opens next to the game's inventory if the item is on the right half of the
+screen, else next to the stash, and covers the screen's whole height. Nothing else of
+poetk shows meanwhile. Click next to the panel to close it, or press the hotkey of
+interactive mode. What you picked on it stays for the next time. You can resize it with
+the grip in its menu until poetk quits, and open the options of Craft assist with the
+gear there.
 
 ```text
 Spirit Fletch

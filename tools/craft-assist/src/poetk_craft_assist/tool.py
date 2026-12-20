@@ -9,12 +9,10 @@ from pydantic import BaseModel, Field
 from poetk import Hotkey, HotkeyError, Tool
 from poetk_craft_assist.crafts import crafts_for
 from poetk_craft_assist.item_text import CopiedItem, UnknownItemError, parse_item
-from poetk_craft_assist.panel import ICONS, CraftView
+from poetk_craft_assist.panel import CraftView
 from poetk_craft_assist.reader import COPY_SHORTCUT, ItemReader
 
 logger = logging.getLogger(__name__)
-
-PANEL_ICON = ICONS / "craft-assist.svg"
 
 NO_HOTKEY_HINT = "Set a hotkey in the options to read an item."
 OWN_SHORTCUT_HINT = (
@@ -34,18 +32,22 @@ class CraftAssistConfig(BaseModel):
 
 
 class CraftAssist(Tool[CraftAssistConfig]):
-    """Shows the item under the mouse when the player presses a hotkey."""
+    """Shows the item under the mouse when the player presses a hotkey.
+
+    It shows on a temporary panel, which closes when the player clicks next to it.
+    What the player picked on it stays for the next item.
+    """
 
     name = "Craft assist"
     config_model = CraftAssistConfig
 
     def start(self) -> None:
-        """Show the panel, and listen for the hotkey."""
-        self.context.panel.icon = PANEL_ICON
-        self.status = self.context.panel.add_label()
+        """Add the panel, and listen for the hotkey."""
+        self.panel = self.context.add_panel("item", self.name, temporary=True)
+        self.status = self.panel.add_label()
         self.status.setWordWrap(True)
         self.view = CraftView()
-        self.context.panel.add_widget(self.view)
+        self.panel.add_widget(self.view)
         self._copied: CopiedItem | None = None
         self.context.on_league_changed(lambda _: self._show_item())
         self._reader = ItemReader(self._read)
@@ -83,6 +85,10 @@ class CraftAssist(Tool[CraftAssistConfig]):
             self._reader.read()
 
     def _read(self, text: str | None) -> None:
+        self._show(text)
+        self.panel.open()
+
+    def _show(self, text: str | None) -> None:
         if text is None:
             logger.info("The game copied no item.")
             self.status.setText(NOTHING_COPIED)
