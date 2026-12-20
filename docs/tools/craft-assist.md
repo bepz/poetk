@@ -19,7 +19,7 @@ Rare Chieftain Bow, item level 77
 Prefix T2             73(65-74)% increased Physical Damage
                       +157(150-174) to Accuracy Rating
 Desecrated suffix T4  10(8-10)% increased Attack Speed
-Room for a prefix and a suffix.
+Room for 2 prefixes and 2 suffixes.
 
 Currency (23)
    Exalted Orb

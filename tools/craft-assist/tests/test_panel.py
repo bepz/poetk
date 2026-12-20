@@ -82,7 +82,7 @@ def test_another_item_replaces_the_one_before(view: CraftView) -> None:
     [
         (amulet("Magic", LAYERED), "No room for more mods."),
         (amulet("Magic", LAYERED, "Gold Amulet"), "Room for a suffix."),
-        (amulet("Rare"), "Room for a prefix and a suffix."),
+        (amulet("Rare"), "Room for 3 prefixes and 2 suffixes."),
         (amulet("Normal"), ""),
         (amulet("Rare", "--------\nUnidentified"), ""),
         (amulet("Rare", "--------\nCorrupted"), ""),

@@ -29,6 +29,16 @@ def test_rarity_decides_the_room_for_mods() -> None:
     assert magic.without(prefix).free_affixes() == {"prefix", "suffix"}
 
 
+def test_counts_the_room_for_mods() -> None:
+    ring = base("Sapphire Ring")
+
+    magic = Item(base=ring, level=80, rarity=Rarity.MAGIC, mods=tuple(prefixes(ring)))
+
+    assert magic.room_for("suffix") == 1
+    assert magic.room_for("prefix") == 0
+    assert magic.room_for("suffix", Rarity.RARE) == 3
+
+
 def test_jewels_have_room_for_two_mods_of_each_kind() -> None:
     ruby = base("Ruby")
 

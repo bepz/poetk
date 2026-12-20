@@ -49,6 +49,8 @@ LOWEST_CHANCE = 0.001
 NOTHING_WORKS = "Nothing can change this item."
 ONLY_DESCRIBED = "Craft assist only knows what the game says about this."
 
+_PLURALS = {"prefix": "prefixes", "suffix": "suffixes"}
+
 _NUMBER = re.compile(r"\([\d.-]+\)|\d+(?:\.\d+)?")
 """A number in the text of a mod, or a range of them."""
 
@@ -162,10 +164,14 @@ def _room(item: game_data.Item) -> str:
         return ""
     if item.corrupted or item.sanctified or item.mirrored:
         return ""
-    kinds = [f"a {kind}" for kind in sorted(item.free_affixes())]
-    if not kinds:
+    room = {kind: item.room_for(kind) for kind in sorted(item.free_affixes())}
+    if not room:
         return "No room for more mods."
-    return f"Room for {' and '.join(kinds)}."
+    mods = [
+        f"a {kind}" if count == 1 else f"{count} {_PLURALS[kind]}"
+        for kind, count in room.items()
+    ]
+    return f"Room for {' and '.join(mods)}."
 
 
 class _Tree(QTreeWidget):

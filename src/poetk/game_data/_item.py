@@ -66,14 +66,12 @@ class Item:
 
     def free_affixes(self, rarity: Rarity | None = None) -> Set[AffixKind]:
         """The kinds of mods it has room for, at ``rarity`` if it got that."""
-        return frozenset(
-            kind
-            for kind in AFFIX_KINDS
-            if self._count(kind) < self._limit(kind, rarity or self.rarity)
-        )
+        return frozenset(kind for kind in AFFIX_KINDS if self.room_for(kind, rarity))
 
-    def _count(self, kind: AffixKind) -> int:
-        return sum(mod.mod.kind == kind for mod in self.mods)
+    def room_for(self, kind: AffixKind, rarity: Rarity | None = None) -> int:
+        """How many more mods of ``kind`` fit, at ``rarity`` if it got that."""
+        count = sum(mod.mod.kind == kind for mod in self.mods)
+        return max(0, self._limit(kind, rarity or self.rarity) - count)
 
     def _limit(self, kind: AffixKind, rarity: Rarity) -> int:
         limits = affix_limits()[rarity]
