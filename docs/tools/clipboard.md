@@ -37,8 +37,8 @@ If you switch the tool off, the entry stays, marked *tool is off* under
 *Action* and dimmed in the menu, until you switch the tool on again.
 
 Hotkeys that act on what is under the mouse work too: hold the mouse over an
-item, open the menu and click *Copy item* of [Craft assist](craft-assist.md).
-The mouse goes back to the item before it is copied.
+item, open the menu and click *Read item* of [Craft assist](craft-assist.md).
+The mouse goes back to the item before it is read.
 
 ## Writing a text
 

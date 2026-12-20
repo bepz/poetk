@@ -6,15 +6,23 @@ from pathlib import Path
 import pytest
 from poetk_craft_assist import tool as tool_module
 from poetk_craft_assist.tool import (
-    COPIED,
     NO_HOTKEY_HINT,
     NOTHING_COPIED,
     OWN_SHORTCUT_HINT,
     CraftAssist,
     CraftAssistConfig,
 )
+from PySide6.QtCore import Qt
 
 from poetk.testing import ToolTester
+
+AMULET = """\
+Item Class: Amulets
+Rarity: Normal
+Distorted Amulet
+--------
+Item Level: 75
+"""
 
 
 class FakeReader:
@@ -75,20 +83,39 @@ def test_is_registered_as_poetk_tool() -> None:
     assert entry_point.load() is CraftAssist
 
 
-def test_hotkey_logs_the_item(
+def test_hotkey_shows_and_logs_the_item(
     tester: ToolTester[CraftAssist],
     tool: CraftAssist,
     reader: FakeReader,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO)
-    reader.item = "Item Class: Jewels\nRarity: Rare"
-    assert tool.status.text() == "Press Ctrl+D to copy the item under the mouse."
+    reader.item = AMULET
+    assert tool.status.text() == "Press Ctrl+D to read the item under the mouse."
+    assert tool.view.isHidden()
 
     tester.hotkeys.press("Ctrl+D")
 
-    assert "Copied an item:\nItem Class: Jewels\nRarity: Rare" in caplog.text
-    assert tool.status.text() == COPIED
+    assert f"Copied an item:\n{AMULET}" in caplog.text
+    assert tool.status.isHidden()
+    assert not tool.view.isHidden()
+    assert tool.view.item.name.text() == "Distorted Amulet"
+    everywhere = Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive
+    assert tool.view.crafts.findItems("Orb of Transmutation", everywhere)
+
+
+def test_panel_says_why_it_shows_no_item(
+    tester: ToolTester[CraftAssist], tool: CraftAssist, reader: FakeReader
+) -> None:
+    reader.item = AMULET
+    tester.hotkeys.press("Ctrl+D")
+
+    reader.item = AMULET.replace("Normal", "Currency")
+    tester.hotkeys.press("Ctrl+D")
+
+    assert tool.status.text() == "This isn't an item to craft on."
+    assert not tool.status.isHidden()
+    assert tool.view.isHidden()
 
 
 def test_without_an_item_the_panel_says_so(
@@ -132,7 +159,7 @@ def test_changed_hotkey_replaces_the_old_one(
         ("Ctrl+Alt+C", OWN_SHORTCUT_HINT),
         (
             "Ctrl+Shift+Space",
-            "Copy item hotkey: The shortcut 'Ctrl+Shift+Space' is already in use.",
+            "Read item hotkey: The shortcut 'Ctrl+Shift+Space' is already in use.",
         ),
     ],
 )

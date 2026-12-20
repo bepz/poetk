@@ -1,8 +1,8 @@
 # poetk-craft-assist
 
-Craft assist for [poetk](../../README.md). It will tell you which crafts you can
-do on an item and what they can do to it. So far, it only copies the item under
-the mouse into poetk's log when you press a hotkey.
+Craft assist for [poetk](../../README.md). It shows the item under the mouse, with
+its mods and everything that can be used on it. It will also tell what each craft
+can do to the item.
 
 [CRAFTING.md](CRAFTING.md) describes how crafting works and where the data comes
 from, as the starting point for its design. See the

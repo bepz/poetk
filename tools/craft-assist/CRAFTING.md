@@ -26,9 +26,11 @@ kind and tier, in headers like
 neither. A poetk hotkey can send Ctrl+Alt+C and read the clipboard, so one
 key press is one action in the game.
 
-**Finding the base:** a magic item's name contains its affixes' names, so
-the base is the longest known base name in it. Its item class has to fit too,
-as there is a one-handed and a two-handed Energy Blade.
+**Finding the base:** a magic item's name has its affixes' names around the
+base's, and the headers say which these are. A better base can have a word in
+front, such as *Exceptional*. The rest has to be the base's name exactly: many are
+part of another, like *Ring*. Its item class has to fit too, as there is a
+one-handed and a two-handed Energy Blade.
 
 **Finding the mods:** by kind and name, and by text where several mods share a
 name. The desecrated suffixes of a lord share one, such as *of Kurgal*, as do

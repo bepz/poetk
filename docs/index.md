@@ -53,8 +53,8 @@ whenever the game is in front.
     the campaign, with notes for each zone and level.
   - [Clipboard](tools/clipboard.md): write saved texts, like chat commands,
     into the game from a radial menu, and use your tools' hotkeys from it.
-  - [Craft assist](tools/craft-assist.md): copy an item from the game, the start
-    of a tool that tells what you can craft on it.
+  - [Craft assist](tools/craft-assist.md): see the mods of an item, and what you
+    can use on it to change them.
   - [Economy](tools/economy.md): search the prices of the currency
     exchange, as poe.ninja collects them.
   - [Notes](tools/notes.md): read your Markdown notes while you play, and

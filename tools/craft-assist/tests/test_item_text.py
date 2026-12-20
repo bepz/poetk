@@ -1,0 +1,219 @@
+import re
+
+import pytest
+from poetk_craft_assist.item_text import CopiedItem, UnknownItemError, parse_item
+
+from poetk import game_data
+
+BOW = """\
+Item Class: Bows
+Rarity: Rare
+Spirit Fletch
+Chieftain Bow
+--------
+Physical Damage: 93-201 (augmented)
+Critical Hit Chance: 5.00%
+--------
+Requires: Level 76, 163 Dex
+--------
+Item Level: 77
+--------
+{ Implicit Modifier }
+Targets can be affected by +1 of your Poisons at the same time
+--------
+{ Prefix Modifier "Emperor's" (Tier: 2) — Damage, Physical, Attack }
+73(65-74)% increased Physical Damage
++157(150-174) to Accuracy Rating
+{ Crafted Prefix Modifier "Razor-sharp" (Tier: 3) — Damage, Physical, Attack }
+Adds 16(16-24) to 37(28-42) Physical Damage
+{ Desecrated Suffix Modifier "of Ease" (Tier: 4) — Attack, Speed }
+10(8-10)% increased Attack Speed
+{ Fractured Suffix Modifier "of Success" (Tier: 8) — Life }
+Gain 5(4-6) Life per enemy killed
+"""
+
+WAYSTONE = """\
+Item Class: Waystones
+Rarity: Magic
+Impacting Waystone (Tier 15) of Flames
+--------
+Monster Level: 79
+--------
+{ Implicit Modifier }
+Something that isn't a prefix or a suffix
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "Impacting" (Tier: 1) }
+Monsters have 90(90-100)% increased Stun Buildup
+{ Suffix Modifier "of Flames" (Tier: 1) }
+Area has patches of Ignited Ground
+"""
+
+UNIQUE = """\
+Item Class: Crest Shields
+Rarity: Unique
+Rise of the Phoenix
+Omen Crest Shield
+--------
+Item Level: 65
+--------
+{ Unique Modifier — Elemental, Fire, Resistance }
++26(20-25)% to Fire Resistance
+--------
+Corrupted
+"""
+
+
+def ring(*sections: str, rarity: str = "Rare", name: str = "Sapphire Ring") -> str:
+    """The text of a ring, with ``sections`` after the item level."""
+    head = f"Item Class: Rings\nRarity: {rarity}\n{name}"
+    return "\n--------\n".join([head, "Item Level: 80", *sections])
+
+
+def marks(copied: CopiedItem) -> dict[str, str]:
+    """What is special about each mod, by the mod's name."""
+
+    def mark(mod: game_data.ItemMod) -> str:
+        return " ".join(
+            name
+            for name in ("fractured", "desecrated", "crafted")
+            if getattr(mod, name)
+        )
+
+    return {mod.mod.name: mark(mod) for mod in copied.item.mods}
+
+
+def test_reads_a_rare_item() -> None:
+    copied = parse_item(BOW)
+
+    assert copied.name == "Spirit Fletch"
+    assert copied.item.base.name == "Chieftain Bow"
+    assert copied.item.rarity == game_data.Rarity.RARE
+    assert copied.item.level == 77
+    assert copied.item.identified
+    assert not copied.item.corrupted
+
+
+def test_reads_the_mods_with_their_marks() -> None:
+    copied = parse_item(BOW)
+
+    assert marks(copied) == {
+        "Emperor's": "",
+        "Razor-sharp": "crafted",
+        "of Ease": "desecrated",
+        "of Success": "fractured",
+    }
+    assert [mod.tier for mod in copied.mods] == [2, 3, 4, 8]
+    assert copied.mods[0].text == (
+        "73(65-74)% increased Physical Damage\n+157(150-174) to Accuracy Rating"
+    )
+
+
+def test_finds_the_base_in_the_name_of_a_magic_item() -> None:
+    copied = parse_item(WAYSTONE)
+
+    assert copied.name == "Impacting Waystone (Tier 15) of Flames"
+    assert copied.item.base.name == "Waystone (Tier 15)"
+    assert marks(copied) == {"Impacting": "", "of Flames": ""}
+
+
+@pytest.mark.parametrize("word", ["Exceptional", "Superior"])
+def test_finds_the_base_behind_a_word_for_its_quality(word: str) -> None:
+    copied = parse_item(ring(rarity="Normal", name=f"{word} Sapphire Ring"))
+
+    assert copied.item.base.name == "Sapphire Ring"
+
+
+def test_the_mods_of_unique_items_dont_count() -> None:
+    copied = parse_item(UNIQUE)
+
+    assert copied.item.rarity == game_data.Rarity.UNIQUE
+    assert copied.item.corrupted
+    assert copied.mods == ()
+
+
+@pytest.mark.parametrize(
+    ("state", "field", "expected"),
+    [
+        ("Corrupted", "corrupted", True),
+        ("Twice Corrupted", "corrupted", True),
+        ("Sanctified", "sanctified", True),
+        ("Mirrored", "mirrored", True),
+        ("Unidentified", "identified", False),
+    ],
+)
+def test_reads_the_state(state: str, field: str, expected: bool) -> None:
+    assert getattr(parse_item(ring()).item, field) is not expected
+
+    assert getattr(parse_item(ring(state)).item, field) is expected
+
+
+def test_reads_what_corrupting_the_item_added() -> None:
+    helmet = """\
+Item Class: Body Armours
+Rarity: Normal
+Sleek Jacket
+--------
+Item Level: 80
+--------
+{ Corruption Enhancement — Evasion, Energy Shield }
+20(15-25)% increased Evasion and Energy Shield
+--------
+Corrupted"""
+
+    (mod,) = parse_item(helmet).mods
+
+    assert mod.mod.mod.kind == "corrupted"
+    assert mod.tier is None
+
+
+def test_the_base_decides_between_mods_with_the_same_text() -> None:
+    def spell_level_mod(item_class: str, base: str) -> str:
+        text = f"""\
+Item Class: {item_class}
+Rarity: Magic
+Mage's {base}
+--------
+Item Level: 80
+--------
+{{ Prefix Modifier "Mage's" (Tier: 5) }}
++1 to Level of all Spell Skills — Unscalable Value"""
+        return parse_item(text).item.mods[0].mod.id
+
+    assert spell_level_mod("Wands", "Attuned Wand") == (
+        "GlobalSpellGemsLevelWeaponPrefix1"
+    )
+    assert spell_level_mod("Staves", "Ashen Staff") == (
+        "GlobalSpellGemsLevelTwoHandWeaponPrefix1"
+    )
+
+
+def test_the_name_is_enough_if_something_changed_the_text() -> None:
+    changed = ring('{ Suffix Modifier "of the Polar Bear" }\nSomething else')
+
+    (mod,) = parse_item(changed).mods
+
+    assert "cold" in mod.mod.mod.tags
+    assert mod.tier is None
+
+
+def test_reads_a_number_that_something_changed() -> None:
+    changed = BOW.replace("5(4-6) Life", "9(4-6) Life").replace("+157(", "+200(")
+
+    assert parse_item(changed).item.mods == parse_item(BOW).item.mods
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("Hello there", "something that isn't an item"),
+        ("Objektklasse: Ringe\n--------\nx", "is the game in English?"),
+        (ring(rarity="Currency"), "isn't an item to craft on"),
+        (ring(name="Ring of Nothing"), "how to craft on “Ring of Nothing”"),
+        (ring('{ Prefix Modifier "New" (Tier: 1) }\nA new mod'), "the mod “A new mod”"),
+    ],
+)
+def test_says_why_it_doesnt_understand_an_item(text: str, reason: str) -> None:
+    with pytest.raises(UnknownItemError, match=re.escape(reason)):
+        parse_item(text)
