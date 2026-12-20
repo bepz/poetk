@@ -1,10 +1,11 @@
-"""What essences and alloys do, which add a certain mod."""
+"""What essences, alloys, liquid emotions and fluxes do, which add a certain mod."""
 
-from collections.abc import Collection, Sequence
+from collections import defaultdict
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import replace
 
 from poetk import game_data
-from poetk_craft_assist.item_text import CopiedItem
+from poetk_craft_assist.item_text import CopiedItem, CopiedMod
 from poetk_craft_assist.omens import OmenEffect
 from poetk_craft_assist.results import (
     NOTHING_FITS,
@@ -30,8 +31,34 @@ def use_essence(
     """What ``used`` can do to an item."""
     mods = _mods_of(used, copied.item)
     if used.needs_rare:
-        return _swap(copied, mods, effect)
+        return _swap(copied, dict.fromkeys(removable(copied, effect), mods))
     return _add(copied.item, mods)
+
+
+def use_emotion(
+    used: game_data.Currency, copied: CopiedItem, effect: OmenEffect
+) -> Outcomes:
+    """Replace a random mod of a jewel by a certain one of the same kind."""
+    ids = (used.adds or {})[copied.item.base.id]
+    mods = [game_data.mods()[mod_id] for mod_id in ids]
+    same_kind = {
+        mod: [new for new in mods if new.kind == mod.mod.mod.kind]
+        for mod in removable(copied, effect)
+    }
+    return _swap(copied, {mod: new for mod, new in same_kind.items() if new})
+
+
+def convert(
+    used: game_data.Currency, copied: CopiedItem, effect: OmenEffect
+) -> Outcomes:
+    """Turn a random resistance into another."""
+    converts = used.converts or {}
+    mods = [mod for mod in removable(copied, effect) if mod.mod.mod.id in converts]
+    chances: dict[str, float] = defaultdict(float)
+    for mod in mods:
+        chances[converts[mod.mod.mod.id]] += 1 / len(mods)
+    into = Group("Into", families(copied.item.base, {**chances}))
+    return outcomes([happens_to("Changes", mods), into])
 
 
 def _mods_of(used: game_data.Essence, item: game_data.Item) -> Sequence[game_data.Mod]:
@@ -57,12 +84,13 @@ def _add(item: game_data.Item, mods: Sequence[game_data.Mod]) -> Outcomes:
 
 
 def _swap(
-    copied: CopiedItem, mods: Sequence[game_data.Mod], effect: OmenEffect
+    copied: CopiedItem, swaps: Mapping[CopiedMod, Sequence[game_data.Mod]]
 ) -> Outcomes:
-    """Remove a random mod, and add one of ``mods`` to what is left."""
-    before = removable(copied, effect)
-    fitting = {mod: _fitting(copied.item.without(mod.mod), mods) for mod in before}
-    makes_room = [mod for mod in before if fitting[mod]]
+    """Remove a random mod, and add one of those that ``swaps`` has for it."""
+    fitting = {
+        mod: _fitting(copied.item.without(mod.mod), new) for mod, new in swaps.items()
+    }
+    makes_room = [mod for mod in swaps if fitting[mod]]
     if not makes_room:
         return Outcomes((), (NOTHING_FITS,))
     chances: Chances = {}
@@ -73,7 +101,7 @@ def _swap(
             else:
                 chances[mod_id] = (chances.get(mod_id) or 0) + chance / len(makes_room)
     result = _adds(copied.item.base, [happens_to("Removes", makes_room)], chances)
-    if len(makes_room) == len(before):
+    if len(makes_room) == len(swaps):
         return result
     return replace(result, notes=(*result.notes, MAKES_ROOM))
 

@@ -1,6 +1,6 @@
 import pytest
 from poetk_craft_assist.certain_mods import MAKES_ROOM
-from poetk_craft_assist.item_text import CopiedItem, parse_item
+from poetk_craft_assist.item_text import CopiedItem, CopiedMod, parse_item
 from poetk_craft_assist.outcomes import BORROWED, CREDITS, INCOMPLETE, outcomes_of
 from poetk_craft_assist.own_mods import CORRUPTS, IMPLICITS, NOTHING_TO_ENHANCE
 from poetk_craft_assist.results import (
@@ -52,14 +52,19 @@ def added(outcomes: Outcomes) -> list[Family]:
     ]
 
 
-def removed(outcomes: Outcomes) -> dict[str, float | None]:
-    """The chance of each mod of the item to be removed, by the mod's name."""
-    return {
-        result.mod.mod.mod.name: result.chance
+def own(outcomes: Outcomes) -> list[OwnMod]:
+    """The mods of the item that something happens to."""
+    return [
+        result
         for group in outcomes.groups
         for result in group.results
         if isinstance(result, OwnMod)
-    }
+    ]
+
+
+def removed(outcomes: Outcomes) -> dict[str, float | None]:
+    """The chance of each mod of the item to be removed, by the mod's name."""
+    return {result.mod.mod.mod.name: result.chance for result in own(outcomes)}
 
 
 def chances(outcomes: Outcomes) -> dict[str, float]:
@@ -445,3 +450,56 @@ def test_some_currency_costs_a_corrupted_item_a_mod(
     assert titles(outcomes) == expected
     assert len(outcomes.groups[-1].results) == 2
     assert removed(outcomes)["Hale"] == 0.5
+
+
+def ruby(*mods: str) -> CopiedItem:
+    """A rare jewel with the mods that have the ids ``mods``."""
+    base = game_data.base_items()["Metadata/Items/Jewels/JewelStr"]
+    own = [CopiedMod(game_data.ItemMod(game_data.mods()[mod]), 1, "") for mod in mods]
+    item = game_data.Item(
+        base=base,
+        level=80,
+        rarity=game_data.Rarity.RARE,
+        mods=tuple(mod.mod for mod in own),
+    )
+    return CopiedItem("Ruby", item, tuple(own))
+
+
+def jewel_mods(kind: str, count: int) -> list[str]:
+    """The ids of some mods that a jewel can have together."""
+    by_type = {
+        mod.groups: mod.id
+        for mod in game_data.rollable_mods(ruby().item.base, 80)
+        if mod.kind == kind
+    }
+    return list(by_type.values())[:count]
+
+
+def test_emotion_replaces_a_mod_of_the_same_kind() -> None:
+    copied = ruby(*jewel_mods("prefix", 2), *jewel_mods("suffix", 2))
+
+    outcomes = use("Liquid Paranoia", copied)
+
+    assert titles(outcomes) == ["Removes one of", "Adds"]
+    assert [result.mod.mod.mod.kind for result in own(outcomes)] == ["prefix"] * 2
+    (family,) = added(outcomes)
+    assert (family.kind, family.chance) == ("prefix", 1)
+
+
+def test_emotion_that_adds_either_kind_follows_the_removed_mod() -> None:
+    copied = ruby(*jewel_mods("prefix", 2), *jewel_mods("suffix", 1))
+
+    outcomes = use("Potent Liquid Contempt", copied)
+
+    assert titles(outcomes) == ["Removes one of", "Adds one of"]
+    assert expected_kinds(outcomes) == pytest.approx({"prefix": 2 / 3, "suffix": 1 / 3})
+
+
+def test_flux_changes_one_of_the_resistances() -> None:
+    copied = amulet("Rare", LIFE, *SUFFIXES)
+
+    outcomes = use("Void Flux", copied)
+
+    assert titles(outcomes) == ["Changes one of", "Into"]
+    assert set(removed(outcomes)) == {"of the Whelpling", "of the Seal", "of the Cloud"}
+    assert chances(outcomes) == pytest.approx({"ChaosResistance": 1})

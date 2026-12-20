@@ -6,7 +6,7 @@ from functools import partial
 
 from poetk import game_data
 from poetk_craft_assist import own_mods, rolling
-from poetk_craft_assist.certain_mods import use_essence
+from poetk_craft_assist.certain_mods import convert, use_emotion, use_essence
 from poetk_craft_assist.item_text import CopiedItem
 from poetk_craft_assist.omens import OmenEffect, combined
 from poetk_craft_assist.results import (
@@ -129,6 +129,12 @@ _USES: Mapping[
     "incursion_mutate_corruption_enchant_jewellery": own_mods.sacrifice,
     "incursion_mutate_corruption_enchant_jewel": own_mods.sacrifice,
     "apply_incubator": own_mods.siphon,
+    "use_liquid_emotion": use_emotion,
+    "use_liquid_emotion_then_fracture": use_emotion,
+    "convert_elemental_resists_to_fire": convert,
+    "convert_elemental_resists_to_cold": convert,
+    "convert_elemental_resists_to_lightning": convert,
+    "convert_elemental_resists_to_chaos": convert,
 }
 """What using a currency does, by `Currency.action`."""
 

@@ -162,6 +162,7 @@ both leave room, the rules follow other sources:
 | Omens that change different things work together, such as Whittling and Sinistral Erasure | assumed |
 | Divine Orbs don't change fractured mods | guides say that nothing but reforging can change them |
 | Divine Orbs also reroll implicit mods | the Omen of the Blessed makes them reroll *only* these |
+| Fluxes also work if the item has the resistance that they change to | assumed |
 | A second crafted mod is refused | confirmed by a player; the game says that an item can only have one |
 | Mirrors work on "an equipable non-unique item", so not on waystones | directions |
 | Baubles work on "a flask", not on charms | directions; confirmed by a player |

@@ -76,6 +76,8 @@ This works for:
   afterwards: if all suffixes are taken, an essence that adds a suffix removes a suffix.
   This is an assumption, and the panel says so where it matters.
 
+- Liquid emotions, which replace a mod of a jewel by one of the same kind
+- Fluxes, which turn one resistance into another
 - Fracturing Orbs, which lock one of the mods
 - Divine Orbs: the mods whose numbers change
 - Catalysts: the mods that their quality strengthens
