@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from poetk_craft_assist.crafts import Crafts, crafts_for
+from poetk_craft_assist.crafts import Category, crafts_for
 from poetk_craft_assist.item_text import CopiedItem, parse_item
 from poetk_craft_assist.panel import (
     CHANCE_COLUMN,
@@ -139,6 +139,57 @@ def test_offers_what_works_on_the_item(view: CraftView) -> None:
     assert "Orb of Augmentation" not in crafts(view)
 
 
+def test_tab_shows_only_its_currency(view: CraftView) -> None:
+    show(view, amulet("Magic", LAYERED))
+    regal = button(view, "Regal Orb")
+    essence = button(view, "Lesser Essence of the Body")
+    assert view.crafts.heading.text() == "Standard currency"
+    assert regal.isVisibleTo(view)
+    assert not essence.isVisibleTo(view)
+
+    view.crafts.tabs[Category.ESSENCES].click()
+
+    assert view.crafts.heading.text() == "Essences"
+    assert not regal.isVisibleTo(view)
+    assert essence.isVisibleTo(view)
+
+
+def test_clicked_open_tab_stays_open(view: CraftView) -> None:
+    show(view, amulet("Magic", LAYERED))
+
+    view.crafts.tabs[Category.STANDARD].click()
+
+    assert view.crafts.tabs[Category.STANDARD].isChecked()
+
+
+def test_tabs_without_anything_for_the_item_are_disabled(view: CraftView) -> None:
+    show(view, amulet("Magic", LAYERED))
+    assert view.crafts.tabs[Category.ESSENCES].isEnabled()
+
+    show(view, amulet("Normal"))
+    assert not view.crafts.tabs[Category.ESSENCES].isEnabled()
+
+
+def test_open_tab_stays_for_the_next_item_if_it_can(view: CraftView) -> None:
+    show(view, amulet("Magic", LAYERED))
+    view.crafts.tabs[Category.ESSENCES].click()
+
+    show(view, amulet("Magic", LAYERED))
+    assert view.crafts.category is Category.ESSENCES
+
+    show(view, amulet("Normal"))
+    assert view.crafts.category is Category.STANDARD
+
+
+def test_pick_stays_when_another_tab_is_opened(view: CraftView) -> None:
+    show(view, amulet("Magic", LAYERED))
+    button(view, "Regal Orb").click()
+
+    view.crafts.tabs[Category.ESSENCES].click()
+
+    assert view.outcomes.name.text() == "Regal Orb"
+
+
 def test_tooltip_has_the_name_and_the_description(view: CraftView) -> None:
     show(view, amulet("Magic", LAYERED))
 
@@ -172,7 +223,7 @@ def test_better_currency_is_marked(view: CraftView) -> None:
 
 
 def test_says_so_if_nothing_works(view: CraftView) -> None:
-    view.show_item(amulet("Normal"), Crafts(currency=[], essences=[]))
+    view.show_item(amulet("Normal"), {})
 
     assert view.note.text() == NOTHING_WORKS
     assert not view.note.isHidden()

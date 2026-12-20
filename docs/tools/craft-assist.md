@@ -4,7 +4,7 @@ Craft assist reads the item under the mouse, and shows what you can do with it, 
 top to bottom of its panel:
 
 1. The item with its mods, and the room for more.
-2. The currency and essences that work on it. Click one, such as a Chaos Orb.
+2. The currency that works on it, in tabs. Click one, such as a Chaos Orb.
 3. The omens for it. Tick those that you want to use, such as the Omen of Whittling.
 4. Which mods the item can lose and get then, and how likely each is.
 
@@ -25,16 +25,17 @@ Prefix T2             73(65-74)% increased Physical Damage
 Desecrated suffix T4  10(8-10)% increased Attack Speed
 Room for 2 prefixes and 2 suffixes.
 
-Currency
-[Exalted Orb] [Chaos Orb] [Greater Chaos Orb] …
-Essences and alloys
-[Perfect Essence of Battle] …
+[Standard] [Abyss] [Essences] [Alloys] [Marks] [Other]
+[Chaos Orb] [Greater Chaos Orb] [Perfect Chaos Orb] [Exalted Orb] …
 ```
 
 - The numbers in brackets are the range that the mod can roll. *T1* is a mod's best
   tier.
 - The room for more mods takes into account what the item's base allows, like the
   *-1 Suffix Modifier allowed* of a Distorted Amulet.
+- Each tab has one kind of currency: standard currency, abyssal bones, essences, alloys,
+  and forgemarks and bloodmarks. The last one has the rest: catalysts, liquid emotions,
+  fluxes and special Vaal currency. Tabs with nothing for the item are grayed out.
 - Hold the mouse over a picture to read what it is, and the game's description.
   Greater and Perfect currency is marked with *II* and *III*.
 - As long as you picked nothing, you see [what can still roll](#what-can-still-roll).

@@ -218,6 +218,6 @@ together from the data, so it isn't certain that the game writes them like this.
 
 ## What it shows
 
-From top to bottom: the item's mods, the currency and essences that work on the item,
+From top to bottom: the item's mods, the currency that works on the item, in tabs,
 the omens for the picked one, and what it can do then, with the chances. Without a pick,
 it shows what can still roll. The pick and its omens stay when the item is read again.

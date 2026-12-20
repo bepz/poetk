@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
     QGridLayout,
+    QHBoxLayout,
     QHeaderView,
     QLabel,
     QSizePolicy,
@@ -26,7 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import game_data, theme
-from poetk_craft_assist.crafts import Craft, Crafts
+from poetk_craft_assist.crafts import Category, Craft, Crafts
 from poetk_craft_assist.item_text import CopiedItem, CopiedMod
 from poetk_craft_assist.omens import EFFECTS, exclude_each_other
 from poetk_craft_assist.outcomes import outcomes_of, still_rolls
@@ -50,6 +51,7 @@ LIST_HEIGHT = 240
 PICTURE_SIZE = 28
 """How big the currency is."""
 
+TAB_PICTURE_SIZE = 32
 RANK_SIZE = 11
 CRAFTS_IN_A_ROW = 10
 OMENS_IN_A_ROW = 2
@@ -72,6 +74,17 @@ ONLY_DESCRIBED = "Craft assist only knows what the game says about this."
 _RANKS = {"Greater": "II", "Perfect": "III"}
 """What marks better currency, by the first word of its name. Its pictures often look
 the same as those of the normal one."""
+
+_CURRENCY = "Metadata/Items/Currency/"
+_TAB_PICTURES = {
+    Category.STANDARD: f"{_CURRENCY}CurrencyAddModToRare",
+    Category.ABYSS: f"{_CURRENCY}AbyssalBenchTicketWeapon",
+    Category.ESSENCES: f"{_CURRENCY}CurrencyGreaterEssenceLife",
+    Category.ALLOYS: f"{_CURRENCY}CurrencyVerisiumAlloy1",
+    Category.MARKS: f"{_CURRENCY}ConquerorsReforgeWeaponHigh",
+    Category.OTHER: f"{_CURRENCY}CurrencyJewelleryQualityLife",
+}
+"""The item whose picture stands for each category."""
 
 _PLURALS = {"prefix": "prefixes", "suffix": "suffixes"}
 
@@ -109,6 +122,15 @@ QToolButton:hover {{ background-color: {theme.translucent(colors.accent, 50)}; }
 QToolButton:checked {{
     background-color: {theme.translucent(colors.accent, 90)};
     border-color: {colors.accent};
+}}
+QToolButton#tab {{
+    border-radius: 0;
+    border-bottom: 2px solid {theme.translucent(colors.accent, 60)};
+    padding: 2px 6px;
+}}
+QToolButton#tab:checked {{
+    background-color: {theme.translucent(colors.accent, 40)};
+    border-color: transparent transparent {colors.accent} transparent;
 }}
 """
 
@@ -239,8 +261,9 @@ class _CraftButton(QToolButton):
 class CraftPicker(QWidget):
     """The currency and the essences that work on an item, to pick one of them.
 
-    They are pictures, like in the game's stash, with the name and the game's
-    description in the tooltip. Clicking the picked one again picks none.
+    Each category is a tab, with its currency below. All of it are pictures, like in
+    the game's stash, with the name and the game's description in the tooltip.
+    Clicking the picked currency again picks none.
     """
 
     picked_changed = Signal()
@@ -248,17 +271,44 @@ class CraftPicker(QWidget):
     def __init__(self) -> None:
         """Create the picker, without anything to pick yet."""
         super().__init__()
+        self.tabs = {category: self._tab(category) for category in Category}
+        """The tabs, of which those that have nothing for the item are disabled."""
         self.buttons: dict[str, QToolButton] = {}
-        """The buttons, by the id of the currency or essence."""
+        """The currency of all tabs, by the id of the currency or essence."""
         self._crafts: dict[str, Craft] = {}
-        self._sections: list[QWidget] = []
+        self._category = Category.STANDARD
+        self._pages: dict[Category, QWidget] = {}
+        self.heading = QLabel()
+        """Names the open tab."""
+        theme.style_dim(self.heading)
+        tabs = QHBoxLayout()
+        tabs.setSpacing(0)
+        for tab in self.tabs.values():
+            tabs.addWidget(tab)
+        tabs.addStretch()
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
+        self._layout.addLayout(tabs)
+        self._layout.addWidget(self.heading)
         theme.style(self, _craft_style)
 
     @property
+    def category(self) -> Category:
+        """The open tab."""
+        return self._category
+
+    @category.setter
+    def category(self, category: Category) -> None:
+        self._category = category
+        self.heading.setText(category)
+        for other, tab in self.tabs.items():
+            tab.setChecked(other is category)
+        for other, page in self._pages.items():
+            page.setVisible(other is category)
+
+    @property
     def picked(self) -> Craft | None:
-        """What the player picked."""
+        """What the player picked, also if another tab is open."""
         return next(
             (
                 self._crafts[id]
@@ -269,36 +319,53 @@ class CraftPicker(QWidget):
         )
 
     def show_crafts(self, crafts: Crafts) -> None:
-        """Show ``crafts`` instead of those before. The picked one stays if it can."""
+        """Show ``crafts`` instead of those before.
+
+        The open tab and the picked currency stay, unless ``crafts`` don't have them.
+        """
         picked = self.picked
-        for section in self._sections:
-            self._layout.removeWidget(section)
-            section.hide()
-            section.deleteLater()
-        self._sections.clear()
+        for page in self._pages.values():
+            self._layout.removeWidget(page)
+            page.hide()
+            page.deleteLater()
         self._crafts.clear()
         self.buttons.clear()
-        self._add_section("Currency", crafts.currency)
-        self._add_section("Essences and alloys", crafts.essences)
+        self._pages = {
+            category: self._page(found) for category, found in crafts.items()
+        }
+        for category, tab in self.tabs.items():
+            tab.setEnabled(category in self._pages)
+        if self._category in self._pages:
+            self.category = self._category
+        else:
+            self.category = next(iter(self._pages), Category.STANDARD)
         if picked is not None and picked.used.id in self.buttons:
             self.buttons[picked.used.id].setChecked(True)
 
-    def _add_section(self, title: str, crafts: Sequence[Craft]) -> None:
-        if not crafts:
-            return
-        section = QWidget()
-        heading = QLabel(title)
-        theme.style_dim(heading)
-        grid = QGridLayout(section)
+    def _tab(self, category: Category) -> QToolButton:
+        tab = QToolButton()
+        tab.setObjectName("tab")
+        tab.setCheckable(True)
+        tab.setIcon(_picture(_TAB_PICTURES[category]))
+        tab.setIconSize(QSize(TAB_PICTURE_SIZE, TAB_PICTURE_SIZE))
+        tab.setToolTip(category)
+        tab.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        tab.clicked.connect(partial(self._open, category))
+        return tab
+
+    def _open(self, category: Category) -> None:
+        self.category = category
+
+    def _page(self, crafts: Sequence[Craft]) -> QWidget:
+        page = QWidget()
+        grid = QGridLayout(page)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setSpacing(2)
         grid.setColumnStretch(CRAFTS_IN_A_ROW, 1)
-        grid.addWidget(heading, 0, 0, 1, -1)
         for index, craft in enumerate(crafts):
-            row, column = divmod(index, CRAFTS_IN_A_ROW)
-            grid.addWidget(self._button(craft), row + 1, column)
-        self._layout.addWidget(section)
-        self._sections.append(section)
+            grid.addWidget(self._button(craft), *divmod(index, CRAFTS_IN_A_ROW))
+        self._layout.addWidget(page)
+        return page
 
     def _button(self, craft: Craft) -> QToolButton:
         used = craft.used
