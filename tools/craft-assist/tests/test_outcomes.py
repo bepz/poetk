@@ -1,17 +1,14 @@
 import pytest
+from poetk_craft_assist.certain_mods import MAKES_ROOM
 from poetk_craft_assist.item_text import CopiedItem, parse_item
-from poetk_craft_assist.outcomes import (
-    BORROWED,
-    CREDITS,
-    INCOMPLETE,
-    MAKES_ROOM,
+from poetk_craft_assist.outcomes import BORROWED, CREDITS, INCOMPLETE, outcomes_of
+from poetk_craft_assist.results import (
     NOTHING_FITS,
     NOTHING_TO_REMOVE,
     UNMEASURED,
     Family,
     Outcomes,
     OwnMod,
-    outcomes_of,
 )
 
 from poetk import game_data

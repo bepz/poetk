@@ -28,7 +28,8 @@ from poetk import game_data, icon_button, theme
 from poetk_craft_assist.crafts import Craft, Crafts
 from poetk_craft_assist.item_text import CopiedItem, CopiedMod
 from poetk_craft_assist.omens import EFFECTS, exclude_each_other
-from poetk_craft_assist.outcomes import Family, Outcomes, OwnMod, Tier, outcomes_of
+from poetk_craft_assist.outcomes import outcomes_of
+from poetk_craft_assist.results import Family, Outcomes, OwnMod, Tier
 
 ICONS = Path(__file__).with_name("icons")
 

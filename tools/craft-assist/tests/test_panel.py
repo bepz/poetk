@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from poetk_craft_assist.crafts import Crafts, crafts_for
 from poetk_craft_assist.item_text import CopiedItem, parse_item
-from poetk_craft_assist.outcomes import BORROWED, CREDITS, INCOMPLETE, UNMEASURED
+from poetk_craft_assist.outcomes import BORROWED, CREDITS, INCOMPLETE
 from poetk_craft_assist.panel import (
     CHANCE_COLUMN,
     KIND_COLUMN,
@@ -12,6 +12,7 @@ from poetk_craft_assist.panel import (
     CraftView,
     format_chance,
 )
+from poetk_craft_assist.results import UNMEASURED
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QTreeWidgetItem
 from pytestqt.qtbot import QtBot
