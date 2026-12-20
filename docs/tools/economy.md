@@ -44,6 +44,9 @@ Fetched from poe.ninja at 14:02.
 - The item named exactly as you typed comes first, then names that start
   with it, then the others. Among those, items that are traded more come
   first.
+- Click *Item*, *Price* or *7 days* above the list to sort by it, and again to
+  turn the order around. A third click goes back to the best match first. This
+  sorts your favorites too, until you restart poetk.
 - The list shows up to 12 items and scrolls to the others. Make the panel
   larger to see more at once.
 - Up to 50 items show. If more match, type more to narrow the search.

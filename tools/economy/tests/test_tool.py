@@ -17,6 +17,8 @@ from poetk_economy import tool as economy_tool
 from poetk_economy.ninja import CATEGORIES, PriceUnit
 from poetk_economy.panel import (
     CHANGE_COLUMN,
+    COLUMNS,
+    GRAPH_COLUMN,
     ITEM_COLUMN,
     MAX_RESULTS,
     PRICE_COLUMN,
@@ -31,7 +33,7 @@ from poetk_economy.tool import (
     Economy,
     EconomyConfig,
 )
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPoint, Qt
 from PySide6.QtGui import QColor, QImage, QImageWriter
 from pytestqt.qtbot import QtBot
 
@@ -446,6 +448,121 @@ def test_each_item_shows_its_own_picture(
     qtbot.waitUntil(lambda: not divine.icon(ITEM_COLUMN).isNull())
 
     assert shard.icon(ITEM_COLUMN).isNull()
+
+
+def click_header(tool: Economy, qtbot: QtBot, column: int) -> None:
+    header = tool.results.list.header()
+    middle = header.sectionSize(column) // 2
+    position = QPoint(header.sectionViewportPosition(column) + middle, 5)
+    qtbot.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=position)
+
+
+def titles(tool: Economy) -> list[str]:
+    header = tool.results.list.headerItem()
+    return [header.text(column) for column in range(header.columnCount())]
+
+
+def names(tool: Economy) -> list[str]:
+    return [name for name, _, _ in rows(tool)]
+
+
+@pytest.fixture
+def searched(tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot) -> Economy:
+    """The tool after a search, with the best match first."""
+    server.set_prices(
+        "Currency",
+        Item("Orb", 2, change=5),
+        Item("Orb of Chance", 0.5, change=None),
+        Item("Chaos Orb", 0.05, change=-10),
+        Item("Mirror Orb", 300, change=20),
+    )
+    tool = tester.start()
+    tester.mode = OverlayMode.INTERACTIVE
+    tester.show()
+    search(tool, qtbot, "orb")
+    return tool
+
+
+@pytest.mark.parametrize(
+    ("column", "ascending", "descending"),
+    [
+        (
+            ITEM_COLUMN,
+            ["Chaos Orb", "Mirror Orb", "Orb", "Orb of Chance"],
+            ["Orb of Chance", "Orb", "Mirror Orb", "Chaos Orb"],
+        ),
+        (
+            PRICE_COLUMN,
+            ["Chaos Orb", "Orb of Chance", "Orb", "Mirror Orb"],
+            ["Mirror Orb", "Orb", "Orb of Chance", "Chaos Orb"],
+        ),
+        (
+            CHANGE_COLUMN,  # An unknown change is always last.
+            ["Chaos Orb", "Orb", "Mirror Orb", "Orb of Chance"],
+            ["Mirror Orb", "Orb", "Chaos Orb", "Orb of Chance"],
+        ),
+    ],
+)
+def test_clicking_a_header_sorts_by_its_column(
+    searched: Economy,
+    qtbot: QtBot,
+    column: int,
+    ascending: list[str],
+    descending: list[str],
+) -> None:
+    best_match_first = names(searched)
+
+    click_header(searched, qtbot, column)
+    assert names(searched) == ascending
+    assert titles(searched)[column] == f"{COLUMNS[column]} ▲"
+
+    click_header(searched, qtbot, column)
+    assert names(searched) == descending
+    assert titles(searched)[column] == f"{COLUMNS[column]} ▼"
+
+    click_header(searched, qtbot, column)
+    assert names(searched) == best_match_first
+    assert titles(searched) == list(COLUMNS)
+
+
+def test_clicking_another_header_sorts_ascending_by_that_one(
+    searched: Economy, qtbot: QtBot
+) -> None:
+    click_header(searched, qtbot, ITEM_COLUMN)
+    click_header(searched, qtbot, ITEM_COLUMN)
+
+    click_header(searched, qtbot, PRICE_COLUMN)
+
+    assert names(searched)[0] == "Chaos Orb"
+    assert titles(searched) == ["", "Item", "Price ▲", "7 days", ""]
+
+
+def test_columns_without_a_title_dont_sort(searched: Economy, qtbot: QtBot) -> None:
+    click_header(searched, qtbot, PRICE_COLUMN)
+    by_price = names(searched)
+
+    click_header(searched, qtbot, STAR_COLUMN)
+    click_header(searched, qtbot, GRAPH_COLUMN)
+
+    assert names(searched) == by_price
+    assert titles(searched)[PRICE_COLUMN] == "Price ▲"
+
+
+def test_sorts_all_matches_and_not_only_those_that_show(
+    tester: ToolTester[Economy], server: NinjaServer, qtbot: QtBot
+) -> None:
+    runes = [Item(f"Rune {number}", number) for number in range(1, MAX_RESULTS + 4)]
+    server.set_prices("Runes", *runes)
+    tool = tester.start()
+    tester.mode = OverlayMode.INTERACTIVE
+    tester.show()
+    search(tool, qtbot, "rune")
+
+    click_header(tool, qtbot, PRICE_COLUMN)
+    assert names(tool)[0] == "Rune 1"
+
+    click_header(tool, qtbot, PRICE_COLUMN)
+    assert names(tool)[0] == f"Rune {MAX_RESULTS + 3}"
 
 
 def test_keeps_the_pictures_for_the_next_start(

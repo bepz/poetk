@@ -1,8 +1,8 @@
 """The widgets of the Economy panel."""
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
-from typing import override
+from typing import Any, override
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon, QPixmap
@@ -42,6 +42,18 @@ COLUMNS = ("", "Item", "Price", "7 days", "")
 STAR_COLUMN, ITEM_COLUMN, PRICE_COLUMN, CHANGE_COLUMN, GRAPH_COLUMN = range(
     len(COLUMNS)
 )
+
+_SORT_VALUES: Mapping[int, Callable[[Price], Any]] = {
+    ITEM_COLUMN: lambda price: price.name.casefold(),
+    PRICE_COLUMN: lambda price: price.divines,
+    CHANGE_COLUMN: lambda price: price.change,
+}
+"""What the columns sort by. Those that are missing can't be sorted."""
+
+_SORT_ARROWS = {
+    Qt.SortOrder.AscendingOrder: "▲",
+    Qt.SortOrder.DescendingOrder: "▼",
+}
 
 LIST_WIDTH = 380
 """How wide the list is, until the user resizes the panel."""
@@ -83,6 +95,7 @@ QHeaderView::section {{
     border-bottom: 1px solid {theme.translucent(accent, 100)};
     padding: 2px 4px;
 }}
+QHeaderView::section:hover {{ color: {colors.text}; }}
 """
 
 
@@ -94,11 +107,15 @@ class PriceList(QTreeWidget):
     A filled star marks a favorite. Clicking a star sends `star_clicked`
     with the item's id.
 
+    Clicking the header of a column sorts by it: ascending, then descending, then
+    not at all anymore. That sends `sort_changed`, for `sort` to be used again.
+
     It's as tall as its first `VISIBLE_ROWS` rows; more scroll. In a panel
     the user made larger, it fills the space it gets.
     """
 
     star_clicked = Signal(str)
+    sort_changed = Signal()
 
     def __init__(self) -> None:
         """Create an empty list."""
@@ -111,6 +128,8 @@ class PriceList(QTreeWidget):
         header.setToolTip(CHANGE_COLUMN, "Change over the last 7 days")
         self.setItemDelegateForColumn(GRAPH_COLUMN, GraphDelegate(self))
         self.header().setStretchLastSection(False)
+        self.header().setSectionsClickable(True)
+        self.header().sectionClicked.connect(self._header_clicked)
         self.header().setSectionResizeMode(ITEM_COLUMN, QHeaderView.ResizeMode.Stretch)
         for column in (STAR_COLUMN, PRICE_COLUMN, CHANGE_COLUMN, GRAPH_COLUMN):
             self.header().setSectionResizeMode(
@@ -127,6 +146,8 @@ class PriceList(QTreeWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         theme.style(self, _list_style)
         self._rows: list[QTreeWidgetItem] = []
+        self._sort_column: int | None = None
+        self._sort_order = Qt.SortOrder.AscendingOrder
         self._star = theme.icon(STAR_ICON)
         self._filled_star = theme.icon(FILLED_STAR_ICON)
         self.itemClicked.connect(self._clicked)
@@ -165,6 +186,38 @@ class PriceList(QTreeWidget):
             self.addTopLevelItem(row)
             self._rows.append(row)
         self.updateGeometry()
+
+    def sort(self, prices: Sequence[Price]) -> Sequence[Price]:
+        """``prices`` in the order that the user chose, or as they are if in none.
+
+        Those without a value in the column come last.
+        """
+        if self._sort_column is None:
+            return prices
+        value = _SORT_VALUES[self._sort_column]
+        descending = self._sort_order is Qt.SortOrder.DescendingOrder
+        known = [price for price in prices if value(price) is not None]
+        unknown = [price for price in prices if value(price) is None]
+        return [*sorted(known, key=value, reverse=descending), *unknown]
+
+    def _header_clicked(self, column: int) -> None:
+        if column not in _SORT_VALUES:
+            return
+        if column != self._sort_column:
+            self._sort_column = column
+            self._sort_order = Qt.SortOrder.AscendingOrder
+        elif self._sort_order is Qt.SortOrder.AscendingOrder:
+            self._sort_order = Qt.SortOrder.DescendingOrder
+        else:
+            self._sort_column = None
+        self._show_sort_arrow()
+        self.sort_changed.emit()
+
+    def _show_sort_arrow(self) -> None:
+        titles = list(COLUMNS)
+        if self._sort_column is not None:
+            titles[self._sort_column] += f" {_SORT_ARROWS[self._sort_order]}"
+        self.setHeaderLabels(titles)
 
     @property
     def stars_visible(self) -> bool:
@@ -218,7 +271,7 @@ class Results(QWidget):
 
     @property
     def rows(self) -> list[QTreeWidgetItem]:
-        """The rows shown, best match first."""
+        """The rows shown, in order."""
         return self.list.rows
 
     @property
@@ -235,10 +288,10 @@ class Results(QWidget):
         units: Collection[PriceUnit],
         if_empty: str,
     ) -> None:
-        """Show the first `MAX_RESULTS` of ``prices``.
+        """Show the first `MAX_RESULTS` of ``prices``, in the order the user chose.
 
         Args:
-            prices: What to show, in order.
+            prices: What to show, in the order to use if the user chose none.
             icons: The pictures loaded so far, by their address. Rows whose
                 picture isn't loaded yet get it from `set_icon`.
             favorites: The ids of the user's favorite items, which get a
@@ -247,7 +300,7 @@ class Results(QWidget):
             if_empty: The note to show if there are no ``prices``. Without
                 prices and a note, the view hides.
         """
-        self.list.show_prices(prices[:MAX_RESULTS], favorites, units)
+        self.list.show_prices(self.list.sort(prices)[:MAX_RESULTS], favorites, units)
         for row in self.rows:
             pixmap = icons.get(row.data(ITEM_COLUMN, _URL_ROLE))
             if pixmap is not None:

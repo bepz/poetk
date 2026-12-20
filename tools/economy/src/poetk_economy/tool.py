@@ -112,6 +112,7 @@ class Economy(Tool[EconomyConfig]):
         panel.set_interactive_only(self.search_field)
         self.results = Results()
         self.results.list.star_clicked.connect(self._toggle_favorite)
+        self.results.list.sort_changed.connect(self._show_results)
         panel.add_widget(self.results)
         self.status = panel.add_label()
         self.status.setWordWrap(True)
