@@ -19,7 +19,7 @@ from poetk.leagues import LEAGUES_FILE_NAME, League, LeagueList
 ROOT = Path(__file__).parent.parent
 LEAGUES_FILE = ROOT / "src" / "poetk" / LEAGUES_FILE_NAME
 LEAGUES_URL = "https://poe.ninja/poe2/api/economy/leagues"
-USER_AGENT = f"poetk-update-leagues/{version('poetk')} (+https://bepz.github.io/poetk/)"
+USER_AGENT = f"poetk-update-leagues/{version('poetk')} (bepz@bepz.dev)"
 TIMEOUT_SECONDS = 20
 
 
