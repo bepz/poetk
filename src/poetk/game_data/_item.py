@@ -78,9 +78,12 @@ class Item:
     def _limit(self, kind: AffixKind, rarity: Rarity) -> int:
         limits = affix_limits()[rarity]
         limit = limits.prefixes if kind == "prefix" else limits.suffixes
+        if limit == 0:
+            return 0  # Normal and unique items have none, whatever their base says.
         if self.base.item_class == JEWEL:
             limit = min(limit, JEWEL_LIMIT)
-        return limit + self._extra(_EXTRA_AFFIX_STATS[kind])
+        of_base = self.base.extra_affixes.get(kind, 0)
+        return limit + of_base + self._extra(_EXTRA_AFFIX_STATS[kind])
 
     def _extra(self, stat: str) -> int:
         return sum(stat in line.stats for mod in self.mods for line in mod.mod.lines)

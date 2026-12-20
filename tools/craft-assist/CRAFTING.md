@@ -48,7 +48,9 @@ own.
 
 **Affix slots:** magic items have 1 prefix and 1 suffix, rare items 3 each,
 jewels 2 each. Flasks, charms and coins can't become rare. Two mods of liquid emotions
-allow a jewel one more prefix or suffix.
+allow a jewel one more prefix or suffix. The implicit mods of some amulets and rings
+change both numbers: a Distorted Amulet can have 1 suffix less, a Dusk Ring 1 prefix
+more and 1 suffix less.
 
 **Tablets** need a passive skill of the Atlas before Alchemy, Regal, Exalted
 and Chaos Orbs work on them.

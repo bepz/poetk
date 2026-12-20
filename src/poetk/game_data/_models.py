@@ -48,6 +48,10 @@ class BaseItem(_Data):
         description="The names of the skills that it grants. Unique items can grant "
         "others."
     )
+    extra_affixes: Mapping[AffixKind, int] = Field(
+        description="How many more prefixes and suffixes it can have than others of "
+        "its rarity, below 0 for fewer. Those that it doesn't change are missing."
+    )
 
 
 class Line(_Data):
