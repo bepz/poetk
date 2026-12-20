@@ -33,6 +33,9 @@ version first, `Standard` and `Hardcore` among the rest. If it doesn't,
 for example if the first league isn't a challenge league while one runs,
 point it out before committing.
 
+Every tool follows this list, also Economy with its prices. So when a new
+challenge league starts, tell the user that poetk needs a release for it.
+
 poe.ninja doesn't say which leagues are permanent. If the list has a new league
 that doesn't end, add its id to `PERMANENT_LEAGUES` in `src/poetk/leagues.py`.
 

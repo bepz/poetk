@@ -17,17 +17,15 @@ against this list:
 
 | Where | What |
 | --- | --- |
-| `tools/economy/src/poetk_economy/ninja.py` | `API_URL`, the endpoints (`leagues_url`, `overview_url`), `CATEGORIES` (API `type` and poe.ninja's title, in poe.ninja's order), the Pydantic models of the answers and the fields they read |
+| `tools/economy/src/poetk_economy/ninja.py` | `API_URL`, the endpoint (`overview_url`), `CATEGORIES` (API `type` and poe.ninja's title, in poe.ninja's order), the Pydantic models of the answers and the fields they read |
 | `tools/economy/src/poetk_economy/tool.py` | How often and how prices load: `REFRESH_SECONDS`, `RETRY_SECONDS`, one category after the other, only when the user searches |
 | `tools/economy/src/poetk_economy/downloader.py` | `USER_AGENT`, the HTTP disk cache |
-| `tools/economy/tests/test_ninja.py` | Answers trimmed from real API responses (`LEAGUES`, `CURRENCY_OVERVIEW`) |
+| `tools/economy/tests/test_ninja.py` | Answers trimmed from real API responses (`CURRENCY_OVERVIEW`) |
 | `tools/economy/tests/test_tool.py` | The fake poe.ninja server, with the endpoint paths |
 | `docs/tools/economy.md` | The categories and the loading rules, for users |
 
 When this skill was written (December 2026), the code used:
 
-- `GET /poe2/api/economy/leagues`: `[{id, name}]`, the current challenge
-  league first. Its `id` is the `league` parameter of the other endpoints.
 - `GET /poe2/api/economy/exchange/current/overview?league={id}&type={type}`
   with the 15 exchange types `Currency`, `Fragments`, `Abyss`, `UncutGems`,
   `LineageSupportGems`, `Essences`, `SoulCores`, `Idols`, `Runes`,
@@ -38,9 +36,11 @@ When this skill was written (December 2026), the code used:
   `items[].id`, `name`, `image`.
 - Not used: `stash/current/item/overview` (unique items, tablets).
 
-`scripts/update_leagues.py` also reads `economy/leagues`, to update the
-leagues poetk ships in `src/poetk/leagues.json`: a change to that endpoint
-concerns it too. Updating the list itself is the `update-leagues` skill.
+The tool gets its league from poetk, whose `id` is the `league` parameter.
+Only `scripts/update_leagues.py` reads `GET /poe2/api/economy/leagues`
+(`[{id, name}]`, the current challenge league first), to update the leagues
+poetk ships in `src/poetk/leagues.json`. Check that endpoint too.
+Updating the list itself is the `update-leagues` skill.
 
 ## 1. Read the API docs
 

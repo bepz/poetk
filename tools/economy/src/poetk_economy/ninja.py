@@ -1,11 +1,9 @@
 """The prices on poe.ninja's currency exchange: what its API sends, and search.
 
-These are the endpoints of poe.ninja's public API, see
+They come from this endpoint of poe.ninja's public API, see
 https://poe.ninja/docs/api, for Path of Exile 2:
-
-- ``economy/leagues`` lists the leagues, the current challenge league first.
-- ``economy/exchange/current/overview?league=…&type=…`` has the prices of
-  one category, in divine orbs. ``league`` is a league's id.
+``economy/exchange/current/overview?league=…&type=…`` has the prices of one
+category, in divine orbs. ``league`` is the id of a `League`.
 
 poe.ninja asks clients to respect its cache headers, and to keep the number
 of requests low: its PoE 2 prices change about once an hour.
@@ -16,8 +14,10 @@ from dataclasses import dataclass
 from enum import Enum
 from urllib.parse import urlencode
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
+
+from poetk import League
 
 API_URL = "https://poe.ninja/poe2/api"
 
@@ -55,11 +55,6 @@ CATEGORIES = (
 """The categories of poe.ninja's exchange, in the order of its pages."""
 
 
-def leagues_url() -> str:
-    """Where poe.ninja lists its leagues."""
-    return f"{API_URL}/economy/leagues"
-
-
 def overview_url(league: League, category: Category) -> str:
     """Where poe.ninja has the prices of ``category`` in ``league``."""
     query = urlencode({"league": league.id, "type": category.type})
@@ -70,16 +65,6 @@ class _Response(BaseModel):
     """Part of an answer of the API, which names its fields in camelCase."""
 
     model_config = ConfigDict(alias_generator=to_camel)
-
-
-class League(_Response):
-    """A league on poe.ninja."""
-
-    id: str = Field(description="Names the league in requests for its prices.")
-    name: str
-
-
-_Leagues = TypeAdapter(list[League])
 
 
 class _Item(_Response):
@@ -141,34 +126,6 @@ class Price:
     history: tuple[float | None, ...] = ()
     """How much its value changed by each of the last 7 days, in percent of
     the first day with a value; `None` for days without one."""
-
-
-def parse_leagues(data: bytes) -> list[League]:
-    """The leagues poe.ninja has prices for, from its answer to `leagues_url`.
-
-    Raises:
-        ValueError: If ``data`` isn't such an answer.
-    """
-    return _Leagues.validate_json(data)
-
-
-def choose_league(leagues: Sequence[League], wanted: str | None) -> League | None:
-    """The league named ``wanted``, or the current league if it's ``None``.
-
-    Names and ids match regardless of case. The current league is the first
-    that poe.ninja lists, which is the challenge league while one runs.
-    """
-    if wanted is None:
-        return leagues[0] if leagues else None
-    wanted = wanted.strip().casefold()
-    return next(
-        (
-            league
-            for league in leagues
-            if wanted in (league.name.casefold(), league.id.casefold())
-        ),
-        None,
-    )
 
 
 def parse_prices(data: bytes, category: Category) -> list[Price]:

@@ -7,26 +7,19 @@ from poetk_economy.ninja import (
     CATEGORIES,
     CURRENCY,
     Category,
-    League,
     Price,
     PriceUnit,
-    choose_league,
     format_amount,
     format_change,
     format_prices,
     overview_url,
-    parse_leagues,
     parse_prices,
     search,
 )
 
-# Trimmed from poe.ninja's answers, as they were in December 2026.
-LEAGUES = b"""[
-  {"id": "Conquerors of Wraeclast", "name": "Conquerors of Wraeclast"},
-  {"id": "HC Conquerors of Wraeclast", "name": "HC Conquerors of Wraeclast"},
-  {"id": "Standard", "name": "Standard"}
-]"""
+from poetk import League
 
+# Trimmed from poe.ninja's answers, as they were in December 2026.
 CURRENCY_OVERVIEW = b"""{
   "core": {
     "items": [{"id": "divine", "name": "Divine Orb",
@@ -84,51 +77,10 @@ def overview(core: dict[str, Any], lines: list[Any], items: list[Any]) -> bytes:
     return json.dumps({"core": core, "lines": lines, "items": items}).encode()
 
 
-def league(name: str, id: str | None = None) -> League:
-    return League(id=id or name, name=name)
-
-
-def test_reads_the_leagues() -> None:
-    leagues = parse_leagues(LEAGUES)
-
-    assert leagues == [
-        league("Conquerors of Wraeclast"),
-        league("HC Conquerors of Wraeclast"),
-        league("Standard"),
-    ]
-
-
-@pytest.mark.parametrize("data", [b"", b"{}", b'[{"name": "Standard"}]'])
-def test_leagues_it_cant_read_are_a_value_error(data: bytes) -> None:
-    with pytest.raises(ValueError):
-        parse_leagues(data)
-
-
-def test_the_current_league_is_the_first() -> None:
-    leagues = [league("Conquerors of Wraeclast"), league("Standard")]
-
-    assert choose_league(leagues, None) == league("Conquerors of Wraeclast")
-
-
-def test_there_is_no_current_league_without_leagues() -> None:
-    assert choose_league([], None) is None
-
-
-@pytest.mark.parametrize("wanted", ["Standard", "standard", " STANDARD ", "std"])
-def test_chooses_a_league_by_its_name_or_id(wanted: str) -> None:
-    leagues = [league("Conquerors of Wraeclast"), league("Standard", id="Std")]
-
-    assert choose_league(leagues, wanted) == league("Standard", id="Std")
-
-
-def test_an_unknown_league_is_none() -> None:
-    assert choose_league([league("Standard")], "Settlers") is None
-
-
 def test_the_overview_address_names_the_leagues_id_and_the_category() -> None:
-    conquerors = league("Conquerors of Wraeclast", id="Conquerors of Wraeclast")
+    league = League(id="Conquerors of Wraeclast", name="Conquerors")
 
-    url = overview_url(conquerors, Category("Ritual", "Omens"))
+    url = overview_url(league, Category("Ritual", "Omens"))
 
     assert url.endswith(
         "/economy/exchange/current/overview?league=Conquerors+of+Wraeclast&type=Ritual"

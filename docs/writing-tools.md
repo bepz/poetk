@@ -135,13 +135,8 @@ class TimerConfig(BaseModel):
 ```
 
 The user chooses the league they play in once, in poetk's general options, and
-[`self.context.league`](#the-league) has it. For another league, a tool can have
-a `LeagueId` option, which the user picks from the leagues poetk knows.
-`bundled_leagues()` lists them, the current league first. poetk ships the list,
-so a league that started after the poetk the user runs isn't in it: a
-`LeagueId | None` lets the user choose *Current league*, which the tool can look
-up where it gets its data, like poe.ninja. See the
-[leagues reference](reference/leagues.md).
+[`self.context.league`](#the-league) has it, so a tool needs no option for it.
+`LeagueId` is for options that mean another league, such as one to compare with.
 
 Options are optional: a tool that needs none skips this step.
 
@@ -490,6 +485,11 @@ another in poetk's options, it is the current softcore challenge league.
 self._show(self.context.league)
 self.context.on_league_changed(self._show)
 ```
+
+The league's `id` is how poe.ninja's API names it. `bundled_leagues()` lists all
+leagues, the current one first. poetk ships the list, so a league that started
+after the poetk the user runs isn't in it. See the
+[leagues reference](reference/leagues.md).
 
 `League.is_permanent` tells leagues like *Standard* from challenge leagues. Some
 currency and omens are left over from earlier leagues, and players can only get

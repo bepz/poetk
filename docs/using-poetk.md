@@ -99,7 +99,7 @@ General
 
     | Option                   | Meaning                                                                    |
     | ------------------------ | -------------------------------------------------------------------------- |
-    | **League**               | The league you play in, for tools where it matters, such as [Craft assist](tools/craft-assist.md). *Current league* is the softcore challenge league while one runs. After a new league starts, poetk needs an update to know it. |
+    | **League**               | The league you play in, for every tool where it matters, such as [Economy](tools/economy.md) and [Craft assist](tools/craft-assist.md). *Current league* is the softcore challenge league while one runs. After a new league starts, poetk needs an update to know it. |
     | **Client log path**      | Where the game's `Client.txt` is. Leave it empty to detect it automatically; the empty field shows the file found, or that none was. |
     | **Overlay opacity**      | How opaque the overlay is, from 0.1 to 1.                                  |
     | **Theme**                | The overlay's colors: *Gold*, *Crimson*, *Azure*, *Jade* or *Ash*. The theme you choose shows right away; **Cancel** goes back to the saved one. |

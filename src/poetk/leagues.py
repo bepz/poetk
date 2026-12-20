@@ -1,14 +1,14 @@
 """The leagues of Path of Exile 2, to let the user choose one.
 
 The league that the user plays in is an option of poetk, which tools read with
-`ToolContext.league`. Use `bundled_leagues` to list the leagues and `LeagueId`
-for options that hold another league: the options show a `LeaguePicker` for them.
+`ToolContext.league`, so they need no option for it. Use `bundled_leagues` to
+list the leagues and `LeagueId` for options that mean another league: the options
+show a `LeaguePicker` for them.
 
 The list is shipped as ``leagues.json`` next to this module. It comes from
 poe.ninja, and poetk's developers update it with
 ``scripts/update_leagues.py`` when leagues start or end. So a poetk that is
-older than a league doesn't know it: a tool that must know the league that
-runs now asks a service like poe.ninja.
+older than a league doesn't know it.
 """
 
 from collections.abc import Callable

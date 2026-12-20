@@ -81,10 +81,9 @@ kept in `%APPDATA%\poetk\tools\economy\cache`, so they load only once.
 
 | Option     | Meaning                                                                                           |
 | ---------- | ------------------------------------------------------------------------------------------------- |
-| **League** | The league whose prices to show, chosen from a list. *Current league*: the challenge league while one runs. |
 | **Prices in** | The currencies to show prices in: *Adaptive*, *Divine*, *Exalted* and *Chaos*, as many as you like. *Adaptive*, the default, is divine orbs from one divine up, else exalted orbs. |
 | **Favorites while playing** | Show the prices of your favorites in passive mode. Off: the panel shows in interactive mode only. On by default. |
 
-*Current league* follows poe.ninja, so it finds a new challenge league
-even before poetk lists it. If poe.ninja no longer has the league you
-chose, the panel lists the leagues it has.
+The prices are of the **League** in poetk's [general
+options](../using-poetk.md#options). If that league ended, poe.ninja may have
+no prices of it, and the panel says so.

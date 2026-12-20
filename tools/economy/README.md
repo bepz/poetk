@@ -7,10 +7,8 @@ exchange categories. Type part of an item's name in interactive mode to see
 its price and how it changed over the last 7 days. Star the items you check
 often to keep their prices on the panel, also while you play.
 
-Its options:
+The prices are of the league in poetk's general options. Its own options:
 
-- **League:** the league whose prices to show. *Current league*: the
-  challenge league while one runs.
 - **Prices in:** the currencies to show prices in, each on a line of its
   own. *Adaptive*, the default: divine orbs from one divine up, else exalted
   orbs.
