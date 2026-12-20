@@ -152,6 +152,8 @@ both leave room, the rules follow other sources:
 | Forgemarks can replace a desecrated mod | confirmed by a player |
 | Liquid emotions need a mod to replace of the kind that they add | tried in the game with a Liquid Paranoia, which adds a suffix: it replaced the suffix of a jewel, but not on one with only prefixes: "Item does not meet the required number of mods" |
 | An essence that replaces a mod only removes one if its own mod fits afterwards | assumed, as the item would have too many mods otherwise |
+| Homogenising omens add a mod that has a tag in common with one on the item, such as *fire* | assumed: the game only says "of the same type as an existing Modifier" |
+| Omens that change different things work together, such as Whittling and Sinistral Erasure | assumed |
 | A second crafted mod is refused | confirmed by a player; the game says that an item can only have one |
 | Mirrors work on "an equipable non-unique item", so not on waystones | directions |
 | Baubles work on "a flask", not on charms | directions; confirmed by a player |

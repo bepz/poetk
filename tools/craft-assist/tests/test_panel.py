@@ -260,12 +260,58 @@ def test_says_so_if_the_outcomes_arent_known(view: CraftView) -> None:
     assert view.outcomes.list.isHidden()
 
 
-def test_clicked_group_or_omen_does_nothing(view: CraftView) -> None:
+def test_clicked_group_does_nothing(view: CraftView) -> None:
     show(view, amulet("Magic", LAYERED))
 
-    click(view, "Omen of Dextral Coronation")
+    view.crafts.itemClicked.emit(groups(view)["Essences and alloys (24)"], 0)
 
     assert view.outcomes.isHidden()
+
+
+def kinds(view: CraftView) -> set[str]:
+    """The kinds of mods that can be added."""
+    added = outcome_groups(view)["Adds one of"]
+    return {row.text(KIND_COLUMN) for row in rows(added).values()}
+
+
+def test_clicked_omen_shows_what_it_changes(view: CraftView) -> None:
+    show(view, amulet("Rare"))
+
+    click(view, "Omen of Dextral Exaltation")
+
+    assert view.outcomes.name.text() == "Exalted Orb"
+    ticked = [box.text() for box in view.outcomes.omens.values() if box.isChecked()]
+    assert ticked == ["Omen of Dextral Exaltation"]
+    assert kinds(view) == {"suffix"}
+
+
+def test_ticked_omens_change_the_outcomes(view: CraftView) -> None:
+    show(view, amulet("Rare", LIFE))
+    click(view, "Exalted Orb")
+    boxes = {box.text(): box for box in view.outcomes.omens.values()}
+    prefixes = boxes["Omen of Sinistral Exaltation"]
+    suffixes = boxes["Omen of Dextral Exaltation"]
+    same_type = boxes["Omen of Homogenising Exaltation"]
+    assert kinds(view) == {"prefix", "suffix"}
+
+    same_type.click()
+    prefixes.click()
+    assert kinds(view) == {"prefix"}
+
+    suffixes.click()
+    assert kinds(view) == {"suffix"}
+    assert not prefixes.isChecked()
+    assert same_type.isChecked()
+
+
+def test_omens_of_another_currency_replace_those_before(view: CraftView) -> None:
+    show(view, amulet("Rare", LIFE.replace("Fractured ", "")))
+    click(view, "Exalted Orb")
+
+    click(view, "Orb of Annulment")
+
+    names = [box.text() for box in view.outcomes.omens.values()]
+    assert names == ["Omen of Sinistral Annulment"]
 
 
 JEWEL = "Item Class: Jewels\nRarity: Rare\nRuby\n--------\nItem Level: 75\n"

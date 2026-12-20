@@ -72,8 +72,11 @@ This works for:
   afterwards: if all suffixes are taken, an essence that adds a suffix removes a suffix.
   This is an assumption, and the panel says so where it matters.
 
-For everything else, you only see the game's description. The chances are those without
-an omen.
+For everything else, you only see the game's description.
+
+Below the description are the omens that change the mods which the item loses or gets.
+Tick them to see their effect, or click an omen in the list. Ticking one unticks those
+that it can't be combined with, such as the ones for only prefixes and for only suffixes.
 
 The game doesn't tell how likely its mods are. The chances are estimates, based on
 what Krakenbul and the Prohibited Library Discord measured in patch 0.4, as

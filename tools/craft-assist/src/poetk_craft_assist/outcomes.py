@@ -7,6 +7,7 @@ from functools import cache
 from poetk import game_data
 from poetk_craft_assist import rolling
 from poetk_craft_assist.item_text import HIGHEST_LEVEL, CopiedItem, CopiedMod
+from poetk_craft_assist.omens import OmenEffect, combined
 from poetk_craft_assist.rolling import Chances
 
 UNMEASURED = "Nobody knows how likely each of these is."
@@ -23,6 +24,8 @@ INCOMPLETE = (
 MAKES_ROOM = (
     "This assumes that the game only removes a mod if the new one fits afterwards."
 )
+NOTHING_FITS = "No mod that it could add fits on the item."
+NOTHING_TO_REMOVE = "The item has no mod that it could remove."
 
 _ADDS_ONE: Mapping[str, game_data.Rarity] = {
     "transmute_to_magic": game_data.Rarity.MAGIC,
@@ -98,20 +101,31 @@ class Outcomes:
 
 
 def outcomes_of(
-    used: game_data.Currency | game_data.Essence, copied: CopiedItem
+    used: game_data.Currency | game_data.Essence,
+    copied: CopiedItem,
+    omens: Collection[str] = (),
 ) -> Outcomes | None:
-    """What ``used`` can do to an item it works on, or `None` if poetk can't tell."""
+    """What ``used`` can do to an item, or `None` if poetk can't tell.
+
+    Args:
+        used: What is used. It has to work on the item.
+        copied: The item.
+        omens: The ids of the active omens, which have to be in `omens.EFFECTS`.
+    """
+    effect = combined(omens)
     if isinstance(used, game_data.Essence):
         added = _essence_mods(used, copied.item)
-        return _swap(copied, added) if used.needs_rare else _add(copied.item, added)
+        if used.needs_rare:
+            return _swap(copied, added, effect)
+        return _add(copied.item, added)
     min_level = used.min_mod_level or 0
     if used.action in _ADDS_ONE:
         item = replace(copied.item, rarity=_ADDS_ONE[used.action])
-        return _rolled(item.base, [], rolling.added(item, min_level))
+        return _rolled(item.base, [], rolling.added(item, min_level, effect))
     if used.action == _REPLACES_ONE:
-        return _replace(copied, min_level)
+        return _replace(copied, min_level, effect)
     if used.action == _REMOVES_ONE:
-        return _outcomes([_removed(_removable(copied))])
+        return _remove(copied, effect)
     return None
 
 
@@ -129,6 +143,8 @@ def _rolled(
 
 def _notes_on_estimates(base: game_data.BaseItem, chances: Chances) -> Sequence[str]:
     """How far to trust ``chances``, which come from the weights of mods."""
+    if not chances:
+        return [NOTHING_FITS]
     if all(chance is None for chance in chances.values()):
         return [UNMEASURED]
     notes = [CREDITS]
@@ -140,8 +156,19 @@ def _notes_on_estimates(base: game_data.BaseItem, chances: Chances) -> Sequence[
     return notes
 
 
-def _removable(copied: CopiedItem) -> Sequence[CopiedMod]:
-    return [mod for mod in copied.mods if not mod.mod.fractured]
+def _removable(copied: CopiedItem, effect: OmenEffect) -> Sequence[CopiedMod]:
+    """The mods of which one is removed."""
+    mods = [
+        mod
+        for mod in copied.mods
+        if not mod.mod.fractured
+        and effect.removes in (None, mod.mod.mod.kind)
+        and (mod.mod.desecrated or not effect.removes_desecrated)
+    ]
+    if not effect.removes_lowest:
+        return mods
+    lowest = min((mod.mod.mod.level for mod in mods), default=0)
+    return [mod for mod in mods if mod.mod.mod.level == lowest]
 
 
 def _removed(mods: Sequence[CopiedMod]) -> Group:
@@ -149,13 +176,21 @@ def _removed(mods: Sequence[CopiedMod]) -> Group:
     return Group("Removes one of", [OwnMod(mod, 1 / len(mods)) for mod in mods])
 
 
-def _replace(copied: CopiedItem, min_mod_level: int) -> Outcomes:
+def _remove(copied: CopiedItem, effect: OmenEffect) -> Outcomes:
+    """Remove a random mod."""
+    removable = _removable(copied, effect)
+    if not removable:
+        return Outcomes((), (NOTHING_TO_REMOVE,))
+    return _outcomes([_removed(removable)])
+
+
+def _replace(copied: CopiedItem, min_mod_level: int, effect: OmenEffect) -> Outcomes:
     """Remove a random mod, and add a random one to what is left.
 
     What was removed decides on which side there is room, and which mods are no
     longer kept away.
     """
-    removable = _removable(copied)
+    removable = _removable(copied, effect)
     chances: Chances = {}
     for mod in removable:
         left = copied.item.without(mod.mod)
@@ -192,11 +227,15 @@ def _add(item: game_data.Item, mods: Sequence[game_data.Mod]) -> Outcomes:
     return _certain(item.base, [], _one_of(fitting))
 
 
-def _swap(copied: CopiedItem, mods: Sequence[game_data.Mod]) -> Outcomes:
+def _swap(
+    copied: CopiedItem, mods: Sequence[game_data.Mod], effect: OmenEffect
+) -> Outcomes:
     """Remove a random mod, and add one of ``mods`` to what is left."""
-    removable = _removable(copied)
+    removable = _removable(copied, effect)
     fitting = {mod: _fitting(copied.item.without(mod.mod), mods) for mod in removable}
     makes_room = [mod for mod in removable if fitting[mod]]
+    if not makes_room:
+        return Outcomes((), (NOTHING_FITS,))
     chances: Chances = {}
     for mod in makes_room:
         for mod_id, chance in _one_of(fitting[mod]).items():

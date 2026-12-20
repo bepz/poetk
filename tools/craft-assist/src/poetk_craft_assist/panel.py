@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Sequence
+from functools import partial
 from itertools import chain
 from pathlib import Path
 from typing import override
@@ -10,6 +11,7 @@ from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QCheckBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -25,6 +27,7 @@ from PySide6.QtWidgets import (
 from poetk import game_data, icon_button, theme
 from poetk_craft_assist.crafts import Craft, Crafts
 from poetk_craft_assist.item_text import CopiedItem, CopiedMod
+from poetk_craft_assist.omens import EFFECTS, exclude_each_other
 from poetk_craft_assist.outcomes import Family, Outcomes, OwnMod, Tier, outcomes_of
 
 ICONS = Path(__file__).with_name("icons")
@@ -49,8 +52,11 @@ ONLY_DESCRIBED = "Craft assist only knows what the game says about this."
 _NUMBER = re.compile(r"\([\d.-]+\)|\d+(?:\.\d+)?")
 """A number in the text of a mod, or a range of them."""
 
-_ID_ROLE = Qt.ItemDataRole.UserRole
-"""Where a row keeps the id of its currency or essence."""
+_CRAFT_ROLE = Qt.ItemDataRole.UserRole
+"""Where a row keeps the id of its currency or essence, also that of an omen."""
+
+_OMEN_ROLE = Qt.ItemDataRole.UserRole + 1
+"""Where the row of an omen keeps the omen's id."""
 
 _RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 
@@ -206,10 +212,11 @@ class CraftList(_Tree):
 
     The omens are below what they change, and show when it is expanded. The
     game's description of everything is in its tooltip. Clicking a currency or
-    an essence sends `craft_clicked` with it.
+    an essence sends `craft_clicked` with it and `None`, and clicking an omen
+    with what it changes and the id of the omen.
     """
 
-    craft_clicked = Signal(object)
+    craft_clicked = Signal(object, object)
 
     def __init__(self) -> None:
         """Create an empty list."""
@@ -232,15 +239,19 @@ class CraftList(_Tree):
         self.scrollToTop()
 
     def _clicked(self, row: QTreeWidgetItem) -> None:
-        craft = self._crafts.get(row.data(0, _ID_ROLE))
-        if craft is not None:
-            self.craft_clicked.emit(craft)
+        craft = self._crafts.get(row.data(0, _CRAFT_ROLE))
+        if craft is not None:  # The titles of the groups have none.
+            self.craft_clicked.emit(craft, row.data(0, _OMEN_ROLE))
 
 
 def _craft_row(craft: Craft) -> QTreeWidgetItem:
     row = _row(craft.used)
-    row.setData(0, _ID_ROLE, craft.used.id)
-    row.addChildren([_row(omen) for omen in craft.omens])
+    row.setData(0, _CRAFT_ROLE, craft.used.id)
+    for omen in craft.omens:
+        child = _row(omen)
+        child.setData(0, _CRAFT_ROLE, craft.used.id)
+        child.setData(0, _OMEN_ROLE, omen.id)
+        row.addChild(child)
     return row
 
 
@@ -321,7 +332,11 @@ def format_chance(chance: float) -> str:
 
 
 class OutcomeView(QWidget):
-    """What a currency or an essence can do to the item."""
+    """What a currency or an essence can do to the item.
+
+    The omens that change it can be ticked. Ticking one unticks those that it
+    doesn't work together with.
+    """
 
     def __init__(self) -> None:
         """Create the view, without anything to show yet."""
@@ -332,6 +347,9 @@ class OutcomeView(QWidget):
         self.description = QLabel()
         self.description.setTextFormat(Qt.TextFormat.PlainText)
         self.description.setWordWrap(True)
+        self._omens = QVBoxLayout()
+        self.omens: dict[str, QCheckBox] = {}
+        """The boxes for the omens, by the omen's id."""
         self.list = OutcomeList()
         self.note = QLabel()
         """Says what to know about the outcomes."""
@@ -344,15 +362,49 @@ class OutcomeView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(head)
         layout.addWidget(self.description)
+        layout.addLayout(self._omens)
         layout.addWidget(self.list, 1)
         layout.addWidget(self.note)
 
-    def show_outcomes(
-        self, used: game_data.Currency | game_data.Essence, outcomes: Outcomes | None
+    def show_craft(
+        self, craft: Craft, copied: CopiedItem, omen: str | None = None
     ) -> None:
-        """Show the ``outcomes`` of ``used``, or that they aren't known."""
-        self.name.setText(used.name)
-        self.description.setText(used.description)
+        """Show what ``craft`` can do to ``copied``, with ``omen`` ticked."""
+        self.name.setText(craft.used.name)
+        self.description.setText(craft.used.description)
+        self._show_omens(craft, omen)
+
+        def update() -> None:
+            ticked = [omen for omen, box in self.omens.items() if box.isChecked()]
+            self._show_outcomes(outcomes_of(craft.used, copied, ticked))
+
+        self._update = update
+        update()
+
+    def _show_omens(self, craft: Craft, ticked: str | None) -> None:
+        for box in self.omens.values():
+            self._omens.removeWidget(box)
+            box.hide()
+            box.deleteLater()
+        self.omens = {}
+        for omen in craft.omens:
+            if omen.id not in EFFECTS:
+                continue
+            box = QCheckBox(omen.name)
+            box.setToolTip(omen.description)
+            box.setChecked(omen.id == ticked)
+            box.clicked.connect(partial(self._omen_clicked, omen.id))
+            self._omens.addWidget(box)
+            self.omens[omen.id] = box
+
+    def _omen_clicked(self, clicked: str) -> None:
+        for omen, box in self.omens.items():
+            if omen != clicked and exclude_each_other(omen, clicked):
+                box.setChecked(False)
+        self._update()
+
+    def _show_outcomes(self, outcomes: Outcomes | None) -> None:
+        """Show ``outcomes``, or that they aren't known."""
         if outcomes is not None:
             self.list.show_outcomes(outcomes)
         self.list.setVisible(outcomes is not None)
@@ -396,9 +448,9 @@ class CraftView(QWidget):
         self.outcomes.hide()
         self.show()
 
-    def _open(self, craft: Craft) -> None:
+    def _open(self, craft: Craft, omen: str | None) -> None:
         assert self._copied is not None  # Only its crafts can be clicked.
-        self.outcomes.show_outcomes(craft.used, outcomes_of(craft.used, self._copied))
+        self.outcomes.show_craft(craft, self._copied, omen)
         self.crafts.hide()
         self.outcomes.show()
 

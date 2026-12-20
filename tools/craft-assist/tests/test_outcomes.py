@@ -5,6 +5,8 @@ from poetk_craft_assist.outcomes import (
     CREDITS,
     INCOMPLETE,
     MAKES_ROOM,
+    NOTHING_FITS,
+    NOTHING_TO_REMOVE,
     UNMEASURED,
     Family,
     Outcomes,
@@ -18,17 +20,22 @@ ARMOUR = '{ Prefix Modifier "Layered" (Tier: 6) }\n16(15-20)% increased Armour'
 LIFE = '{ Prefix Modifier "Hale" (Tier: 9) }\n+15(10-19) to maximum Life'
 FIRE = '{ Suffix Modifier "of the Whelpling" (Tier: 8) }\n+8(6-10)% to Fire Resistance'
 
+COLD = '{ Suffix Modifier "of the Seal" }\n+8(6-10)% to Cold Resistance'
+LIGHTNING = '{ Suffix Modifier "of the Cloud" }\n+8(6-10)% to Lightning Resistance'
+SUFFIXES = (FIRE, COLD, LIGHTNING)
+
 
 def amulet(rarity: str, *mods: str, level: int = 80) -> CopiedItem:
     head = f"Item Class: Amulets\nRarity: {rarity}\nGold Amulet"
     return parse_item("\n--------\n".join([head, f"Item Level: {level}", *mods]))
 
 
-def use(name: str, copied: CopiedItem) -> Outcomes:
-    """What the currency or essence called ``name`` can do."""
+def use(name: str, copied: CopiedItem, *omens: str) -> Outcomes:
+    """What the currency or essence called ``name`` can do, with ``omens``."""
     everything = (*game_data.currency().values(), *game_data.essences().values())
     used = next(used for used in everything if used.name == name)
-    outcomes = outcomes_of(used, copied)
+    ids = {omen.name: omen.id for omen in game_data.omens().values()}
+    outcomes = outcomes_of(used, copied, [ids[omen] for omen in omens])
     assert outcomes is not None
     return outcomes
 
@@ -203,9 +210,7 @@ def test_perfect_essence_replaces_a_mod() -> None:
 
 
 def test_perfect_essence_removes_what_is_in_the_way() -> None:
-    cold = '{ Suffix Modifier "of the Seal" }\n+8(6-10)% to Cold Resistance'
-    lightning = '{ Suffix Modifier "of the Cloud" }\n+8(6-10)% to Lightning Resistance'
-    full = amulet("Rare", LIFE, FIRE, cold, lightning)
+    full = amulet("Rare", LIFE, *SUFFIXES)
 
     outcomes = use("Perfect Essence of the Infinite", full)
 
@@ -232,3 +237,84 @@ def test_cant_tell_everything() -> None:
     )
 
     assert outcomes_of(mirror, amulet("Rare", LIFE)) is None
+
+
+def test_omens_decide_which_side_gets_a_mod() -> None:
+    rare = amulet("Rare", LIFE, FIRE)
+
+    prefixes = use("Exalted Orb", rare, "Omen of Sinistral Exaltation")
+    suffixes = use("Regal Orb", amulet("Magic", LIFE), "Omen of Dextral Coronation")
+
+    assert {family.kind for family in added(prefixes)} == {"prefix"}
+    assert sum(chances(prefixes).values()) == pytest.approx(1)
+    assert {family.kind for family in added(suffixes)} == {"suffix"}
+
+
+def test_homogenising_omen_adds_a_mod_with_the_same_tag() -> None:
+    outcomes = use(
+        "Exalted Orb", amulet("Rare", FIRE), "Omen of Homogenising Exaltation"
+    )
+
+    (fire,) = amulet("Rare", FIRE).item.mods
+    for family in added(outcomes):
+        assert set(family.tiers[0].mod.tags) & set(fire.mod.tags)
+    assert "ColdResistance" in chances(outcomes)
+    assert "IncreasedLife" not in chances(outcomes)
+
+
+@pytest.mark.parametrize(
+    ("name", "omen", "expected"),
+    [
+        ("Orb of Annulment", "Omen of Sinistral Annulment", {"Hale", "Layered"}),
+        ("Orb of Annulment", "Omen of Dextral Annulment", {"of the Whelpling"}),
+        ("Orb of Annulment", "Omen of Light", {"Layered"}),
+        ("Chaos Orb", "Omen of Sinistral Erasure", {"Hale", "Layered"}),
+        ("Chaos Orb", "Omen of Dextral Erasure", {"of the Whelpling"}),
+        ("Chaos Orb", "Omen of Whittling", {"Hale", "of the Whelpling"}),
+        (
+            "Perfect Essence of the Infinite",
+            "Omen of Sinistral Crystallisation",
+            {"Hale", "Layered"},
+        ),
+    ],
+)
+def test_omens_decide_what_is_removed(name: str, omen: str, expected: set[str]) -> None:
+    layered = ARMOUR.replace("{ ", "{ Desecrated ")
+
+    outcomes = use(name, amulet("Rare", LIFE, layered, FIRE), omen)
+
+    assert removed(outcomes) == dict.fromkeys(expected, 1 / len(expected))
+
+
+def test_omens_work_together() -> None:
+    outcomes = use(
+        "Chaos Orb",
+        amulet("Rare", LIFE, ARMOUR, FIRE),
+        "Omen of Whittling",
+        "Omen of Sinistral Erasure",
+    )
+
+    assert removed(outcomes) == {"Hale": 1}
+
+
+def test_says_so_if_omens_leave_nothing() -> None:
+    rare = amulet("Rare", LIFE)
+
+    removal = use(
+        "Orb of Annulment", rare, "Omen of Light", "Omen of Sinistral Annulment"
+    )
+    charm = '{ Suffix Modifier "of the Brute" (Tier: 9) }\n+6(5-8) to Strength'
+    addition = use(
+        "Exalted Orb",
+        amulet("Rare", charm),
+        "Omen of Homogenising Exaltation",
+        "Omen of Sinistral Exaltation",
+    )
+    full = amulet("Rare", LIFE, *SUFFIXES)
+    swap = use(
+        "Perfect Essence of the Infinite", full, "Omen of Sinistral Crystallisation"
+    )
+
+    assert removal == Outcomes((), (NOTHING_TO_REMOVE,))
+    assert addition == Outcomes((), (NOTHING_FITS,))
+    assert swap == Outcomes((), (NOTHING_FITS,))
