@@ -23,6 +23,10 @@ class OmenEffect:
     """Whether the mod with the lowest level is removed."""
     removes_desecrated: bool = False
     """Whether only desecrated mods are removed."""
+    twice: bool = False
+    """Whether two mods are added or removed instead of one."""
+    maximum: game_data.AffixKind | None = None
+    """The kind of mod of which the item gets as many as it can have."""
     same_type: bool = False
     """Whether only mods are added that are about the same as one on the item."""
 
@@ -35,15 +39,19 @@ class OmenEffect:
 _OMEN = "Metadata/Items/Currency/Omen"
 
 EFFECTS: Mapping[str, OmenEffect] = {
+    f"{_OMEN}OnAlchemyMaximumPrefixes": OmenEffect(maximum="prefix"),
+    f"{_OMEN}OnAlchemyMaximumSuffixes": OmenEffect(maximum="suffix"),
     f"{_OMEN}OnRegalPrefix": OmenEffect(adds="prefix"),
     f"{_OMEN}OnRegalSuffix": OmenEffect(adds="suffix"),
     f"{_OMEN}OnRegalAddExistingModType": OmenEffect(same_type=True),
+    f"{_OMEN}OnExaltAddTwoMods": OmenEffect(twice=True),
     f"{_OMEN}OnExaltAddPrefixes": OmenEffect(adds="prefix"),
     f"{_OMEN}OnExaltAddSuffixes": OmenEffect(adds="suffix"),
     f"{_OMEN}OnExaltAddExistingModType": OmenEffect(same_type=True),
     f"{_OMEN}OnChaosLowestLevelMod": OmenEffect(removes_lowest=True),
     f"{_OMEN}OnChaosPrefix": OmenEffect(removes="prefix"),
     f"{_OMEN}OnChaosSuffix": OmenEffect(removes="suffix"),
+    f"{_OMEN}OnAnnulRemoveTwoMods": OmenEffect(twice=True),
     f"{_OMEN}OnAnnulRemovePrefixes": OmenEffect(removes="prefix"),
     f"{_OMEN}OnAnnulRemoveSuffixes": OmenEffect(removes="suffix"),
     f"{_OMEN}OnAnnulRemoveAbyssMod": OmenEffect(removes_desecrated=True),

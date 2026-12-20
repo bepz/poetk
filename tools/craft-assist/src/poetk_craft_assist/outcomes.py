@@ -35,8 +35,12 @@ _ADDS_ONE: Mapping[str, game_data.Rarity] = {
 }
 """The rarity of the item after a currency added a mod, by `Currency.action`."""
 
+_MAKES_RARE = "transmute_to_rare"
+_MODS_OF_ALCHEMY = 4
 _REPLACES_ONE = "reroll"
 _REMOVES_ONE = "remove_random_mod"
+
+_NUMBERS = ("none", "one", "two", "three", "four")
 
 
 @dataclass(frozen=True)
@@ -78,7 +82,10 @@ class Family:
 
 @dataclass(frozen=True)
 class Group:
-    """Mods that the same can happen to, like *Adds one of*."""
+    """Mods that the same can happen to, like *Adds one of*.
+
+    Where several are removed or added, the chances are those that a mod is among them.
+    """
 
     title: str
     results: Sequence[OwnMod | Family]
@@ -121,7 +128,11 @@ def outcomes_of(
     min_level = used.min_mod_level or 0
     if used.action in _ADDS_ONE:
         item = replace(copied.item, rarity=_ADDS_ONE[used.action])
-        return _rolled(item.base, [], rolling.added(item, min_level, effect))
+        return _roll(item, [], min_level, effect, _count(effect))
+    if used.action == _MAKES_RARE:
+        item = replace(copied.item, rarity=game_data.Rarity.RARE, mods=())
+        before = Group("Removes", [OwnMod(mod, 1) for mod in copied.mods])
+        return _roll(item, [before], min_level, effect, _MODS_OF_ALCHEMY)
     if used.action == _REPLACES_ONE:
         return _replace(copied, min_level, effect)
     if used.action == _REMOVES_ONE:
@@ -133,11 +144,32 @@ def _outcomes(groups: Iterable[Group], notes: Iterable[str] = ()) -> Outcomes:
     return Outcomes(tuple(group for group in groups if group.results), tuple(notes))
 
 
-def _rolled(
-    base: game_data.BaseItem, before: Sequence[Group], chances: Chances
+def _count(effect: OmenEffect) -> int:
+    """How many mods are added or removed."""
+    return 2 if effect.twice else 1
+
+
+def _roll(
+    item: game_data.Item,
+    before: Sequence[Group],
+    min_mod_level: int,
+    effect: OmenEffect,
+    count: int,
 ) -> Outcomes:
-    """What happens ``before``, and the random mods that the item gets then."""
-    added = Group("Adds one of", _families(base, chances))
+    """What happens ``before``, and ``count`` random mods that ``item`` gets then."""
+    chances = rolling.added(item, min_mod_level, effect, count)
+    fitting = len(rolling.draws_of(item, effect, count))
+    return _rolled(item.base, before, chances, fitting)
+
+
+def _rolled(
+    base: game_data.BaseItem,
+    before: Sequence[Group],
+    chances: Chances,
+    count: int = 1,
+) -> Outcomes:
+    """What happens ``before``, and the ``count`` random mods of ``chances``."""
+    added = Group(f"Adds {_NUMBERS[count]} of", _families(base, chances))
     return _outcomes([*before, added], _notes_on_estimates(base, chances))
 
 
@@ -171,17 +203,19 @@ def _removable(copied: CopiedItem, effect: OmenEffect) -> Sequence[CopiedMod]:
     return [mod for mod in mods if mod.mod.mod.level == lowest]
 
 
-def _removed(mods: Sequence[CopiedMod]) -> Group:
-    """One of ``mods`` is removed, each as likely as the others."""
-    return Group("Removes one of", [OwnMod(mod, 1 / len(mods)) for mod in mods])
+def _removed(mods: Sequence[CopiedMod], count: int = 1) -> Group:
+    """Of ``mods``, ``count`` are removed, each as likely as the others."""
+    title = f"Removes {_NUMBERS[count]} of"
+    return Group(title, [OwnMod(mod, count / len(mods)) for mod in mods])
 
 
 def _remove(copied: CopiedItem, effect: OmenEffect) -> Outcomes:
-    """Remove a random mod."""
+    """Remove random mods."""
     removable = _removable(copied, effect)
     if not removable:
         return Outcomes((), (NOTHING_TO_REMOVE,))
-    return _outcomes([_removed(removable)])
+    count = min(_count(effect), len(removable))
+    return _outcomes([_removed(removable, count)])
 
 
 def _replace(copied: CopiedItem, min_mod_level: int, effect: OmenEffect) -> Outcomes:

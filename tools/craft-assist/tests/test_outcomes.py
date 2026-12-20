@@ -318,3 +318,58 @@ def test_says_so_if_omens_leave_nothing() -> None:
     assert removal == Outcomes((), (NOTHING_TO_REMOVE,))
     assert addition == Outcomes((), (NOTHING_FITS,))
     assert swap == Outcomes((), (NOTHING_FITS,))
+
+
+def expected_kinds(outcomes: Outcomes) -> dict[str, float]:
+    """How many prefixes and suffixes the item gets on average."""
+    counts = {"prefix": 0.0, "suffix": 0.0}
+    for family in added(outcomes):
+        counts[family.kind] += family.chance or 0
+    return counts
+
+
+def test_alchemy_replaces_everything_with_four_mods() -> None:
+    outcomes = use("Orb of Alchemy", amulet("Magic", LIFE))
+
+    assert titles(outcomes) == ["Removes", "Adds four of"]
+    assert removed(outcomes) == {"Hale": 1}
+    assert sum(chances(outcomes).values()) == pytest.approx(4)
+    assert "IncreasedLife" in chances(outcomes)
+
+
+@pytest.mark.parametrize(
+    ("omen", "prefixes"),
+    [("Omen of Sinistral Alchemy", 3), ("Omen of Dextral Alchemy", 1)],
+)
+def test_alchemy_omens_fill_a_side(omen: str, prefixes: int) -> None:
+    outcomes = use("Orb of Alchemy", amulet("Normal"), omen)
+
+    assert titles(outcomes) == ["Adds four of"]
+    assert expected_kinds(outcomes) == pytest.approx(
+        {"prefix": prefixes, "suffix": 4 - prefixes}
+    )
+
+
+def test_greater_omens_add_and_remove_two_mods() -> None:
+    copied = amulet("Rare", LIFE, *SUFFIXES)
+
+    addition = use("Exalted Orb", copied, "Omen of Greater Exaltation")
+    removal = use("Orb of Annulment", copied, "Omen of Greater Annulment")
+
+    assert titles(addition) == ["Adds two of"]
+    assert expected_kinds(addition) == pytest.approx({"prefix": 2, "suffix": 0})
+    assert titles(removal) == ["Removes two of"]
+    assert set(removed(removal).values()) == {0.5}
+
+
+def test_greater_omens_change_no_more_than_possible() -> None:
+    addition = use(
+        "Exalted Orb",
+        amulet("Rare", FIRE, COLD),
+        "Omen of Greater Exaltation",
+        "Omen of Dextral Exaltation",
+    )
+    removal = use("Orb of Annulment", amulet("Rare", LIFE), "Omen of Greater Annulment")
+
+    assert titles(addition) == ["Adds one of"]
+    assert removed(removal) == {"Hale": 1}

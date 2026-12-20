@@ -62,12 +62,16 @@ Adds one of
    …
 ```
 
+Some currency and omens add or remove several mods at once, such as *Adds four of* for
+an Orb of Alchemy. Each chance is then the one that a mod is among them.
+
 Expand a mod to see its tiers that the item can get. Only those show that the item's
 level allows, and for Greater and Perfect currency only those that are good enough.
 
 This works for:
 
-- Orbs of Transmutation, Augmentation and Annulment, and Regal, Exalted and Chaos Orbs
+- Orbs of Transmutation, Augmentation, Alchemy and Annulment, and Regal, Exalted and
+  Chaos Orbs
 - Essences and alloys. Those that replace a mod only remove one if the new mod fits
   afterwards: if all suffixes are taken, an essence that adds a suffix removes a suffix.
   This is an assumption, and the panel says so where it matters.

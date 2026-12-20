@@ -108,6 +108,11 @@ divided by the weight of every family that can roll, prefixes and suffixes
 together. For Chaos it's the chance that a mod is removed times the
 family's share of the sides with room afterwards.
 
+Where an item gets several mods, such as from an Orb of Alchemy, each one changes which
+can come after it: it takes a slot, blocks its groups, and can rule out others by its
+tags. The chance that a family is among them is the sum over every order in which the
+mods can come.
+
 A Potent Liquid Contempt or Ferocity can add either a prefix or a suffix. The new
 mod goes where the removed one was, so the chance of the prefix is the share of
 prefixes among the mods that can be removed. "+1 Suffix Modifier allowed" is
@@ -153,6 +158,7 @@ both leave room, the rules follow other sources:
 | Liquid emotions need a mod to replace of the kind that they add | tried in the game with a Liquid Paranoia, which adds a suffix: it replaced the suffix of a jewel, but not on one with only prefixes: "Item does not meet the required number of mods" |
 | An essence that replaces a mod only removes one if its own mod fits afterwards | assumed, as the item would have too many mods otherwise |
 | Homogenising omens add a mod that has a tag in common with one on the item, such as *fire* | assumed: the game only says "of the same type as an existing Modifier" |
+| The Alchemy omens give the most prefixes or suffixes that the base allows, and the rest of the 4 mods on the other side | the omens' descriptions; the 4 mods are from the orb's |
 | Omens that change different things work together, such as Whittling and Sinistral Erasure | assumed |
 | A second crafted mod is refused | confirmed by a player; the game says that an item can only have one |
 | Mirrors work on "an equipable non-unique item", so not on waystones | directions |

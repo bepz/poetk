@@ -311,7 +311,7 @@ def test_omens_of_another_currency_replace_those_before(view: CraftView) -> None
     click(view, "Orb of Annulment")
 
     names = [box.text() for box in view.outcomes.omens.values()]
-    assert names == ["Omen of Sinistral Annulment"]
+    assert names == ["Omen of Greater Annulment", "Omen of Sinistral Annulment"]
 
 
 JEWEL = "Item Class: Jewels\nRarity: Rare\nRuby\n--------\nItem Level: 75\n"
