@@ -25,9 +25,9 @@ from typing import override
 from weakref import WeakMethod, ref
 
 from PySide6.QtCore import QByteArray, QObject, QPoint, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QIconEngine, QPainter, QPixmap
+from PySide6.QtGui import QColor, QIcon, QIconEngine, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
 __all__ = [
     "ICON_BUTTON_WIDTH",
@@ -158,10 +158,23 @@ def _set_current(theme: Theme) -> None:
     if theme == _current:
         return
     _current = theme
+    # First, as the style sheets the followers set fix the palette of their
+    # widgets as it is then.
+    _use_accent(theme)
     for follower in list(_followers.values()):
         apply = follower()
         if apply is not None:
             apply(theme)
+
+
+def _use_accent(theme: Theme) -> None:
+    """Draw Qt's own controls, like sliders, in the accent of ``theme``.
+
+    Without it they show the accent color the user chose in Windows.
+    """
+    palette = QApplication.palette()
+    palette.setColor(QPalette.ColorRole.Accent, QColor(theme.accent))
+    QApplication.setPalette(palette)
 
 
 def follow(widget: QObject, apply: Callable[[Theme], None]) -> None:

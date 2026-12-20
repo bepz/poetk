@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QKeySequenceEdit,
     QLabel,
     QPushButton,
+    QSlider,
     QWidget,
 )
 from pytestqt.qtbot import QtBot
@@ -876,6 +877,17 @@ class TestTheme:
 
         accent = QApplication.palette().color(QPalette.ColorRole.Accent)
         assert accent.name() == theme.THEMES[ThemeName.AZURE].accent
+
+    @pytest.mark.parametrize("name", [ThemeName.AZURE, ThemeName.JADE])
+    def test_sliders_use_the_accent_of_the_chosen_theme(
+        self, app: Application, theme_choice: ThemeTiles, name: ThemeName
+    ) -> None:
+        theme_choice.tiles[name].click()
+
+        slider = app.options.show_page("General").findChild(QSlider)
+        assert slider is not None
+        accent = slider.palette().color(QPalette.ColorRole.Accent)
+        assert accent.name() == theme.THEMES[name].accent
 
     def test_reopened_options_show_the_saved_theme(
         self, app: Application, theme_choice: ThemeTiles
