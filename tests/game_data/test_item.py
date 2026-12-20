@@ -62,6 +62,16 @@ def test_some_bases_have_room_for_more_or_fewer(
     assert free(most_prefixes, most_suffixes) == frozenset()
 
 
+def test_the_limit_of_a_base_applies_to_magic_items() -> None:
+    amulet = base("Distorted Amulet")  # One suffix fewer.
+    prefix = prefixes(amulet)[0]
+
+    magic = Item(base=amulet, level=75, rarity=Rarity.MAGIC, mods=(prefix,))
+
+    assert magic.free_affixes() == frozenset()
+    assert magic.without(prefix).free_affixes() == {"prefix"}
+
+
 def test_normal_items_have_no_room_whatever_their_base_allows() -> None:
     ring = Item(base=base("Dusk Ring"), level=80)
 
