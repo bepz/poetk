@@ -14,12 +14,7 @@ from poetk.theme import ThemeName
 GLOBAL_SECTION = "poetk"
 
 
-_LEAST_OPACITY = 0.1
-"""Less would make the overlay hard to find again."""
-
-_Opacity = Annotated[
-    float, Field(ge=_LEAST_OPACITY, le=1.0), PercentSlider(_LEAST_OPACITY)
-]
+_Opacity = Annotated[float, Field(ge=0.0, le=1.0), PercentSlider()]
 
 
 class GlobalConfig(BaseModel):
@@ -36,16 +31,19 @@ class GlobalConfig(BaseModel):
         title="Client log path",
         description="Path to the game's Client.txt. Leave empty to auto-detect.",
     )
+    # The names are from when these set the opacity of the whole overlay, so
+    # that saved values still load.
     overlay_opacity: _Opacity = Field(
-        default=0.9,
-        title="Opacity in passive mode",
-        description="How opaque the overlay is while you play.",
+        default=0.8,
+        title="Background opacity in passive mode",
+        description="How opaque the panels' backgrounds are while you play. "
+        "Their text always shows in full.",
     )
     interactive_opacity: _Opacity = Field(
-        default=1.0,
-        title="Opacity in interactive mode",
-        description="How opaque the overlay is while you use it, also with a "
-        "temporary panel like that of Craft assist. The options are always opaque.",
+        default=0.9,
+        title="Background opacity in interactive mode",
+        description="How opaque the panels' backgrounds are while you use them, "
+        "also on a temporary panel like that of Craft assist.",
     )
     theme: Annotated[ThemeName, ThemeChoice()] = Field(
         default=ThemeName.GOLD,

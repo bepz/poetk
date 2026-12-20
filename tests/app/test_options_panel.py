@@ -417,7 +417,7 @@ def test_invalid_values_are_shown_and_nothing_is_saved(
     assert "Counter > label: String should have at most 12 characters" in (
         panel.error_label.text()
     )
-    assert global_config.value.overlay_opacity == 0.9
+    assert global_config.value.overlay_opacity == 0.8
 
 
 def test_about_shows_the_version(panel: OptionsPanel) -> None:
@@ -689,7 +689,7 @@ class TestInvalidGlobalOptions:
         button(panel.show_page("General"), "Reset to defaults").click()
 
         assert global_config.value == GlobalConfig()
-        assert find(current_page(panel), QSlider).value() == 90
+        assert find(current_page(panel), QSlider).value() == 80
         assert panel.tool_item("counter").flags() & Qt.ItemFlag.ItemIsUserCheckable
 
 
@@ -702,6 +702,6 @@ def test_opacities_are_sliders_in_percent(
     interactive.setValue(75)
 
     assert "75%" in texts(page)
-    assert (passive.minimum(), passive.maximum()) == (10, 100)
+    assert (passive.minimum(), passive.maximum()) == (0, 100)
     assert panel.apply()
     assert global_config.value.interactive_opacity == 0.75

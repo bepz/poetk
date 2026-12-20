@@ -1,6 +1,5 @@
 """The transparent window that holds the overlay, and letting clicks through."""
 
-import math
 import sys
 from collections.abc import Callable
 from typing import override
@@ -73,16 +72,6 @@ class _OverlayWindow(QWidget):
             self.covered_screen = QGuiApplication.primaryScreen()
 
     @property
-    def opacity(self) -> float:
-        """The window opacity, from 0 (invisible) to 1."""
-        return self.windowOpacity()
-
-    @opacity.setter
-    def opacity(self, opacity: float) -> None:
-        self.setWindowOpacity(opacity)
-        self.update()
-
-    @property
     def dimmed(self) -> bool:
         """Whether the game below the overlay is darkened."""
         return self._dimmed
@@ -97,11 +86,7 @@ class _OverlayWindow(QWidget):
         QPainter(self).fillRect(self.rect(), self._background())
 
     def _background(self) -> QColor:
-        # The window opacity fades the background too, so compensate for it.
-        # Qt rounds the opacity, so use the value it actually applies.
-        opacity = max(self.opacity, 1 / 255)
-        alpha = _DIM_ALPHA if self.dimmed else _TINT_ALPHA
-        return QColor(0, 0, 0, min(math.ceil(alpha / opacity), 255))
+        return QColor(0, 0, 0, _DIM_ALPHA if self.dimmed else _TINT_ALPHA)
 
     @override
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:

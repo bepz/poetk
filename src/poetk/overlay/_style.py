@@ -5,11 +5,12 @@ from pathlib import Path
 from poetk.theme import Theme, translucent
 
 
-def _panel_style(theme: Theme) -> str:
+def _panel_style(theme: Theme, background_opacity: float = 1.0) -> str:
     accent, text, dim = theme.accent, theme.text, theme.dim
+    background = translucent(theme.background, round(background_opacity * 255))
     return f"""
 QFrame#panel {{
-    background-color: {translucent(theme.background, 200)};
+    background-color: {background};
     border: 1px solid {translucent(accent, 160)};
     border-radius: 4px;
 }}
@@ -160,3 +161,10 @@ _ICONS = Path(__file__).parent.parent / "icons"
 
 _HIDDEN_PANEL_OPACITY = 0.45
 """How panels that are hidden in passive mode look in interactive mode."""
+
+_SHADOW_BELOW = 0.5
+"""Below this background opacity, a shadow keeps a panel's text readable. It gets
+stronger the fainter the background, so that it fades in instead of popping up."""
+
+_SHADOW_BLUR = 6
+"""How far a panel's shadow reaches around its text, in pixels."""

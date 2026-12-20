@@ -131,8 +131,8 @@ class TestStart:
 
         app.start()
 
-        assert app.overlay.window.windowOpacity() == pytest.approx(0.5, abs=0.01)
-        assert app.overlay.interactive_opacity == 0.8
+        assert app.overlay.passive_background_opacity == 0.5
+        assert app.overlay.interactive_background_opacity == 0.8
 
 
 @pytest.mark.usefixtures("built")
@@ -270,7 +270,7 @@ class TestInvalidOptionsOnStart:
         app.start()
 
         assert app.overlay.window.isVisible()
-        assert app.overlay.window.windowOpacity() == pytest.approx(0.9, abs=0.01)
+        assert app.overlay.passive_background_opacity == 0.8
         assert app.tools.running == set()
         assert "options of poetk are invalid" in messages[0]
 

@@ -101,8 +101,8 @@ General
     | ------------------------ | -------------------------------------------------------------------------- |
     | **League**               | The league you play in, for every tool where it matters, such as [Economy](tools/economy.md) and [Craft assist](tools/craft-assist.md). By default, it is the one marked *(current)*: the softcore challenge league while one runs. It changes to the next league once you update poetk after that started. |
     | **Client log path**      | Where the game's `Client.txt` is. Leave it empty to detect it automatically; the empty field shows the file found, or that none was. |
-    | **Opacity in passive mode** | How opaque the overlay is while you play, from 10% to 100%.             |
-    | **Opacity in interactive mode** | How opaque the overlay is while you use it, also with a temporary panel like that of [Craft assist](tools/craft-assist.md). The options are always opaque. |
+    | **Background opacity in passive mode** | How opaque the panels' backgrounds are while you play, from 0% (none) to 100% (solid). Text, icons and borders always show in full; below 50%, the text gets a dark shadow to stay readable over the game. |
+    | **Background opacity in interactive mode** | The same while you use the overlay, also on a temporary panel like that of [Craft assist](tools/craft-assist.md). The options always have a solid background. |
     | **Theme**                | The overlay's colors: *Gold*, *Crimson*, *Azure*, *Jade* or *Ash*, each a tile with a small panel in its colors. The theme you choose shows right away; **Cancel** goes back to the saved one. |
     | **Startup notification** | Show a banner when you switch to the game the first time, see [The overlay](#the-overlay). |
     | **Start with Windows**   | Start poetk when you sign in to Windows. Off by default. Works for installed and portable poetk; a portable one you moved is found again the next time you start it. Uninstalling poetk turns it off. Grayed out when you run poetk from source. |

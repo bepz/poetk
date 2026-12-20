@@ -321,8 +321,8 @@ class Application:
 
     def _apply_global_config(self, config: GlobalConfig) -> None:
         theme._set_current(theme.THEMES[config.theme])
-        self.overlay.passive_opacity = config.overlay_opacity
-        self.overlay.interactive_opacity = config.interactive_opacity
+        self.overlay.passive_background_opacity = config.overlay_opacity
+        self.overlay.interactive_background_opacity = config.interactive_opacity
         self.autostart.enabled = config.start_with_windows
         self._set_toggle_shortcut(config.toggle_shortcut)
         log_path = config.client_log_path or find_client_log(self._log_candidates)

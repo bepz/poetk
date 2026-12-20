@@ -6,12 +6,12 @@ from pathlib import Path
 from typing import override
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt
-from PySide6.QtGui import (
-    QMouseEvent,
-)
+from PySide6.QtGui import QColor, QMouseEvent
 from PySide6.QtWidgets import (
     QBoxLayout,
     QFrame,
+    QGraphicsDropShadowEffect,
+    QGraphicsEffect,
     QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
@@ -27,6 +27,8 @@ from poetk import theme
 from poetk.overlay._style import (
     _HIDDEN_PANEL_OPACITY,
     _ICONS,
+    _SHADOW_BELOW,
+    _SHADOW_BLUR,
     _TITLE_BUTTON_SIZE,
     _panel_style,
     _title_button_style,
@@ -220,11 +222,11 @@ class OverlayPanel:
         self._on_changed = on_changed
         self.frame = QFrame()
         self.frame.setObjectName("panel")
-        theme.style(self.frame, _panel_style)
-        self._fade = QGraphicsOpacityEffect(self.frame)
-        self._fade.setOpacity(_HIDDEN_PANEL_OPACITY)
-        self._fade.setEnabled(False)
-        self.frame.setGraphicsEffect(self._fade)
+        self._background_opacity = 1.0
+        self._faded = False
+        theme.style(
+            self.frame, lambda colors: _panel_style(colors, self._background_opacity)
+        )
         self._layout = QVBoxLayout(self.frame)
         self._title_bar = _TitleBar(
             title,
@@ -334,11 +336,51 @@ class OverlayPanel:
     @property
     def faded(self) -> bool:
         """Whether the panel shows faded, as the overlay does with hidden panels."""
-        return self._fade.isEnabled()
+        return self._faded
 
     @faded.setter
     def faded(self, faded: bool) -> None:
-        self._fade.setEnabled(faded)
+        if faded != self._faded:
+            self._faded = faded
+            self._update_effect()
+
+    @property
+    def background_opacity(self) -> float:
+        """How opaque the panel's background is, from 0 (none) to 1.
+
+        Its text, icons and border always show in full. With a faint
+        background, they get a shadow to stay readable over the game.
+        """
+        return self._background_opacity
+
+    @background_opacity.setter
+    def background_opacity(self, opacity: float) -> None:
+        if opacity != self._background_opacity:
+            self._background_opacity = opacity
+            self.frame.setStyleSheet(_panel_style(theme.current(), opacity))
+            self._update_effect()
+
+    @property
+    def shadow(self) -> float:
+        """How strong the shadow of the panel's text is, from 0 (none) to 1."""
+        return max(0.0, 1 - self._background_opacity / _SHADOW_BELOW)
+
+    def _update_effect(self) -> None:
+        # A widget has only one effect, and a faded panel needs no shadow.
+        effect: QGraphicsEffect
+        if self._faded:
+            effect = QGraphicsOpacityEffect(self.frame)
+            effect.setOpacity(_HIDDEN_PANEL_OPACITY)
+        elif self.shadow > 0:
+            effect = QGraphicsDropShadowEffect(self.frame)
+            effect.setOffset(0, 0)
+            effect.setBlurRadius(_SHADOW_BLUR)
+            effect.setColor(QColor(0, 0, 0, round(self.shadow * 255)))
+        else:
+            # None at all. Qt's type hints don't allow to set None.
+            effect = QGraphicsOpacityEffect(self.frame)
+            effect.setEnabled(False)
+        self.frame.setGraphicsEffect(effect)
 
     def _use_chosen_size(self) -> None:
         assert self._size is not None

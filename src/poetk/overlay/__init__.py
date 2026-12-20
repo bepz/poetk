@@ -132,8 +132,8 @@ class Overlay:
         )
         layout.addLayout(self._content, stretch=1)
 
-        self._passive_opacity = 1.0
-        self._interactive_opacity = 1.0
+        self._passive_background_opacity = 1.0
+        self._interactive_background_opacity = 1.0
         self._shown = False
         self._game_focused = True
         self._mode = OverlayMode.PASSIVE
@@ -229,29 +229,32 @@ class Overlay:
         self.window.setVisible(self._shown and self._game_focused)
 
     @property
-    def passive_opacity(self) -> float:
-        """The opacity of the whole overlay in passive mode, from 0 (invisible) to 1."""
-        return self._passive_opacity
+    def passive_background_opacity(self) -> float:
+        """How opaque the panels' backgrounds are in passive mode, from 0 to 1.
 
-    @passive_opacity.setter
-    def passive_opacity(self, opacity: float) -> None:
-        self._passive_opacity = opacity
-        self._update_opacity()
+        Their text, icons and borders always show in full, see
+        `OverlayPanel.background_opacity`.
+        """
+        return self._passive_background_opacity
+
+    @passive_background_opacity.setter
+    def passive_background_opacity(self, opacity: float) -> None:
+        self._passive_background_opacity = opacity
+        self._update_backgrounds()
 
     @property
-    def interactive_opacity(self) -> float:
-        """The opacity of the whole overlay in interactive mode, from 0 to 1.
+    def interactive_background_opacity(self) -> float:
+        """How opaque the panels' backgrounds are in interactive mode, from 0 to 1.
 
         This includes a temporary panel, which makes the overlay interactive.
-        While the options or a cover are shown, the overlay stays fully opaque
-        so they remain readable at any opacity.
+        The options always have an opaque background.
         """
-        return self._interactive_opacity
+        return self._interactive_background_opacity
 
-    @interactive_opacity.setter
-    def interactive_opacity(self, opacity: float) -> None:
-        self._interactive_opacity = opacity
-        self._update_opacity()
+    @interactive_background_opacity.setter
+    def interactive_background_opacity(self, opacity: float) -> None:
+        self._interactive_background_opacity = opacity
+        self._update_backgrounds()
 
     def on_options_requested(self, handler: Callable[[], None]) -> None:
         """Call ``handler`` when the user clicks the options icon."""
@@ -296,16 +299,17 @@ class Overlay:
         self._options_panel.frame.setVisible(
             self._options_open and interactive and not alone
         )
-        self._update_opacity()
+        self._update_backgrounds()
 
-    def _update_opacity(self) -> None:
-        covered = self._cover is not None and not self._cover.isHidden()
-        if self.options_visible or covered:
-            self.window.opacity = 1.0
-        elif self._mode is OverlayMode.INTERACTIVE:
-            self.window.opacity = self._interactive_opacity
-        else:
-            self.window.opacity = self._passive_opacity
+    def _update_backgrounds(self) -> None:
+        for panel in self._panels:
+            panel.background_opacity = self._background_opacity()
+
+    def _background_opacity(self) -> float:
+        """How opaque the panels' backgrounds are in the current mode."""
+        if self._mode is OverlayMode.INTERACTIVE:
+            return self._interactive_background_opacity
+        return self._passive_background_opacity
 
     @property
     def mode(self) -> OverlayMode:
@@ -423,7 +427,6 @@ class Overlay:
     def _update_cover_visibility(self) -> None:
         if self._cover is not None:
             self._cover.setVisible(self._mode is OverlayMode.INTERACTIVE)
-        self._update_opacity()
 
     def add_radial_menu(
         self, items: Sequence[RadialItem], on_chosen: Callable[[RadialItem], None]
@@ -494,6 +497,7 @@ class Overlay:
         )
         self._panel_menu.watch(panel)
         self._watch_size(panel)
+        panel.background_opacity = self._background_opacity()
         if temporary:
             panel.frame.setParent(self.window)
             panel.frame.hide()
