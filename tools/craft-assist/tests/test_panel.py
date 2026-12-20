@@ -8,6 +8,7 @@ from poetk_craft_assist.panel import (
     KIND_COLUMN,
     NOTHING_WORKS,
     ONLY_DESCRIBED,
+    STILL_ROLLS,
     CraftView,
     format_chance,
 )
@@ -377,3 +378,35 @@ def test_other_currency_has_no_mod_to_choose(view: CraftView) -> None:
     click(view, "Exalted Orb")
 
     assert view.outcomes.target.isHidden()
+
+
+def test_shows_what_can_still_roll(view: CraftView) -> None:
+    show(view, amulet("Rare", LAYERED))
+
+    view.rolls.click()
+
+    assert view.outcomes.name.text() == STILL_ROLLS
+    assert list(outcome_groups(view)) == ["Prefixes", "Suffixes"]
+    assert view.rolls.isHidden()
+    assert view.crafts.isHidden()
+
+    view.outcomes.back.click()
+    assert not view.rolls.isHidden()
+    assert not view.crafts.isHidden()
+
+
+def test_items_that_cant_change_have_no_rolls(view: CraftView) -> None:
+    show(view, amulet("Rare", "--------\nCorrupted"))
+
+    assert view.rolls.isHidden()
+
+
+def test_omens_and_choice_of_the_craft_before_are_gone(view: CraftView) -> None:
+    show(view, amulet("Rare", LAYERED))
+    click(view, "Auric Gold")
+    view.outcomes.back.click()
+
+    view.rolls.click()
+
+    assert view.outcomes.target.isHidden()
+    assert view.outcomes.omens == {}

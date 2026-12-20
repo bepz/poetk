@@ -16,13 +16,14 @@ from poetk_craft_assist.results import (
     Group,
     Outcomes,
     adds,
+    families,
     happens_to,
     happens_to_all,
     notes_on_estimates,
     outcomes,
     removable,
 )
-from poetk_craft_assist.rolling import Chances
+from poetk_craft_assist.rolling import Chances, shares
 
 _MODS_OF_ALCHEMY = 4
 
@@ -50,6 +51,25 @@ def outcomes_of(
         return reforge(used, copied, target)
     use = _USES.get(used.action)
     return None if use is None else use(used, copied, effect)
+
+
+def still_rolls(copied: CopiedItem) -> Outcomes | None:
+    """The mods that the item can still get, or `None` if it can't change."""
+    item = copied.item
+    fixed = item.corrupted or item.sanctified or item.mirrored
+    if fixed or not item.identified or item.rarity is game_data.Rarity.UNIQUE:
+        return None
+    base = item.base
+    prefixes, suffixes = shares(item, "prefix"), shares(item, "suffix")
+    if not prefixes and not suffixes:
+        return None
+    return outcomes(
+        [
+            Group("Prefixes", families(base, prefixes)),
+            Group("Suffixes", families(base, suffixes)),
+        ],
+        notes_on_estimates(base, prefixes | suffixes),
+    )
 
 
 def _add(

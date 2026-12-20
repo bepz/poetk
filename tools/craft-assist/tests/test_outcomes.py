@@ -1,7 +1,9 @@
+from dataclasses import replace
+
 import pytest
 from poetk_craft_assist.certain_mods import MAKES_ROOM
 from poetk_craft_assist.item_text import CopiedItem, CopiedMod, parse_item
-from poetk_craft_assist.outcomes import outcomes_of
+from poetk_craft_assist.outcomes import outcomes_of, still_rolls
 from poetk_craft_assist.own_mods import CORRUPTS, IMPLICITS, NOTHING_TO_ENHANCE
 from poetk_craft_assist.results import (
     BORROWED,
@@ -506,3 +508,28 @@ def test_flux_changes_one_of_the_resistances() -> None:
     assert titles(outcomes) == ["Changes one of", "Into"]
     assert set(removed(outcomes)) == {"of the Whelpling", "of the Seal", "of the Cloud"}
     assert chances(outcomes) == pytest.approx({"ChaosResistance": 1})
+
+
+def test_lists_what_can_still_roll_with_the_share_of_each_kind() -> None:
+    outcomes = still_rolls(amulet("Rare", LIFE))
+
+    assert outcomes is not None
+    assert titles(outcomes) == ["Prefixes", "Suffixes"]
+    assert "IncreasedLife" not in chances(outcomes)
+    assert expected_kinds(outcomes) == pytest.approx({"prefix": 1, "suffix": 1})
+
+
+@pytest.mark.parametrize(
+    "copied", [amulet("Unique"), amulet("Rare", LIFE, "Corrupted")]
+)
+def test_nothing_rolls_on_items_that_cant_change(copied: CopiedItem) -> None:
+    assert still_rolls(copied) is None
+
+
+def test_nothing_rolls_on_bases_without_mods() -> None:
+    copied = amulet("Normal")
+    no_mods = copied.item.base.model_copy(update={"domain": "none"})
+
+    item = replace(copied.item, base=no_mods)
+
+    assert still_rolls(replace(copied, item=item)) is None

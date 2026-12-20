@@ -62,6 +62,23 @@ def added(
     }
 
 
+def shares(item: game_data.Item, kind: game_data.AffixKind) -> Chances:
+    """The mods of ``kind`` that ``item`` can still get, whether it has room or not.
+
+    The chances are those among the mods of this kind.
+    """
+    mods = [
+        mod.id
+        for mod in game_data.rollable_mods(
+            item.base, item.level, [mod.mod for mod in item.mods]
+        )
+        if mod.kind == kind
+    ]
+    weights = weights_of(item.base)
+    total = sum(weights.get(mod, 0) for mod in mods)
+    return {mod: weights[mod] / total if mod in weights else None for mod in mods}
+
+
 def draws_of(
     item: game_data.Item, effect: OmenEffect, count: int
 ) -> Sequence[Set[game_data.AffixKind]]:

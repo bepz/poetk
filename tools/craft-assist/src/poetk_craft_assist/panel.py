@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QPushButton,
     QSizePolicy,
     QTreeWidget,
     QTreeWidgetItem,
@@ -29,7 +30,7 @@ from poetk import game_data, icon_button, theme
 from poetk_craft_assist.crafts import Craft, Crafts
 from poetk_craft_assist.item_text import CopiedItem, CopiedMod
 from poetk_craft_assist.omens import EFFECTS, exclude_each_other
-from poetk_craft_assist.outcomes import outcomes_of
+from poetk_craft_assist.outcomes import outcomes_of, still_rolls
 from poetk_craft_assist.reforging import is_mark, targets_of
 from poetk_craft_assist.results import Family, Outcomes, OwnMod, Tier
 
@@ -49,6 +50,11 @@ MOD_COLUMN, KIND_COLUMN, CHANCE_COLUMN = range(3)
 LOWEST_CHANCE = 0.001
 """Lower chances all look the same."""
 
+STILL_ROLLS = "What can still roll"
+SHARES = (
+    "The mods that go together with those on the item. Each chance is the one among "
+    "the prefixes or among the suffixes."
+)
 NOTHING_WORKS = "Nothing can change this item."
 ONLY_DESCRIBED = "Craft assist only knows what the game says about this."
 
@@ -388,7 +394,7 @@ class OutcomeView(QWidget):
         """Show what ``craft`` can do to ``copied``, with ``omen`` ticked."""
         self.name.setText(craft.used.name)
         self.description.setText(craft.used.description)
-        self._show_omens(craft, omen)
+        self._show_omens(craft.omens, omen)
         targets = targets_of(craft.used, copied) if is_mark(craft.used) else ()
         self._show_targets(targets)
 
@@ -400,13 +406,23 @@ class OutcomeView(QWidget):
         self._update = update
         update()
 
-    def _show_omens(self, craft: Craft, ticked: str | None) -> None:
+    def show_rolls(self, outcomes: Outcomes) -> None:
+        """Show ``outcomes``, which are the mods that the item can still get."""
+        self.name.setText(STILL_ROLLS)
+        self.description.setText(SHARES)
+        self._show_omens(())
+        self._show_targets(())
+        self._show_outcomes(outcomes)
+
+    def _show_omens(
+        self, omens: Sequence[game_data.Omen], ticked: str | None = None
+    ) -> None:
         for box in self.omens.values():
             self._omens.removeWidget(box)
             box.hide()
             box.deleteLater()
         self.omens = {}
-        for omen in craft.omens:
+        for omen in omens:
             if omen.id not in EFFECTS:
                 continue
             box = QCheckBox(omen.name)
@@ -447,6 +463,7 @@ class CraftView(QWidget):
         """Create the view, hidden until there is an item."""
         super().__init__()
         self.item = ItemView()
+        self.rolls = QPushButton(STILL_ROLLS)
         self.crafts = CraftList()
         self.note = QLabel(NOTHING_WORKS)
         """Shown instead of an empty list."""
@@ -455,10 +472,13 @@ class CraftView(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.item)
+        layout.addWidget(self.rolls)
         layout.addWidget(self.crafts, 1)
         layout.addWidget(self.note)
         layout.addWidget(self.outcomes, 1)
         self._copied: CopiedItem | None = None
+        self._still_rolls: Outcomes | None = None
+        self.rolls.clicked.connect(self._open_rolls)
         self.crafts.craft_clicked.connect(self._open)
         self.outcomes.back.clicked.connect(self._close)
         self.hide()
@@ -467,6 +487,8 @@ class CraftView(QWidget):
         """Show ``copied`` and the ``crafts`` that work on it."""
         self._copied = copied
         self.item.show_item(copied)
+        self._still_rolls = still_rolls(copied)
+        self.rolls.setVisible(self._still_rolls is not None)
         self.crafts.show_crafts(crafts)
         any_crafts = bool(crafts.currency or crafts.essences)
         self.crafts.setVisible(any_crafts)
@@ -477,9 +499,22 @@ class CraftView(QWidget):
     def _open(self, craft: Craft, omen: str | None) -> None:
         assert self._copied is not None  # Only its crafts can be clicked.
         self.outcomes.show_craft(craft, self._copied, omen)
+        self._show_outcomes()
+
+    def _open_rolls(self) -> None:
+        assert self._still_rolls is not None  # The button is hidden otherwise.
+        self.outcomes.show_rolls(self._still_rolls)
+        self._show_outcomes()
+
+    def _show_outcomes(self) -> None:
+        self.rolls.hide()
         self.crafts.hide()
+        self.note.hide()
         self.outcomes.show()
 
     def _close(self) -> None:
         self.outcomes.hide()
-        self.crafts.show()
+        self.rolls.setVisible(self._still_rolls is not None)
+        has_crafts = self.crafts.topLevelItemCount() > 0
+        self.crafts.setVisible(has_crafts)
+        self.note.setVisible(not has_crafts)

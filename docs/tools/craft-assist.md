@@ -107,6 +107,13 @@ what Krakenbul and the Prohibited Library Discord measured in patch 0.4, as
 
 Each mod is as likely to be removed as the others, so these chances are exact.
 
+## What can still roll
+
+*What can still roll* above the list shows every prefix and suffix that goes together
+with the mods on the item, also if it has no room for more right now. Each chance is the
+one among all prefixes, or among all suffixes. Expand a mod to see its tiers for the
+item's level.
+
 ## Options
 
 | Option        | Meaning                                                          |
