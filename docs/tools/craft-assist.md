@@ -122,7 +122,7 @@ This works for:
 - Vaal Orbs: the enchantments that the item can get. Other results are possible too.
 - Orbs of Sacrifice and Vaal Siphoners, which remove a mod of a corrupted item
 
-For everything else, there is only the game's description in the tooltip.
+For everything else, the panel shows what the game says about it.
 
 The omens are those that work on this item and change which mods it loses or gets. Hold
 the mouse over one to read the game's description. You can pick several. Those that don't

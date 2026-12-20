@@ -65,10 +65,6 @@ SHARES = (
 )
 NOTHING_WORKS = "Nothing can change this item."
 PICK_ONE = "Click a currency to see what it can do to the item."
-ONLY_DESCRIBED = (
-    "Craft assist doesn't know what this can do to the item. Its tooltip has what the "
-    "game says about it."
-)
 
 _RANKS = {"Greater": "II", "Perfect": "III"}
 """What marks better currency, by the first word of its name. Its pictures often look
@@ -199,7 +195,12 @@ def _description(
     used: game_data.Currency | game_data.Essence | game_data.Omen,
 ) -> str:
     """The name of ``used`` and what the game says about it, also its levels."""
-    lines = [used.name, used.description]
+    return f"{used.name}\n{_game_text(used)}"
+
+
+def _game_text(used: game_data.Currency | game_data.Essence | game_data.Omen) -> str:
+    """What the game says about ``used``, also its levels."""
+    lines = [used.description]
     if isinstance(used, game_data.Currency):
         if used.min_mod_level is not None:
             lines.append(f"Minimum modifier level: {used.min_mod_level}")
@@ -575,7 +576,8 @@ class OutcomeView(QWidget):
         def update() -> None:
             target = self.target.currentData()
             picked = self.omens.picked
-            self._show_outcomes(outcomes_of(craft.used, copied, picked, target))
+            outcomes = outcomes_of(craft.used, copied, picked, target)
+            self._show_outcomes(outcomes, unknown=_game_text(craft.used))
 
         self._update = update
         update()
@@ -595,12 +597,12 @@ class OutcomeView(QWidget):
             self.target.addItem(f"{kind_of(mod)}: {text}", mod)
         self.target.setVisible(bool(targets))
 
-    def _show_outcomes(self, outcomes: Outcomes | None) -> None:
-        """Show ``outcomes``, or that they aren't known."""
+    def _show_outcomes(self, outcomes: Outcomes | None, unknown: str = "") -> None:
+        """Show ``outcomes``, or ``unknown`` if they aren't known."""
         if outcomes is not None:
             self.list.show_outcomes(outcomes)
         self.list.setVisible(outcomes is not None and bool(_shown(outcomes)))
-        notes = (ONLY_DESCRIBED,) if outcomes is None else outcomes.notes
+        notes = (unknown,) if outcomes is None else outcomes.notes
         note = " ".join(note for note in notes if note not in ABOUT_ESTIMATES)
         self.note.setText(note)
         self.note.setVisible(bool(note))

@@ -7,7 +7,6 @@ from poetk_craft_assist.panel import (
     CHANCE_COLUMN,
     KIND_COLUMN,
     NOTHING_WORKS,
-    ONLY_DESCRIBED,
     PICK_ONE,
     STILL_ROLLS,
     CraftView,
@@ -346,12 +345,14 @@ def test_pick_that_doesnt_work_on_the_next_item_is_gone(view: CraftView) -> None
     assert view.outcomes.name.text() == STILL_ROLLS
 
 
-def test_says_so_if_the_outcomes_arent_known(view: CraftView) -> None:
+def test_shows_the_games_text_if_the_outcomes_arent_known(view: CraftView) -> None:
     show(view, amulet("Magic", LAYERED))
 
     click(view, "Mirror of Kalandra")
 
-    assert view.outcomes.note.text() == ONLY_DESCRIBED
+    name, game_text = button(view, "Mirror of Kalandra").toolTip().split("\n", 1)
+    assert view.outcomes.name.text() == name
+    assert view.outcomes.note.text() == game_text
     assert view.outcomes.list.isHidden()
 
 
