@@ -101,10 +101,14 @@ class LeagueEditor(OptionEditor):
     """Lets the user choose a `LeagueId` option by the league's name."""
 
     def create(self, current: Any, optional: bool, context: EditorContext) -> Editor:
-        """A `LeaguePicker`, with *Current league* first if the option is optional."""
-        picker = LeaguePicker(bundled_leagues())
+        """A `LeaguePicker`, whose first league stands for `None` if it's optional."""
+        leagues = bundled_leagues()
+        picker = LeaguePicker(leagues)
         if optional:
-            picker.insertItem(0, "Current league", "")
+            picker.setItemText(0, f"{leagues.current.name} (current)")
+            picker.setItemData(0, "")
+            if current == leagues.current.id:
+                current = None
         picker.league = current or ""
 
         def value() -> str | None:
@@ -117,7 +121,8 @@ class LeagueEditor(OptionEditor):
 LeagueId = Annotated[str, LeagueEditor()]
 """The id of a league, as an option the user chooses by the league's name.
 
-An optional one offers *Current league* first, which stands for `None`::
+In an optional one, the current league stands for `None`, and is marked as
+*(current)*. So the option follows the next league once that is the current one::
 
     class MyConfig(BaseModel):
         league: LeagueId = "Standard"

@@ -19,8 +19,8 @@ class GlobalConfig(BaseModel):
     league: LeagueId | None = Field(
         default=None,
         title="League",
-        description="The league you play in, for the tools. The current league is "
-        "the softcore challenge league while one runs.",
+        description="The league you play in, for the tools. The current one "
+        "changes when a new challenge league starts and poetk is updated.",
     )
     client_log_path: Path | None = Field(
         default=None,

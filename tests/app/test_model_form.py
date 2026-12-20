@@ -23,7 +23,7 @@ from pytestqt.qtbot import QtBot
 
 from poetk.app.model_form import ModelForm, create_editor
 from poetk.hotkeys import Hotkey
-from poetk.leagues import LeagueId, LeaguePicker
+from poetk.leagues import LeagueId, LeaguePicker, bundled_leagues
 from poetk.options import Editor, EditorContext, Group, Placeholder
 from poetk.zones import ZoneId, ZonePicker
 
@@ -383,11 +383,15 @@ class TestEditors:
 
         assert editor.value() == "Hardcore"
 
-    def test_optional_league_can_be_the_current_one(self, qtbot: QtBot) -> None:
-        editor = create_editor(Options.model_fields["price_league"], None)
+    @pytest.mark.parametrize("league", [None, bundled_leagues().current.id])
+    def test_optional_league_can_be_the_current_one(
+        self, qtbot: QtBot, league: str | None
+    ) -> None:
+        editor = create_editor(Options.model_fields["price_league"], league)
         picker = editor.widget
         assert isinstance(picker, LeaguePicker)
-        assert picker.currentText() == "Current league"
+        assert picker.currentText() == f"{bundled_leagues().current.name} (current)"
+        assert picker.count() == len(bundled_leagues().leagues)
         assert editor.value() is None
 
         picker.league = "Standard"

@@ -89,7 +89,7 @@ The options show these field types as editors:
 
 Fields can also be optional, like `str | None`: an empty text field then
 means `None`, a `ZoneId | None` offers *None* as a choice, a
-`LeagueId | None` offers *Current league*, and a `Hotkey | None` can be
+`LeagueId | None` is `None` for the league marked *(current)*, and a `Hotkey | None` can be
 cleared. Fields of other types are shown read-only.
 
 An empty text or path field shows in gray what it stands for. For a field
