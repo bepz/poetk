@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 import velopack
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer
-from PySide6.QtGui import QScreen
+from PySide6.QtGui import QPalette, QScreen
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -867,6 +867,14 @@ class TestTheme:
         app.options.closed.emit()
 
         assert theme.current() == theme.DEFAULT_THEME
+
+    def test_controls_use_the_accent_of_the_theme(
+        self, app: Application, theme_choice: QComboBox
+    ) -> None:
+        self.choose_azure(theme_choice)
+
+        accent = QApplication.palette().color(QPalette.ColorRole.Accent)
+        assert accent.name() == theme.THEMES[ThemeName.AZURE].accent
 
     def test_reopened_options_show_the_saved_theme(
         self, app: Application, theme_choice: QComboBox

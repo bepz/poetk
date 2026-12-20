@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
 from poetk import theme
@@ -156,6 +157,7 @@ class Application:
         # A theme the user chose shows right away; Cancel goes back to the
         # saved one, OK or Apply saves it.
         self.options.theme_previewed.connect(theme._set_current)
+        theme.follow(self.options, _use_accent)
         self.options.closed.connect(self._show_saved_theme)
         self.overlay.on_panels_moved(lambda positions: self._save_layout())
         self.overlay.on_panels_resized(lambda sizes: self._save_layout())
@@ -331,3 +333,13 @@ class Application:
         if self.updater is not None:
             self.updater.check_interval_minutes = config.update_check_interval
             self.updater.checks_regularly = config.check_for_updates
+
+
+def _use_accent(colors: theme.Theme) -> None:
+    """Draw Qt's own controls, like sliders and checkboxes, in the accent.
+
+    Without it they show the accent color the user chose in Windows.
+    """
+    palette = QApplication.palette()
+    palette.setColor(QPalette.ColorRole.Accent, QColor(colors.accent))
+    QApplication.setPalette(palette)
