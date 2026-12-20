@@ -19,7 +19,6 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialogButtonBox,
     QHBoxLayout,
     QLabel,
@@ -38,6 +37,7 @@ from poetk import theme
 from poetk.app.autostart import CANT_START_WITH_WINDOWS
 from poetk.app.global_config import GlobalConfig
 from poetk.app.model_form import ModelForm
+from poetk.app.theme_tiles import ThemeTiles
 from poetk.app.tool_manager import ToolManager
 from poetk.app.updates import UpdateCheck, Updater
 from poetk.config import ConfigSection, Resolution
@@ -409,11 +409,9 @@ class OptionsPanel(QWidget):
         return {**form.values, "enabled_tools": enabled_tools}
 
     def _preview_themes(self, form: ModelForm) -> None:
-        choice = form.editor("theme").widget
-        assert isinstance(choice, QComboBox)  # The editor of an Enum
-        choice.currentIndexChanged.connect(
-            lambda: self.theme_previewed.emit(theme.THEMES[choice.currentData()])
-        )
+        tiles = form.editor("theme").widget
+        assert isinstance(tiles, ThemeTiles)  # The theme's own editor
+        tiles.chosen.connect(lambda name: self.theme_previewed.emit(theme.THEMES[name]))
 
     def _add_update_check(self, form: ModelForm) -> None:
         form.add_row_below("update_check_interval", UpdateCheck(self._updater))

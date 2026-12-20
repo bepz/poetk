@@ -5,6 +5,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
+from poetk.app.theme_tiles import ThemeChoice
 from poetk.hotkeys import Hotkey
 from poetk.leagues import League, LeagueId, bundled_leagues
 from poetk.options import Group, PercentSlider
@@ -46,7 +47,7 @@ class GlobalConfig(BaseModel):
         description="How opaque the overlay is while you use it, also with a "
         "temporary panel like that of Craft assist. The options are always opaque.",
     )
-    theme: ThemeName = Field(
+    theme: Annotated[ThemeName, ThemeChoice()] = Field(
         default=ThemeName.GOLD,
         title="Theme",
         description="How the overlay looks. Applies as soon as you choose one.",
