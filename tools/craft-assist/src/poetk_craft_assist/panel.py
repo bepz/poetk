@@ -69,7 +69,10 @@ SHARES = (
 )
 NOTHING_WORKS = "Nothing can change this item."
 PICK_ONE = "Click a currency to see what it can do to the item."
-ONLY_DESCRIBED = "Craft assist only knows what the game says about this."
+ONLY_DESCRIBED = (
+    "Craft assist doesn't know what this can do to the item. Its tooltip has what the "
+    "game says about it."
+)
 
 _RANKS = {"Greater": "II", "Perfect": "III"}
 """What marks better currency, by the first word of its name. Its pictures often look
@@ -244,7 +247,7 @@ class _CraftButton(QToolButton):
         self.setText(used.name)  # Shown if there is no picture.
         self.setIcon(_picture(used.id))
         self.setIconSize(QSize(PICTURE_SIZE, PICTURE_SIZE))
-        self.setToolTip(f"{used.name}\n{used.description}")
+        self.setToolTip(_description(used))
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
     @override
@@ -258,6 +261,19 @@ class _CraftButton(QToolButton):
         corner = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom
         painter.drawText(self.rect().adjusted(0, 0, -3, -1), corner, self._rank)
         painter.end()
+
+
+def _description(
+    used: game_data.Currency | game_data.Essence | game_data.Omen,
+) -> str:
+    """The name of ``used`` and what the game says about it, also its levels."""
+    lines = [used.name, used.description]
+    if isinstance(used, game_data.Currency):
+        if used.min_mod_level is not None:
+            lines.append(f"Minimum modifier level: {used.min_mod_level}")
+        if used.max_item_level is not None:
+            lines.append(f"Maximum item level: {used.max_item_level}")
+    return "\n".join(lines)
 
 
 class CraftPicker(QWidget):
@@ -571,7 +587,7 @@ class OmenPicker(QWidget):
             ]
             button.setEnabled(not others)
             why = [f"Doesn't work together with the {name}." for name in others]
-            button.setToolTip("\n".join([omen.name, omen.description, *why]))
+            button.setToolTip("\n".join([_description(omen), *why]))
 
 
 class OutcomeView(QWidget):
@@ -586,7 +602,8 @@ class OutcomeView(QWidget):
         super().__init__()
         self.name = QLabel()
         theme.style_heading(self.name)
-        self.description = QLabel()
+        self.description = QLabel(SHARES)
+        """Explains the chances of what can still roll."""
         self.description.setTextFormat(Qt.TextFormat.PlainText)
         self.description.setWordWrap(True)
         self.omens = OmenPicker()
@@ -616,7 +633,7 @@ class OutcomeView(QWidget):
         Omens stay picked if they work with it too, to compare different currency.
         """
         self.name.setText(craft.used.name)
-        self.description.setText(_description(craft.used))
+        self.description.hide()
         self.omens.show_omens([omen for omen in craft.omens if omen.id in EFFECTS])
         targets = targets_of(craft.used, copied) if is_mark(craft.used) else ()
         self._show_targets(targets)
@@ -632,7 +649,7 @@ class OutcomeView(QWidget):
     def show_rolls(self, outcomes: Outcomes) -> None:
         """Show ``outcomes``, which are the mods that the item can still get."""
         self.name.setText(STILL_ROLLS)
-        self.description.setText(SHARES)
+        self.description.show()
         self.omens.show_omens(())
         self._show_targets(())
         self._show_outcomes(outcomes)
@@ -653,13 +670,6 @@ class OutcomeView(QWidget):
         note = " ".join(note for note in notes if note not in ABOUT_ESTIMATES)
         self.note.setText(note)
         self.note.setVisible(bool(note))
-
-
-def _description(used: game_data.Currency | game_data.Essence) -> str:
-    """What the game says about ``used``, also which mods are too bad for it."""
-    if isinstance(used, game_data.Essence) or used.min_mod_level is None:
-        return used.description
-    return f"{used.description}\nMinimum modifier level: {used.min_mod_level}"
 
 
 class CraftView(QWidget):

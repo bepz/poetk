@@ -36,7 +36,8 @@ Room for 2 prefixes and 2 suffixes.
 - Each tab has one kind of currency: standard currency, abyssal bones, essences, alloys,
   and forgemarks and bloodmarks. The last one has the rest: catalysts, liquid emotions,
   fluxes and special Vaal currency. Tabs with nothing for the item are grayed out.
-- Hold the mouse over a picture to read what it is, and the game's description.
+- Hold the mouse over a picture to read what it is, and the game's description. This
+  includes the minimum modifier level or the maximum item level of the currency.
   Greater and Perfect currency is marked with *II* and *III*.
 - As long as you picked nothing, you see [what can still roll](#what-can-still-roll).
 
@@ -58,8 +59,6 @@ get, the likeliest first. Click it again to pick nothing.
 
 ```text
 Greater Chaos Orb
-Removes a random modifier and augments a Rare item with a new random modifier
-Minimum modifier level: 35
 Omens
 [Whittling] [Sinistral Erasure] [Dextral Erasure]
 Removes one of
@@ -103,7 +102,7 @@ This works for:
 - Vaal Orbs: the enchantments that the item can get. Other results are possible too.
 - Orbs of Sacrifice and Vaal Siphoners, which remove a mod of a corrupted item
 
-For everything else, you only see the game's description.
+For everything else, there is only the game's description in the tooltip.
 
 The omens are those that work on this item and change which mods it loses or gets. Hold
 the mouse over one to read the game's description. You can pick several. Those that don't

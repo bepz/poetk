@@ -196,6 +196,17 @@ def test_tooltip_has_the_name_and_the_description(view: CraftView) -> None:
     )
 
 
+def test_tooltip_has_the_levels_of_the_currency(view: CraftView) -> None:
+    low_level = HEAD.format(rarity="Rare", name="Distorted Amulet")
+    show(view, parse_item(low_level.replace("75", "60") + FIRE))
+
+    assert "level" not in button(view, "Chaos Orb").toolTip()
+    greater = button(view, "Greater Chaos Orb").toolTip()
+    assert greater.endswith("\nMinimum modifier level: 35")
+    gnawed = button(view, "Gnawed Collarbone").toolTip()
+    assert gnawed.endswith("\nMaximum item level: 64")
+
+
 def test_shows_pictures(view: CraftView, monkeypatch: pytest.MonkeyPatch) -> None:
     show(view, amulet("Normal"))
     assert not button(view, "Orb of Transmutation").icon().isNull()
@@ -251,7 +262,7 @@ def test_picked_currency_shows_what_it_can_do(view: CraftView) -> None:
 
     assert view.note.isHidden()
     assert view.outcomes.name.text() == "Chaos Orb"
-    assert "random modifier" in view.outcomes.description.text()
+    assert view.outcomes.description.isHidden()
     assert list(outcome_groups(view)) == ["Removes one of", "Adds one of"]
 
 
@@ -301,16 +312,6 @@ def test_mod_that_only_currency_adds_has_no_tier_number(view: CraftView) -> None
 
     _, added = outcome_groups(view).values()
     assert "(7-10)% increased Strength" in rows(added)
-
-
-def test_says_which_mods_are_too_bad_for_better_currency(view: CraftView) -> None:
-    show(view, amulet("Rare", FIRE))
-
-    click(view, "Chaos Orb")
-    assert "Minimum" not in view.outcomes.description.text()
-
-    click(view, "Greater Chaos Orb")
-    assert view.outcomes.description.text().endswith("\nMinimum modifier level: 35")
 
 
 def test_only_one_is_picked(view: CraftView) -> None:
