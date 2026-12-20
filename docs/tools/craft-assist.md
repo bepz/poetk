@@ -67,13 +67,17 @@ is in `%APPDATA%\poetk\poetk.log`, which helps when you report a problem.
 Click a currency or an essence to see which mods the item can lose and which it can
 get, the likeliest first. Click it again to pick nothing.
 
+The list of the item's mods at the top shows what it can lose. A mod that is certainly
+removed is crossed out. If it is up to chance, the column *Lost* replaces the levels and
+has the chance of each mod. A dash means that the mod is safe. Each mod is as likely to
+be removed as the others, so these chances are exact.
+
+Below the omens is what the item can get, and what else happens to its mods:
+
 ```text
 Greater Chaos Orb
 Omens
 [Whittling] [Sinistral Erasure] [Dextral Erasure]
-Removes one of
-   +15(10-19) to maximum Life       prefix   50.0%
-   +8(6-10)% to Fire Resistance     suffix   50.0%
 Adds one of
    +# to maximum Mana               prefix    7.7%
       +(165-179) to maximum Mana    T2        0.6%
@@ -87,11 +91,6 @@ when you click a better or a worse version of the currency, to compare them.
 
 Some currency and omens add or remove several mods at once, such as *Adds four of* for
 an Orb of Alchemy. Each chance is then the one that a mod is among them.
-
-The list of the item's mods at the top shows what it can lose too. A mod that is
-certainly removed is crossed out. If it is up to chance, the column *Lost* replaces the
-levels and has the chance of each mod. A dash means that the mod is safe.
-
 Expand a mod to see its tiers that the item can get. Only those show that the item's
 level allows, and for Greater and Perfect currency only those that are good enough.
 
@@ -135,9 +134,6 @@ what Krakenbul and the Prohibited Library Discord measured in patch 0.4, as
   the others are then a bit too high.
 - Nobody has measured jewels, flasks, charms, waystones, tablets and coins. Their mods
   show without chances.
-
-Each mod is as likely to be removed as the others, so these chances are exact.
-
 ## What can still roll
 
 As long as you picked no currency, you see every prefix and suffix that goes together

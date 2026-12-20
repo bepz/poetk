@@ -230,6 +230,11 @@ def outcome_groups(view: CraftView) -> dict[str, QTreeWidgetItem]:
     return rows(view.outcomes.list.invisibleRootItem())
 
 
+def levels(view: CraftView) -> list[str]:
+    """The last column of the item's mods."""
+    return [row.value.text() for row in view.item.mods.rows]
+
+
 def test_picked_currency_shows_what_it_can_do(view: CraftView) -> None:
     show(view, amulet("Rare", LIFE.replace("Fractured ", "")))
 
@@ -238,7 +243,7 @@ def test_picked_currency_shows_what_it_can_do(view: CraftView) -> None:
     assert view.note.isHidden()
     assert view.outcomes.name.text() == "Chaos Orb"
     assert view.outcomes.description.isHidden()
-    assert list(outcome_groups(view)) == ["Removes one of", "Adds one of"]
+    assert list(outcome_groups(view)) == ["Adds one of"]
 
 
 def test_lists_the_mods_with_their_tiers(view: CraftView) -> None:
@@ -258,13 +263,12 @@ def test_lists_the_mods_with_their_tiers(view: CraftView) -> None:
 def test_mod_with_one_tier_shows_its_numbers(view: CraftView) -> None:
     show(view, amulet("Rare", LIFE.replace("Fractured ", "")))
 
-    click(view, "Orb of Annulment")
+    click(view, "Divine Orb")
 
-    (removed,) = outcome_groups(view).values()
-    life = rows(removed)["+15(10-19) to maximum Life"]
+    (rerolled,) = outcome_groups(view).values()
+    life = rows(rerolled)["+15(10-19) to maximum Life"]
     assert life.text(CHANCE_COLUMN) == "100.0%"
     assert life.childCount() == 0
-    assert view.outcomes.note.isHidden()
 
 
 def test_unknown_chances_show_only_among_known_ones(view: CraftView) -> None:
@@ -285,7 +289,7 @@ def test_mod_that_only_currency_adds_has_no_tier_number(view: CraftView) -> None
 
     click(view, "Perfect Essence of the Infinite")
 
-    _, added = outcome_groups(view).values()
+    (added,) = outcome_groups(view).values()
     assert "(7-10)% increased Strength" in rows(added)
 
 
@@ -329,8 +333,7 @@ def test_pick_and_omens_stay_for_the_next_item(view: CraftView) -> None:
 
     assert view.outcomes.name.text() == "Chaos Orb"
     assert view.outcomes.omens.heading.text() == "Omens: Whittling"
-    removed = outcome_groups(view)["Removes one of"]
-    assert list(rows(removed)) == ["+8(6-10)% to Fire Resistance"]
+    assert levels(view) == ["removed"]
 
 
 def test_pick_that_doesnt_work_on_the_next_item_is_gone(view: CraftView) -> None:
@@ -400,8 +403,7 @@ def test_omens_stay_picked_for_better_currency(view: CraftView) -> None:
 
     assert view.outcomes.omens.heading.text() == "Omens: Whittling, Dextral Erasure"
     assert not omen(view, "Sinistral Erasure").isEnabled()
-    removed = outcome_groups(view)["Removes one of"]
-    assert list(rows(removed)) == ["+8(6-10)% to Fire Resistance"]
+    assert levels(view) == ["16", "removed"]
 
 
 def test_omens_of_another_currency_replace_those_before(view: CraftView) -> None:
@@ -445,10 +447,10 @@ def test_tooltip_of_chances_says_how_far_to_trust_them(
 def test_exact_chances_have_no_tooltip(view: CraftView) -> None:
     show(view, amulet("Rare", FIRE))
 
-    click(view, "Chaos Orb")
+    click(view, "Divine Orb")
 
-    removed = outcome_groups(view)["Removes one of"]
-    (fire,) = rows(removed).values()
+    (rerolled,) = outcome_groups(view).values()
+    (fire,) = rows(rerolled).values()
     assert fire.toolTip(CHANCE_COLUMN) == ""
 
 
@@ -494,11 +496,6 @@ def test_choice_of_the_craft_before_is_gone(view: CraftView) -> None:
     assert view.outcomes.target.isHidden()
 
 
-def levels(view: CraftView) -> list[str]:
-    """The last column of the item's mods."""
-    return [row.value.text() for row in view.item.mods.rows]
-
-
 def test_list_of_mods_shows_what_the_currency_removes(view: CraftView) -> None:
     show(view, amulet("Rare", LAYERED + FIRE))
     assert levels(view) == ["16", "1"]
@@ -531,3 +528,12 @@ def test_currency_with_unknown_outcomes_removes_nothing(view: CraftView) -> None
     click(view, "Mirror of Kalandra")
 
     assert levels(view) == ["16"]
+
+
+def test_list_is_hidden_if_the_currency_only_removes_mods(view: CraftView) -> None:
+    show(view, amulet("Rare", LAYERED))
+
+    click(view, "Orb of Annulment")
+
+    assert view.outcomes.list.isHidden()
+    assert levels(view) == ["removed"]

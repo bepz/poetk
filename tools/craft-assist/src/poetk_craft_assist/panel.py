@@ -34,6 +34,7 @@ from poetk_craft_assist.reforging import is_mark, targets_of
 from poetk_craft_assist.results import (
     ABOUT_ESTIMATES,
     Family,
+    Group,
     Outcomes,
     OwnMod,
     Tier,
@@ -356,9 +357,10 @@ def _fade_if_disabled(button: QToolButton) -> None:
 
 
 class OutcomeList(QTreeWidget):
-    """The mods that an item can lose and get, with how likely each is.
+    """What can happen to an item, with how likely each is.
 
-    The tiers of a mod are below it, and show when it is expanded. The tooltip of a
+    The mods that it loses aren't in it, as the list of its own mods shows them. The
+    tiers of a mod are below it, and show when it is expanded. The tooltip of a
     chance that is an estimate says where it comes from.
     """
 
@@ -384,7 +386,7 @@ class OutcomeList(QTreeWidget):
         """Show ``outcomes`` instead of those before."""
         self.clear()
         about = " ".join(note for note in outcomes.notes if note in ABOUT_ESTIMATES)
-        for group in outcomes.groups:
+        for group in _shown(outcomes):
             unknown = "?" if group.measured else ""
             rows = [_result_row(result, unknown, about) for result in group.results]
             self._add_group(group.title, rows)
@@ -408,6 +410,11 @@ class OutcomeList(QTreeWidget):
     def minimumSizeHint(self) -> QSize:
         """A small box, as the rest scrolls."""
         return QSize(theme.MIN_TEXT_WIDTH, theme.MIN_TEXT_HEIGHT)
+
+
+def _shown(outcomes: Outcomes) -> Sequence[Group]:
+    """The groups of ``outcomes`` that `OutcomeList` shows."""
+    return [group for group in outcomes.groups if not group.loses]
 
 
 def _result_row(result: OwnMod | Family, unknown: str, about: str) -> QTreeWidgetItem:
@@ -595,7 +602,7 @@ class OutcomeView(QWidget):
         """Show ``outcomes``, or that they aren't known."""
         if outcomes is not None:
             self.list.show_outcomes(outcomes)
-        self.list.setVisible(outcomes is not None)
+        self.list.setVisible(outcomes is not None and bool(_shown(outcomes)))
         notes = (ONLY_DESCRIBED,) if outcomes is None else outcomes.notes
         note = " ".join(note for note in notes if note not in ABOUT_ESTIMATES)
         self.note.setText(note)
