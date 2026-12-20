@@ -67,7 +67,10 @@ _SWITCH_OFF_ALPHA = 60
 _KNOB_INSET = 2
 _DISABLED_TOOL_ALPHA = 120
 _ICON_GAP = 6
-"""Space between a tool's icon and its name."""
+"""Space between a page's icon and its name."""
+_ICONS = Path(__file__).parent.parent / "icons"
+GENERAL_ICON = _ICONS / "sliders.svg"
+ABOUT_ICON = _ICONS / "info.svg"
 _SEPARATOR_HEIGHT = 13
 _SEPARATOR_ALPHA = 100
 
@@ -96,13 +99,12 @@ _NAVIGATION_STYLE = "QListWidget::item { padding: 6px 0; }"
 
 
 class _PageListDelegate(QStyledItemDelegate):
-    """Draws the separator lines, and the pages' names, tools with an icon and a switch.
+    """Draws the separator lines, and the pages' icons and names, tools with a switch.
 
-    The names start at the list's left edge, so they line up with the panel's
-    title: no box shows the chosen page, only its color. Tools have their icon
-    before the name, or its space if they have none. The switch behind a
-    tool's name enables or disables the tool; the rest of the entry chooses
-    its page.
+    The icons start at the list's left edge, so they line up with the panel's
+    title: no box shows the chosen page, only its color. A tool without an
+    icon keeps its space. The switch behind a tool's name enables or disables
+    the tool; the rest of the entry chooses its page.
     """
 
     @override
@@ -143,17 +145,17 @@ class _PageListDelegate(QStyledItemDelegate):
         else:
             text_color = QColor(colors.dim)
         name_rect = QRectF(item.rect)
+        name_rect.setLeft(name_rect.left() + ICON_SIZE.width() + _ICON_GAP)
         switch = _switch_rect(item.rect)
         is_tool = bool(index.data(TOOL_PAGE_ROLE))
         if is_tool:
-            name_rect.setLeft(name_rect.left() + ICON_SIZE.width() + _ICON_GAP)
             name_rect.setRight(switch.left() - _SWITCH_GAP)
             if not _is_checked(index):
                 text_color.setAlpha(_DISABLED_TOOL_ALPHA)
 
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if is_tool and not item.icon.isNull():
+        if not item.icon.isNull():
             painter.setOpacity(text_color.alphaF())
             item.icon.paint(painter, _icon_rect(item.rect))
             painter.setOpacity(1)
@@ -293,7 +295,8 @@ class OptionsPanel(QWidget):
         self._tool_items.clear()
         self.error_label.hide()
 
-        self._add_page("General", self._general_page())
+        general = self._add_page("General", self._general_page())
+        general.setIcon(theme.icon(GENERAL_ICON))
         self._add_separator()
         enabled = self._global_config.value_with_defaults
         for tool_id, section in self._tools.sections.items():
@@ -315,7 +318,8 @@ class OptionsPanel(QWidget):
             )
             self._tool_items[tool_id] = item
         self._add_separator()
-        self._add_page("About", self._about_page())
+        about = self._add_page("About", self._about_page())
+        about.setIcon(theme.icon(ABOUT_ICON))
         self.navigation.setCurrentRow(0)
 
     @property

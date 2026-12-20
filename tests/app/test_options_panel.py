@@ -569,6 +569,13 @@ def test_tool_shows_its_icon(
     assert not panel.navigation.grab().isNull()  # Draws the icon, faded.
 
 
+@pytest.mark.parametrize("name", ["General", "About"])
+def test_poetks_own_pages_have_an_icon(panel: OptionsPanel, name: str) -> None:
+    (item,) = panel.navigation.findItems(name, Qt.MatchFlag.MatchExactly)
+
+    assert not item.icon().isNull()
+
+
 def test_tool_without_an_icon_has_none(panel: OptionsPanel) -> None:
     assert panel.tool_item("counter").icon().isNull()
 
