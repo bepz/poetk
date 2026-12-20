@@ -25,6 +25,12 @@ INCOMPLETE = (
 ABOUT_ESTIMATES = frozenset({CREDITS, BORROWED, INCOMPLETE})
 """The notes on where chances come from, and how far to trust them."""
 
+LOWEST_CHANCE = 0.001
+"""Lower chances all look the same."""
+
+_LOSING = frozenset({"Removes", "Replaces", "Changes"})
+"""What can happen to a mod that the item doesn't have afterwards."""
+
 _NUMBERS = ("none", "one", "two", "three", "four")
 
 
@@ -33,7 +39,7 @@ class OwnMod:
     """A mod that the item has, and that something can happen to."""
 
     mod: CopiedMod
-    chance: float | None
+    chance: float
 
 
 @dataclass(frozen=True)
@@ -75,6 +81,8 @@ class Group:
     title: str
     results: Sequence[OwnMod | Family]
     """The likeliest first."""
+    loses: bool = False
+    """Whether the item doesn't have these mods afterwards."""
 
     @property
     def measured(self) -> bool:
@@ -91,6 +99,17 @@ class Outcomes:
     notes: tuple[str, ...] = ()
     """What to know about it, like how far to trust the chances."""
 
+    @property
+    def losses(self) -> Mapping[CopiedMod, float]:
+        """The mods that the item can lose, with how likely each is."""
+        return {
+            result.mod: result.chance
+            for group in self.groups
+            if group.loses
+            for result in group.results
+            if isinstance(result, OwnMod)
+        }
+
 
 def outcomes(groups: Iterable[Group], notes: Iterable[str] = ()) -> Outcomes:
     """The outcomes with those of ``groups`` that have any results."""
@@ -100,12 +119,13 @@ def outcomes(groups: Iterable[Group], notes: Iterable[str] = ()) -> Outcomes:
 def happens_to(verb: str, mods: Sequence[CopiedMod], count: int = 1) -> Group:
     """Something happens to ``count`` of ``mods``, each as likely as the others."""
     title = f"{verb} {_NUMBERS[count]} of"
-    return Group(title, [OwnMod(mod, count / len(mods)) for mod in mods])
+    chances = [OwnMod(mod, count / len(mods)) for mod in mods]
+    return Group(title, chances, loses=verb in _LOSING)
 
 
 def happens_to_all(verb: str, mods: Sequence[CopiedMod]) -> Group:
     """Something happens to every one of ``mods``."""
-    return Group(verb, [OwnMod(mod, 1) for mod in mods])
+    return Group(verb, [OwnMod(mod, 1) for mod in mods], loses=verb in _LOSING)
 
 
 def adds(base: game_data.BaseItem, chances: Chances, count: int = 1) -> Group:
@@ -177,3 +197,10 @@ def tier_numbers(base_id: str) -> Mapping[str, int]:
         family = mod.kind, mod.type
         counts[family] = numbers[mod.id] = counts.get(family, 0) + 1
     return numbers
+
+
+def format_chance(chance: float) -> str:
+    """``chance``, from 0 to 1, in percent."""
+    if chance < LOWEST_CHANCE:
+        return f"<{LOWEST_CHANCE:.1%}"
+    return f"{chance:.1%}"

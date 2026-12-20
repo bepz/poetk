@@ -1,9 +1,8 @@
 """The widgets of the Craft assist panel."""
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from functools import partial
-from itertools import chain
 from pathlib import Path
 from typing import override
 
@@ -28,6 +27,7 @@ from PySide6.QtWidgets import (
 from poetk import game_data, theme
 from poetk_craft_assist.crafts import Category, Craft, Crafts
 from poetk_craft_assist.item_text import CopiedItem, CopiedMod
+from poetk_craft_assist.mod_list import ModList, kind_of
 from poetk_craft_assist.omens import EFFECTS, exclude_each_other
 from poetk_craft_assist.outcomes import outcomes_of, still_rolls
 from poetk_craft_assist.reforging import is_mark, targets_of
@@ -37,6 +37,7 @@ from poetk_craft_assist.results import (
     Outcomes,
     OwnMod,
     Tier,
+    format_chance,
 )
 
 ICONS = Path(__file__).with_name("icons")
@@ -58,9 +59,6 @@ CRAFTS_IN_A_ROW = 10
 INDENT = 14
 
 MOD_COLUMN, KIND_COLUMN, CHANCE_COLUMN = range(3)
-
-LOWEST_CHANCE = 0.001
-"""Lower chances all look the same."""
 
 STILL_ROLLS = "What can still roll"
 SHARES = (
@@ -88,8 +86,6 @@ _TAB_PICTURES = {
     Category.OTHER: f"{_CURRENCY}CurrencyJewelleryQualityLife",
 }
 """The item whose picture stands for each category."""
-
-_PLURALS = {"prefix": "prefixes", "suffix": "suffixes"}
 
 _NUMBER = re.compile(r"\([\d.-]+\)|\d+(?:\.\d+)?")
 """A number in the text of a mod, or a range of them."""
@@ -139,7 +135,7 @@ QToolButton#tab:checked {{
 
 
 class ItemView(QWidget):
-    """An item: its name, what it is, its mods and the room for more."""
+    """An item: its name, what it is, and its mods."""
 
     def __init__(self) -> None:
         """Create the view, without an item yet."""
@@ -147,48 +143,18 @@ class ItemView(QWidget):
         self.name = QLabel()
         theme.style_heading(self.name)
         self.summary = QLabel()
-        self.room = QLabel()
-        theme.style_dim(self.room)
+        self.mods = ModList()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.name)
         layout.addWidget(self.summary)
-        self._mods = QGridLayout()
-        self._mods.setHorizontalSpacing(12)
-        self._mods.setColumnStretch(1, 1)
-        layout.addLayout(self._mods)
-        self._labels: list[tuple[QLabel, QLabel]] = []
-        layout.addWidget(self.room)
-
-    @property
-    def mods(self) -> Sequence[tuple[str, str]]:
-        """What each mod is, like *Prefix T1*, and its text."""
-        return [(kind.text(), text.text()) for kind, text in self._labels]
+        layout.addWidget(self.mods)
 
     def show_item(self, copied: CopiedItem) -> None:
         """Show ``copied`` instead of the item before."""
         self.name.setText(copied.name)
         self.summary.setText(_summary(copied.item))
-        self._clear_mods()
-        for row, mod in enumerate(copied.mods):
-            kind = QLabel(_kind(mod))
-            theme.style_dim(kind)
-            text = QLabel(mod.text)
-            text.setTextFormat(Qt.TextFormat.PlainText)
-            text.setWordWrap(True)
-            self._mods.addWidget(kind, row, 0, Qt.AlignmentFlag.AlignTop)
-            self._mods.addWidget(text, row, 1)
-            self._labels.append((kind, text))
-        room = _room(copied.item)
-        self.room.setText(room)
-        self.room.setVisible(bool(room))
-
-    def _clear_mods(self) -> None:
-        for label in chain.from_iterable(self._labels):
-            self._mods.removeWidget(label)
-            label.hide()
-            label.deleteLater()
-        self._labels.clear()
+        self.mods.show_mods(copied)
 
 
 def _summary(item: game_data.Item) -> str:
@@ -200,38 +166,6 @@ def _summary(item: game_data.Item) -> str:
         "mirrored": item.mirrored,
     }
     return ", ".join([*parts, *(state for state, applies in states.items() if applies)])
-
-
-def _kind(copied: CopiedMod) -> str:
-    """What a mod is, like *Crafted suffix T3*."""
-    mod = copied.mod
-    words = [
-        *(["fractured"] if mod.fractured else []),
-        *(["desecrated"] if mod.desecrated else []),
-        *(["crafted"] if mod.crafted else []),
-        mod.mod.kind,
-    ]
-    name = " ".join(words).capitalize()
-    return name if copied.tier is None else f"{name} T{copied.tier}"
-
-
-def _room(item: game_data.Item) -> str:
-    """Which mods still fit, for items whose mods can change."""
-    if (
-        item.rarity not in (game_data.Rarity.MAGIC, game_data.Rarity.RARE)
-        or not item.identified
-    ):
-        return ""
-    if item.corrupted or item.sanctified or item.mirrored:
-        return ""
-    room = {kind: item.room_for(kind) for kind in sorted(item.free_affixes())}
-    if not room:
-        return "No room for more mods."
-    mods = [
-        f"a {kind}" if count == 1 else f"{count} {_PLURALS[kind]}"
-        for kind, count in room.items()
-    ]
-    return f"Room for {' and '.join(mods)}."
 
 
 class _CraftButton(QToolButton):
@@ -513,13 +447,6 @@ def _mod_text(mod: game_data.Mod) -> str:
     return "\n".join(line.text for line in mod.lines)
 
 
-def format_chance(chance: float) -> str:
-    """``chance``, from 0 to 1, in percent."""
-    if chance < LOWEST_CHANCE:
-        return f"<{LOWEST_CHANCE:.1%}"
-    return f"{chance:.1%}"
-
-
 class OmenPicker(QWidget):
     """The omens that change what a currency does, to pick some of them.
 
@@ -597,6 +524,9 @@ class OutcomeView(QWidget):
     it changes, there is a list of these.
     """
 
+    losses_changed = Signal(object)
+    """The mods that the item can lose now, like `Outcomes.losses`."""
+
     def __init__(self) -> None:
         """Create the view, without anything to show yet."""
         super().__init__()
@@ -658,7 +588,7 @@ class OutcomeView(QWidget):
         self.target.clear()
         for mod in targets:
             text = mod.text.replace("\n", ", ")
-            self.target.addItem(f"{_kind(mod)}: {text}", mod)
+            self.target.addItem(f"{kind_of(mod)}: {text}", mod)
         self.target.setVisible(bool(targets))
 
     def _show_outcomes(self, outcomes: Outcomes | None) -> None:
@@ -670,6 +600,7 @@ class OutcomeView(QWidget):
         note = " ".join(note for note in notes if note not in ABOUT_ESTIMATES)
         self.note.setText(note)
         self.note.setVisible(bool(note))
+        self.losses_changed.emit({} if outcomes is None else outcomes.losses)
 
 
 class CraftView(QWidget):
@@ -695,6 +626,7 @@ class CraftView(QWidget):
         layout.addWidget(self.outcomes)
         self._copied: CopiedItem | None = None
         self.crafts.picked_changed.connect(self._show_outcomes)
+        self.outcomes.losses_changed.connect(self._show_losses)
         self.hide()
 
     def show_item(self, copied: CopiedItem, crafts: Crafts) -> None:
@@ -722,4 +654,9 @@ class CraftView(QWidget):
         rolls = still_rolls(self._copied)
         if rolls is not None:
             self.outcomes.show_rolls(rolls)
+        else:
+            self._show_losses({})
         self.outcomes.setVisible(rolls is not None)
+
+    def _show_losses(self, losses: Mapping[CopiedMod, float]) -> None:
+        self.item.mods.losses = losses

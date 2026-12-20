@@ -15,6 +15,7 @@ from poetk_craft_assist.results import (
     Family,
     Outcomes,
     OwnMod,
+    format_chance,
 )
 
 from poetk import game_data
@@ -544,3 +545,36 @@ def test_says_that_tablets_need_a_passive_skill_for_some_currency() -> None:
 
     assert ATLAS in use("Regal Orb", copied).notes
     assert ATLAS not in use("Orb of Augmentation", copied).notes
+
+
+@pytest.mark.parametrize(
+    ("chance", "text"),
+    [(0.0004, "<0.1%"), (0.1234, "12.3%"), (1, "100.0%")],
+)
+def test_formats_chances(chance: float, text: str) -> None:
+    assert format_chance(chance) == text
+
+
+@pytest.mark.parametrize(
+    ("craft", "lost"),
+    [
+        ("Chaos Orb", {"Layered": 0.5, "of the Whelpling": 0.5}),
+        ("Chilling Flux", {"of the Whelpling": 1}),
+        ("Divine Orb", {}),
+        ("Exalted Orb", {}),
+    ],
+)
+def test_tells_which_mods_get_lost(craft: str, lost: dict[str, float]) -> None:
+    losses = use(craft, amulet("Rare", ARMOUR, FIRE)).losses
+
+    assert {mod.mod.mod.name: chance for mod, chance in losses.items()} == lost
+
+
+def test_mod_below_a_mark_gets_lost() -> None:
+    copied = amulet("Rare", ARMOUR, FIRE)
+    gold = next(c for c in game_data.currency().values() if c.name == "Auric Gold")
+
+    outcomes = outcomes_of(gold, copied, target=copied.mods[0])
+
+    assert outcomes is not None
+    assert outcomes.losses == {copied.mods[0]: 1}

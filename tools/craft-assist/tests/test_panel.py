@@ -11,7 +11,6 @@ from poetk_craft_assist.panel import (
     PICK_ONE,
     STILL_ROLLS,
     CraftView,
-    format_chance,
 )
 from poetk_craft_assist.results import BORROWED, CREDITS, INCOMPLETE, UNMEASURED
 from PySide6.QtWidgets import QToolButton, QTreeWidgetItem
@@ -85,13 +84,7 @@ def test_shows_the_item(view: CraftView) -> None:
 
     assert view.item.name.text() == "Layered Distorted Amulet"
     assert view.item.summary.text() == "Magic Distorted Amulet, item level 75"
-    assert view.item.mods == [("Prefix T6", "16(15-20)% increased Armour")]
-
-
-def test_shows_what_is_special_about_a_mod(view: CraftView) -> None:
-    show(view, amulet("Rare", LIFE))
-
-    assert view.item.mods == [("Fractured prefix T9", "+15(10-19) to maximum Life")]
+    assert len(view.item.mods.rows) == 1
 
 
 def test_another_item_replaces_the_one_before(view: CraftView) -> None:
@@ -99,26 +92,8 @@ def test_another_item_replaces_the_one_before(view: CraftView) -> None:
 
     show(view, amulet("Normal"))
 
-    assert view.item.mods == []
+    assert view.item.mods.rows == []
     assert view.item.summary.text() == "Normal Distorted Amulet, item level 75"
-
-
-@pytest.mark.parametrize(
-    ("copied", "room"),
-    [
-        (amulet("Magic", LAYERED), "No room for more mods."),
-        (amulet("Magic", LAYERED, "Gold Amulet"), "Room for a suffix."),
-        (amulet("Rare"), "Room for 3 prefixes and 2 suffixes."),
-        (amulet("Normal"), ""),
-        (amulet("Rare", "--------\nUnidentified"), ""),
-        (amulet("Rare", "--------\nCorrupted"), ""),
-    ],
-)
-def test_says_which_mods_fit(view: CraftView, copied: CopiedItem, room: str) -> None:
-    show(view, copied)
-
-    assert view.item.room.text() == room
-    assert view.item.room.isHidden() == (not room)
 
 
 def test_summary_says_in_which_state_the_item_is(view: CraftView) -> None:
@@ -485,14 +460,6 @@ def test_says_so_if_nobody_knows_the_chances(view: CraftView) -> None:
     assert view.outcomes.note.text() == UNMEASURED
 
 
-@pytest.mark.parametrize(
-    ("chance", "text"),
-    [(0.0004, "<0.1%"), (0.1234, "12.3%"), (1, "100.0%")],
-)
-def test_formats_chances(chance: float, text: str) -> None:
-    assert format_chance(chance) == text
-
-
 def test_chosen_mod_decides_what_a_mark_does(view: CraftView) -> None:
     show(view, amulet("Rare", LAYERED + FIRE))
 
@@ -525,3 +492,42 @@ def test_choice_of_the_craft_before_is_gone(view: CraftView) -> None:
     click(view, "Auric Gold")
 
     assert view.outcomes.target.isHidden()
+
+
+def levels(view: CraftView) -> list[str]:
+    """The last column of the item's mods."""
+    return [row.value.text() for row in view.item.mods.rows]
+
+
+def test_list_of_mods_shows_what_the_currency_removes(view: CraftView) -> None:
+    show(view, amulet("Rare", LAYERED + FIRE))
+    assert levels(view) == ["16", "1"]
+
+    click(view, "Chaos Orb")
+    assert levels(view) == ["50.0%", "50.0%"]
+
+    omen(view, "Whittling").click()
+    assert levels(view) == ["16", "removed"]
+
+    click(view, "Chaos Orb")
+    assert levels(view) == ["16", "1"]
+
+
+def test_unpicked_currency_removes_nothing_from_a_corrupted_item(
+    view: CraftView,
+) -> None:
+    show(view, amulet("Rare", FIRE + "--------\nCorrupted"))
+    click(view, "Vaal Siphoner")
+    assert levels(view) == ["removed"]
+
+    click(view, "Vaal Siphoner")
+
+    assert levels(view) == ["1"]
+
+
+def test_currency_with_unknown_outcomes_removes_nothing(view: CraftView) -> None:
+    show(view, amulet("Magic", LAYERED))
+
+    click(view, "Mirror of Kalandra")
+
+    assert levels(view) == ["16"]

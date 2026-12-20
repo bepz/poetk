@@ -3,7 +3,8 @@
 Craft assist reads the item under the mouse, and shows what you can do with it, from
 top to bottom of its panel:
 
-1. The item with its mods, and the room for more.
+1. The item with its mods, the room for more, and the mods that the picked currency can
+   remove.
 2. The currency that works on it, in tabs. Click one, such as a Chaos Orb.
 3. The omens for it. Click those that you want to use, such as the Omen of Whittling.
 4. Which mods the item can lose and get then, and how likely each is.
@@ -20,19 +21,28 @@ the details of its mods, and puts back the text that was on the clipboard before
 ```text
 Spirit Fletch
 Rare Chieftain Bow, item level 77
-Prefix T2             73(65-74)% increased Physical Damage
-                      +157(150-174) to Accuracy Rating
-Desecrated suffix T4  10(8-10)% increased Attack Speed
-Room for 2 prefixes and 2 suffixes.
+Prefixes 1 of 3                                  Level
+T2   73(65-74)% increased Physical Damage           70
+     +157(150-174) to Accuracy Rating
+     Free
+     Free
+Suffixes 1 of 3                                  Level
+T4   10(8-10)% increased Attack Speed       [skull] 11
+     Free
+     Free
 
 [Standard] [Abyss] [Essences] [Alloys] [Marks] [Other]
 [Chaos Orb] [Greater Chaos Orb] [Perfect Chaos Orb] [Exalted Orb] …
 ```
 
 - The numbers in brackets are the range that the mod can roll. *T1* is a mod's best
-  tier.
-- The room for more mods takes into account what the item's base allows, like the
-  *-1 Suffix Modifier allowed* of a Distorted Amulet.
+  tier. *Level* is the modifier level, which decides what the Omen of Whittling removes.
+- Special mods have a color and an icon: orange with a cracked stone if they are
+  fractured, green with a skull if desecrated, and blue with a hammer if crafted. Hold
+  the mouse over a mod to read this too, and its name.
+- *Free* stands for a mod that the item still has room for. This takes into account what
+  its base allows, like the *-1 Suffix Modifier allowed* of a Distorted Amulet. An item
+  that can't change anymore, for example because it is corrupted, has no free ones.
 - Each tab has one kind of currency: standard currency, abyssal bones, essences, alloys,
   and forgemarks and bloodmarks. The last one has the rest: catalysts, liquid emotions,
   fluxes and special Vaal currency. Tabs with nothing for the item are grayed out.
@@ -77,6 +87,10 @@ when you click a better or a worse version of the currency, to compare them.
 
 Some currency and omens add or remove several mods at once, such as *Adds four of* for
 an Orb of Alchemy. Each chance is then the one that a mod is among them.
+
+The list of the item's mods at the top shows what it can lose too. A mod that is
+certainly removed is crossed out. If it is up to chance, the column *Lost* replaces the
+levels and has the chance of each mod. A dash means that the mod is safe.
 
 Expand a mod to see its tiers that the item can get. Only those show that the item's
 level allows, and for Greater and Perfect currency only those that are good enough.
