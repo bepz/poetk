@@ -36,7 +36,7 @@ _UNSCALABLE = " — Unscalable Value"
 _QUALITY_WORD = re.compile(r"^(Exceptional|Superior) ")
 """What the game puts before the name of a base that is better than usual."""
 
-_HIGHEST_LEVEL = 100
+HIGHEST_LEVEL = 100
 """Items don't get a higher level, so every mod can roll at this one."""
 
 
@@ -229,7 +229,7 @@ def _rollable_ids(base_id: str) -> Set[str]:
     return {
         mod.id
         for domain in (None, "desecrated", "conquerors")
-        for mod in game_data.rollable_mods(base, _HIGHEST_LEVEL, domain=domain)
+        for mod in game_data.rollable_mods(base, HIGHEST_LEVEL, domain=domain)
     }
 
 

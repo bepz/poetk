@@ -3,7 +3,19 @@ from pathlib import Path
 import pytest
 from poetk_craft_assist.crafts import Crafts, crafts_for
 from poetk_craft_assist.item_text import CopiedItem, parse_item
-from poetk_craft_assist.panel import NOTHING_WORKS, CraftView
+from poetk_craft_assist.panel import (
+    BORROWED_CHANCES,
+    CHANCE_COLUMN,
+    CREDITS,
+    INCOMPLETE_CHANCES,
+    KIND_COLUMN,
+    NOTHING_WORKS,
+    UNKNOWN_CHANCES,
+    UNKNOWN_OUTCOMES,
+    CraftView,
+    format_chance,
+)
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QTreeWidgetItem
 from pytestqt.qtbot import QtBot
 
@@ -148,3 +160,122 @@ def test_the_list_can_get_small(view: CraftView) -> None:
 
     assert least.width() < size.width()
     assert least.height() < size.height()
+
+
+def click(view: CraftView, name: str) -> None:
+    """Click the currency, essence or omen called ``name`` in the list."""
+    everywhere = Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive
+    row = view.crafts.findItems(name, everywhere)[0]
+    view.crafts.itemClicked.emit(row, 0)
+
+
+def outcome_groups(view: CraftView) -> dict[str, QTreeWidgetItem]:
+    return rows(view.outcomes.list.invisibleRootItem())
+
+
+def test_clicked_currency_shows_what_it_can_do(view: CraftView) -> None:
+    show(view, amulet("Rare", LIFE.replace("Fractured ", "")))
+
+    click(view, "Chaos Orb")
+
+    assert view.crafts.isHidden()
+    assert not view.outcomes.isHidden()
+    assert view.outcomes.name.text() == "Chaos Orb"
+    assert "random modifier" in view.outcomes.description.text()
+    assert list(outcome_groups(view)) == ["Removes one of", "Adds one of"]
+
+
+def test_lists_the_mods_with_their_tiers(view: CraftView) -> None:
+    show(view, amulet("Magic", LAYERED, name="Gold Amulet"))
+
+    click(view, "Orb of Augmentation")
+
+    (added,) = outcome_groups(view).values()
+    fire = rows(added)["+#% to Fire Resistance"]
+    assert fire.text(KIND_COLUMN) == "suffix"
+    assert fire.text(CHANCE_COLUMN).endswith("%")
+    assert not fire.isExpanded()
+    tiers = [tier.text(KIND_COLUMN) for tier in rows(fire).values()]
+    assert tiers == ["T2", "T3", "T4", "T5", "T6", "T7", "T8"]
+
+
+def test_mod_with_one_tier_shows_its_numbers(view: CraftView) -> None:
+    show(view, amulet("Rare", LIFE.replace("Fractured ", "")))
+
+    click(view, "Orb of Annulment")
+
+    (removed,) = outcome_groups(view).values()
+    life = rows(removed)["+15(10-19) to maximum Life"]
+    assert life.text(CHANCE_COLUMN) == "100.0%"
+    assert life.childCount() == 0
+    assert view.outcomes.note.isHidden()
+
+
+def test_back_returns_to_the_list(view: CraftView) -> None:
+    show(view, amulet("Normal"))
+    click(view, "Orb of Transmutation")
+
+    view.outcomes.back.click()
+
+    assert view.outcomes.isHidden()
+    assert not view.crafts.isHidden()
+
+
+def test_another_item_returns_to_the_list(view: CraftView) -> None:
+    show(view, amulet("Normal"))
+    click(view, "Orb of Transmutation")
+
+    show(view, amulet("Magic", LAYERED))
+
+    assert view.outcomes.isHidden()
+    assert not view.crafts.isHidden()
+
+
+def test_says_so_if_the_outcomes_arent_known(view: CraftView) -> None:
+    show(view, amulet("Magic", LAYERED))
+
+    click(view, "Lesser Essence of the Body")
+
+    assert view.outcomes.note.text() == UNKNOWN_OUTCOMES
+    assert view.outcomes.list.isHidden()
+
+
+def test_clicked_group_or_omen_does_nothing(view: CraftView) -> None:
+    show(view, amulet("Magic", LAYERED))
+
+    click(view, "Omen of Dextral Coronation")
+
+    assert view.outcomes.isHidden()
+
+
+JEWEL = "Item Class: Jewels\nRarity: Rare\nRuby\n--------\nItem Level: 75\n"
+SWORD = (
+    "Item Class: Two Hand Swords\nRarity: Rare\nArming Longsword\n--------\n"
+    "Item Level: 75\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("copied", "note"),
+    [
+        (parse_item(JEWEL), UNKNOWN_CHANCES),
+        (amulet("Rare"), f"{CREDITS} {INCOMPLETE_CHANCES}"),
+        (parse_item(SWORD), f"{CREDITS} {BORROWED_CHANCES} {INCOMPLETE_CHANCES}"),
+    ],
+)
+def test_note_says_how_far_to_trust_the_chances(
+    view: CraftView, copied: CopiedItem, note: str
+) -> None:
+    show(view, copied)
+
+    click(view, "Exalted Orb")
+
+    assert view.outcomes.note.text() == note
+
+
+@pytest.mark.parametrize(
+    ("chance", "text"),
+    [(None, "?"), (0.0004, "<0.1%"), (0.1234, "12.3%"), (1, "100.0%")],
+)
+def test_formats_chances(chance: float | None, text: str) -> None:
+    assert format_chance(chance) == text

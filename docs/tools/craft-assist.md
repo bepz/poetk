@@ -1,8 +1,8 @@
 # Craft assist
 
 Craft assist reads the item under the mouse. Its panel shows the item's mods, the
-room for more, and everything that you can use on the item. What each craft can do
-to the item, with the chances, isn't in it yet.
+room for more, and everything that you can use on the item. Click a currency to see
+what it can do to the item, and how likely each result is.
 
 Enable it with its switch in the list of pages in the options, then set its
 hotkey under *Hotkeys* on its page.
@@ -35,6 +35,7 @@ Essences and alloys (12)
 - Expand a currency or an essence to see the omens that change what it does and that
   work on this item.
 - Hold the mouse over a row to read the game's description.
+- Click a currency or an essence to see [what it can do](#what-a-currency-can-do).
 
 Runes and everything else for sockets aren't in the list. Craft assist doesn't know
 how much quality and how many sockets an item has, so it also lists currency for
@@ -43,6 +44,42 @@ these on an item that already has the most.
 The game has to be in English. If Craft assist doesn't know an item, for example
 because a new patch added it, the panel says so. The text of each item that it read
 is in `%APPDATA%\poetk\poetk.log`, which helps when you report a problem.
+
+## What a currency can do
+
+Click a currency in the list to see which mods the item can lose and which it can
+get, the likeliest first. The arrow above goes back to the list.
+
+```text
+[<] Chaos Orb
+Removes one of
+   +15(10-19) to maximum Life       prefix   50.0%
+   +8(6-10)% to Fire Resistance     suffix   50.0%
+Adds one of
+   +# to maximum Mana               prefix    7.7%
+      +(165-179) to maximum Mana    T2        0.6%
+      +(150-164) to maximum Mana    T3        0.6%
+   …
+```
+
+Expand a mod to see its tiers that the item can get. Only those show that the item's
+level allows, and for Greater and Perfect currency only those that are good enough.
+
+This works for Orbs of Transmutation, Augmentation and Annulment, and for Regal,
+Exalted and Chaos Orbs. For everything else, you only see the game's description.
+The chances are those without an omen.
+
+The game doesn't tell how likely its mods are. The chances are estimates, based on
+what Krakenbul and the Prohibited Library Discord measured in patch 0.4, as
+[poe2db](https://poe2db.tw) lists it:
+
+- Some kinds of items, such as swords and axes, have the numbers of similar ones.
+- A **?** stands for a mod that nobody has measured, often a newer one. The chances of
+  the others are then a bit too high.
+- Nobody has measured jewels, flasks, charms, waystones, tablets and coins. Their mods
+  show without chances.
+
+Each mod is as likely to be removed as the others, so these chances are exact.
 
 ## Options
 

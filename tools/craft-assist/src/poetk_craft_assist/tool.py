@@ -2,7 +2,6 @@
 
 import logging
 from collections.abc import Callable
-from pathlib import Path
 from typing import override
 
 from pydantic import BaseModel, Field
@@ -10,12 +9,12 @@ from pydantic import BaseModel, Field
 from poetk import Hotkey, HotkeyError, Tool
 from poetk_craft_assist.crafts import crafts_for
 from poetk_craft_assist.item_text import UnknownItemError, parse_item
-from poetk_craft_assist.panel import CraftView
+from poetk_craft_assist.panel import ICONS, CraftView
 from poetk_craft_assist.reader import COPY_SHORTCUT, ItemReader
 
 logger = logging.getLogger(__name__)
 
-PANEL_ICON = Path(__file__).with_name("icons") / "craft-assist.svg"
+PANEL_ICON = ICONS / "craft-assist.svg"
 
 NO_HOTKEY_HINT = "Set a hotkey in the options to read an item."
 OWN_SHORTCUT_HINT = (

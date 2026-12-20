@@ -1,15 +1,19 @@
 """The widgets of the Craft assist panel."""
 
+import re
 from collections.abc import Sequence
 from itertools import chain
+from pathlib import Path
 from typing import override
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFrame,
     QGridLayout,
+    QHBoxLayout,
+    QHeaderView,
     QLabel,
     QSizePolicy,
     QTreeWidget,
@@ -18,9 +22,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from poetk import game_data, theme
+from poetk import game_data, icon_button, theme
 from poetk_craft_assist.crafts import Craft, Crafts
 from poetk_craft_assist.item_text import CopiedItem, CopiedMod
+from poetk_craft_assist.outcomes import Family, Outcomes, Removal, outcomes_of
+
+ICONS = Path(__file__).with_name("icons")
 
 LIST_WIDTH = 380
 """How wide the list of crafts is, until the user resizes the panel."""
@@ -29,8 +36,34 @@ LIST_HEIGHT = 320
 """How tall the list gets before it scrolls, in a panel of its own size."""
 
 PICTURE_SIZE = 24
+INDENT = 14
+
+MOD_COLUMN, KIND_COLUMN, CHANCE_COLUMN = range(3)
+
+LOWEST_CHANCE = 0.001
+"""Lower chances all look the same."""
 
 NOTHING_WORKS = "Nothing can change this item."
+UNKNOWN_OUTCOMES = "Craft assist can't tell yet what this can do to the item."
+UNKNOWN_CHANCES = "Nobody has measured the chances for this kind of item."
+CREDITS = (
+    "The chances are estimates from poe2db, measured by Krakenbul and the Prohibited "
+    "Library Discord."
+)
+BORROWED_CHANCES = (
+    "Those that were only measured on similar items are from there, and less certain."
+)
+INCOMPLETE_CHANCES = (
+    "Nobody knows how likely the mods with a “?” are, so the others are a bit too high."
+)
+
+_NUMBER = re.compile(r"\([\d.-]+\)|\d+(?:\.\d+)?")
+"""A number in the text of a mod, or a range of them."""
+
+_ID_ROLE = Qt.ItemDataRole.UserRole
+"""Where a row keeps the id of its currency or essence."""
+
+_RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 
 
 def _list_style(colors: theme.Theme) -> str:
@@ -140,17 +173,14 @@ def _room(item: game_data.Item) -> str:
     return f"Room for {' and '.join(kinds)}."
 
 
-class CraftList(QTreeWidget):
-    """What can be used on an item, in groups, with the omens for each.
-
-    The omens are below what they change, and show when it is expanded. The
-    game's description of everything is in its tooltip.
-    """
+class _Tree(QTreeWidget):
+    """A list with groups, which scrolls."""
 
     def __init__(self) -> None:
-        """Create an empty list."""
         super().__init__()
         self.setHeaderHidden(True)
+        self.setIndentation(INDENT)
+        self.setExpandsOnDoubleClick(False)  # A click already does something.
         self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setIconSize(QSize(PICTURE_SIZE, PICTURE_SIZE))
@@ -159,25 +189,16 @@ class CraftList(QTreeWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         theme.style(self, _list_style)
 
-    def show_crafts(self, crafts: Crafts) -> None:
-        """Show ``crafts`` instead of those before."""
-        self.clear()
-        self._add_group("Currency", crafts.currency)
-        self._add_group("Essences and alloys", crafts.essences)
-        self.scrollToTop()
-
-    def _add_group(self, title: str, crafts: Sequence[Craft]) -> None:
-        if not crafts:
+    def add_group(self, title: str, rows: Sequence[QTreeWidgetItem]) -> None:
+        """Add ``rows`` below ``title``, unless there are none."""
+        if not rows:
             return
-        group = QTreeWidgetItem([f"{title} ({len(crafts)})"])
+        group = QTreeWidgetItem([title])
         font = self.font()
         font.setBold(True)
         group.setFont(0, font)
         self.addTopLevelItem(group)
-        for craft in crafts:
-            row = _row(craft.used)
-            group.addChild(row)
-            row.addChildren([_row(omen) for omen in craft.omens])
+        group.addChildren(rows)
         group.setExpanded(True)
 
     @override
@@ -191,6 +212,49 @@ class CraftList(QTreeWidget):
         return QSize(theme.MIN_TEXT_WIDTH, theme.MIN_TEXT_HEIGHT)
 
 
+class CraftList(_Tree):
+    """What can be used on an item, in groups, with the omens for each.
+
+    The omens are below what they change, and show when it is expanded. The
+    game's description of everything is in its tooltip. Clicking a currency or
+    an essence sends `craft_clicked` with it.
+    """
+
+    craft_clicked = Signal(object)
+
+    def __init__(self) -> None:
+        """Create an empty list."""
+        super().__init__()
+        self._crafts: dict[str, Craft] = {}
+        self.itemClicked.connect(self._clicked)
+
+    def show_crafts(self, crafts: Crafts) -> None:
+        """Show ``crafts`` instead of those before."""
+        self.clear()
+        self._crafts = {
+            craft.used.id: craft for craft in (*crafts.currency, *crafts.essences)
+        }
+        for title, group in (
+            ("Currency", crafts.currency),
+            ("Essences and alloys", crafts.essences),
+        ):
+            rows = [_craft_row(craft) for craft in group]
+            self.add_group(f"{title} ({len(rows)})", rows)
+        self.scrollToTop()
+
+    def _clicked(self, row: QTreeWidgetItem) -> None:
+        craft = self._crafts.get(row.data(0, _ID_ROLE))
+        if craft is not None:
+            self.craft_clicked.emit(craft)
+
+
+def _craft_row(craft: Craft) -> QTreeWidgetItem:
+    row = _row(craft.used)
+    row.setData(0, _ID_ROLE, craft.used.id)
+    row.addChildren([_row(omen) for omen in craft.omens])
+    return row
+
+
 def _row(
     used: game_data.Currency | game_data.Essence | game_data.Omen,
 ) -> QTreeWidgetItem:
@@ -202,8 +266,132 @@ def _row(
     return row
 
 
+class OutcomeList(_Tree):
+    """The mods that an item can lose and get, with how likely each is.
+
+    The tiers of a mod are below it, and show when it is expanded.
+    """
+
+    def __init__(self) -> None:
+        """Create an empty list."""
+        super().__init__()
+        self.setColumnCount(3)
+        header = self.header()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(MOD_COLUMN, QHeaderView.ResizeMode.Stretch)
+        for column in (KIND_COLUMN, CHANCE_COLUMN):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+
+    def show_outcomes(self, outcomes: Outcomes) -> None:
+        """Show ``outcomes`` instead of those before."""
+        self.clear()
+        self.add_group(
+            "Removes one of", [_removal_row(removal) for removal in outcomes.removed]
+        )
+        self.add_group(
+            "Adds one of", [_family_row(family) for family in outcomes.added]
+        )
+        self.scrollToTop()
+
+
+def _removal_row(removal: Removal) -> QTreeWidgetItem:
+    copied = removal.mod
+    return _chance_row(copied.text, copied.mod.mod.kind, removal.chance)
+
+
+def _family_row(family: Family) -> QTreeWidgetItem:
+    best = _mod_text(family.tiers[0].mod)
+    if len(family.tiers) == 1:
+        return _chance_row(best, family.kind, family.chance)
+    row = _chance_row(_NUMBER.sub("#", best), family.kind, family.chance)
+    row.addChildren(
+        [
+            _chance_row(_mod_text(tier.mod), f"T{tier.number}", tier.chance)
+            for tier in family.tiers
+        ]
+    )
+    return row
+
+
+def _chance_row(text: str, kind: str, chance: float | None) -> QTreeWidgetItem:
+    row = QTreeWidgetItem([text, kind, format_chance(chance)])
+    row.setToolTip(MOD_COLUMN, text)  # The column can be too narrow for it.
+    row.setTextAlignment(CHANCE_COLUMN, _RIGHT)
+    return row
+
+
+def _mod_text(mod: game_data.Mod) -> str:
+    return "\n".join(line.text for line in mod.lines)
+
+
+def format_chance(chance: float | None) -> str:
+    """``chance``, from 0 to 1, in percent, or ``?`` if it isn't known."""
+    if chance is None:
+        return "?"
+    if chance < LOWEST_CHANCE:
+        return f"<{LOWEST_CHANCE:.1%}"
+    return f"{chance:.1%}"
+
+
+class OutcomeView(QWidget):
+    """What a currency or an essence can do to the item."""
+
+    def __init__(self) -> None:
+        """Create the view, without anything to show yet."""
+        super().__init__()
+        self.back = icon_button(ICONS / "back.svg", "Back to the list")
+        self.name = QLabel()
+        theme.style_heading(self.name)
+        self.description = QLabel()
+        self.description.setTextFormat(Qt.TextFormat.PlainText)
+        self.description.setWordWrap(True)
+        self.list = OutcomeList()
+        self.note = QLabel()
+        """Says how far to trust the chances."""
+        self.note.setWordWrap(True)
+        theme.style_dim(self.note)
+        head = QHBoxLayout()
+        head.addWidget(self.back)
+        head.addWidget(self.name, 1)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addLayout(head)
+        layout.addWidget(self.description)
+        layout.addWidget(self.list, 1)
+        layout.addWidget(self.note)
+
+    def show_outcomes(
+        self, used: game_data.Currency | game_data.Essence, outcomes: Outcomes | None
+    ) -> None:
+        """Show the ``outcomes`` of ``used``, or that they aren't known."""
+        self.name.setText(used.name)
+        self.description.setText(used.description)
+        if outcomes is not None:
+            self.list.show_outcomes(outcomes)
+        self.list.setVisible(outcomes is not None)
+        note = _note(outcomes)
+        self.note.setText(note)
+        self.note.setVisible(bool(note))
+
+
+def _note(outcomes: Outcomes | None) -> str:
+    """How far to trust the chances of ``outcomes``."""
+    if outcomes is None:
+        return UNKNOWN_OUTCOMES
+    if not outcomes.added:
+        return ""  # Each mod is as likely to be removed as the others.
+    if all(family.chance is None for family in outcomes.added):
+        return UNKNOWN_CHANCES
+    notes = [CREDITS]
+    if outcomes.borrowed:
+        notes.append(BORROWED_CHANCES)
+    if outcomes.incomplete:
+        notes.append(INCOMPLETE_CHANCES)
+    return " ".join(notes)
+
+
 class CraftView(QWidget):
-    """An item, and what can be used on it."""
+    """An item, and what can be used on it or what one of these can do to it."""
 
     def __init__(self) -> None:
         """Create the view, hidden until there is an item."""
@@ -213,18 +401,35 @@ class CraftView(QWidget):
         self.note = QLabel(NOTHING_WORKS)
         """Shown instead of an empty list."""
         theme.style_dim(self.note)
+        self.outcomes = OutcomeView()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.item)
         layout.addWidget(self.crafts, 1)
         layout.addWidget(self.note)
+        layout.addWidget(self.outcomes, 1)
+        self._copied: CopiedItem | None = None
+        self.crafts.craft_clicked.connect(self._open)
+        self.outcomes.back.clicked.connect(self._close)
         self.hide()
 
     def show_item(self, copied: CopiedItem, crafts: Crafts) -> None:
         """Show ``copied`` and the ``crafts`` that work on it."""
+        self._copied = copied
         self.item.show_item(copied)
         self.crafts.show_crafts(crafts)
         any_crafts = bool(crafts.currency or crafts.essences)
         self.crafts.setVisible(any_crafts)
         self.note.setVisible(not any_crafts)
+        self.outcomes.hide()
         self.show()
+
+    def _open(self, craft: Craft) -> None:
+        assert self._copied is not None  # Only its crafts can be clicked.
+        self.outcomes.show_outcomes(craft.used, outcomes_of(craft.used, self._copied))
+        self.crafts.hide()
+        self.outcomes.show()
+
+    def _close(self) -> None:
+        self.outcomes.hide()
+        self.crafts.show()
