@@ -3,16 +3,15 @@ from pathlib import Path
 import pytest
 from poetk_craft_assist.crafts import Category, crafts_for
 from poetk_craft_assist.item_text import CopiedItem, parse_item
+from poetk_craft_assist.outcome_list import OutcomeRow
 from poetk_craft_assist.panel import (
-    CHANCE_COLUMN,
-    KIND_COLUMN,
     NOTHING_WORKS,
     PICK_ONE,
     STILL_ROLLS,
     CraftView,
 )
 from poetk_craft_assist.results import BORROWED, CREDITS, INCOMPLETE, UNMEASURED
-from PySide6.QtWidgets import QToolButton, QTreeWidgetItem
+from PySide6.QtWidgets import QToolButton
 from pytestqt.qtbot import QtBot
 
 from poetk import League
@@ -52,10 +51,10 @@ def show(view: CraftView, copied: CopiedItem) -> None:
     view.show_item(copied, crafts_for(copied.item, STANDARD))
 
 
-def rows(parent: QTreeWidgetItem) -> dict[str, QTreeWidgetItem]:
-    """The rows below ``parent``, by their text."""
-    children = [parent.child(row) for row in range(parent.childCount())]
-    return {child.text(0): child for child in children if child is not None}
+def row_with(rows: list[OutcomeRow], text: str) -> OutcomeRow:
+    """The one row of ``rows`` whose text has ``text`` in it."""
+    (found,) = [row for row in rows if text in row.text]
+    return found
 
 
 def button(view: CraftView, name: str) -> QToolButton:
@@ -225,8 +224,12 @@ def click(view: CraftView, name: str) -> None:
     button(view, name).click()
 
 
-def outcome_groups(view: CraftView) -> dict[str, QTreeWidgetItem]:
-    return rows(view.outcomes.list.invisibleRootItem())
+def outcome_groups(view: CraftView) -> dict[str, list[OutcomeRow]]:
+    """The rows of each group of outcomes, by its title."""
+    groups: dict[str, list[OutcomeRow]] = {}
+    for section in view.outcomes.list.sections:
+        groups.setdefault(section.title, []).extend(section.rows)
+    return groups
 
 
 def levels(view: CraftView) -> list[str]:
@@ -251,11 +254,11 @@ def test_lists_the_mods_with_their_tiers(view: CraftView) -> None:
     click(view, "Orb of Augmentation")
 
     (added,) = outcome_groups(view).values()
-    fire = rows(added)["+#% to Fire Resistance"]
-    assert fire.text(KIND_COLUMN) == "suffix"
-    assert fire.text(CHANCE_COLUMN).endswith("%")
-    assert not fire.isExpanded()
-    tiers = [tier.text(KIND_COLUMN) for tier in rows(fire).values()]
+    fire = row_with(added, "to Fire Resistance")
+    assert fire.tier.text() == "T2\N{EN DASH}8"
+    assert fire.chance.text().endswith("%")
+    assert not fire.expanded
+    tiers = [tier.tier.text() for tier in fire.tier_rows]
     assert tiers == ["T2", "T3", "T4", "T5", "T6", "T7", "T8"]
 
 
@@ -265,15 +268,16 @@ def test_mod_with_one_tier_shows_its_numbers(view: CraftView) -> None:
     click(view, "Divine Orb")
 
     (rerolled,) = outcome_groups(view).values()
-    life = rows(rerolled)["+15(10-19) to maximum Life"]
-    assert life.text(CHANCE_COLUMN) == "100.0%"
-    assert life.childCount() == 0
+    (life,) = rerolled
+    assert life.text == "+15(10-19) to maximum Life"
+    assert life.chance.text() == "100.0%"
+    assert not life.expandable
 
 
 def test_unknown_chances_show_only_among_known_ones(view: CraftView) -> None:
     def shown_chances() -> set[str]:
         (added,) = outcome_groups(view).values()
-        return {row.text(CHANCE_COLUMN) for row in rows(added).values()}
+        return {row.chance.text() for row in added}
 
     show(view, parse_item(JEWEL))
     click(view, "Exalted Orb")
@@ -289,7 +293,7 @@ def test_mod_that_only_currency_adds_has_no_tier_number(view: CraftView) -> None
     click(view, "Perfect Essence of the Infinite")
 
     (added,) = outcome_groups(view).values()
-    assert "(7-10)% increased Strength" in rows(added)
+    assert row_with(added, "(7-10)% increased Strength").tier.text() == ""
 
 
 def test_only_one_is_picked(view: CraftView) -> None:
@@ -358,8 +362,8 @@ def test_shows_the_games_text_if_the_outcomes_arent_known(view: CraftView) -> No
 
 def kinds(view: CraftView) -> set[str]:
     """The kinds of mods that can be added."""
-    added = outcome_groups(view)["Adds one of"]
-    return {row.text(KIND_COLUMN) for row in rows(added).values()}
+    sections = view.outcomes.list.sections
+    return {section.kind for section in sections if section.title == "Adds one of"}
 
 
 def test_picked_omens_change_the_outcomes(view: CraftView) -> None:
@@ -438,10 +442,10 @@ def test_tooltip_of_chances_says_how_far_to_trust_them(
     click(view, "Exalted Orb")
 
     (added,) = outcome_groups(view).values()
-    accuracy = rows(added)["+# to Accuracy Rating"]
-    (best_tier, *_) = rows(accuracy).values()
-    assert accuracy.toolTip(CHANCE_COLUMN) == about
-    assert best_tier.toolTip(CHANCE_COLUMN) == about
+    family = next(row for row in added if row.expandable)
+    (best_tier, *_) = family.tier_rows
+    assert family.chance.toolTip() == about
+    assert best_tier.chance.toolTip() == about
     assert view.outcomes.note.isHidden()
 
 
@@ -451,8 +455,8 @@ def test_exact_chances_have_no_tooltip(view: CraftView) -> None:
     click(view, "Divine Orb")
 
     (rerolled,) = outcome_groups(view).values()
-    (fire,) = rows(rerolled).values()
-    assert fire.toolTip(CHANCE_COLUMN) == ""
+    (fire,) = rerolled
+    assert fire.chance.toolTip() == ""
 
 
 def test_says_so_if_nobody_knows_the_chances(view: CraftView) -> None:

@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 from poetk_craft_assist import tool as tool_module
-from poetk_craft_assist.panel import LIST_HEIGHT, CraftView
+from poetk_craft_assist.outcome_list import LIST_HEIGHT
+from poetk_craft_assist.panel import CraftView
 from poetk_craft_assist.tool import (
     NO_HOTKEY_HINT,
     NOTHING_COPIED,

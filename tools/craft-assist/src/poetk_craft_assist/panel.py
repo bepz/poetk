@@ -1,6 +1,5 @@
 """The widgets of the Craft assist panel."""
 
-import re
 from collections.abc import Mapping, Sequence
 from functools import partial
 from typing import override
@@ -8,17 +7,12 @@ from typing import override
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPaintEvent
 from PySide6.QtWidgets import (
-    QAbstractItemView,
     QComboBox,
-    QFrame,
     QGridLayout,
     QHBoxLayout,
-    QHeaderView,
     QLabel,
     QSizePolicy,
     QToolButton,
-    QTreeWidget,
-    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -28,23 +22,13 @@ from poetk_craft_assist.crafts import Category, Craft, Crafts
 from poetk_craft_assist.item_text import CopiedItem, CopiedMod
 from poetk_craft_assist.mod_list import ModList, kind_of
 from poetk_craft_assist.omens import EFFECTS, exclude_each_other
+from poetk_craft_assist.outcome_list import OutcomeList, shown_groups
 from poetk_craft_assist.outcomes import outcomes_of, still_rolls
 from poetk_craft_assist.reforging import is_mark, targets_of
 from poetk_craft_assist.results import (
     ABOUT_ESTIMATES,
-    Family,
-    Group,
     Outcomes,
-    OwnMod,
-    Tier,
-    format_chance,
 )
-
-LIST_WIDTH = 380
-"""How wide the list of outcomes is, until the user resizes the panel."""
-
-LIST_HEIGHT = 240
-"""How tall the list gets before it scrolls, in a panel of its own size."""
 
 PICTURE_SIZE = 28
 """How big the currency is."""
@@ -54,9 +38,6 @@ RANK_SIZE = 11
 DISABLED_ALPHA = 100
 """How much of a disabled picture shows, up to 255."""
 CRAFTS_IN_A_ROW = 10
-INDENT = 14
-
-MOD_COLUMN, KIND_COLUMN, CHANCE_COLUMN = range(3)
 
 STILL_ROLLS = "What can still roll"
 SHARES = (
@@ -80,26 +61,6 @@ _TAB_PICTURES = {
     Category.OTHER: f"{_CURRENCY}CurrencyJewelleryQualityLife",
 }
 """The item whose picture stands for each category."""
-
-_NUMBER = re.compile(r"\([\d.-]+\)|\d+(?:\.\d+)?")
-"""A number in the text of a mod, or a range of them."""
-
-_RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-
-
-def _list_style(colors: theme.Theme) -> str:
-    return f"""
-QTreeWidget {{
-    background: transparent;
-    color: {colors.text};
-    border: none;
-    outline: 0;
-}}
-QTreeWidget::item {{ padding: 2px 4px; }}
-QTreeWidget::item:hover {{
-    background-color: {theme.translucent(colors.accent, 50)};
-}}
-"""
 
 
 def _craft_style(colors: theme.Theme) -> str:
@@ -354,104 +315,6 @@ def _fade_if_disabled(button: QToolButton) -> None:
     button.setIcon(icon)
 
 
-class OutcomeList(QTreeWidget):
-    """What can happen to an item, with how likely each is.
-
-    The mods that it loses aren't in it, as the list of its own mods shows them. The
-    tiers of a mod are below it, and show when it is expanded. The tooltip of a
-    chance that is an estimate says where it comes from.
-    """
-
-    def __init__(self) -> None:
-        """Create an empty list."""
-        super().__init__()
-        self.setHeaderHidden(True)
-        self.setIndentation(INDENT)
-        self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.setFrameShape(QFrame.Shape.NoFrame)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        theme.style(self, _list_style)
-        self.setColumnCount(3)
-        header = self.header()
-        header.setStretchLastSection(False)
-        header.setSectionResizeMode(MOD_COLUMN, QHeaderView.ResizeMode.Stretch)
-        for column in (KIND_COLUMN, CHANCE_COLUMN):
-            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
-
-    def show_outcomes(self, outcomes: Outcomes) -> None:
-        """Show ``outcomes`` instead of those before."""
-        self.clear()
-        about = " ".join(note for note in outcomes.notes if note in ABOUT_ESTIMATES)
-        for group in _shown(outcomes):
-            unknown = "?" if group.measured else ""
-            rows = [_result_row(result, unknown, about) for result in group.results]
-            self._add_group(group.title, rows)
-        self.scrollToTop()
-
-    def _add_group(self, title: str, rows: Sequence[QTreeWidgetItem]) -> None:
-        group = QTreeWidgetItem([title])
-        font = self.font()
-        font.setBold(True)
-        group.setFont(0, font)
-        self.addTopLevelItem(group)
-        group.addChildren(rows)
-        group.setExpanded(True)
-
-    @override
-    def sizeHint(self) -> QSize:
-        """As big as the list is, until the user resizes the panel."""
-        return QSize(LIST_WIDTH, LIST_HEIGHT)
-
-    @override
-    def minimumSizeHint(self) -> QSize:
-        """A small box, as the rest scrolls."""
-        return QSize(theme.MIN_TEXT_WIDTH, theme.MIN_TEXT_HEIGHT)
-
-
-def _shown(outcomes: Outcomes) -> Sequence[Group]:
-    """The groups of ``outcomes`` that `OutcomeList` shows."""
-    return [group for group in outcomes.groups if not group.loses]
-
-
-def _result_row(result: OwnMod | Family, unknown: str, about: str) -> QTreeWidgetItem:
-    """A row for ``result``, with ``unknown`` in place of chances nobody knows.
-
-    The tooltip of chances that are estimates says something ``about`` them.
-    """
-    if isinstance(result, OwnMod):  # Its chance is exact.
-        mod = result.mod
-        return _chance_row(mod.text, mod.mod.mod.kind, result.chance, unknown)
-    best = _mod_text(result.tiers[0].mod)
-    if len(result.tiers) == 1:
-        return _chance_row(best, result.kind, result.chance, unknown, about)
-    text = _NUMBER.sub("#", best)
-    row = _chance_row(text, result.kind, result.chance, unknown, about)
-    row.addChildren([_tier_row(tier, unknown, about) for tier in result.tiers])
-    return row
-
-
-def _tier_row(tier: Tier, unknown: str, about: str) -> QTreeWidgetItem:
-    number = "" if tier.number is None else f"T{tier.number}"
-    return _chance_row(_mod_text(tier.mod), number, tier.chance, unknown, about)
-
-
-def _chance_row(
-    text: str, kind: str, chance: float | None, unknown: str, about: str = ""
-) -> QTreeWidgetItem:
-    shown = unknown if chance is None else format_chance(chance)
-    row = QTreeWidgetItem([text, kind, shown])
-    row.setToolTip(MOD_COLUMN, text)  # The column can be too narrow for it.
-    row.setToolTip(CHANCE_COLUMN, about)
-    row.setTextAlignment(CHANCE_COLUMN, _RIGHT)
-    return row
-
-
-def _mod_text(mod: game_data.Mod) -> str:
-    return "\n".join(line.text for line in mod.lines)
-
-
 class OmenPicker(QWidget):
     """The omens that change what a currency does, to pick some of them.
 
@@ -601,7 +464,7 @@ class OutcomeView(QWidget):
         """Show ``outcomes``, or ``unknown`` if they aren't known."""
         if outcomes is not None:
             self.list.show_outcomes(outcomes)
-        self.list.setVisible(outcomes is not None and bool(_shown(outcomes)))
+        self.list.setVisible(outcomes is not None and bool(shown_groups(outcomes)))
         notes = (unknown,) if outcomes is None else outcomes.notes
         note = " ".join(note for note in notes if note not in ABOUT_ESTIMATES)
         self.note.setText(note)

@@ -85,12 +85,22 @@ Below the omens is what the item can get, and what else happens to its mods:
 Greater Chaos Orb
 Omens
 [Whittling] [Sinistral Erasure] [Dextral Erasure]
-Adds one of
-   +# to maximum Mana               prefix    7.7%
-      +(165-179) to maximum Mana    T2        0.6%
-      +(150-164) to maximum Mana    T3        0.6%
+Adds one of                                         Chance
+Prefixes                                             50.0%
+>  T1–13  +(10-250) to maximum Life                   17.9%
+>  T1–7   (1-151) to (3-220) Physical Thorns damage    9.6%
+   …
+Suffixes                                             50.0%
+v  T1–8   +(6-45)% to Fire Resistance                  6.6%
+   T1     +(41-45)% to Fire Resistance    Level 82     0.8%
+   T2     +(36-40)% to Fire Resistance    Level 71     0.8%
    …
 ```
+
+The mods are listed like the item's own. A group with prefixes and suffixes shows them
+under their own headings, each with how likely it is to be one of them. A mod shows the
+numbers that its tiers can roll together, from the worst to the best, and which tiers
+those are.
 
 What you picked stays when you read an item again, with its omens. So you can use the
 currency in the game, read the item, and see what the next one does. The omens also stay
@@ -98,8 +108,9 @@ when you click a better or a worse version of the currency, to compare them.
 
 Some currency and omens add or remove several mods at once, such as *Adds four of* for
 an Orb of Alchemy. Each chance is then the one that a mod is among them.
-Expand a mod to see its tiers that the item can get. Only those show that the item's
-level allows, and for Greater and Perfect currency only those that are good enough.
+Click a mod to see its tiers that the item can get, with their modifier levels, and
+click it again to hide them. Only those show that the item's level allows, and for
+Greater and Perfect currency only those that are good enough.
 
 This works for:
 
@@ -141,11 +152,12 @@ what Krakenbul and the Prohibited Library Discord measured in patch 0.4, as
   the others are then a bit too high.
 - Nobody has measured jewels, flasks, charms, waystones, tablets and coins. Their mods
   show without chances.
+
 ## What can still roll
 
 As long as you picked no currency, you see every prefix and suffix that goes together
 with the mods on the item, also if it has no room for more right now. Each chance is the
-one among all prefixes, or among all suffixes. Expand a mod to see its tiers for the
+one among all prefixes, or among all suffixes. Click a mod to see its tiers for the
 item's level.
 
 ## Options

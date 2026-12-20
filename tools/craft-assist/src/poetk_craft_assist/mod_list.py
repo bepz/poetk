@@ -94,23 +94,17 @@ class ModRow:
         """Show the mod, and what the ``losses`` of the item mean for it."""
         tier = self._copied.tier
         self.tier.setText("" if tier is None else f"T{tier}")
-        self.tier.setStyleSheet(_tier_style(tier, colors))
+        self.tier.setStyleSheet(tier_style(tier, colors))
         loss = losses.get(self._copied)
-        self.text.setText(self._html(loss == 1, colors))
+        if loss == 1:
+            html = mod_html(self._copied.text, colors, colors.error, struck=True)
+        else:
+            html = mod_html(self._copied.text, colors, special_color(self._copied))
+        self.text.setText(html)
         self.value.setText(self._value(loss, losses))
         self.value.setStyleSheet(
             f"color: {colors.dim if loss is None else colors.error};"
         )
-
-    def _html(self, removed: bool, colors: theme.Theme) -> str:
-        color = _COLORS[self._marks[0]] if self._marks else colors.text
-        text = _RANGE.sub(
-            lambda found: f'<span style="color: {colors.dim}">{found[0]}</span>',
-            escape(self._copied.text),
-        ).replace("\n", "<br>")
-        if removed:
-            color, text = colors.error, f"<s>{text}</s>"
-        return f'<span style="color: {color}">{text}</span>'
 
     def _value(self, loss: float | None, losses: Mapping[CopiedMod, float]) -> str:
         if loss == 1:
@@ -125,7 +119,27 @@ def _by_chance(losses: Mapping[CopiedMod, float]) -> bool:
     return any(chance < 1 for chance in losses.values())
 
 
-def _tier_style(tier: int | None, colors: theme.Theme) -> str:
+def special_color(copied: CopiedMod) -> str | None:
+    """The color of a fractured, desecrated or crafted mod, `None` for others."""
+    marks = _marks(copied.mod)
+    return _COLORS[marks[0]] if marks else None
+
+
+def mod_html(
+    text: str, colors: theme.Theme, color: str | None = None, *, struck: bool = False
+) -> str:
+    """The ``text`` of a mod as rich text, in ``color``, with its ranges dimmed."""
+    html = _RANGE.sub(
+        lambda found: f'<span style="color: {colors.dim}">{found[0]}</span>',
+        escape(text),
+    ).replace("\n", "<br>")
+    if struck:
+        html = f"<s>{html}</s>"
+    return f'<span style="color: {color or colors.text}">{html}</span>'
+
+
+def tier_style(tier: int | None, colors: theme.Theme) -> str:
+    """The style sheet of a tier's number: the best stands out, the worst are dim."""
     if tier == 1:
         return f"color: {colors.accent}; font-weight: bold;"
     good = tier is not None and tier <= _GOOD_TIER
