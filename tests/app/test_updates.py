@@ -6,6 +6,8 @@ from PySide6.QtGui import QAction
 from pytestqt.qtbot import QtBot
 
 from poetk.app.updates import (
+    INSTALL_BLOCKED,
+    SMART_APP_CONTROL_ON,
     UpdateCheck,
     UpdateMenuEntry,
     UpdatePrompt,
@@ -352,6 +354,84 @@ def test_without_an_offer_nothing_downloads_or_installs(
     updater.install()
 
     assert releases.installed is None
+
+
+BLOCKED = RuntimeError(
+    "Win32 error: An Application Control policy has blocked this file. (0x800711C7)"
+)
+"""What Velopack raises when Smart App Control doesn't let its installer start."""
+
+
+def download(qtbot: QtBot, updater: Updater, prompt: UpdatePrompt) -> UpdateScreen:
+    """Check for a release and download it, from the screen that offers it."""
+    check(qtbot, updater)
+    screen = screen_of(prompt)
+    with qtbot.waitSignal(updater.downloaded):
+        screen.update_button.click()
+    return screen
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (BLOCKED, INSTALL_BLOCKED),
+        (RuntimeError("Update.exe is missing"), "The update couldn't start: "),
+    ],
+    ids=["blocked by windows", "other error"],
+)
+def test_says_why_the_installer_didnt_start(
+    qtbot: QtBot,
+    updater: Updater,
+    prompt: UpdatePrompt,
+    releases: FakeReleases,
+    error: Exception,
+    message: str,
+) -> None:
+    screen = download(qtbot, updater, prompt)
+    releases.install_error = error
+
+    with qtbot.waitSignal(updater.install_failed):
+        assert not updater.install()
+
+    assert screen.error.text().startswith(message)
+    assert not screen.error.isHidden()
+    assert is_choosing(screen)
+
+
+def test_started_installer_lets_poetk_quit(
+    qtbot: QtBot, updater: Updater, prompt: UpdatePrompt, releases: FakeReleases
+) -> None:
+    download(qtbot, updater, prompt)
+
+    assert updater.install()
+    assert releases.installed == "0.3.0"
+
+
+def test_warns_that_smart_app_control_may_block_the_update(
+    qtbot: QtBot,
+    updater: Updater,
+    prompt: UpdatePrompt,
+    smart_app_control_state: list[int | None],
+) -> None:
+    smart_app_control_state[0] = 1
+
+    check(qtbot, updater)
+
+    screen = screen_of(prompt)
+    assert screen.warning.text() == SMART_APP_CONTROL_ON
+    assert not screen.warning.isHidden()
+    screen.show_download()
+    assert screen.warning.isHidden()
+    screen.show_failure(INSTALL_BLOCKED)
+    assert screen.warning.isHidden()
+
+
+def test_without_smart_app_control_there_is_no_warning(
+    qtbot: QtBot, updater: Updater, prompt: UpdatePrompt
+) -> None:
+    check(qtbot, updater)
+
+    assert screen_of(prompt).warning.isHidden()
 
 
 @pytest.fixture

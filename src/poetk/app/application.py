@@ -252,8 +252,10 @@ class Application:
         # The installer doesn't always manage to wait for poetk to exit, and
         # then stops it, so the tools save their state first.
         self.tools.stop_all()
-        updater.install()
-        self.quit()
+        if updater.install():
+            self.quit()
+        else:  # The update screen says why.
+            self.tools.sync(self.global_config.value_with_defaults)
 
     def _panel_options(self, panel: OverlayPanel) -> Callable[[], None] | None:
         tool_id = self.tools.tool_of_panel(panel)

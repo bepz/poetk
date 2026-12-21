@@ -155,6 +155,18 @@ poetk* and the version: choose it to update without opening the overlay.
 To stop looking regularly, untick *Check for updates* in the options. You
 can still look yourself.
 
+### Smart App Control
+
+Windows 11's Smart App Control blocks programs it doesn't trust, and poetk
+isn't signed yet. While it is on, the update screen warns that it may block
+the update. If Windows doesn't let the update start, poetk says so and keeps
+running as it is, with the release still offered. If it blocks the new
+poetk once installed, poetk doesn't start again.
+
+To update anyway, turn Smart App Control off in *Windows Security*, under
+*App & browser control*, then update. Windows can't turn it back on
+afterwards without reinstalling Windows.
+
 Only poetk installed with `poetk-win-Setup.exe` or unzipped from
 `poetk-win-Portable.zip` updates itself. poetk 0.2.0 and older came as a zip
 that can't: download one of the two once, see [Getting started](index.md#getting-started).

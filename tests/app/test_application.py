@@ -25,7 +25,7 @@ from poetk.app.global_config import GlobalConfig
 from poetk.app.model_form import ModelForm
 from poetk.app.startup_notice import StartupNotice
 from poetk.app.theme_tiles import ThemeTiles
-from poetk.app.updates import UpdateCheck
+from poetk.app.updates import INSTALL_BLOCKED, UpdateCheck
 from poetk.config import Resolution
 from poetk.hotkeys import parse_shortcut
 from poetk.overlay import IconBarDirection, OverlayMode
@@ -796,6 +796,31 @@ class TestUpdates:
 
         assert releases.installed == "0.3.0"
         assert exits == [None]
+
+    def test_stays_when_windows_blocks_the_installer(
+        self,
+        updating_app: Application,
+        qtbot: QtBot,
+        releases: FakeReleases,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        exits: list[None] = []
+        monkeypatch.setattr(QApplication, "quit", lambda: exits.append(None))
+        releases.install_error = RuntimeError(
+            "Win32 error: An Application Control policy has blocked this file. "
+            "(0x800711C7)"
+        )
+        assert updating_app.updater is not None
+        with qtbot.waitSignal(updating_app.updater.found):
+            updating_app.start()
+
+        with qtbot.waitSignal(updating_app.updater.downloaded):
+            assert updating_app.update_prompt.screen is not None
+            updating_app.update_prompt.screen.update_button.click()
+
+        assert exits == []
+        assert updating_app.tools.running == {"counter"}
+        assert updating_app.update_prompt.screen.error.text() == INSTALL_BLOCKED
 
     def test_stops_the_tools_before_the_installer_starts(
         self,

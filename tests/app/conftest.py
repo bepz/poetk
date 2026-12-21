@@ -11,7 +11,7 @@ import velopack
 from pydantic import BaseModel, Field
 
 from poetk import NoConfig, Placeholder, Tool
-from poetk.app import autostart, game_focus, hotkey
+from poetk.app import autostart, game_focus, hotkey, smart_app_control
 from poetk.hotkeys import Shortcut, parse_shortcut
 
 
@@ -19,6 +19,17 @@ from poetk.hotkeys import Shortcut, parse_shortcut
 def no_foreground_tracking(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep the real foreground window, e.g. the terminal, out of the tests."""
     monkeypatch.setattr(game_focus, "_create_backend", lambda on_change: None)
+
+
+@pytest.fixture(autouse=True)
+def smart_app_control_state(monkeypatch: pytest.MonkeyPatch) -> list[int | None]:
+    """Keep Windows' Smart App Control out of the tests: off, until one sets it.
+
+    Set the first entry to 1 to turn it on.
+    """
+    state: list[int | None] = [0]
+    monkeypatch.setattr(smart_app_control, "_read_state", lambda: state[0])
+    return state
 
 
 class FakeRunKey:
@@ -198,6 +209,7 @@ class FakeReleases:
         self.checks = 0
         self.installed: str | None = None
         self.installed_silently = False
+        self.install_error: Exception | None = None
 
     def check_for_updates(self) -> velopack.UpdateInfo | None:
         self.checks += 1
@@ -224,6 +236,8 @@ class FakeReleases:
         restart: bool = True,
         restart_args: Sequence[str] | None = None,
     ) -> None:
+        if self.install_error is not None:
+            raise self.install_error
         self.installed = update.TargetFullRelease.Version
         self.installed_silently = silent and restart
 

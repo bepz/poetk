@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import theme
+from poetk.app import smart_app_control
 from poetk.app.tray import ICON_PATH
 from poetk.overlay import Overlay
 from poetk.state import StateFile
@@ -41,6 +42,22 @@ UPDATES_FILE_NAME = "updates.json"
 
 CANT_UPDATE = "Only poetk installed from a release updates itself."
 """Shown in the options of poetk run from source or an unpacked build."""
+
+_TURN_OFF = (
+    "turn Smart App Control off in Windows Security, under App & browser control"
+)
+
+SMART_APP_CONTROL_ON = (
+    "Smart App Control is on in Windows. poetk isn't signed, so it may block "
+    f"the update, and poetk then doesn't start again until you {_TURN_OFF}."
+)
+"""Shown with a new release while Smart App Control could block it."""
+
+INSTALL_BLOCKED = (
+    "Windows didn't let the update start, probably because of Smart App "
+    f"Control, as poetk isn't signed. To update, {_TURN_OFF}, and try again."
+)
+"""Shown when Windows doesn't let Velopack's installer start."""
 
 _MINUTE_MS = 60 * 1000
 
@@ -114,6 +131,9 @@ class Updater(QObject):
 
     failed = Signal(str)
     """The download failed, with what went wrong."""
+
+    install_failed = Signal(str)
+    """`install` couldn't start the installer, with what to tell the user."""
 
     _call_soon = Signal(object)
 
@@ -222,14 +242,29 @@ class Updater(QObject):
             lambda error: self._finish(lambda: self.failed.emit(str(error))),
         )
 
-    def install(self) -> None:
+    def install(self) -> bool:
         """Install the downloaded release once poetk quits, and restart it.
 
         Call it just before quitting poetk. The installer shows no window:
         the update screen already said that poetk restarts.
+
+        Returns:
+            Whether the installer started, so that poetk can quit. If it
+            didn't, `install_failed` says why.
         """
-        if self._offered is not None:
+        if self._offered is None:
+            return False
+        try:
             self._releases.wait_exit_then_apply_updates(self._offered, silent=True)
+        # Velopack raises plain exceptions.
+        except Exception as error:
+            logger.warning("Could not start the installer: %s", error)
+            if smart_app_control.blocked_start(error):
+                self.install_failed.emit(INSTALL_BLOCKED)
+            else:
+                self.install_failed.emit(f"The update couldn't start: {error}")
+            return False
+        return True
 
     def _start_check(self, *, asked: bool) -> None:
         if self._downloading:
@@ -328,9 +363,11 @@ class UpdatePrompt:
         updater.progress.connect(self._show_progress)
         updater.downloaded.connect(self._finish)
         updater.failed.connect(self._show_failure)
+        updater.install_failed.connect(self._show_install_failure)
 
     def _offer(self, version: str, notes: str) -> None:
-        screen = UpdateScreen(version, notes)
+        warning = SMART_APP_CONTROL_ON if smart_app_control.is_on() else ""
+        screen = UpdateScreen(version, notes, warning=warning)
         screen.update_button.clicked.connect(self.download)
         screen.later_button.clicked.connect(lambda: self._close(skip=False))
         screen.skip_button.clicked.connect(lambda: self._close(skip=True))
@@ -354,7 +391,11 @@ class UpdatePrompt:
 
     def _show_failure(self, error: str) -> None:
         assert self.screen is not None, "Only an offered release downloads."
-        self.screen.show_failure(error)
+        self.screen.show_failure(f"The download failed: {error}")
+
+    def _show_install_failure(self, message: str) -> None:
+        assert self.screen is not None, "Only an offered release installs."
+        self.screen.show_failure(message)
 
     def _close(self, *, skip: bool) -> None:
         self._overlay.cover = None
@@ -380,8 +421,12 @@ class UpdateScreen(QFrame):
     After the user chose to update, it shows how the download goes instead.
     """
 
-    def __init__(self, version: str, notes: str) -> None:
-        """Offer poetk ``version``, with its release ``notes`` in Markdown."""
+    def __init__(self, version: str, notes: str, *, warning: str = "") -> None:
+        """Offer poetk ``version``, with its release ``notes`` in Markdown.
+
+        A ``warning`` shows below the notes, like that Smart App Control may
+        block the update.
+        """
         super().__init__()
         self.setObjectName("updateScreen")
         theme.style(self, _screen_style)
@@ -408,6 +453,11 @@ class UpdateScreen(QFrame):
         self.release_link = QLabel()
         self.release_link.setOpenExternalLinks(True)
         theme.follow(self.release_link, self._link_release)
+
+        self.warning = QLabel(warning)
+        self.warning.setObjectName("warning")
+        self.warning.setWordWrap(True)
+        self.warning.setAlignment(Qt.AlignmentFlag.AlignHCenter)
 
         self.update_button = QPushButton("Update and restart")
         self.update_button.setObjectName("update")
@@ -448,6 +498,7 @@ class UpdateScreen(QFrame):
         layout.addSpacing(10)
         layout.addWidget(self.notes_box)
         layout.addWidget(self.release_link, alignment=center)
+        layout.addWidget(self.warning)
         layout.addWidget(self.progress_bar)
         layout.addSpacing(12)
         layout.addWidget(self.buttons)
@@ -474,11 +525,13 @@ class UpdateScreen(QFrame):
         self.status.setText("Restarting…")
         self.progress_bar.setValue(100)
 
-    def show_failure(self, error: str) -> None:
-        """Offer the release again, saying why its download failed."""
+    def show_failure(self, message: str) -> None:
+        """Offer the release again, with a ``message`` on what went wrong."""
         self._show_choice()
+        # The message says all, also what a warning said would happen.
         self.hint.hide()
-        self.error.setText(f"The download failed: {error}")
+        self.warning.hide()
+        self.error.setText(message)
         self.error.show()
 
     def _show_choice(self) -> None:
@@ -492,6 +545,7 @@ class UpdateScreen(QFrame):
         self.notes_box.setVisible(choosing and bool(self.notes.text()))
         for widget in (self.release_link, self.buttons, self.hint):
             widget.setVisible(choosing)
+        self.warning.setVisible(choosing and bool(self.warning.text()))
         self.error.hide()
         self.progress_bar.setVisible(not choosing)
 
@@ -523,6 +577,7 @@ QLabel#status {{ color: {colors.dim}; font-size: 15px; }}
 QLabel#caption {{ color: {colors.dim}; font-size: 11px; }}
 QLabel#hint {{ color: {colors.dim}; font-size: 12px; }}
 QLabel#error {{ color: {colors.error}; font-size: 13px; }}
+QLabel#warning {{ color: {colors.error}; font-size: 13px; }}
 QFrame#notes {{
     background-color: rgba(0, 0, 0, 120);
     border: 1px solid {translucent(accent, 90)};
