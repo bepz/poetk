@@ -31,7 +31,8 @@ from poetk.app.menus.config import (
     MenuItem,
     MenusConfig,
 )
-from poetk.app.menus.page import ActionPicker, MenusPage
+from poetk.app.menus.item_fields import ActionPicker
+from poetk.app.menus.page import MenusPage
 from poetk.app.menus.runner import Menus
 from poetk.app.model_form import ModelForm
 from poetk.app.options_panel import (

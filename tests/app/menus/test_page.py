@@ -18,14 +18,12 @@ from poetk.app.menus.config import (
     PasteText,
     UseHotkey,
 )
-from poetk.app.menus.page import (
+from poetk.app.menus.item_fields import (
     BREADCRUMB_MARK,
     CHOOSE_MENU,
     NO_OTHER_MENU,
-    ItemsEditor,
-    MenuEditor,
-    MenusPage,
 )
+from poetk.app.menus.page import ItemsEditor, MenuEditor, MenusPage
 
 HIDEOUT = MenuItem(action=ChatCommand(text="/hideout"))
 MAPS = MenuItem(label="Maps", action=PasteText(text="waystone"))
@@ -107,7 +105,7 @@ class TestMenus:
 
         enter(editor(page).name, "Crafting")
         items(page).new.click()
-        enter(items(page).text, "/hideout")
+        enter(items(page).fields.text, "/hideout")
 
         assert titles(page) == ["Main", "Trade", "Crafting"]
         assert menus(page)[-1].name == "Crafting"
@@ -160,13 +158,13 @@ class TestMenus:
 class TestItems:
     def test_selecting_an_item_shows_it(self, page: MenusPage) -> None:
         editor = items(page)
-        assert editor.text.text() == "/hideout"
+        assert editor.fields.text.text() == "/hideout"
 
         editor.list.setCurrentRow(1)
 
-        assert editor.label.text() == "Maps"
-        assert editor.action.currentText() == "Paste text"
-        assert editor.text.text() == "waystone"
+        assert editor.fields.label.text() == "Maps"
+        assert editor.fields.action.currentText() == "Paste text"
+        assert editor.fields.text.text() == "waystone"
 
     def test_new_item_is_a_chat_command(self, page: MenusPage) -> None:
         editor = items(page)
@@ -175,11 +173,11 @@ class TestItems:
 
         assert editor.items == [HIDEOUT, MAPS, MenuItem()]
         assert editor.list.item(2).text() == "(empty)"
-        assert editor.action.currentText() == "Chat command"
-        assert editor.chat.currentText() == "Local"
+        assert editor.fields.action.currentText() == "Chat command"
+        assert editor.fields.chat.currentText() == "Local"
 
     def test_edited_label_shows_in_the_list(self, page: MenusPage) -> None:
-        enter(items(page).label, "Home")
+        enter(items(page).fields.label, "Home")
 
         assert items(page).list.item(0).text() == "Home"
         assert items(page).items[0].label == "Home"
@@ -193,7 +191,7 @@ class TestItems:
         editor.delete.click()
         assert editor.items == []
         assert not editor.delete.isEnabled()
-        assert not editor.label.isEnabled()
+        assert not editor.fields.label.isEnabled()
 
     def test_dragging_reorders_the_items(self, page: MenusPage) -> None:
         editor = items(page)
@@ -205,13 +203,13 @@ class TestItems:
 
     def test_whisper_asks_for_its_recipient(self, page: MenusPage) -> None:
         editor = items(page)
-        assert editor.chat.isVisible()
-        assert not editor.recipient.isVisible()
+        assert editor.fields.chat.isVisible()
+        assert not editor.fields.recipient.isVisible()
 
-        choose(editor.chat, "Whisper")
-        assert editor.recipient.isVisible()
-        enter(editor.recipient, "Exile")
-        enter(editor.text, "hi")
+        choose(editor.fields.chat, "Whisper")
+        assert editor.fields.recipient.isVisible()
+        enter(editor.fields.recipient, "Exile")
+        enter(editor.fields.text, "hi")
 
         assert editor.items[0].action == ChatCommand(
             chat=Chat.WHISPER, recipient="Exile", text="hi"
@@ -220,12 +218,12 @@ class TestItems:
     def test_pasted_text_has_nothing_to_do_with_the_chat(self, page: MenusPage) -> None:
         editor = items(page)
 
-        choose(editor.action, "Paste text")
+        choose(editor.fields.action, "Paste text")
 
         assert editor.items[0].action == PasteText(text="/hideout")
-        assert editor.text.isVisible()
-        assert not editor.chat.isVisible()
-        assert not editor.recipient.isVisible()
+        assert editor.fields.text.isVisible()
+        assert not editor.fields.chat.isVisible()
+        assert not editor.fields.recipient.isVisible()
 
     def test_icons_tell_the_actions_apart(
         self, make_page: Callable[..., MenusPage]
@@ -241,7 +239,7 @@ class TestItems:
 
 class TestToolHotkeys:
     def test_hotkeys_are_grouped_by_tool(self, page: MenusPage) -> None:
-        assert choices(items(page).action) == [
+        assert choices(items(page).fields.action) == [
             "Chat command",
             "Paste text",
             "Open menu",
@@ -253,7 +251,7 @@ class TestToolHotkeys:
         ]
 
     def test_line_sets_the_hotkeys_apart(self, page: MenusPage) -> None:
-        picker = items(page).action
+        picker = items(page).fields.action
         line = picker.findText("Open menu") + 1
 
         assert picker.itemData(line, Qt.ItemDataRole.AccessibleDescriptionRole) == (
@@ -263,7 +261,7 @@ class TestToolHotkeys:
         assert Qt.ItemFlag.ItemIsEnabled not in flags
 
     def test_chosen_hotkey_shows_after_its_tool(self, page: MenusPage) -> None:
-        picker = items(page).action
+        picker = items(page).fields.action
         assert picker.shown_text == "Chat command"
 
         choose(picker, "  Reset")
@@ -275,11 +273,16 @@ class TestToolHotkeys:
     def test_chosen_hotkey_needs_no_other_field(self, page: MenusPage) -> None:
         editor = items(page)
 
-        choose(editor.action, "  Reset")
+        choose(editor.fields.action, "  Reset")
 
         assert editor.items[0] == RESET
         assert editor.list.item(0).text() == "Reset"
-        for field in (editor.chat, editor.recipient, editor.text, editor.menu):
+        for field in (
+            editor.fields.chat,
+            editor.fields.recipient,
+            editor.fields.text,
+            editor.fields.menu,
+        ):
             assert not field.isVisible()
 
     def test_hotkey_of_a_tool_that_is_off_stays(
@@ -288,55 +291,55 @@ class TestToolHotkeys:
         page = make_page(Menu(items=[HIDEOUT, RESET]))
         editor = items(page)
         editor.list.setCurrentRow(1)
-        assert editor.action.currentText() == "  Reset"
+        assert editor.fields.action.currentText() == "  Reset"
 
         page.show_actions(ACTIONS[:1])
-        assert choices(editor.action)[-2:] == ["  Finish", "Reset (tool is off)"]
+        assert choices(editor.fields.action)[-2:] == ["  Finish", "Reset (tool is off)"]
 
         page.show_actions([])
-        assert choices(editor.action)[-2:] == ["", "Reset (tool is off)"]
-        assert editor.action.shown_text == "Reset (tool is off)"
+        assert choices(editor.fields.action)[-2:] == ["", "Reset (tool is off)"]
+        assert editor.fields.action.shown_text == "Reset (tool is off)"
         assert editor.items[1] == RESET
 
         page.show_actions(ACTIONS)
-        assert editor.action.currentText() == "  Reset"
+        assert editor.fields.action.currentText() == "  Reset"
 
 
 class TestOpenMenu:
     def test_offers_the_other_menus(self, page: MenusPage) -> None:
         editor = items(page)
 
-        choose(editor.action, "Open menu")
-        assert choices(editor.menu) == ["Trade"]
-        assert editor.menu.currentIndex() == -1
-        assert editor.menu.placeholderText() == CHOOSE_MENU
+        choose(editor.fields.action, "Open menu")
+        assert choices(editor.fields.menu) == ["Trade"]
+        assert editor.fields.menu.currentIndex() == -1
+        assert editor.fields.menu.placeholderText() == CHOOSE_MENU
         assert editor.items[0].action == OpenMenu()
 
-        choose(editor.menu, "Trade")
+        choose(editor.fields.menu, "Trade")
         assert editor.items[0].action == OpenMenu(menu="trade")
         assert editor.list.item(0).text() == "Trade"
-        assert not editor.text.isVisible()
+        assert not editor.fields.text.isVisible()
 
     def test_without_other_menus_says_to_make_one(
         self, make_page: Callable[..., MenusPage]
     ) -> None:
         editor = items(make_page(Menu(items=[MenuItem(action=OpenMenu())])))
 
-        assert editor.menu.placeholderText() == NO_OTHER_MENU
+        assert editor.fields.menu.placeholderText() == NO_OTHER_MENU
 
     def test_follows_the_names_of_the_menus(self, page: MenusPage) -> None:
         main = items(page)
-        choose(main.action, "Open menu")
-        choose(main.menu, "Trade")
+        choose(main.fields.action, "Open menu")
+        choose(main.fields.menu, "Trade")
 
         page.list.setCurrentRow(1)
         enter(editor(page).name, "Friends")
         assert main.list.item(0).text() == "Friends"
-        assert main.menu.currentText() == "Friends"
+        assert main.fields.menu.currentText() == "Friends"
 
         page.delete.click()
         assert main.list.item(0).text() == DELETED_MENU
-        assert main.menu.currentText() == DELETED_MENU
+        assert main.fields.menu.currentText() == DELETED_MENU
         assert main.items[0].action == OpenMenu(menu="trade")
 
 
