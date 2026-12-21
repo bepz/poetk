@@ -12,6 +12,10 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
+    QScrollBar,
+    QStyle,
+    QStyleOptionSlider,
     QVBoxLayout,
     QWidget,
 )
@@ -26,7 +30,7 @@ from poetk.overlay import (
     Size,
 )
 from poetk.overlay._menu import _PanelMenu
-from poetk.overlay._style import _ICONS
+from poetk.overlay._style import _ICONS, _SCROLL_BAR_GAP, _SCROLL_BAR_WIDTH
 from poetk.radial_menu import RadialItem
 
 
@@ -240,6 +244,35 @@ class TestPanelBackground:
 
         panel.faded = False
         assert isinstance(panel.frame.graphicsEffect(), QGraphicsDropShadowEffect)
+
+
+class TestScrollBars:
+    @pytest.fixture
+    def bar(self, overlay: Overlay, qtbot: QtBot) -> QScrollBar:
+        """The scroll bar of a long list on a panel."""
+        area = QScrollArea()
+        area.setWidget(QLabel("A line\n" * 100))
+        overlay.add_panel("Area").add_widget(area)
+        overlay.window.show()
+        qtbot.waitUntil(area.verticalScrollBar().isVisible)
+        return area.verticalScrollBar()
+
+    def test_bar_keeps_its_distance_from_what_it_scrolls(self, bar: QScrollBar) -> None:
+        assert bar.width() == _SCROLL_BAR_GAP + _SCROLL_BAR_WIDTH
+
+    @pytest.mark.parametrize(
+        "arrow",
+        [QStyle.SubControl.SC_ScrollBarAddLine, QStyle.SubControl.SC_ScrollBarSubLine],
+    )
+    def test_bar_has_no_arrows(self, bar: QScrollBar, arrow: QStyle.SubControl) -> None:
+        option = QStyleOptionSlider()
+        bar.initStyleOption(option)
+
+        rect = bar.style().subControlRect(
+            QStyle.ComplexControl.CC_ScrollBar, option, arrow, bar
+        )
+
+        assert rect.isEmpty()
 
 
 class TestWindow:

@@ -4,6 +4,55 @@ from pathlib import Path
 
 from poetk.theme import Theme, translucent
 
+_SCROLL_BAR_WIDTH = 8
+"""How wide a scroll bar is: a line with a bar on it."""
+_SCROLL_BAR_GAP = 10
+"""The space between a scroll bar and what it scrolls."""
+
+
+def _scroll_bar_style(theme: Theme) -> str:
+    """Scroll bars as a thin line along their length, with a gold bar on it.
+
+    The scroll bar's margins place its parts; Qt counts the gap to what it
+    scrolls into its width.
+    """
+    gap, width = _SCROLL_BAR_GAP, _SCROLL_BAR_WIDTH
+    line = f"{gap + width // 2 - 1}px 0 {width // 2}px"  # Leaves one pixel.
+    bar, wide_bar = f"{gap + 2}px 0 2px", f"{gap + 1}px 0 1px"
+    return f"""
+QScrollBar {{ background: transparent; border: none; margin: 0; }}
+QScrollBar:vertical {{ width: {gap + width}px; }}
+QScrollBar:horizontal {{ height: {gap + width}px; }}
+QScrollBar::handle {{ background-color: {theme.accent}; border-radius: 2px; }}
+QScrollBar::handle:vertical {{ margin: 0 2px 0 {gap + 2}px; min-height: 24px; }}
+QScrollBar::handle:horizontal {{ margin: {bar}; min-width: 24px; }}
+/* Under the mouse, or while dragged, the bar gets wider. */
+QScrollBar::handle:hover, QScrollBar::handle:pressed {{ border-radius: 3px; }}
+QScrollBar::handle:vertical:hover, QScrollBar::handle:vertical:pressed {{
+    margin: 0 1px 0 {gap + 1}px;
+}}
+QScrollBar::handle:horizontal:hover, QScrollBar::handle:horizontal:pressed {{
+    margin: {wide_bar};
+}}
+/* The track, above and below the bar, is a line. */
+QScrollBar::add-page, QScrollBar::sub-page {{
+    background-color: {translucent(theme.accent, 70)};
+}}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+    margin: 0 {width // 2}px 0 {gap + width // 2 - 1}px;
+}}
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
+    margin: {line};
+}}
+QScrollBar::add-line, QScrollBar::sub-line {{
+    width: 0;
+    height: 0;
+    border: none;
+    background: none;
+}}
+QAbstractScrollArea::corner {{ background: transparent; }}
+"""
+
 
 def _panel_style(theme: Theme, background_opacity: float = 1.0) -> str:
     accent, text, dim = theme.accent, theme.text, theme.dim
@@ -89,7 +138,7 @@ QListWidget::item:selected {{
     color: {accent};
 }}
 QStackedWidget > QWidget {{ background: transparent; }}
-"""
+{_scroll_bar_style(theme)}"""
 
 
 def _options_button_style(theme: Theme) -> str:
