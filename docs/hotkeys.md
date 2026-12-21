@@ -4,9 +4,12 @@ All hotkeys are set on one page of the options: poetk's own, those of each tool,
 and hotkeys you add yourself, for example ++f5++ to go to your hideout.
 
 Open the options and choose *Hotkeys* in the list of pages. The page lists the
-hotkeys in groups: *poetk* first, then each tool that has hotkeys, then *Your
+hotkeys in groups: *poetk* first, then each tool that has hotkeys, then *Custom
 hotkeys*. The *General* page and the page of each tool with hotkeys link to
 their group here.
+
+Click a group's heading to fold it, and again to unfold it. A folded group shows
+its keys after its name, or how many hotkeys it has if none is set.
 
 ## Setting a hotkey
 
@@ -29,10 +32,10 @@ As everywhere in the options, **OK** or **Apply** saves your changes, and
 [The overlay](using-poetk.md#the-overlay). It is ++ctrl+shift+space++ unless you
 change it.
 
-## Your hotkeys
+## Custom hotkeys
 
 Add hotkeys that do what an item of a [menu](menus.md) does, without opening a
-menu. The list shows your hotkeys, each with its keys and what it does:
+menu. The list shows your custom hotkeys, each with its keys and what it does:
 
 - **New hotkey** (plus) adds one.
 - **Delete hotkey** (bin) removes the selected one.

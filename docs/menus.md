@@ -5,7 +5,7 @@ use your tools' hotkeys. Press a menu's hotkey while you play, and it opens as a
 ring around the mouse. Click an item, and the menu does it.
 
 To do what an item does with a key of its own, without a menu, add a hotkey on
-the [Hotkeys](hotkeys.md#your-hotkeys) page.
+the [Hotkeys](hotkeys.md#custom-hotkeys) page.
 
 ## Making a menu
 

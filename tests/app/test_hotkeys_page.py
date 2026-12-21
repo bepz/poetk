@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import BaseModel, Field
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QKeySequenceEdit, QLabel, QLineEdit, QWidget
 from pytestqt.qtbot import QtBot
@@ -119,3 +120,80 @@ def test_fields_of_all_groups_line_up(qtbot: QtBot) -> None:
 
     lefts = {edit.mapTo(page, edit.rect().topLeft()).x() for edit in recorders(page)}
     assert len(lefts) == 1
+
+
+def headings(page: HotkeysPage) -> list[QWidget]:
+    return page.findChildren(QWidget, "groupHeading")
+
+
+def test_clicking_a_heading_folds_and_unfolds_its_group(
+    qtbot: QtBot, page: HotkeysPage
+) -> None:
+    timer = headings(page)[0]
+
+    qtbot.mouseClick(timer, Qt.MouseButton.LeftButton)
+    assert page.is_folded("timer")
+    assert all(not edit.isVisible() for edit in recorders(page))
+
+    qtbot.mouseClick(timer, Qt.MouseButton.LeftButton)
+    assert not page.is_folded("timer")
+    assert all(edit.isVisible() for edit in recorders(page))
+
+
+def test_right_click_leaves_a_group_as_it_is(qtbot: QtBot, page: HotkeysPage) -> None:
+    qtbot.mouseClick(headings(page)[0], Qt.MouseButton.RightButton)
+
+    assert not page.is_folded("timer")
+
+
+@pytest.mark.parametrize("key", [Qt.Key.Key_Space, Qt.Key.Key_Return])
+def test_keys_fold_a_group_too(qtbot: QtBot, page: HotkeysPage, key: Qt.Key) -> None:
+    timer = headings(page)[0]
+
+    qtbot.keyClick(timer, Qt.Key.Key_A)
+    assert not page.is_folded("timer")
+    qtbot.keyClick(timer, key)
+    assert page.is_folded("timer")
+
+
+def test_folded_group_sums_up_its_hotkeys(page: HotkeysPage) -> None:
+    summary = headings(page)[0].findChildren(QLabel)[-1]
+    assert not summary.isVisible()
+
+    page.set_folded("timer", True)
+    assert summary.isVisible()
+    assert summary.text() == "F1, F2"
+
+    split, reset = recorders(page)
+    split.clear()
+    reset.clear()
+    page.set_folded("timer", True)
+    assert summary.text() == "2 hotkeys, none set"
+
+
+def test_folded_group_of_one_hotkey_says_so(qtbot: QtBot) -> None:
+    class ShortConfig(BaseModel):
+        go: Hotkey | None = None
+
+    page = HotkeysPage([HotkeyGroup("short", "Short", None, ShortConfig())], QLabel())
+    qtbot.addWidget(page)
+
+    page.set_folded("short", True)
+
+    assert headings(page)[0].findChildren(QLabel)[-1].text() == "1 hotkey, none set"
+
+
+def test_custom_hotkeys_fold_too(page: HotkeysPage) -> None:
+    page.show()
+
+    page.set_folded(CUSTOM_GROUP, True)
+
+    assert not page.custom.isVisible()
+
+
+def test_showing_a_group_unfolds_it(page: HotkeysPage) -> None:
+    page.set_folded("timer", True)
+
+    page.show_group("timer")
+
+    assert not page.is_folded("timer")

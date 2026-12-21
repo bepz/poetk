@@ -1,11 +1,13 @@
 """The options page with the hotkeys of poetk and every tool, and the user's own."""
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 from pydantic import BaseModel
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QKeyEvent, QMouseEvent
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -21,9 +23,14 @@ from poetk.hotkeys import HotkeyEditor
 from poetk.options import Editor, EditorContext, field_title, option_editor
 from poetk.theme import ICON_SIZE
 
-CUSTOM_HEADING = "Your hotkeys"
+CUSTOM_HEADING = "Custom hotkeys"
 CUSTOM_GROUP = "poetk.custom"
 """The key of the user's own hotkeys, for `HotkeysPage.show_group`."""
+
+_ICONS = Path(__file__).parent.parent / "icons"
+CUSTOM_ICON = _ICONS / "hotkey.svg"
+_FOLDED_ICON = _ICONS / "chevron-right.svg"
+_UNFOLDED_ICON = _ICONS / "chevron-down.svg"
 
 _TRANSPARENT = """
 QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }
@@ -55,11 +62,71 @@ class HotkeyGroup:
     problem: str = ""
 
 
+class _Heading(QWidget):
+    """The heading of a group, which folds or unfolds the group when clicked.
+
+    Folded, it sums up the group's hotkeys at its end.
+    """
+
+    clicked = Signal()
+
+    def __init__(self, title: str, icon: Path | None) -> None:
+        super().__init__()
+        self.setObjectName("groupHeading")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setToolTip("Click to fold or unfold")
+        self._chevron = QLabel()
+        self.text = QLabel(title)
+        theme.style_heading(self.text)
+        self.summary = QLabel()
+        theme.style_dim(self.summary)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 8, 0, 0)
+        row.addWidget(self._chevron)
+        if icon is not None:
+            picture = QLabel()
+            picture.setPixmap(theme.icon(icon).pixmap(ICON_SIZE))
+            row.addWidget(picture)
+        row.addWidget(self.text, stretch=1)
+        row.addWidget(self.summary)
+        self.show_folded(False, "")
+
+    def show_folded(self, folded: bool, summary: str) -> None:
+        """Show whether the group is folded, and then ``summary``."""
+        chevron = _FOLDED_ICON if folded else _UNFOLDED_ICON
+        self._chevron.setPixmap(theme.icon(chevron).pixmap(ICON_SIZE))
+        self.summary.setText(summary)
+        self.summary.setVisible(folded)
+
+    @override
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() is Qt.MouseButton.LeftButton:
+            self.clicked.emit()
+
+    @override
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.clicked.emit()
+        else:
+            super().keyPressEvent(event)
+
+
+@dataclass
+class _Group:
+    heading: _Heading
+    rows: list[QWidget] = field(default_factory=list)
+    """What folding hides: everything below the heading."""
+    editors: dict[str, Editor] = field(default_factory=dict)
+    folded: bool = False
+
+
 class HotkeysPage(QScrollArea):
     """Lists the hotkeys of poetk and the tools, grouped, then the user's own.
 
     The hotkeys of poetk and the tools stay part of their options: the page
-    only edits them, see `values_of`.
+    only edits them, see `values_of`. Clicking the heading of a group folds or
+    unfolds it.
     """
 
     def __init__(
@@ -76,8 +143,7 @@ class HotkeysPage(QScrollArea):
         super().__init__()
         self.custom = custom
         self._context = EditorContext(on_recording=on_recording)
-        self._headings: dict[str, QWidget] = {}
-        self._editors: dict[str, dict[str, Editor]] = {}
+        self._groups: dict[str, _Group] = {}
         self._content = QWidget()
         # One grid for all groups, so that their fields line up.
         self._grid = QGridLayout(self._content)
@@ -85,7 +151,7 @@ class HotkeysPage(QScrollArea):
         self._grid.setColumnStretch(1, 1)
         for group in groups:
             self._add_group(group)
-        self._headings[CUSTOM_GROUP] = self._add_heading(CUSTOM_HEADING, None)
+        self._add_heading(CUSTOM_GROUP, CUSTOM_HEADING, CUSTOM_ICON)
         self._add_row(custom)
         self._grid.setRowStretch(self._grid.rowCount(), 1)
         self.setWidget(self._content)
@@ -96,30 +162,50 @@ class HotkeysPage(QScrollArea):
     @property
     def group_titles(self) -> list[str]:
         """The titles of the groups, in order, then that of the user's hotkeys."""
-        return [_title_of(heading) for heading in self._headings.values()]
+        return [group.heading.text.text() for group in self._groups.values()]
 
     def values_of(self, key: str) -> dict[str, Any]:
         """The hotkeys of the group ``key`` as edited, by option name.
 
         Empty for a group that the page doesn't have, or doesn't edit.
         """
-        editors = self._editors.get(key, {})
+        group = self._groups.get(key)
+        editors = group.editors if group else {}
         return {name: editor.value() for name, editor in editors.items()}
 
+    def is_folded(self, key: str) -> bool:
+        """Whether the group ``key`` is folded."""
+        return self._groups[key].folded
+
+    def set_folded(self, key: str, folded: bool) -> None:
+        """Fold the group ``key``, or unfold it."""
+        group = self._groups[key]
+        group.folded = folded
+        for row in group.rows:
+            row.setVisible(not folded)
+        group.heading.show_folded(folded, _summary(group.editors))
+
     def show_group(self, key: str) -> None:
-        """Scroll to the group ``key``."""
+        """Unfold the group ``key``, and scroll to it."""
+        self.set_folded(key, False)
         self._content.adjustSize()  # Places the headings, also before it shows.
-        self.verticalScrollBar().setValue(self._headings[key].y())
+        self.verticalScrollBar().setValue(self._groups[key].heading.y())
+
+    def _add_heading(self, key: str, title: str, icon: Path | None) -> None:
+        heading = _Heading(title, icon)
+        heading.clicked.connect(lambda: self.set_folded(key, not self.is_folded(key)))
+        self._groups[key] = _Group(heading)
+        self._add_row(heading)
 
     def _add_group(self, group: HotkeyGroup) -> None:
-        self._headings[group.key] = self._add_heading(group.title, group.icon)
+        self._add_heading(group.key, group.title, group.icon)
         if group.value is None:
             problem = QLabel(group.problem)
             problem.setWordWrap(True)
             theme.style_dim(problem)
             self._add_row(problem)
             return
-        editors: dict[str, Editor] = {}
+        editors = self._groups[group.key].editors
         model = type(group.value)
         for name in hotkey_options(model):
             field = model.model_fields[name]
@@ -129,34 +215,29 @@ class HotkeysPage(QScrollArea):
             editor.widget.setToolTip(field.description or "")
             self._add_row(editor.widget, label)
             editors[name] = editor
-        self._editors[group.key] = editors
 
     def _add_row(self, widget: QWidget, label: QLabel | None = None) -> None:
-        """Add ``widget`` below the others, after ``label`` or across both columns."""
+        """Add ``widget`` below the others, after ``label`` or across both columns.
+
+        A row below a heading belongs to that heading's group.
+        """
         row = self._grid.rowCount()
         if label is None:
             self._grid.addWidget(widget, row, 0, 1, 2)
         else:
             self._grid.addWidget(label, row, 0)
             self._grid.addWidget(widget, row, 1)
-
-    def _add_heading(self, title: str, icon: Path | None) -> QWidget:
-        heading = QWidget()
-        row = QHBoxLayout(heading)
-        row.setContentsMargins(0, 8, 0, 0)
-        if icon is not None:
-            picture = QLabel()
-            picture.setPixmap(theme.icon(icon).pixmap(ICON_SIZE))
-            row.addWidget(picture)
-        text = QLabel(title)
-        text.setObjectName("heading")
-        theme.style_heading(text)
-        row.addWidget(text, stretch=1)
-        self._add_row(heading)
-        return heading
+        group = next(reversed(self._groups.values()))
+        if widget is not group.heading:
+            group.rows += [widget] if label is None else [label, widget]
 
 
-def _title_of(heading: QWidget) -> str:
-    text = heading.findChild(QLabel, "heading")
-    assert text is not None  # Every heading has its text.
-    return text.text()
+def _summary(editors: Mapping[str, Editor]) -> str:
+    """The hotkeys that are set, or how many there are if none is."""
+    if not editors:
+        return ""
+    keys = [key for editor in editors.values() if (key := editor.value())]
+    if keys:
+        return ", ".join(keys)
+    count = len(editors)
+    return f"{count} hotkey{'s' if count > 1 else ''}, none set"
