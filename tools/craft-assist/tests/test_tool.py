@@ -230,7 +230,8 @@ def test_changed_hotkey_replaces_the_old_one(
         ("Ctrl+Alt+C", OWN_SHORTCUT_HINT),
         (
             "Ctrl+Shift+Space",
-            "Read item hotkey: The shortcut 'Ctrl+Shift+Space' is already in use.",
+            "Open Craft assist hotkey: "
+            "The shortcut 'Ctrl+Shift+Space' is already in use.",
         ),
     ],
 )

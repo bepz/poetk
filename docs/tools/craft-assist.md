@@ -14,7 +14,7 @@ hotkey under *Hotkeys* on its page.
 
 ## Reading an item
 
-Hold the mouse over an item in the game and press the *Read item* hotkey. Craft
+Hold the mouse over an item in the game and press the *Open Craft assist* hotkey. Craft
 assist presses the game's own shortcut, ++ctrl+alt+c++, which copies the item with
 the details of its mods, and puts back the text that was on the clipboard before.
 
@@ -164,4 +164,4 @@ item's level.
 
 | Option        | Meaning                                                          |
 | ------------- | ---------------------------------------------------------------- |
-| **Read item** | The hotkey that reads the item under the mouse. It can't be ++ctrl+alt+c++ itself. |
+| **Open Craft assist** | The hotkey that reads the item under the mouse and opens the panel for it. It can't be ++ctrl+alt+c++ itself. |

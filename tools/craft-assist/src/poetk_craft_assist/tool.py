@@ -27,7 +27,7 @@ class CraftAssistConfig(BaseModel):
 
     copy_hotkey: Hotkey | None = Field(
         default=None,
-        title="Read item",
+        title="Open Craft assist",
         description="Shows the item under the mouse, and what can be used on it.",
     )
 
@@ -78,7 +78,7 @@ class CraftAssist(Tool[CraftAssistConfig]):
         try:
             self._remove_hotkey = self.context.add_hotkey(shortcut, self._copy)
         except HotkeyError as error:
-            self.status.setText(f"Read item hotkey: {error}")
+            self.status.setText(f"Open Craft assist hotkey: {error}")
             return
         self.status.setText(f"Press {shortcut} to read the item under the mouse.")
 
