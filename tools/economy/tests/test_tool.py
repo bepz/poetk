@@ -176,7 +176,10 @@ def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[NinjaServer]:
     http_server = _Server(("127.0.0.1", 0), _Handler)
     ninja_server = NinjaServer(url=f"http://127.0.0.1:{http_server.server_port}")
     http_server.ninja = ninja_server
-    threading.Thread(target=http_server.serve_forever, daemon=True).start()
+    # By default, the server takes up to half a second to notice that it should stop.
+    threading.Thread(
+        target=http_server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+    ).start()
     monkeypatch.setattr(ninja, "API_URL", ninja_server.url)
     yield ninja_server
     http_server.shutdown()
