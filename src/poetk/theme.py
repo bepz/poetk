@@ -55,6 +55,7 @@ from PySide6.QtWidgets import (
     QStyle,
     QStyleOption,
     QStyleOptionComplex,
+    QStyleOptionMenuItem,
     QStyleOptionSpinBox,
     QToolButton,
     QWidget,
@@ -263,7 +264,8 @@ class _Style(QProxyStyle):
     """Fusion, with controls that fit the overlay.
 
     Checkboxes are filled in the accent while checked, number fields have
-    small arrows, and the button that clears a field is a plain cross.
+    small arrows, the button that clears a field is a plain cross, and lines
+    between the items of a drop-down list or menu are in the accent.
     """
 
     def __init__(self) -> None:
@@ -279,6 +281,7 @@ class _Style(QProxyStyle):
     ) -> None:
         if element is QStyle.PrimitiveElement.PE_IndicatorCheckBox:
             _draw_checkbox(option, painter)
+
         elif widget is not None and element in _STEP_ARROWS:
             # With a style sheet, Qt draws a number field from its parts.
             enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
@@ -287,6 +290,23 @@ class _Style(QProxyStyle):
             )
         else:
             super().drawPrimitive(element, option, painter, widget)
+
+    @override
+    def drawControl(
+        self,
+        element: QStyle.ControlElement,
+        option: QStyleOption,
+        painter: QPainter,
+        widget: QWidget | None = None,
+    ) -> None:
+        separator = QStyleOptionMenuItem.MenuItemType.Separator
+        if (
+            isinstance(option, QStyleOptionMenuItem)
+            and option.menuItemType == separator
+        ):
+            _draw_separator(option, painter)
+        else:
+            super().drawControl(element, option, painter, widget)
 
     @override
     def drawComplexControl(
@@ -345,6 +365,27 @@ class _Style(QProxyStyle):
         if isinstance(target, QToolButton) and isinstance(target.parent(), QLineEdit):
             target.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         return super().polish(target)
+
+
+_SEPARATOR_ALPHA = 100
+"""How strong lines between items are, like those around fields."""
+
+_SEPARATOR_INSET = 4
+"""Space between a line between items and the list's edges, in pixels."""
+
+
+def _draw_separator(option: QStyleOption, painter: QPainter) -> None:
+    """A thin line across the middle of a separator in a list or menu."""
+    line = QColor(option.palette.color(QPalette.ColorRole.Accent))
+    line.setAlpha(_SEPARATOR_ALPHA)
+    rect = option.rect
+    y = rect.center().y()
+    painter.save()
+    painter.setPen(line)
+    painter.drawLine(
+        rect.left() + _SEPARATOR_INSET, y, rect.right() - _SEPARATOR_INSET, y
+    )
+    painter.restore()
 
 
 def _draw_checkbox(option: QStyleOption, painter: QPainter) -> None:

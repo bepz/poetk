@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QStyle,
     QStyleOptionButton,
+    QStyleOptionMenuItem,
     QToolButton,
     QWidget,
 )
@@ -200,6 +201,39 @@ def test_checkboxes_are_filled_in_the_accent_while_checked(
     inside = checkbox(state).pixelColor(3, 10)
 
     assert inside.name() == QApplication.palette().color(group, role).name()
+
+
+def menu_item(kind: QStyleOptionMenuItem.MenuItemType) -> QImage:
+    """An item of a menu or drop-down list as poetk's style draws it, 40 by 9."""
+    theme._use_palette(theme.DEFAULT_THEME)
+    option = QStyleOptionMenuItem()
+    option.rect = QRect(0, 0, 40, 9)
+    option.menuItemType = kind
+    option.palette = QApplication.palette()
+    image = QImage(40, 9, QImage.Format.Format_ARGB32)
+    image.fill(QColor(0, 0, 0, 0))
+    painter = QPainter(image)
+    theme._Style().drawControl(QStyle.ControlElement.CE_MenuItem, option, painter)
+    painter.end()
+    return image
+
+
+def test_lines_between_items_are_in_the_accent(qapp: object) -> None:
+    separator = menu_item(QStyleOptionMenuItem.MenuItemType.Separator)
+
+    line, accent = separator.pixelColor(20, 4), QColor(theme.DEFAULT_THEME.accent)
+    assert 0 < line.alpha() < 255
+    # Off by one, as the image keeps translucent colors less exactly.
+    for channel in (QColor.red, QColor.green, QColor.blue):
+        assert abs(channel(line) - channel(accent)) <= 1
+    assert separator.pixelColor(20, 0).alpha() == 0
+    assert separator.pixelColor(0, 4).alpha() == 0
+
+
+def test_other_items_have_no_line(qapp: object) -> None:
+    item = menu_item(QStyleOptionMenuItem.MenuItemType.Normal)
+
+    assert item.pixelColor(20, 4).alpha() == 0
 
 
 FIELD_STYLES = ["", "QSpinBox { background: #101010; border: 1px solid #202020; }"]
