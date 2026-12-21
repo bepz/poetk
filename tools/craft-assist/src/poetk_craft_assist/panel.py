@@ -230,6 +230,11 @@ class CraftPicker(QWidget):
             None,
         )
 
+    def pick_nothing(self) -> None:
+        """Forget what the player picked. The open tab stays."""
+        for button in self.buttons.values():
+            button.setChecked(False)
+
     def show_crafts(self, crafts: Crafts) -> None:
         """Show ``crafts`` instead of those before.
 
@@ -501,9 +506,12 @@ class CraftView(QWidget):
     def show_item(self, copied: CopiedItem, crafts: Crafts) -> None:
         """Show ``copied`` and the ``crafts`` that work on it.
 
-        What the player picked stays picked if it works on this item too, as the
-        same item is read again after each step.
+        What the player picked only stays while ``copied`` is still the same, with
+        other ``crafts`` as the league changed.
         """
+        if copied is not self._copied:
+            self.crafts.pick_nothing()
+            self.outcomes.omens.show_omens(())
         self._copied = copied
         self.item.show_item(copied)
         self.crafts.show_crafts(crafts)

@@ -283,7 +283,8 @@ def test_unknown_chances_show_only_among_known_ones(view: CraftView) -> None:
     click(view, "Exalted Orb")
     assert shown_chances() == {""}
 
-    show(view, amulet("Rare"))  # The Exalted Orb stays picked.
+    show(view, amulet("Rare"))
+    click(view, "Exalted Orb")
     assert "?" in shown_chances()
 
 
@@ -327,26 +328,41 @@ def test_items_that_cant_change_have_no_rolls(view: CraftView) -> None:
     assert view.outcomes.isHidden()
 
 
-def test_pick_and_omens_stay_for_the_next_item(view: CraftView) -> None:
+def test_pick_and_omens_stay_for_the_same_item(view: CraftView) -> None:
+    copied = amulet("Rare", LAYERED + FIRE)
+    show(view, copied)
+    click(view, "Chaos Orb")
+    omen(view, "Whittling").click()
+
+    show(view, copied)
+
+    assert view.outcomes.name.text() == "Chaos Orb"
+    assert view.outcomes.omens.heading.text() == "Omens: Whittling"
+    assert levels(view) == ["16", "removed"]
+
+
+def test_pick_that_isnt_available_anymore_is_gone(view: CraftView) -> None:
+    copied = amulet("Magic", LAYERED)
+    show(view, copied)
+    click(view, "Regal Orb")
+
+    view.show_item(copied, {})
+
+    assert view.crafts.picked is None
+    assert view.outcomes.name.text() == STILL_ROLLS
+
+
+def test_pick_and_omens_are_gone_for_another_item(view: CraftView) -> None:
     show(view, amulet("Rare", LAYERED + FIRE))
     click(view, "Chaos Orb")
     omen(view, "Whittling").click()
 
     show(view, amulet("Rare", FIRE))
 
-    assert view.outcomes.name.text() == "Chaos Orb"
-    assert view.outcomes.omens.heading.text() == "Omens: Whittling"
-    assert levels(view) == ["removed"]
-
-
-def test_pick_that_doesnt_work_on_the_next_item_is_gone(view: CraftView) -> None:
-    show(view, amulet("Normal"))
-    click(view, "Orb of Transmutation")
-
-    show(view, amulet("Magic", LAYERED))
-
     assert view.crafts.picked is None
     assert view.outcomes.name.text() == STILL_ROLLS
+    click(view, "Chaos Orb")
+    assert view.outcomes.omens.heading.text() == "Omens"
 
 
 def test_shows_the_games_text_if_the_outcomes_arent_known(view: CraftView) -> None:

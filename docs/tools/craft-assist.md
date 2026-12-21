@@ -21,9 +21,12 @@ the details of its mods, and puts back the text that was on the clipboard before
 The panel opens next to the game's inventory if the item is on the right half of the
 screen, else next to the stash, and covers the screen's whole height. Nothing else of
 poetk shows meanwhile. Click next to the panel to close it, or press the hotkey of
-interactive mode. What you picked on it stays for the next time. You can resize it with
-the grip in its menu until poetk quits, and open the options of Craft assist with the
-gear there.
+interactive mode. You can resize it with the grip in its menu until poetk quits, and
+open the options of Craft assist with the gear there.
+
+If you read the same item again, the panel is as you left it, with the currency that you
+picked. Another item, or the same one after it changed, starts without a picked currency.
+Without an item under the mouse, the panel doesn't open.
 
 ```text
 Spirit Fletch
@@ -102,9 +105,8 @@ under their own headings, each with how likely it is to be one of them. A mod sh
 numbers that its tiers can roll together, from the worst to the best, and which tiers
 those are.
 
-What you picked stays when you read an item again, with its omens. So you can use the
-currency in the game, read the item, and see what the next one does. The omens also stay
-when you click a better or a worse version of the currency, to compare them.
+The picked omens stay when you click a better or a worse version of the currency, to
+compare them.
 
 Some currency and omens add or remove several mods at once, such as *Adds four of* for
 an Orb of Alchemy. Each chance is then the one that a mod is among them.

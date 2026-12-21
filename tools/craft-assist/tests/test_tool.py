@@ -9,7 +9,6 @@ from poetk_craft_assist.outcome_list import LIST_HEIGHT
 from poetk_craft_assist.panel import CraftView
 from poetk_craft_assist.tool import (
     NO_HOTKEY_HINT,
-    NOTHING_COPIED,
     OWN_SHORTCUT_HINT,
     CraftAssist,
     CraftAssistConfig,
@@ -188,13 +187,19 @@ def test_panel_says_why_it_shows_no_item(
     assert tool.view.isHidden()
 
 
-def test_without_an_item_the_panel_says_so(
+def test_without_an_item_the_panel_stays_closed(
     tester: ToolTester[CraftAssist], tool: CraftAssist, reader: FakeReader
 ) -> None:
+    reader.item = MAGIC_AMULET
+    tester.hotkeys.press("Ctrl+D")
+    tester.mode = OverlayMode.PASSIVE
+
+    reader.item = None
     tester.hotkeys.press("Ctrl+D")
 
-    assert tool.status.text() == NOTHING_COPIED
-    assert tool.panel.is_open
+    assert reader.reads == 2
+    assert not tool.panel.is_open
+    assert tester.mode is OverlayMode.PASSIVE
 
 
 def test_no_keys_are_pressed_in_other_programs(
@@ -262,11 +267,69 @@ def test_click_next_to_the_panel_closes_it(
 ) -> None:
     reader.item = MAGIC_AMULET
     tester.hotkeys.press("Ctrl+D")
-    tool.view.crafts.buttons[REGAL_ORB].click()
 
     tester.mode = OverlayMode.PASSIVE
+
     assert not tool.panel.is_open
 
+
+def test_same_item_shows_as_the_player_left_it(
+    tester: ToolTester[CraftAssist], tool: CraftAssist, reader: FakeReader
+) -> None:
+    reader.item = MAGIC_AMULET
     tester.hotkeys.press("Ctrl+D")
+    tool.view.crafts.buttons[REGAL_ORB].click()
+    mods = [row for section in tool.view.outcomes.list.sections for row in section.rows]
+    mod = next(row for row in mods if row.expandable)
+    mod.expanded = True
+    tester.mode = OverlayMode.PASSIVE
+    reader.item = None
+    tester.hotkeys.press("Ctrl+D")
+
+    reader.item = MAGIC_AMULET
+    tester.hotkeys.press("Ctrl+D")
+
     assert tool.panel.is_open
     assert tool.view.outcomes.name.text() == "Regal Orb"
+    assert mod.isVisibleTo(tool.view)
+    assert mod.expanded
+
+
+def test_changed_item_starts_without_a_pick(
+    tester: ToolTester[CraftAssist], tool: CraftAssist, reader: FakeReader
+) -> None:
+    reader.item = MAGIC_AMULET
+    tester.hotkeys.press("Ctrl+D")
+    tool.view.crafts.buttons[REGAL_ORB].click()
+    tester.mode = OverlayMode.PASSIVE
+
+    reader.item = MAGIC_AMULET.replace("16(15-20)", "17(15-20)")
+    tester.hotkeys.press("Ctrl+D")
+
+    assert tool.panel.is_open
+    assert tool.view.crafts.buttons[REGAL_ORB].isEnabled()
+    assert tool.view.crafts.picked is None
+
+
+def test_item_shows_again_after_something_else(
+    tester: ToolTester[CraftAssist], tool: CraftAssist, reader: FakeReader
+) -> None:
+    for item in (MAGIC_AMULET, "Not an item", MAGIC_AMULET):
+        reader.item = item
+        tester.hotkeys.press("Ctrl+D")
+
+    assert tool.status.isHidden()
+    assert not tool.view.isHidden()
+
+
+def test_same_item_replaces_the_message_about_a_new_hotkey(
+    tester: ToolTester[CraftAssist], tool: CraftAssist, reader: FakeReader
+) -> None:
+    reader.item = MAGIC_AMULET
+    tester.hotkeys.press("Ctrl+D")
+    tester.config = CraftAssistConfig(copy_hotkey="Ctrl+E")
+    assert not tool.status.isHidden()
+
+    tester.hotkeys.press("Ctrl+E")
+
+    assert tool.status.isHidden()

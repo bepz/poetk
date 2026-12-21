@@ -19,7 +19,6 @@ NO_HOTKEY_HINT = "Set a hotkey in the options to read an item."
 OWN_SHORTCUT_HINT = (
     f"Choose another hotkey than {COPY_SHORTCUT}: poetk presses that one in the game."
 )
-NOTHING_COPIED = "No item found. Hold the mouse over one in the game."
 
 
 class CraftAssistConfig(BaseModel):
@@ -36,7 +35,7 @@ class CraftAssist(Tool[CraftAssistConfig]):
     """Shows the item under the mouse when the player presses a hotkey.
 
     It shows on a temporary panel, which closes when the player clicks next to it.
-    What the player picked on it stays for the next item.
+    Reading the same item again shows it as the player left it.
     """
 
     name = "Craft assist"
@@ -51,6 +50,8 @@ class CraftAssist(Tool[CraftAssistConfig]):
         self.view = CraftView()
         self.panel.add_widget(self.view)
         self._copied: CopiedItem | None = None
+        self._text = ""
+        """What the game copied for the shown item."""
         self.context.on_league_changed(lambda _: self._show_item())
         self._reader = ItemReader(self._read)
         self._remove_hotkey: Callable[[], None] = lambda: None
@@ -87,25 +88,28 @@ class CraftAssist(Tool[CraftAssistConfig]):
             self._reader.read()
 
     def _read(self, text: str | None) -> None:
+        if text is None:
+            logger.info("The game copied no item.")
+            return
         self._show(text)
         self.panel.open()
 
-    def _show(self, text: str | None) -> None:
-        if text is None:
-            logger.info("The game copied no item.")
-            self.status.setText(NOTHING_COPIED)
-            self.status.show()
-            return
+    def _show(self, text: str) -> None:
         logger.info("Copied an item:\n%s", text)
+        if text == self._text:
+            self.status.hide()  # It may tell about a changed hotkey.
+            return
         try:
             self._copied = parse_item(text)
         except UnknownItemError as error:
             logger.info("Can't show the item: %s", error)
             self._copied = None
+            self._text = ""
             self.status.setText(str(error))
             self.status.show()
             self.view.hide()
             return
+        self._text = text
         self.status.hide()
         self._show_item()
 
