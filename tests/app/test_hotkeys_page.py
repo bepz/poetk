@@ -10,10 +10,13 @@ from pytestqt.qtbot import QtBot
 from poetk.app.hotkeys_page import (
     CUSTOM_GROUP,
     CUSTOM_HEADING,
+    MIN_LABEL_WIDTH,
     HotkeyGroup,
     HotkeysPage,
     hotkey_options,
 )
+from poetk.app.menus.config import CustomHotkey
+from poetk.app.menus.custom_hotkeys_editor import CustomHotkeysEditor
 from poetk.hotkeys import Hotkey
 
 ICON = Path(__file__).parents[2] / "src" / "poetk" / "icons" / "hotkey.svg"
@@ -197,3 +200,17 @@ def test_showing_a_group_unfolds_it(page: HotkeysPage) -> None:
     page.show_group("timer")
 
     assert not page.is_folded("timer")
+
+
+def test_custom_hotkeys_line_up_with_the_others(qtbot: QtBot) -> None:
+    custom = CustomHotkeysEditor([CustomHotkey(hotkey="F5")], [])
+    page = HotkeysPage([HotkeyGroup("timer", "Timer", None, TimerConfig())], custom)
+    qtbot.addWidget(page)
+    page.show()
+
+    def lefts() -> set[int]:
+        return {edit.mapTo(page, edit.rect().topLeft()).x() for edit in recorders(page)}
+
+    assert custom.label_width is not None
+    assert custom.label_width >= MIN_LABEL_WIDTH
+    qtbot.waitUntil(lambda: len(lefts()) == 1)  # Once the page is laid out again.

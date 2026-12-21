@@ -6,8 +6,7 @@ from pathlib import Path
 from typing import Any, override
 
 from pydantic import BaseModel
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QKeyEvent, QMouseEvent
+from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -18,6 +17,8 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import theme
+from poetk.app.clickable import Clickable
+from poetk.app.menus.custom_hotkeys_editor import LABEL_GAP, CustomHotkeysEditor
 from poetk.app.model_form import create_editor
 from poetk.hotkeys import HotkeyEditor
 from poetk.options import Editor, EditorContext, field_title, option_editor
@@ -26,6 +27,9 @@ from poetk.theme import ICON_SIZE
 CUSTOM_HEADING = "Custom hotkeys"
 CUSTOM_GROUP = "poetk.custom"
 """The key of the user's own hotkeys, for `HotkeysPage.show_group`."""
+
+MIN_LABEL_WIDTH = 120
+"""The narrowest the column of the labels gets, so that custom hotkeys show."""
 
 _ICONS = Path(__file__).parent.parent / "icons"
 CUSTOM_ICON = _ICONS / "hotkey.svg"
@@ -62,19 +66,15 @@ class HotkeyGroup:
     problem: str = ""
 
 
-class _Heading(QWidget):
+class _Heading(Clickable):
     """The heading of a group, which folds or unfolds the group when clicked.
 
     Folded, it sums up the group's hotkeys at its end.
     """
 
-    clicked = Signal()
-
     def __init__(self, title: str, icon: Path | None) -> None:
         super().__init__()
         self.setObjectName("groupHeading")
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setToolTip("Click to fold or unfold")
         self._chevron = QLabel()
         self.text = QLabel(title)
@@ -98,18 +98,6 @@ class _Heading(QWidget):
         self._chevron.setPixmap(theme.icon(chevron).pixmap(ICON_SIZE))
         self.summary.setText(summary)
         self.summary.setVisible(folded)
-
-    @override
-    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
-        if event.button() is Qt.MouseButton.LeftButton:
-            self.clicked.emit()
-
-    @override
-    def keyPressEvent(self, event: QKeyEvent) -> None:
-        if event.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            self.clicked.emit()
-        else:
-            super().keyPressEvent(event)
 
 
 @dataclass
@@ -149,6 +137,8 @@ class HotkeysPage(QScrollArea):
         self._grid = QGridLayout(self._content)
         self._grid.setContentsMargins(0, 0, 0, 0)
         self._grid.setColumnStretch(1, 1)
+        self._grid.setHorizontalSpacing(LABEL_GAP)
+        self._labels: list[QLabel] = []
         for group in groups:
             self._add_group(group)
         self._add_heading(CUSTOM_GROUP, CUSTOM_HEADING, CUSTOM_ICON)
@@ -172,6 +162,17 @@ class HotkeysPage(QScrollArea):
         group = self._groups.get(key)
         editors = group.editors if group else {}
         return {name: editor.value() for name, editor in editors.items()}
+
+    @override
+    def showEvent(self, event: QShowEvent) -> None:
+        # Only now are the labels in the font they show in.
+        width = max(
+            [MIN_LABEL_WIDTH, *(label.sizeHint().width() for label in self._labels)]
+        )
+        self._grid.setColumnMinimumWidth(0, width)
+        if isinstance(self.custom, CustomHotkeysEditor):
+            self.custom.label_width = width
+        super().showEvent(event)
 
     def is_folded(self, key: str) -> bool:
         """Whether the group ``key`` is folded."""
@@ -214,6 +215,7 @@ class HotkeysPage(QScrollArea):
             label.setToolTip(field.description or "")
             editor.widget.setToolTip(field.description or "")
             self._add_row(editor.widget, label)
+            self._labels.append(label)
             editors[name] = editor
 
     def _add_row(self, widget: QWidget, label: QLabel | None = None) -> None:

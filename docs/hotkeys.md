@@ -35,13 +35,16 @@ change it.
 ## Custom hotkeys
 
 Add hotkeys that do what an item of a [menu](menus.md) does, without opening a
-menu. The list shows your custom hotkeys, each with its keys and what it does:
+menu. Each custom hotkey is a row like those of the tools: what it does on the
+left, its keys on the right.
 
-- **New hotkey** (plus) adds one.
-- **Delete hotkey** (bin) removes the selected one.
+- **Add custom hotkey** adds one at the end. Press its keys right away, then
+  choose what it does.
+- **Delete custom hotkey** (bin), at the end of a row, removes that hotkey.
 
-Click a hotkey to edit it. Its **Hotkey** is the keys that you press, even while
-you play. Its **Action** is one of those of a [menu item](menus.md#what-an-item-does):
+Click what a hotkey does to edit it: its fields open below the row, and those
+of the other hotkeys close. Click it again to close them. Its **Action** is one
+of those of a [menu item](menus.md#what-an-item-does):
 
 - **Chat command** sends a text in a chat, like `/hideout` in the local chat.
 - **Paste text** pastes a text where you type, like a search in a stash.
@@ -49,7 +52,7 @@ you play. Its **Action** is one of those of a [menu item](menus.md#what-an-item-
 - A **hotkey of a tool**, such as *Speedrun Timer › Finish*, does what that
   hotkey does. You can so give it a second key.
 
-The **Label** is what the list shows instead of what the hotkey does. A hotkey
+The **Label** is what the row shows instead of what the hotkey does. A hotkey
 without keys, or without what its action needs, like the text of a chat
 command, does nothing.
 

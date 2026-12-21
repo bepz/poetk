@@ -55,10 +55,16 @@ _LOOKS = {
 """The icon and the tooltip of an item, by the kind of its action."""
 
 
+def look_of(action: MenuAction) -> tuple[Path, str]:
+    """The icon file of ``action``, and a tooltip that says what it does."""
+    icon, hint = _LOOKS[action.kind]
+    return ICONS / icon, hint
+
+
 def show_look(list_item: QListWidgetItem, item: MenuItem) -> None:
     """Give ``list_item`` the icon and tooltip of what ``item`` does."""
-    icon, hint = _LOOKS[item.action.kind]
-    list_item.setIcon(theme.icon(ICONS / icon))
+    icon, hint = look_of(item.action)
+    list_item.setIcon(theme.icon(icon))
     list_item.setToolTip(hint)
 
 

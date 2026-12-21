@@ -1085,18 +1085,16 @@ class TestHotkeys:
         hotkeys.add("F5", lambda: None)
         editor = self.custom(panel)
         editor.new.click()
-        editor.new.click()
-        editor.list.setCurrentRow(0)
         assert editor.current is not None
         self.press(editor.current, "F5")
         editor.current.fields.text.setText("/hideout")
-        editor.list.setCurrentRow(1)
+        editor.new.click()
         panel.show_page("General")
 
         click(panel, QDialogButtonBox.StandardButton.Ok)
         assert closes == []
         assert panel.page_titles[panel.pages.currentIndex()] == HOTKEYS_PAGE
-        assert editor.list.currentRow() == 0
+        assert editor.current is editor.editors[0]
         assert editor.current.problem.text() == "The shortcut 'F5' is already in use."
 
         click(panel, QDialogButtonBox.StandardButton.Ok)
