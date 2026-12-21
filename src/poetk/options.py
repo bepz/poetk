@@ -33,7 +33,7 @@ class Editor:
 
 @dataclass(frozen=True)
 class EditorContext:
-    """What poetk tells editors about the options they are part of."""
+    """What poetk tells an editor about its option and the options around it."""
 
     on_recording: Callable[[bool], None] = lambda recording: None
     """Call with `True` while the editor records keys, e.g. for a hotkey, so
@@ -41,6 +41,9 @@ class EditorContext:
 
     data_dir: Path | None = None
     """The data folder of the tool whose options these are, if any."""
+
+    default: Any = None
+    """The option's default, `None` if it has none."""
 
 
 @dataclass(frozen=True)

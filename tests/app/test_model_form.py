@@ -5,6 +5,7 @@ from typing import Annotated, override
 import pytest
 from pydantic import BaseModel, Field
 from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -74,6 +75,11 @@ def recorder(editor: Editor) -> QKeySequenceEdit:
     edit = editor.widget.findChild(QKeySequenceEdit)
     assert edit is not None
     return edit
+
+
+def reset(editor: Editor) -> QAction | None:
+    """The arrow of a hotkey editor that brings back the default, if it has one."""
+    return editor.widget.findChild(QAction, "resetHotkey")
 
 
 def warning(editor: Editor) -> QLabel:
@@ -486,6 +492,34 @@ class TestEditors:
         widget.editingFinished.emit()
 
         assert editor.value() is None
+
+    def test_changed_hotkey_can_be_reset_to_its_default(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["toggle_hotkey"], "S")
+        arrow = reset(editor)
+        assert arrow is not None
+        assert arrow.isVisible()
+        assert arrow.text() == "Reset to Ctrl+F1"
+
+        arrow.trigger()
+
+        assert editor.value() == "Ctrl+F1"
+        assert not arrow.isVisible()
+        assert warning(editor).isHidden()
+
+    def test_reset_shows_once_the_hotkey_changes(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["toggle_hotkey"], "Ctrl+F1")
+        arrow = reset(editor)
+        assert arrow is not None
+        assert not arrow.isVisible()
+
+        press(qtbot, recorder(editor), Qt.Key.Key_F8, Qt.KeyboardModifier.NoModifier)
+
+        assert arrow.isVisible()
+
+    def test_hotkey_without_a_default_has_no_reset(self, qtbot: QtBot) -> None:
+        editor = create_editor(Options.model_fields["finish_hotkey"], "Ctrl+F2")
+
+        assert reset(editor) is None
 
     def test_required_hotkey_cant_be_cleared(self, qtbot: QtBot) -> None:
         editor = create_editor(Options.model_fields["toggle_hotkey"], "Ctrl+F1")

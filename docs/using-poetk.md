@@ -113,7 +113,8 @@ General
     passive and interactive mode. Click the field and press the keys you
     want, such as ++ctrl+shift+space++. While a hotkey field has the focus,
     all of poetk's hotkeys are paused, so you can also press one that is
-    already set.
+    already set. Once you changed it, an arrow at the end of the field sets
+    it back to ++ctrl+shift+space++.
 
 One page per tool
 :   The options of each installed tool. The switch behind a tool's name

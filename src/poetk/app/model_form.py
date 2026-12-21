@@ -14,6 +14,7 @@ that: the field's default, or `None` for an optional field, whose
 """
 
 from collections.abc import Callable, Mapping, Set
+from dataclasses import replace
 from enum import Enum
 from pathlib import Path
 from typing import Any, get_args, get_origin
@@ -146,7 +147,10 @@ def create_editor(
     of what the field says it stands for.
     """
     annotation, optional = unwrap_optional(field.annotation)
-    context = context or EditorContext()
+    default = (
+        None if field.is_required() else field.get_default(call_default_factory=True)
+    )
+    context = replace(context or EditorContext(), default=default)
     custom = option_editor(field)
     if custom is not None:
         return custom.create(current, optional, context)
@@ -156,9 +160,6 @@ def create_editor(
         return _int_spinbox(field, current)
     if annotation is float:
         return _float_spinbox(field, current)
-    default = (
-        None if field.is_required() else field.get_default(call_default_factory=True)
-    )
     empty = None if optional else default
     gray = (
         _placeholder_text(field, empty, context)

@@ -8,15 +8,24 @@ reaches the game while poetk runs; see `Shortcut.blocks_typing`.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated, Any, override
 
 from pydantic import AfterValidator
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFocusEvent, QKeySequence
-from PySide6.QtWidgets import QKeySequenceEdit, QLabel, QVBoxLayout, QWidget
+from PySide6.QtGui import QAction, QFocusEvent, QKeySequence
+from PySide6.QtWidgets import (
+    QKeySequenceEdit,
+    QLabel,
+    QLineEdit,
+    QVBoxLayout,
+    QWidget,
+)
 
 from poetk import theme
 from poetk.options import Editor, EditorContext, OptionEditor
+
+_ICONS = Path(__file__).parent / "icons"
 
 # Modifier flags of the Win32 RegisterHotKey function.
 MOD_ALT = 0x1
@@ -124,7 +133,8 @@ class HotkeyEditor(OptionEditor):
         """A key recorder that rejects keys that can't be a hotkey.
 
         Below it, a warning shows while the hotkey blocks a key the game
-        needs, like a plain S.
+        needs, like a plain S. A hotkey with a default shows an arrow at the
+        end of the field while it is another, which brings the default back.
         """
         edit = _HotkeyEdit(current or "", context.on_recording)
         edit.setMaximumSequenceLength(1)
@@ -155,6 +165,25 @@ class HotkeyEditor(OptionEditor):
 
         edit.editingFinished.connect(check)
 
+        default = context.default or ""
+        if default:
+            reset = QAction(
+                theme.icon(_ICONS / "reset.svg"), f"Reset to {default}", edit
+            )
+            reset.setObjectName("resetHotkey")
+            _line_edit(edit).addAction(reset, QLineEdit.ActionPosition.TrailingPosition)
+
+            def reset_to_default() -> None:
+                edit.setKeySequence(QKeySequence(default))
+                check()
+
+            def show_reset() -> None:
+                reset.setVisible(_text(edit) != default)
+
+            reset.triggered.connect(reset_to_default)
+            edit.keySequenceChanged.connect(show_reset)
+            show_reset()
+
         widget = QWidget()
         layout = QVBoxLayout(widget)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -178,6 +207,13 @@ def is_usable(text: str) -> bool:
     except HotkeyError:
         return False
     return True
+
+
+def _line_edit(edit: QKeySequenceEdit) -> QLineEdit:
+    """The field in which ``edit`` shows the keys."""
+    line = edit.findChild(QLineEdit)
+    assert line is not None  # QKeySequenceEdit always has one.
+    return line
 
 
 def _text(edit: QKeySequenceEdit) -> str:
