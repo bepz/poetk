@@ -19,6 +19,7 @@ from poetk.app.menus.config import (
     UseHotkey,
 )
 from poetk.app.menus.page import (
+    BREADCRUMB_MARK,
     CHOOSE_MENU,
     NO_OTHER_MENU,
     ItemsEditor,
@@ -244,11 +245,32 @@ class TestToolHotkeys:
             "Chat command",
             "Paste text",
             "Open menu",
+            "",
             "Stats",
             "  Reset",
             "Timer",
             "  Finish",
         ]
+
+    def test_line_sets_the_hotkeys_apart(self, page: MenusPage) -> None:
+        picker = items(page).action
+        line = picker.findText("Open menu") + 1
+
+        assert picker.itemData(line, Qt.ItemDataRole.AccessibleDescriptionRole) == (
+            "separator"
+        )
+        flags = picker.model().flags(picker.model().index(line, 0))
+        assert Qt.ItemFlag.ItemIsEnabled not in flags
+
+    def test_chosen_hotkey_shows_after_its_tool(self, page: MenusPage) -> None:
+        picker = items(page).action
+        assert picker.shown_text == "Chat command"
+
+        choose(picker, "  Reset")
+
+        assert picker.shown_text == f"Stats {BREADCRUMB_MARK} Reset"
+        assert picker.currentText() == "  Reset"
+        assert not picker.grab().isNull()
 
     def test_chosen_hotkey_needs_no_other_field(self, page: MenusPage) -> None:
         editor = items(page)
@@ -268,8 +290,12 @@ class TestToolHotkeys:
         editor.list.setCurrentRow(1)
         assert editor.action.currentText() == "  Reset"
 
+        page.show_actions(ACTIONS[:1])
+        assert choices(editor.action)[-2:] == ["  Finish", "Reset (tool is off)"]
+
         page.show_actions([])
-        assert editor.action.currentText() == "Reset (tool is off)"
+        assert choices(editor.action)[-2:] == ["", "Reset (tool is off)"]
+        assert editor.action.shown_text == "Reset (tool is off)"
         assert editor.items[1] == RESET
 
         page.show_actions(ACTIONS)

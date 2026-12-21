@@ -62,8 +62,10 @@ Shows another one of your menus, see [Menus in menus](#menus-in-menus).
 
 ### Hotkeys of your tools
 
-Below these, the list has the hotkeys of all tools that are switched on, grouped
+Below a line, the list has the hotkeys of all tools that are switched on, grouped
 by tool, such as *Start/pause* of the [Speedrun Timer](tools/speedrun-timer.md).
+Once chosen, a hotkey shows after the name of its tool, as in *Speedrun Timer ›
+Start/pause*.
 They work without setting a key for them in the options: poetk doesn't press any
 key, but has the tool do the same thing.
 

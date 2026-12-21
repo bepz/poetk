@@ -3,9 +3,10 @@
 from collections.abc import Callable, Mapping, Sequence
 from itertools import groupby
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QPaintEvent
 from PySide6.QtWidgets import (
     QComboBox,
     QFormLayout,
@@ -15,6 +16,9 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QStackedWidget,
+    QStyle,
+    QStyleOptionComboBox,
+    QStylePainter,
     QVBoxLayout,
     QWidget,
 )
@@ -51,7 +55,11 @@ HOTKEY_HINT = (
 )
 
 _ICONS = Path(__file__).parents[2] / "icons"
+BREADCRUMB_MARK = "\u203a"  # A single right-pointing angle, as in the radial menus.
+
 _ITEM_ROLE = Qt.ItemDataRole.UserRole
+_BREADCRUMB_ROLE = Qt.ItemDataRole.UserRole + 1
+"""What the closed list shows for a hotkey: its tool, then its title."""
 
 _KINDS = {"chat": "Chat command", "paste": "Paste text", "menu": "Open menu"}
 """What an item can do besides using the hotkeys of the tools."""
@@ -66,7 +74,11 @@ _LOOKS = {
 
 
 class ActionPicker(GroupedComboBox):
-    """Chooses what an item does: one of `_KINDS`, or a hotkey of a tool."""
+    """Chooses what an item does: one of `_KINDS`, or a hotkey of a tool.
+
+    A line sets the hotkeys apart, grouped by tool. Once chosen, a hotkey
+    shows after the name of its tool, like a breadcrumb: *Stats*, an angle, *Reset*.
+    """
 
     def __init__(self, actions: Sequence[Action]) -> None:
         """Create a list that offers the hotkeys that do ``actions``."""
@@ -87,12 +99,32 @@ class ActionPicker(GroupedComboBox):
         self.clear()
         for kind, title in _KINDS.items():
             self.addItem(title, kind)
+        if self._actions:
+            self.insertSeparator(self.count())
         for tool, actions in groupby(self._actions, key=_tool):
             self.add_header(tool)
             for action in actions:
                 hotkey = UseHotkey(id=action.id, title=action.title)
                 self.addItem(f"  {action.title}", hotkey)
+                breadcrumb = f"{tool} {BREADCRUMB_MARK} {action.title}"
+                self.setItemData(self.count() - 1, breadcrumb, _BREADCRUMB_ROLE)
         self.setCurrentIndex(self._row_of(choice))
+
+    @property
+    def shown_text(self) -> str:
+        """What the closed list shows: the choice, a hotkey after its tool."""
+        breadcrumb = self.currentData(_BREADCRUMB_ROLE)
+        return self.currentText() if breadcrumb is None else breadcrumb
+
+    @override
+    def paintEvent(self, event: QPaintEvent) -> None:
+        """Draw the list like Qt does, but with `shown_text`."""
+        painter = QStylePainter(self)
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        option.currentText = self.shown_text
+        painter.drawComplexControl(QStyle.ComplexControl.CC_ComboBox, option)
+        painter.drawControl(QStyle.ControlElement.CE_ComboBoxLabel, option)
 
     def show_actions(self, actions: Sequence[Action]) -> None:
         """Offer the hotkeys that do ``actions``, and keep what is chosen."""
@@ -107,6 +139,8 @@ class ActionPicker(GroupedComboBox):
             offered = self.itemData(row)
             if isinstance(offered, UseHotkey) and offered.id == choice.id:
                 return row
+        if not self._actions:
+            self.insertSeparator(self.count())
         self.addItem(f"{choice.title} (tool is off)", choice)
         return self.count() - 1
 
