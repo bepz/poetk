@@ -22,7 +22,15 @@ from poetk import Tool, theme
 from poetk.app.application import Application
 from poetk.app.game_focus import GameFocus
 from poetk.app.global_config import GlobalConfig
-from poetk.app.menus.config import ChatCommand, Menu, MenuItem, MenusConfig
+from poetk.app.menus import runner
+from poetk.app.menus.config import (
+    ChatCommand,
+    CustomHotkey,
+    CustomHotkeysConfig,
+    Menu,
+    MenuItem,
+    MenusConfig,
+)
 from poetk.app.model_form import ModelForm
 from poetk.app.startup_notice import StartupNotice
 from poetk.app.theme_tiles import ThemeTiles
@@ -292,6 +300,38 @@ class TestMenus:
 
         assert messages == [
             "The saved options of Menus are invalid. Open the options to fix them."
+        ]
+
+
+class TestCustomHotkeys:
+    def test_saved_hotkey_writes_into_the_chat(
+        self,
+        make_app: Any,
+        config_path: Path,
+        hotkey_backends: list[FakeHotkeyBackend],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        sent: list[str] = []
+        monkeypatch.setattr(runner, "send_to_chat", sent.append)
+        hotkey = CustomHotkey(hotkey="F5", action=ChatCommand(text="/hideout"))
+        config = CustomHotkeysConfig(hotkeys=[hotkey])
+        config_path.write_text(json.dumps({"hotkeys": config.model_dump(mode="json")}))
+        app = make_app()
+        app.start()
+
+        hotkey_backends[0].press("F5")
+
+        assert sent == ["/hideout"]
+
+    def test_invalid_hotkeys_are_reported(
+        self, make_app: Any, config_path: Path, messages: list[str]
+    ) -> None:
+        config_path.write_text(json.dumps({"hotkeys": {"hotkeys": "none"}}))
+
+        make_app().start()
+
+        assert messages == [
+            "The saved options of Hotkeys are invalid. Open the options to fix them."
         ]
 
 
@@ -608,7 +648,13 @@ class TestWhileRunning:
 
         assert app.overlay.options_visible
         assert app.options.window() is app.overlay.window
-        assert app.options.page_titles == ["General", "Menus", "Counter", "About"]
+        assert app.options.page_titles == [
+            "General",
+            "Menus",
+            "Hotkeys",
+            "Counter",
+            "About",
+        ]
 
     def test_recording_a_hotkey_pauses_the_hotkeys(
         self,

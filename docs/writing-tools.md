@@ -109,8 +109,9 @@ class NotesConfig(BaseModel):
     character: Annotated[str | None, Placeholder("Every character")] = None
 ```
 
-Hotkeys are listed last, under a *Hotkeys* heading. To list other options
-together under a heading of their own, give each a `Group`:
+Hotkeys are listed on the *Hotkeys* page of the options, under the tool's
+name, and its page links to them. To list other options together under a
+heading of their own, give each a `Group`:
 
 ```python
 from poetk import Group
@@ -582,7 +583,7 @@ except HotkeyError as error:
 
 A shortcut is modifiers plus a letter, digit, `Space`, or `F1` to `F24`.
 Let the user choose it with a `Hotkey` option: the options list hotkeys
-under their own heading and record them as the user presses the keys,
+on their own page and record them as the user presses the keys,
 and warn when a hotkey would take a key from the game, like a plain `S`.
 
 ```python

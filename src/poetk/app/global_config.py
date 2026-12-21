@@ -63,7 +63,7 @@ class GlobalConfig(BaseModel):
         title="Start with Windows",
         description="Start poetk when you sign in to Windows.",
     )
-    # Listed under their own heading, before the hotkeys.
+    # Listed under their own heading, after the other options.
     check_for_updates: Annotated[bool, Group("Updates")] = Field(
         default=True,
         title="Check for updates",

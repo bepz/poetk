@@ -107,7 +107,7 @@ interactive mode, the panel has controls to fix that:
 Next to them, the **pencil** (*Edit route*) opens the editor.
 
 To move a step while you play, without switching modes, set the *Next step*
-and *Previous step* hotkeys in the options.
+and *Previous step* hotkeys on the [*Hotkeys*](../hotkeys.md) page of the options.
 
 ### Level notes
 
@@ -167,9 +167,14 @@ notes while you play.
 | **Upcoming steps**      | How many of the following steps to list, from 0 to 10.       |
 | **Character**           | Only this character's level-ups count. Leave it empty to count every level-up in your area, party members' included. |
 | **XP warning**          | Warn when the zone gives less experience. On by default.     |
-| **Next step**           | A hotkey that moves on to the next step.                     |
-| **Previous step**       | A hotkey that goes back to the previous step.                |
-| **Dismiss level notes** | A hotkey that hides the level notes shown.                   |
+
+On the [*Hotkeys*](../hotkeys.md) page, under *Campaign Guide*:
+
+| Hotkey                  | Meaning                                                      |
+| ----------------------- | ------------------------------------------------------------ |
+| **Next step**           | Moves on to the next step.                                   |
+| **Previous step**       | Goes back to the previous step.                              |
+| **Dismiss level notes** | Hides the level notes shown.                                 |
 
 If a hotkey is already in use, the panel says so below the notes.
 

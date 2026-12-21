@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from pydantic import BaseModel, Field
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QPushButton,
     QSlider,
+    QSpinBox,
     QWidget,
 )
 from pytestqt.qtbot import QtBot
@@ -24,20 +26,29 @@ from poetk.actions import Action
 from poetk.app.autostart import CANT_START_WITH_WINDOWS
 from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.app.hotkey import GlobalHotkeys
+from poetk.app.hotkeys_page import CUSTOM_HEADING, HotkeysPage
 from poetk.app.menus.config import (
+    HOTKEYS_SECTION,
     MENUS_SECTION,
     ChatCommand,
+    CustomHotkey,
+    CustomHotkeysConfig,
     Menu,
     MenuItem,
     MenusConfig,
 )
+from poetk.app.menus.custom_hotkeys import CustomHotkeys
+from poetk.app.menus.custom_hotkeys_editor import CustomHotkeysEditor
 from poetk.app.menus.item_fields import ActionPicker
 from poetk.app.menus.page import MenusPage
 from poetk.app.menus.runner import Menus
 from poetk.app.model_form import ModelForm
 from poetk.app.options_panel import (
     ENABLE_HINT,
+    FIX_GENERAL_FIRST,
     GGG_NOTICE,
+    HOTKEYS_LINK,
+    HOTKEYS_PAGE,
     LICENSE_NOTICE,
     LOCKED_HINT,
     NO_CLIENT_LOG,
@@ -54,9 +65,10 @@ from poetk.config import (
     ConfigStore,
     Resolution,
 )
+from poetk.hotkeys import Hotkey
 from poetk.overlay import Overlay
 from poetk.state import StateFile
-from tests.app.conftest import FakeReleases
+from tests.app.conftest import CounterTool, FakeReleases
 
 type Resolved = list[tuple[ConfigSection[Any], Resolution]]
 
@@ -94,6 +106,14 @@ def menus(
 
 
 @pytest.fixture
+def custom_hotkeys(
+    config_store: ConfigStore, hotkeys: GlobalHotkeys, menus: Menus
+) -> CustomHotkeys:
+    section = config_store.register(HOTKEYS_SECTION, CustomHotkeysConfig)
+    return CustomHotkeys(section, hotkeys, menus)
+
+
+@pytest.fixture
 def resolved() -> Resolved:
     return []
 
@@ -103,6 +123,7 @@ def make_panel(
     qtbot: QtBot,
     global_config: ConfigSection[GlobalConfig],
     menus: Menus,
+    custom_hotkeys: CustomHotkeys,
     resolved: Resolved,
 ) -> Any:
     def make(tools: ToolManager) -> OptionsPanel:
@@ -110,7 +131,7 @@ def make_panel(
             resolved.append((section, resolution))
             section.resolve(resolution)
 
-        panel = OptionsPanel(global_config, tools, menus, resolve)
+        panel = OptionsPanel(global_config, tools, menus, custom_hotkeys, resolve)
         qtbot.addWidget(panel)
         panel.refresh()
         return panel
@@ -173,7 +194,7 @@ def texts(page: QWidget) -> str:
 
 
 def test_has_general_tool_and_about_pages(panel: OptionsPanel) -> None:
-    assert panel.page_titles == ["General", "Menus", "Counter", "About"]
+    assert panel.page_titles == ["General", "Menus", "Hotkeys", "Counter", "About"]
 
 
 def test_only_tool_pages_are_marked_as_such(panel: OptionsPanel) -> None:
@@ -193,7 +214,7 @@ def test_lines_set_the_tools_apart(panel: OptionsPanel) -> None:
 
     entries = ["---" if row.data(SEPARATOR_ROLE) else row.text() for row in rows]
 
-    assert entries == ["General", "Menus", "---", "Counter", "---", "About"]
+    assert entries == ["General", "Menus", "Hotkeys", "---", "Counter", "---", "About"]
     separators = [row for row in rows if row.data(SEPARATOR_ROLE)]
     assert all(row.flags() == Qt.ItemFlag.NoItemFlags for row in separators)
 
@@ -337,7 +358,7 @@ def test_options_line_up_with_the_page_heading(
 UPDATE_OPTIONS = ["check_for_updates", "update_check_interval"]
 
 
-def test_update_options_have_a_heading_before_the_hotkeys(panel: OptionsPanel) -> None:
+def test_update_options_have_their_own_heading(panel: OptionsPanel) -> None:
     form = find(panel.show_page("General"), ModelForm)
     layout = form.layout()
     assert isinstance(layout, QFormLayout)
@@ -354,7 +375,7 @@ def test_update_options_have_a_heading_before_the_hotkeys(panel: OptionsPanel) -
         "Check for updates",
         "Check interval (minutes)",
     ]
-    assert labels.index("Hotkeys") > updates
+    assert "Hotkeys" not in labels  # They are on their own page.
 
 
 def test_general_page_can_check_for_updates(
@@ -362,12 +383,18 @@ def test_general_page_can_check_for_updates(
     global_config: ConfigSection[GlobalConfig],
     tools: ToolManager,
     menus: Menus,
+    custom_hotkeys: CustomHotkeys,
     releases: FakeReleases,
     tmp_path: Path,
 ) -> None:
     updater = Updater(releases, StateFile(tmp_path / "updates.json", UpdateState))
     panel = OptionsPanel(
-        global_config, tools, menus, lambda section, resolution: None, updater=updater
+        global_config,
+        tools,
+        menus,
+        custom_hotkeys,
+        lambda section, resolution: None,
+        updater=updater,
     )
     qtbot.addWidget(panel)
     panel.refresh()
@@ -399,11 +426,13 @@ def test_start_with_windows_can_be_changed_if_poetk_can_start_with_windows(
     global_config: ConfigSection[GlobalConfig],
     tools: ToolManager,
     menus: Menus,
+    custom_hotkeys: CustomHotkeys,
 ) -> None:
     panel = OptionsPanel(
         global_config,
         tools,
         menus,
+        custom_hotkeys,
         lambda section, resolution: None,
         can_start_with_windows=True,
     )
@@ -525,6 +554,7 @@ def test_empty_client_log_path_shows_the_detected_log(
     global_config: ConfigSection[GlobalConfig],
     tools: ToolManager,
     menus: Menus,
+    custom_hotkeys: CustomHotkeys,
     tmp_path: Path,
 ) -> None:
     detected = tmp_path / "Client.txt"
@@ -532,6 +562,7 @@ def test_empty_client_log_path_shows_the_detected_log(
         global_config,
         tools,
         menus,
+        custom_hotkeys,
         lambda section, resolution: None,
         detect_client_log=lambda: detected,
     )
@@ -586,7 +617,13 @@ def test_tool_without_options_says_so(
 
     set_enabled(panel, "plain", False)
 
-    assert panel.page_titles == ["General", "Menus", "Without options", "About"]
+    assert panel.page_titles == [
+        "General",
+        "Menus",
+        "Hotkeys",
+        "Without options",
+        "About",
+    ]
     assert NO_OPTIONS in texts(panel.show_page("Without options"))
     assert panel.apply()
 
@@ -625,9 +662,12 @@ def test_apply_before_refresh_saves_nothing(
     global_config: ConfigSection[GlobalConfig],
     tools: ToolManager,
     menus: Menus,
+    custom_hotkeys: CustomHotkeys,
     config_store: ConfigStore,
 ) -> None:
-    panel = OptionsPanel(global_config, tools, menus, lambda section, resolution: None)
+    panel = OptionsPanel(
+        global_config, tools, menus, custom_hotkeys, lambda section, resolution: None
+    )
     qtbot.addWidget(panel)
 
     assert panel.apply()
@@ -759,7 +799,13 @@ class TestMenus:
     MAIN = Menu(id="main", name="Main", items=[MenuItem(action=ChatCommand(text="hi"))])
 
     @pytest.fixture
-    def panel(self, make_panel: Any, tools: ToolManager, menus: Menus) -> OptionsPanel:
+    def panel(
+        self,
+        make_panel: Any,
+        tools: ToolManager,
+        menus: Menus,
+        custom_hotkeys: CustomHotkeys,
+    ) -> OptionsPanel:
         """A panel that shows the page of the menus, with one menu."""
         menus.section.update(MenusConfig(menus=[self.MAIN]))
         panel: OptionsPanel = make_panel(tools)
@@ -799,9 +845,14 @@ class TestMenus:
         global_config: ConfigSection[GlobalConfig],
         tools: ToolManager,
         menus: Menus,
+        custom_hotkeys: CustomHotkeys,
     ) -> None:
         panel = OptionsPanel(
-            global_config, tools, menus, lambda section, resolution: None
+            global_config,
+            tools,
+            menus,
+            custom_hotkeys,
+            lambda section, resolution: None,
         )
         qtbot.addWidget(panel)
 
@@ -833,6 +884,7 @@ class TestMenus:
         panel: OptionsPanel,
         global_config: ConfigSection[GlobalConfig],
         menus: Menus,
+        custom_hotkeys: CustomHotkeys,
         hotkeys: GlobalHotkeys,
     ) -> None:
         remove = hotkeys.add("F2", lambda: None)
@@ -845,7 +897,11 @@ class TestMenus:
         assert menus.hotkey_problems == {}
 
     def test_invalid_menus_can_be_resolved(
-        self, make_panel: Any, tools: ToolManager, menus: Menus
+        self,
+        make_panel: Any,
+        tools: ToolManager,
+        menus: Menus,
+        custom_hotkeys: CustomHotkeys,
     ) -> None:
         menus.section.store.path.write_text(json.dumps({"menus": {"menus": "none"}}))
         menus.section.store.load()
@@ -857,3 +913,252 @@ class TestMenus:
 
         assert menus.section.is_valid
         assert current_page(panel).findChild(MenusPage) is not None
+
+
+class TimerConfig(BaseModel):
+    split: Hotkey = Field(default="F1", title="Split")
+    laps: int = 3
+
+
+class TimerTool(Tool[TimerConfig]):
+    name = "Timer"
+    config_model = TimerConfig
+
+    def start(self) -> None:
+        pass
+
+
+class KeysConfig(BaseModel):
+    """Options that are hotkeys only."""
+
+    go: Hotkey = "F3"
+
+
+class KeysTool(Tool[KeysConfig]):
+    name = "Keys"
+    config_model = KeysConfig
+
+    def start(self) -> None:
+        pass
+
+
+class TestHotkeys:
+    @pytest.fixture
+    def tools(
+        self,
+        config_store: ConfigStore,
+        client_log: ClientLog,
+        overlay: Overlay,
+        tool_data_root: Path,
+    ) -> ToolManager:
+        tools = {"counter": CounterTool, "timer": TimerTool, "keys": KeysTool}
+        return ToolManager(config_store, client_log, overlay, tools, tool_data_root)
+
+    @staticmethod
+    def hotkeys_page(panel: OptionsPanel) -> HotkeysPage:
+        panel.show_page(HOTKEYS_PAGE)
+        assert panel.hotkeys_page is not None
+        return panel.hotkeys_page
+
+    @staticmethod
+    def custom(panel: OptionsPanel) -> CustomHotkeysEditor:
+        editor = TestHotkeys.hotkeys_page(panel).custom
+        assert isinstance(editor, CustomHotkeysEditor)
+        return editor
+
+    @staticmethod
+    def press(page: QWidget, keys: str, row: int = 0) -> None:
+        page.findChildren(QKeySequenceEdit)[row].setKeySequence(QKeySequence(keys))
+
+    @staticmethod
+    def follow_link(page: QWidget) -> None:
+        link = next(
+            label for label in page.findChildren(QLabel) if label.text() == HOTKEYS_LINK
+        )
+        link.linkActivated.emit("hotkeys")
+
+    def test_lists_the_hotkeys_of_poetk_and_the_tools(
+        self, panel: OptionsPanel
+    ) -> None:
+        page = self.hotkeys_page(panel)
+
+        assert page.group_titles == ["poetk", "Timer", "Keys", CUSTOM_HEADING]
+        assert "Toggle interactive mode" in texts(page)
+
+    @pytest.mark.parametrize(
+        ("title", "key"), [("General", GLOBAL_SECTION), ("Timer", "timer")]
+    )
+    def test_pages_link_to_their_hotkeys(
+        self, panel: OptionsPanel, title: str, key: str
+    ) -> None:
+        page = panel.show_page(title)
+        assert page.findChild(QKeySequenceEdit) is None
+
+        self.follow_link(page)
+
+        assert panel.page_titles[panel.pages.currentIndex()] == HOTKEYS_PAGE
+
+    def test_page_of_a_tool_with_only_hotkeys_links_to_them(
+        self, panel: OptionsPanel
+    ) -> None:
+        page = panel.show_page("Keys")
+
+        assert page.findChild(ModelForm) is None
+        assert HOTKEYS_LINK in texts(page)
+
+    def test_hotkeys_are_saved_with_the_options(
+        self,
+        panel: OptionsPanel,
+        tools: ToolManager,
+        global_config: ConfigSection[GlobalConfig],
+    ) -> None:
+        find(panel.show_page("Timer"), QSpinBox).setValue(5)
+        page = self.hotkeys_page(panel)
+        self.press(page, "Ctrl+F9", row=0)
+        self.press(page, "F6", row=1)
+        self.press(page, "F7", row=2)
+
+        assert panel.apply()
+
+        assert global_config.value.toggle_shortcut == "Ctrl+F9"
+        assert tools.sections["timer"].value == TimerConfig(split="F6", laps=5)
+        assert tools.sections["keys"].value == KeysConfig(go="F7")
+
+    def test_custom_hotkeys_are_saved(
+        self, panel: OptionsPanel, custom_hotkeys: CustomHotkeys
+    ) -> None:
+        editor = self.custom(panel)
+        editor.new.click()
+        assert editor.current is not None
+        self.press(editor.current, "F5")
+        editor.current.fields.text.setText("/hideout")
+        editor.current.fields.text.textEdited.emit("/hideout")
+
+        assert panel.apply()
+
+        [hotkey] = custom_hotkeys.section.value.hotkeys
+        assert hotkey.hotkey == "F5"
+        assert hotkey.action == ChatCommand(text="/hideout")
+
+    def test_invalid_options_say_where_to_fix_them(
+        self, make_panel: Any, tools: ToolManager, config_store: ConfigStore
+    ) -> None:
+        config_store.path.write_text(
+            json.dumps(
+                {
+                    "poetk": {"overlay_opacity": 5},
+                    "tools": {"timer": {"laps": "x"}},
+                }
+            )
+        )
+        config_store.load()
+        panel = make_panel(tools)
+
+        page = self.hotkeys_page(panel)
+
+        assert FIX_GENERAL_FIRST in texts(page)
+        assert "Fix the options of Timer on its page" in texts(page)
+        assert panel.apply()
+        assert "Keys" in page.group_titles
+
+    def test_invalid_custom_hotkeys_can_be_resolved(
+        self, make_panel: Any, tools: ToolManager, custom_hotkeys: CustomHotkeys
+    ) -> None:
+        store = custom_hotkeys.section.store
+        store.path.write_text(json.dumps({"hotkeys": {"hotkeys": "none"}}))
+        store.load()
+        panel = make_panel(tools)
+        page = panel.show_page(HOTKEYS_PAGE)
+        assert page.findChild(CustomHotkeysEditor) is None
+
+        button(page, "Reset to defaults").click()
+
+        assert custom_hotkeys.section.is_valid
+        assert current_page(panel).findChild(CustomHotkeysEditor) is not None
+
+    def test_ok_shows_once_that_a_custom_hotkey_is_in_use(
+        self,
+        panel: OptionsPanel,
+        hotkeys: GlobalHotkeys,
+        closes: list[None],
+    ) -> None:
+        hotkeys.add("F5", lambda: None)
+        editor = self.custom(panel)
+        editor.new.click()
+        editor.new.click()
+        editor.list.setCurrentRow(0)
+        assert editor.current is not None
+        self.press(editor.current, "F5")
+        editor.current.fields.text.setText("/hideout")
+        editor.list.setCurrentRow(1)
+        panel.show_page("General")
+
+        click(panel, QDialogButtonBox.StandardButton.Ok)
+        assert closes == []
+        assert panel.page_titles[panel.pages.currentIndex()] == HOTKEYS_PAGE
+        assert editor.list.currentRow() == 0
+        assert editor.current.problem.text() == "The shortcut 'F5' is already in use."
+
+        click(panel, QDialogButtonBox.StandardButton.Ok)
+        assert closes == [None]
+
+    def test_custom_hotkey_that_another_option_lets_go_of_works_right_away(
+        self,
+        panel: OptionsPanel,
+        global_config: ConfigSection[GlobalConfig],
+        custom_hotkeys: CustomHotkeys,
+        hotkeys: GlobalHotkeys,
+    ) -> None:
+        remove = hotkeys.add("F5", lambda: None)
+        global_config.on_change(lambda config: remove())
+        custom_hotkeys.section.update(
+            CustomHotkeysConfig(
+                hotkeys=[CustomHotkey(hotkey="F5", action=ChatCommand(text="/hideout"))]
+            )
+        )
+        assert custom_hotkeys.hotkey_problems
+        find(panel.show_page("General"), QSlider).setValue(50)
+
+        assert panel.apply()
+
+        assert custom_hotkeys.hotkey_problems == {}
+
+    def test_offers_the_hotkeys_of_tools_that_start(
+        self, panel: OptionsPanel, tools: ToolManager
+    ) -> None:
+        editor = self.custom(panel)
+        editor.new.click()
+        picker = editor.findChild(ActionPicker)
+        assert picker is not None
+
+        tools.actions.add(Action("stats.reset", "Stats", "Reset", lambda: None))
+
+        assert picker.findText("  Reset") != -1
+
+    def test_offers_the_menus_as_they_are_edited(
+        self, panel: OptionsPanel, menus: Menus
+    ) -> None:
+        menus_page = find(panel.show_page("Menus"), MenusPage)
+        menus_page.new.click()
+        assert menus_page.current is not None
+        menus_page.current.name.setText("Trade")
+        menus_page.current.name.textEdited.emit("Trade")
+        editor = self.custom(panel)
+        editor.new.click()
+        assert editor.current is not None
+        menu = editor.current.fields.menu
+
+        assert menu.findText("Trade") != -1
+
+    def test_offers_the_saved_menus_while_they_are_invalid(
+        self, make_panel: Any, tools: ToolManager, menus: Menus
+    ) -> None:
+        menus.section.store.path.write_text(json.dumps({"menus": {"menus": "none"}}))
+        menus.section.store.load()
+        panel = make_panel(tools)
+
+        editor = self.custom(panel)
+        editor.new.click()
+        assert editor.current is not None
+
+        assert editor.current.fields.menu.count() == 0

@@ -182,3 +182,21 @@ class MenusConfig(BaseModel):
     def menu(self, id: str | None) -> Menu | None:
         """The menu with ``id``, if there still is one."""
         return next((menu for menu in self.menus if menu.id == id), None)
+
+
+HOTKEYS_SECTION = "hotkeys"
+
+
+class CustomHotkey(MenuItem):
+    """A hotkey that the user added, which does what an item of a menu does."""
+
+    id: str = Field(default_factory=lambda: uuid4().hex)
+    """Tells the hotkeys apart, e.g. to say which one is in use."""
+
+    hotkey: Hotkey | None = None
+
+
+class CustomHotkeysConfig(BaseModel):
+    """All hotkeys that the user added."""
+
+    hotkeys: list[CustomHotkey] = Field(default_factory=list)

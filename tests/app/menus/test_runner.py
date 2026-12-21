@@ -62,9 +62,19 @@ def stop_stats(actions: Actions, runs: list[str]) -> Callable[[], None]:
 
 
 @pytest.fixture
-def menus(config_store: ConfigStore, overlay: Overlay, actions: Actions) -> Menus:
+def hotkeys() -> GlobalHotkeys:
+    return GlobalHotkeys()
+
+
+@pytest.fixture
+def menus(
+    config_store: ConfigStore,
+    overlay: Overlay,
+    hotkeys: GlobalHotkeys,
+    actions: Actions,
+) -> Menus:
     section = config_store.register(MENUS_SECTION, MenusConfig)
-    menus = Menus(section, overlay, GlobalHotkeys(), actions)
+    menus = Menus(section, overlay, hotkeys, actions)
     menus.start()
     return menus
 
@@ -241,10 +251,11 @@ class TestHotkeys:
     def test_hotkey_in_use_is_reported_until_it_is_free(
         self,
         menus: Menus,
+        hotkeys: GlobalHotkeys,
         windows: FakeHotkeyBackend,
         caplog: pytest.LogCaptureFixture,
     ) -> None:
-        remove = menus._hotkeys.add("F2", lambda: None)
+        remove = hotkeys.add("F2", lambda: None)
         menu = Menu(name="Main", hotkey="F2")
 
         with caplog.at_level(logging.WARNING):

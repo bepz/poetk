@@ -72,12 +72,8 @@ again. It works while you play, even though the game has focus. Hiding works
 like the eye button in a panel's menu, which hides only that panel. If some
 note panels are hidden and others aren't, the hotkey hides all of them.
 
-To set the hotkey, click its field under *Hotkeys* in the options and press
-the keys, such as ++ctrl+f5++: a letter, digit, ++space++ or one of ++f1++
-to ++f24++, usually with modifiers. A letter, digit or ++space++ without a
-modifier works too, but then the game no longer gets that key while poetk
-runs, not even in chat; the field warns about that. Keys that can't be a
-hotkey leave the field as it was. The × clears it.
+Set the hotkey on the [*Hotkeys*](../hotkeys.md) page of the options, such as
+++ctrl+f5++.
 
 If the hotkey can't be set, for example because another program or poetk's
 *Toggle interactive mode* hotkey already uses it, the editor says so.
@@ -103,7 +99,7 @@ and the note in the editor, also across restarts.
 | ---------------- | ------------------------------------------------------------------- |
 | **Notes folder** | Where notes are kept. Empty: the `notes` folder in poetk's data.    |
 
-Under *Hotkeys*:
+On the [*Hotkeys*](../hotkeys.md) page, under *Notes*:
 
 | Hotkey        | Meaning                                       |
 | ------------- | --------------------------------------------- |

@@ -26,7 +26,7 @@ hour.
 ### Hotkeys
 
 To control the timer without switching to interactive mode, set hotkeys
-under *Hotkeys* in the options: *Start/pause* starts, pauses and resumes the
+on the [*Hotkeys*](../hotkeys.md) page of the options: *Start/pause* starts, pauses and resumes the
 run, and *Finish* finishes it. They work while you play, even though the
 game has focus.
 
@@ -132,7 +132,7 @@ when you're back in the game.
 | **Finish zone**    | The zone that finishes the run.                                   |
 | **Runs folder**    | Where runs are saved. Empty: the `runs` folder in poetk's data.   |
 
-Under *Hotkeys*:
+On the [*Hotkeys*](../hotkeys.md) page, under *Speedrun Timer*:
 
 | Hotkey          | Meaning                                         |
 | --------------- | ----------------------------------------------- |

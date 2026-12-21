@@ -48,6 +48,8 @@ whenever the game is in front.
   what to do when something doesn't work.
 - [Menus](menus.md): make menus that open around the mouse, for chat
   commands, texts and your tools' hotkeys.
+- [Hotkeys](hotkeys.md): set all hotkeys in one place, and add your own, like
+  ++f5++ for `/hideout`.
 - [Writing tools](writing-tools.md): build your own tool, step by step along
   the example tool that ships with poetk.
 - [Built-in tools](tools/index.md): the tools that come with poetk:

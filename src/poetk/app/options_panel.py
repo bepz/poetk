@@ -1,6 +1,6 @@
 """The central options panel with global and tool-specific options."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any, override
@@ -35,8 +35,16 @@ from PySide6.QtWidgets import (
 
 from poetk import theme
 from poetk.app.autostart import CANT_START_WITH_WINDOWS
-from poetk.app.global_config import GlobalConfig
-from poetk.app.menus.config import MenusConfig
+from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
+from poetk.app.hotkeys_page import (
+    CUSTOM_GROUP,
+    HotkeyGroup,
+    HotkeysPage,
+    hotkey_options,
+)
+from poetk.app.menus.config import CustomHotkeysConfig, MenusConfig
+from poetk.app.menus.custom_hotkeys import CustomHotkeys
+from poetk.app.menus.custom_hotkeys_editor import CustomHotkeysEditor
 from poetk.app.menus.page import MenusPage
 from poetk.app.menus.runner import Menus
 from poetk.app.model_form import ModelForm
@@ -74,12 +82,21 @@ _ICON_GAP = 6
 _ICONS = Path(__file__).parent.parent / "icons"
 GENERAL_ICON = _ICONS / "sliders.svg"
 MENUS_ICON = _ICONS / "menus.svg"
+HOTKEYS_ICON = _ICONS / "hotkey.svg"
 ABOUT_ICON = _ICONS / "info.svg"
 _SEPARATOR_HEIGHT = 13
 _SEPARATOR_ALPHA = 100
 
 MENUS_PAGE = "Menus"
 """The title of the page with the user's menus."""
+
+HOTKEYS_PAGE = "Hotkeys"
+"""The title of the page with the hotkeys of poetk and the tools, and the user's."""
+
+HOTKEYS_LINK = 'Set the hotkeys on the <a href="hotkeys">Hotkeys</a> page.'
+"""Shown on the pages whose hotkeys the Hotkeys page lists."""
+
+FIX_GENERAL_FIRST = "Fix poetk's options on the General page to set its hotkeys."
 
 ENABLE_HINT = "Switch on to enable the tool, off to disable it."
 LOCKED_HINT = "Fix poetk's options on the General page to enable or disable tools."
@@ -208,9 +225,10 @@ class _PageListDelegate(QStyledItemDelegate):
 class OptionsPanel(QWidget):
     """Options on pages that the user picks from a list on the left.
 
-    The pages are *General* for poetk itself, *Menus* for the user's menus, one
-    page for each tool, and *About*. A switch behind each tool's entry enables
-    or disables it. Changes are validated and saved on OK or Apply. A page whose
+    The pages are *General* for poetk itself, *Menus* for the user's menus,
+    *Hotkeys* for the hotkeys of poetk and every tool and those the user adds,
+    one page for each tool, and *About*. A switch behind each tool's entry
+    enables or disables it. Changes are validated and saved on OK or Apply. A page whose
     saved options are invalid shows the problems and offers to resolve them.
     """
 
@@ -228,6 +246,7 @@ class OptionsPanel(QWidget):
         global_config: ConfigSection[GlobalConfig],
         tools: ToolManager,
         menus: Menus,
+        custom_hotkeys: CustomHotkeys,
         resolve: Resolve,
         on_recording: Callable[[bool], None] = lambda recording: None,
         detect_client_log: Callable[[], Path | None] = lambda: None,
@@ -253,6 +272,7 @@ class OptionsPanel(QWidget):
         self._global_config = global_config
         self._tools = tools
         self._menus = menus
+        self._custom_hotkeys = custom_hotkeys
         self._resolve = resolve
 
         self.navigation = QListWidget()
@@ -291,6 +311,8 @@ class OptionsPanel(QWidget):
 
         self._general_form: ModelForm | None = None
         self._menus_page: MenusPage | None = None
+        self._hotkeys_page: HotkeysPage | None = None
+        self._custom_editor: CustomHotkeysEditor | None = None
         self._tool_forms: dict[str, ModelForm] = {}
         self._tool_items: dict[str, QListWidgetItem] = {}
         menus.actions.on_changed(self._show_actions)
@@ -303,6 +325,8 @@ class OptionsPanel(QWidget):
             page.deleteLater()
         self._general_form = None
         self._menus_page = None
+        self._hotkeys_page = None
+        self._custom_editor = None
         self._tool_forms.clear()
         self._tool_items.clear()
         self.error_label.hide()
@@ -311,6 +335,8 @@ class OptionsPanel(QWidget):
         general.setIcon(theme.icon(GENERAL_ICON))
         menus = self._add_page(MENUS_PAGE, self._menus_section_page())
         menus.setIcon(theme.icon(MENUS_ICON))
+        hotkeys = self._add_page(HOTKEYS_PAGE, self._hotkeys_section_page())
+        hotkeys.setIcon(theme.icon(HOTKEYS_ICON))
         self._add_separator()
         enabled = self._global_config.value_with_defaults
         for tool_id, section in self._tools.sections.items():
@@ -353,6 +379,17 @@ class OptionsPanel(QWidget):
         assert page is not None, "Every page entry in the list has a page."
         return page
 
+    @property
+    def hotkeys_page(self) -> HotkeysPage | None:
+        """The page with all hotkeys, once the pages are built."""
+        return self._hotkeys_page
+
+    def show_hotkeys(self, key: str) -> None:
+        """Show the Hotkeys page at the group ``key``, like a tool's id."""
+        self.show_page(HOTKEYS_PAGE)
+        assert self._hotkeys_page is not None  # Shown, so built.
+        self._hotkeys_page.show_group(key)
+
     def apply(self) -> bool:
         """Validate and save all changes.
 
@@ -364,11 +401,11 @@ class OptionsPanel(QWidget):
         """
         errors: list[str] = []
         tool_values: dict[str, BaseModel] = {}
-        for tool_id, form in self._tool_forms.items():
-            section = self._tools.sections[tool_id]
-            value = _validate(
-                section.model, form.values, self._tools.name(tool_id), errors
-            )
+        for tool_id, section in self._tools.sections.items():
+            values = self._tool_values(tool_id)
+            if values is None:
+                continue
+            value = _validate(section.model, values, self._tools.name(tool_id), errors)
             if value is not None:
                 tool_values[tool_id] = value
 
@@ -376,6 +413,12 @@ class OptionsPanel(QWidget):
         if self._menus_page is not None:
             menus_value = _validate(
                 MenusConfig, self._menus_page.values, MENUS_PAGE, errors
+            )
+
+        custom_value: CustomHotkeysConfig | None = None
+        if self._custom_editor is not None:
+            custom_value = _validate(
+                CustomHotkeysConfig, self._custom_editor.values, HOTKEYS_PAGE, errors
             )
 
         global_value: GlobalConfig | None = None
@@ -396,29 +439,49 @@ class OptionsPanel(QWidget):
                 section.update(value)
         if menus_value is not None and menus_value != self._menus.section.value:
             self._menus.section.update(menus_value)
+        custom_section = self._custom_hotkeys.section
+        if custom_value is not None and custom_value != custom_section.value:
+            custom_section.update(custom_value)
         if global_value is not None and global_value != self._global_config.value:
             self._global_config.update(global_value)
-        if self._menus.hotkey_problems:
-            # The other options may just have let go of the hotkeys.
-            self._menus.set_hotkeys()
+        # The other options may just have let go of the keys.
+        for hotkeys in (self._menus, self._custom_hotkeys):
+            if hotkeys.hotkey_problems:
+                hotkeys.set_hotkeys()
         self._show_hotkey_problems()
         return True
 
     def accept(self) -> None:
         """Save all changes and close, unless some values are invalid.
 
-        If the hotkey of a menu turns out to be in use, the panel stays open once,
-        on the page that says so.
+        If the hotkey of a menu or one of the user's turns out to be in use, the
+        panel stays open once, on the page that says so.
         """
-        problems_before = self._menus.hotkey_problems
+        menus_before = self._menus.hotkey_problems
+        custom_before = self._custom_hotkeys.hotkey_problems
         if not self.apply():
             return
-        problems = self._menus.hotkey_problems
-        if self._menus_page is not None and problems and problems != problems_before:
+        menus = self._menus.hotkey_problems
+        custom = self._custom_hotkeys.hotkey_problems
+        if self._menus_page is not None and menus and menus != menus_before:
             self.show_page(MENUS_PAGE)
-            self._menus_page.select_menu(next(iter(problems)))
+            self._menus_page.select_menu(next(iter(menus)))
+        elif self._custom_editor is not None and custom and custom != custom_before:
+            self.show_hotkeys(CUSTOM_GROUP)
+            self._custom_editor.select(next(iter(custom)))
         else:
             self.closed.emit()
+
+    def _tool_values(self, tool_id: str) -> dict[str, Any] | None:
+        """The options of a tool as edited, on its page and the Hotkeys page.
+
+        `None` if neither edits them, e.g. while they are invalid.
+        """
+        form = self._tool_forms.get(tool_id)
+        hotkeys = self._hotkeys_page.values_of(tool_id) if self._hotkeys_page else {}
+        if form is None and not hotkeys:
+            return None
+        return {**(form.values if form else {}), **hotkeys}
 
     def _add_page(self, title: str, page: QWidget) -> QListWidgetItem:
         item = QListWidgetItem(title)
@@ -447,7 +510,10 @@ class OptionsPanel(QWidget):
             checked = item.checkState() is Qt.CheckState.Checked
             if checked != self._global_config.value.is_tool_enabled(tool_id):
                 enabled_tools[tool_id] = checked
-        return {**form.values, "enabled_tools": enabled_tools}
+        hotkeys = (
+            self._hotkeys_page.values_of(GLOBAL_SECTION) if self._hotkeys_page else {}
+        )
+        return {**form.values, **hotkeys, "enabled_tools": enabled_tools}
 
     def _preview_themes(self, form: ModelForm) -> None:
         tiles = form.editor("theme").widget
@@ -473,7 +539,7 @@ class OptionsPanel(QWidget):
             self._general_form = ModelForm(
                 GlobalConfig,
                 self._global_config.value,
-                exclude={"enabled_tools"},
+                exclude={"enabled_tools", *hotkey_options(GlobalConfig)},
                 on_recording=self._on_recording,
                 placeholders={"client_log_path": self._detected_client_log()},
             )
@@ -481,6 +547,7 @@ class OptionsPanel(QWidget):
             self._preview_themes(self._general_form)
             self._add_update_check(self._general_form)
             self._gray_out_start_with_windows(self._general_form)
+            layout.addWidget(self._hotkeys_link(GLOBAL_SECTION))
         else:
             layout.addWidget(self._resolution(self._global_config))
 
@@ -503,20 +570,77 @@ class OptionsPanel(QWidget):
                 self._menus.actions.all,
                 on_recording=self._on_recording,
             )
-            self._show_hotkey_problems()
             layout.addWidget(self._menus_page, stretch=1)
         else:
             layout.addWidget(self._resolution(section))
             layout.addStretch()
         return page
 
-    def _show_actions(self) -> None:
+    def _hotkeys_section_page(self) -> QWidget:
+        page, layout = _page(HOTKEYS_PAGE)
+        groups = [self._poetk_hotkeys()]
+        for tool_id, section in self._tools.sections.items():
+            if hotkey_options(section.model):
+                groups.append(self._tool_hotkeys(tool_id, section))
+        custom_section = self._custom_hotkeys.section
+        custom: QWidget
+        if custom_section.is_valid:
+            self._custom_editor = CustomHotkeysEditor(
+                custom_section.value.hotkeys,
+                self._menus.actions.all,
+                on_recording=self._on_recording,
+            )
+            self._custom_editor.show_menus(self._menu_titles())
+            if self._menus_page is not None:
+                self._menus_page.titles_changed.connect(self._custom_editor.show_menus)
+            custom = self._custom_editor
+        else:
+            custom = self._resolution(custom_section)
+        self._hotkeys_page = HotkeysPage(groups, custom, self._on_recording)
+        self._show_hotkey_problems()
+        layout.addWidget(self._hotkeys_page, stretch=1)
+        return page
+
+    def _poetk_hotkeys(self) -> HotkeyGroup:
+        if self._global_config.is_valid:
+            value = self._global_config.value
+            return HotkeyGroup(GLOBAL_SECTION, "poetk", GENERAL_ICON, value)
+        return HotkeyGroup(
+            GLOBAL_SECTION, "poetk", GENERAL_ICON, None, problem=FIX_GENERAL_FIRST
+        )
+
+    def _tool_hotkeys(self, tool_id: str, section: ConfigSection[Any]) -> HotkeyGroup:
+        name = self._tools.name(tool_id)
+        icon = self._tools.icon(tool_id)
+        if section.is_valid:
+            return HotkeyGroup(tool_id, name, icon, section.value)
+        problem = f"Fix the options of {name} on its page to set its hotkeys."
+        return HotkeyGroup(tool_id, name, icon, None, problem=problem)
+
+    def _hotkeys_link(self, key: str) -> QLabel:
+        link = QLabel(HOTKEYS_LINK)
+        link.linkActivated.connect(lambda href: self.show_hotkeys(key))
+        return link
+
+    def _menu_titles(self) -> Mapping[str, str]:
+        """The titles of the menus, as edited on their page if it edits them."""
         if self._menus_page is not None:
-            self._menus_page.show_actions(self._menus.actions.all)
+            return self._menus_page.titles
+        return self._menus.section.value_with_defaults.titles
+
+    def _show_actions(self) -> None:
+        actions = self._menus.actions.all
+        if self._menus_page is not None:
+            self._menus_page.show_actions(actions)
+        if self._custom_editor is not None:
+            self._custom_editor.show_actions(actions)
 
     def _show_hotkey_problems(self) -> None:
         if self._menus_page is not None:
             self._menus_page.show_hotkey_problems(self._menus.hotkey_problems)
+        if self._custom_editor is not None:
+            problems = self._custom_hotkeys.hotkey_problems
+            self._custom_editor.show_hotkey_problems(problems)
 
     def _detected_client_log(self) -> str:
         """What an empty client log path stands for: the log poetk finds."""
@@ -527,17 +651,22 @@ class OptionsPanel(QWidget):
         self, name: str, tool_id: str, section: ConfigSection[Any]
     ) -> QWidget:
         page, layout = _page(name)
+        hotkeys = hotkey_options(section.model)
         if not section.model.model_fields:
             layout.addWidget(QLabel(NO_OPTIONS))
         elif section.is_valid:
-            form = ModelForm(
-                section.model,
-                section.value,
-                on_recording=self._on_recording,
-                data_dir=self._tools.data_dir(tool_id),
-            )
-            self._tool_forms[tool_id] = form
-            layout.addWidget(form)
+            if len(hotkeys) < len(section.model.model_fields):
+                form = ModelForm(
+                    section.model,
+                    section.value,
+                    exclude=set(hotkeys),
+                    on_recording=self._on_recording,
+                    data_dir=self._tools.data_dir(tool_id),
+                )
+                self._tool_forms[tool_id] = form
+                layout.addWidget(form)
+            if hotkeys:
+                layout.addWidget(self._hotkeys_link(tool_id))
         else:
             layout.addWidget(self._resolution(section))
         layout.addStretch()

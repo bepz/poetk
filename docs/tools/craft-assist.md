@@ -10,7 +10,7 @@ panel next to the game's inventory or stash, from top to bottom:
 4. Which mods the item can lose and get then, and how likely each is.
 
 Enable it with its switch in the list of pages in the options, then set its
-hotkey under *Hotkeys* on its page.
+hotkey on the [*Hotkeys*](../hotkeys.md) page.
 
 ## Reading an item
 
@@ -162,8 +162,10 @@ with the mods on the item, also if it has no room for more right now. Each chanc
 one among all prefixes, or among all suffixes. Click a mod to see its tiers for the
 item's level.
 
-## Options
+## Hotkeys
 
-| Option        | Meaning                                                          |
+On the [*Hotkeys*](../hotkeys.md) page, under *Craft assist*:
+
+| Hotkey        | Meaning                                                          |
 | ------------- | ---------------------------------------------------------------- |
 | **Open Craft assist** | The hotkey that reads the item under the mouse and opens the panel for it. It can't be ++ctrl+alt+c++ itself. |

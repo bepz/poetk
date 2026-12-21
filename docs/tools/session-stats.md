@@ -45,7 +45,7 @@ The session is kept in `%APPDATA%\poetk\tools\session-stats\state.json`.
 | **Character**      | Only count this character's deaths and level-ups. Empty: everyone's in your area. |
 | **Count AFK time** | Keep counting the time played while AFK mode is on.             |
 
-Under *Hotkeys*:
+On the [*Hotkeys*](../hotkeys.md) page, under *Session Stats*:
 
 | Hotkey    | Meaning                                    |
 | --------- | ------------------------------------------ |

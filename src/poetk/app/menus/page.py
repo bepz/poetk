@@ -201,6 +201,9 @@ class MenuEditor(QWidget):
 class MenusPage(QWidget):
     """Lists the user's menus, with an editor for the selected one."""
 
+    titles_changed = Signal(dict)
+    """Emitted with `titles` when a menu was added, renamed or deleted."""
+
     def __init__(
         self,
         menus: Sequence[Menu],
@@ -311,6 +314,8 @@ class MenusPage(QWidget):
         """Name the menus in the list, and for the items that can open them."""
         editors = self._editors
         titles = {editor.id: editor.title for editor in editors}
+        self.titles: Mapping[str, str] = titles
+        """The titles of the menus as edited, by id."""
         for row, editor in enumerate(editors):
             self.list.item(row).setText(editor.title)
             others = {id: title for id, title in titles.items() if id != editor.id}
@@ -318,3 +323,4 @@ class MenusPage(QWidget):
         self.delete.setEnabled(bool(editors))
         self.editors.setVisible(bool(editors))
         self.hint.setVisible(not editors)
+        self.titles_changed.emit(titles)

@@ -9,6 +9,7 @@ from poetk.actions import Actions
 from poetk.app.menus.config import (
     ChatCommand,
     Menu,
+    MenuAction,
     MenuItem,
     MenusConfig,
     OpenMenu,
@@ -32,6 +33,45 @@ back where it was, e.g. over an item, before a tool's hotkey does its work."""
 logger = logging.getLogger(__name__)
 
 
+class HotkeyRegistrations:
+    """Hotkeys that are set together, and why some of them couldn't be."""
+
+    def __init__(self, hotkeys: Hotkeys) -> None:
+        """Register the hotkeys with ``hotkeys``."""
+        self._hotkeys = hotkeys
+        self._removes: list[Callable[[], None]] = []
+        self._problems: dict[str, str] = {}
+
+    @property
+    def problems(self) -> Mapping[str, str]:
+        """Why a hotkey doesn't work, by the id it was added with."""
+        return dict(self._problems)
+
+    def add(
+        self, id: str, title: str, shortcut: str, handler: Callable[[], None]
+    ) -> None:
+        """Call ``handler`` when ``shortcut`` is pressed, or note why it can't be.
+
+        Args:
+            id: Tells the hotkey apart in `problems`.
+            title: What the hotkey is for, for the log.
+            shortcut: The keys.
+            handler: Called on every press.
+        """
+        try:
+            self._removes.append(self._hotkeys.add(shortcut, handler))
+        except HotkeyError as error:
+            logger.warning("Could not set the hotkey of %r: %s", title, error)
+            self._problems[id] = str(error)
+
+    def clear(self) -> None:
+        """Remove all hotkeys, and forget their problems."""
+        for remove in self._removes:
+            remove()
+        self._removes.clear()
+        self._problems.clear()
+
+
 class Menus:
     """Opens the menus in the user's options with their hotkeys."""
 
@@ -53,18 +93,16 @@ class Menus:
         self.section = section
         self.actions = actions
         self._overlay = overlay
-        self._hotkeys = hotkeys
         self._config = MenusConfig()
         self._radial_menus: dict[str, RadialMenu] = {}
-        self._remove_hotkeys: list[Callable[[], None]] = []
-        self._hotkey_problems: dict[str, str] = {}
+        self._hotkeys = HotkeyRegistrations(hotkeys)
         section.on_change(self._apply)
         actions.on_changed(self._show_items)
 
     @property
     def hotkey_problems(self) -> Mapping[str, str]:
         """Why a menu's hotkey doesn't work, by the menu's id."""
-        return dict(self._hotkey_problems)
+        return self._hotkeys.problems
 
     def radial_menu(self, id: str) -> RadialMenu:
         """The menu with ``id`` as it shows in the game."""
@@ -76,22 +114,27 @@ class Menus:
 
     def set_hotkeys(self) -> None:
         """Register the menus' hotkeys, also those that were in use before."""
-        for remove in self._remove_hotkeys:
-            remove()
-        self._remove_hotkeys.clear()
-        self._hotkey_problems.clear()
+        self._hotkeys.clear()
         for menu in self._config.menus:
             if menu.hotkey is not None:
-                self._set_hotkey(menu, menu.hotkey)
+                open_menu = self._radial_menus[menu.id].open
+                self._hotkeys.add(menu.id, menu.title, menu.hotkey, open_menu)
 
-    def _set_hotkey(self, menu: Menu, hotkey: str) -> None:
-        try:
-            remove = self._hotkeys.add(hotkey, self._radial_menus[menu.id].open)
-        except HotkeyError as error:
-            logger.warning("Could not set the hotkey of %r: %s", menu.title, error)
-            self._hotkey_problems[menu.id] = str(error)
-        else:
-            self._remove_hotkeys.append(remove)
+    def run(self, action: MenuAction) -> None:
+        """Do what ``action`` does, as when the player chose it in a menu.
+
+        Opening a menu opens it around the mouse.
+        """
+        match action:
+            case ChatCommand() as command:
+                send_to_chat(command.message)
+            case PasteText(text=text):
+                paste_text(text)
+            case OpenMenu(menu=id):
+                if (radial_menu := self._radial_menus.get(id or "")) is not None:
+                    radial_menu.open()
+            case hotkey:  # UseHotkey, the only action left
+                QTimer.singleShot(ACTION_DELAY_MS, lambda: self._run_action(hotkey.id))
 
     def _apply(self, config: MenusConfig) -> None:
         self._config = config
@@ -127,13 +170,7 @@ class Menus:
                 return RadialItem(title, value=action)
 
     def _chosen(self, item: RadialItem) -> None:
-        match item.value:
-            case ChatCommand() as command:
-                send_to_chat(command.message)
-            case PasteText(text=text):
-                paste_text(text)
-            case hotkey:
-                QTimer.singleShot(ACTION_DELAY_MS, lambda: self._run_action(hotkey.id))
+        self.run(item.value)
 
     def _run_action(self, id: str) -> None:
         # Looked up only now, as the tool may have stopped in the meantime.

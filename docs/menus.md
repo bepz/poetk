@@ -4,6 +4,9 @@ Make your own menus for what you do often: send chat commands, paste texts, or
 use your tools' hotkeys. Press a menu's hotkey while you play, and it opens as a
 ring around the mouse. Click an item, and the menu does it.
 
+To do what an item does with a key of its own, without a menu, add a hotkey on
+the [Hotkeys](hotkeys.md#your-hotkeys) page.
+
 ## Making a menu
 
 Open the options and choose *Menus* in the list of pages. The list on that page

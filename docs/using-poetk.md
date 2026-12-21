@@ -110,18 +110,18 @@ General
     | **Check for updates**    | Look for new poetk releases on GitHub and offer to install them, see [Updates](#updates). |
     | **Check interval (minutes)** | How long poetk waits between two looks for a new release, from 5 to 1440 minutes. Below it, **Check now** looks right away. |
 
-    Under *Hotkeys*, **Toggle interactive mode** is the shortcut that switches between
-    passive and interactive mode. Click the field and press the keys you
-    want, such as ++ctrl+shift+space++. While a hotkey field has the focus,
-    all of poetk's hotkeys are paused, so you can also press one that is
-    already set. Once you changed it, an arrow at the end of the field sets
-    it back to ++ctrl+shift+space++.
+    Its hotkey, *Toggle interactive mode*, is on the *Hotkeys* page.
 
 Menus
 :   Your own menus for the game, see [Menus](menus.md).
 
+Hotkeys
+:   The hotkeys of poetk and every tool, and your own, see
+    [Hotkeys](hotkeys.md).
+
 One page per tool
-:   The options of each installed tool. The switch behind a tool's name
+:   The options of each installed tool. Its hotkeys are on the *Hotkeys*
+    page, which the tool's page links to. The switch behind a tool's name
     enables or disables it: switch it on to run the tool, off to stop it.
     Names of disabled tools are dimmed, but you can still set their options.
 
@@ -190,7 +190,7 @@ tells you so.
 
 | File                              | Contents                                         |
 | --------------------------------- | ------------------------------------------------ |
-| `%APPDATA%\poetk\config.json`     | The options of poetk and all tools, and your menus. |
+| `%APPDATA%\poetk\config.json`     | The options of poetk and all tools, and your menus and hotkeys. |
 | `%APPDATA%\poetk\layout.json`     | Where you moved panels and the icon bar, and which panels you hid. |
 | `%APPDATA%\poetk\updates.json`    | The version you chose to skip, if any.           |
 | `%APPDATA%\poetk\poetk.lock`      | Shows that poetk runs, so that it doesn't start twice. |
@@ -222,7 +222,7 @@ fullscreen mode. Exclusive fullscreen hides every other window.
 
 **The shortcut does nothing.**
 Another program may already use ++ctrl+shift+space++. Choose a different
-*Toggle interactive mode* hotkey in the options.
+*Toggle interactive mode* hotkey on the *Hotkeys* page of the options.
 
 **Something else goes wrong.**
 Look into `%APPDATA%\poetk\poetk.log`: poetk writes its errors there, also

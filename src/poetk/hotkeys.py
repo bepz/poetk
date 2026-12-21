@@ -224,8 +224,8 @@ Hotkey = Annotated[str, AfterValidator(_check), HotkeyEditor()]
 """A keyboard shortcut like ``"Ctrl+F1"``, as an option.
 
 Options of this type must be shortcuts `parse_shortcut` accepts. The options
-list hotkeys apart from the other options, under *Hotkeys*, and record them
-as the user presses the keys::
+list hotkeys on their own page, *Hotkeys*, under the tool's name, and record
+them as the user presses the keys::
 
     class MyConfig(BaseModel):
         start_hotkey: Hotkey | None = None
