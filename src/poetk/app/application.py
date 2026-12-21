@@ -317,7 +317,9 @@ class Application:
             )
         except HotkeyError as error:
             self._remove_toggle_hotkey = lambda: None
-            logger.warning("Could not set the mode toggle shortcut: %s", error)
+            logger.warning(
+                "Could not set the hotkey to toggle interactive mode: %s", error
+            )
 
     def _apply_global_config(self, config: GlobalConfig) -> None:
         theme._set_current(theme.THEMES[config.theme])

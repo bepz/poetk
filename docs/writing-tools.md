@@ -594,7 +594,7 @@ class TimerConfig(BaseModel):
 ```
 
 Adding one fails with a `HotkeyError` if it is invalid or already in use,
-for example by another program or by the overlay's mode toggle, so show the
+for example by another program or by poetk's *Toggle interactive mode* hotkey, so show the
 error to the user. `add_hotkey` returns a function that removes the hotkey,
 for example before adding the newly chosen one when the options change.
 poetk removes the tool's hotkeys when it stops. The example tool does all of

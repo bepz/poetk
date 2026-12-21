@@ -38,7 +38,7 @@ chat; the field warns about that. Keys that can't be a hotkey leave the
 field as it was. The × clears it.
 
 If a hotkey can't be set, for example because another program or poetk's
-mode toggle already uses it, the panel says so in interactive mode.
+*Toggle interactive mode* hotkey already uses it, the panel says so in interactive mode.
 
 ### Starting and finishing on their own
 

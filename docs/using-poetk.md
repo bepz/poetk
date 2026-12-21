@@ -109,7 +109,7 @@ General
     | **Check for updates**    | Look for new poetk releases on GitHub and offer to install them, see [Updates](#updates). |
     | **Check interval (minutes)** | How long poetk waits between two looks for a new release, from 5 to 1440 minutes. Below it, **Check now** looks right away. |
 
-    Under *Hotkeys*, **Mode toggle** is the shortcut that switches between
+    Under *Hotkeys*, **Toggle interactive mode** is the shortcut that switches between
     passive and interactive mode. Click the field and press the keys you
     want, such as ++ctrl+shift+space++. While a hotkey field has the focus,
     all of poetk's hotkeys are paused, so you can also press one that is
@@ -206,7 +206,7 @@ fullscreen mode. Exclusive fullscreen hides every other window.
 
 **The shortcut does nothing.**
 Another program may already use ++ctrl+shift+space++. Choose a different
-*Mode toggle* hotkey in the options.
+*Toggle interactive mode* hotkey in the options.
 
 **Something else goes wrong.**
 Look into `%APPDATA%\poetk\poetk.log`: poetk writes its errors there, also

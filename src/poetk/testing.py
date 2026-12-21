@@ -51,7 +51,7 @@ class FakeHotkeys:
         self.handlers: dict[str, Callable[[], None]] = {}
         """The hotkeys added, by shortcut."""
         self.taken: set[str] = {"Ctrl+Shift+Space"}
-        """Shortcuts in use elsewhere, like poetk's mode toggle by default."""
+        """Shortcuts in use elsewhere, like poetk's to toggle interactive mode."""
 
     def add(self, shortcut: str, handler: Callable[[], None]) -> Callable[[], None]:
         """Add a hotkey, like poetk's hotkeys do.

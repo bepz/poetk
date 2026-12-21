@@ -80,7 +80,7 @@ runs, not even in chat; the field warns about that. Keys that can't be a
 hotkey leave the field as it was. The × clears it.
 
 If the hotkey can't be set, for example because another program or poetk's
-mode toggle already uses it, the editor says so.
+*Toggle interactive mode* hotkey already uses it, the editor says so.
 
 ## Where notes are kept
 

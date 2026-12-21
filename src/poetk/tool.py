@@ -295,7 +295,7 @@ class ToolContext[C: BaseModel]:
 
         Raises:
             HotkeyError: If ``shortcut`` is invalid or already in use, e.g. by
-                another program or the overlay's mode toggle.
+                another program or poetk's hotkey to toggle interactive mode.
         """
         return self._keep(self._hotkeys.add(shortcut, handler))
 

@@ -78,7 +78,7 @@ class GlobalConfig(BaseModel):
     )
     toggle_shortcut: Hotkey = Field(
         default="Ctrl+Shift+Space",
-        title="Mode toggle",
+        title="Toggle interactive mode",
         description="Switches the overlay between passive and interactive mode.",
     )
     enabled_tools: dict[str, bool] = Field(

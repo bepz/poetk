@@ -518,7 +518,7 @@ class TestWhileRunning:
 
         app.global_config.update(GlobalConfig(toggle_shortcut="Ctrl+F12"))
 
-        assert "Could not set the mode toggle shortcut" in caplog.text
+        assert "Could not set the hotkey to toggle interactive mode" in caplog.text
 
     def test_tools_can_add_hotkeys(
         self,
