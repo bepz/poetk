@@ -4,6 +4,13 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.13.1 (2026-12-21)
+
+### Fixes
+
+- **Economy:** Show the panel behind the column titles
+- **Theme:** Stop controls from following windows' colors
+
 ## 0.13.0 (2026-12-21)
 
 ### Features
