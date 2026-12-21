@@ -27,6 +27,8 @@ QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus,
 QComboBox:focus {{
     border-color: {accent};
 }}
+QLineEdit QToolButton {{ border-radius: 3px; }}
+QLineEdit QToolButton:hover {{ background-color: {translucent(accent, 60)}; }}
 QCheckBox::indicator {{
     width: 12px;
     height: 12px;

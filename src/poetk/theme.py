@@ -21,7 +21,7 @@ from inspect import ismethod
 from itertools import count
 from pathlib import Path
 from types import MappingProxyType
-from typing import override
+from typing import Any, override
 from weakref import WeakMethod, ref
 
 from PySide6.QtCore import (
@@ -36,6 +36,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor,
+    QCursor,
     QGuiApplication,
     QIcon,
     QIconEngine,
@@ -47,10 +48,15 @@ from PySide6.QtGui import (
 )
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QApplication,
+    QLineEdit,
     QProxyStyle,
     QStyle,
     QStyleOption,
+    QStyleOptionComplex,
+    QStyleOptionSpinBox,
+    QToolButton,
     QWidget,
 )
 
@@ -242,8 +248,23 @@ def _use_palette(theme: Theme) -> None:
     QApplication.setPalette(palette)
 
 
+_CLEAR_ICON = Path(__file__).parent / "icons" / "close.svg"
+
+_STEP_BUTTON_WIDTH = 26
+"""How wide the up and down buttons of number fields are, in pixels."""
+
+_STEP_ARROWS = (
+    QStyle.PrimitiveElement.PE_IndicatorSpinUp,
+    QStyle.PrimitiveElement.PE_IndicatorSpinDown,
+)
+
+
 class _Style(QProxyStyle):
-    """Fusion, with checkboxes filled in the accent while checked."""
+    """Fusion, with controls that fit the overlay.
+
+    Checkboxes are filled in the accent while checked, number fields have
+    small arrows, and the button that clears a field is a plain cross.
+    """
 
     def __init__(self) -> None:
         super().__init__("Fusion")
@@ -258,8 +279,72 @@ class _Style(QProxyStyle):
     ) -> None:
         if element is QStyle.PrimitiveElement.PE_IndicatorCheckBox:
             _draw_checkbox(option, painter)
+        elif widget is not None and element in _STEP_ARROWS:
+            # With a style sheet, Qt draws a number field from its parts.
+            enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
+            _draw_step_button(
+                painter, widget, up=element is _STEP_ARROWS[0], enabled=enabled
+            )
         else:
             super().drawPrimitive(element, option, painter, widget)
+
+    @override
+    def drawComplexControl(
+        self,
+        control: QStyle.ComplexControl,
+        option: QStyleOptionComplex,
+        painter: QPainter,
+        widget: QWidget | None = None,
+    ) -> None:
+        super().drawComplexControl(control, option, painter, widget)
+        # Without a style sheet, Fusion draws a number field in one go.
+        if isinstance(option, QStyleOptionSpinBox) and widget is not None:
+            steps = option.stepEnabled
+            step = QAbstractSpinBox.StepEnabledFlag
+            up, down = step.StepUpEnabled in steps, step.StepDownEnabled in steps
+            _draw_step_button(painter, widget, up=True, enabled=up)
+            _draw_step_button(painter, widget, up=False, enabled=down)
+
+    @override
+    def subControlRect(
+        self,
+        control: QStyle.ComplexControl,
+        option: QStyleOptionComplex,
+        sub_control: QStyle.SubControl,
+        widget: QWidget,
+    ) -> QRect:
+        rect = super().subControlRect(control, option, sub_control, widget)
+        # Qt numbers the parts of each control from one, so they need both.
+        number_field = control is QStyle.ComplexControl.CC_SpinBox
+        up = sub_control == QStyle.SubControl.SC_SpinBoxUp
+        if number_field and (up or sub_control == QStyle.SubControl.SC_SpinBoxDown):
+            # Qt fills the buttons with the field's background, which makes a
+            # translucent one darker there, so while painting they have no size.
+            if widget.testAttribute(Qt.WidgetAttribute.WA_WState_InPaintEvent):
+                return QRect()
+            return _step_button(option.rect, up=up)
+        if number_field and sub_control == QStyle.SubControl.SC_SpinBoxEditField:
+            rect.setRight(_step_button(option.rect, up=True).left() - 1)
+        return rect
+
+    @override
+    def standardIcon(
+        self,
+        standard_icon: QStyle.StandardPixmap,
+        option: QStyleOption | None = None,
+        widget: QWidget | None = None,
+    ) -> QIcon:
+        if standard_icon is QStyle.StandardPixmap.SP_LineEditClearButton:
+            return icon(_CLEAR_ICON)
+        return super().standardIcon(standard_icon, option, widget)
+
+    @override
+    def polish(self, target: Any) -> Any:
+        # The buttons in a text field draw only their icon, unless told to
+        # draw the background from the style sheet too, e.g. under the mouse.
+        if isinstance(target, QToolButton) and isinstance(target.parent(), QLineEdit):
+            target.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        return super().polish(target)
 
 
 def _draw_checkbox(option: QStyleOption, painter: QPainter) -> None:
@@ -292,6 +377,52 @@ def _draw_checkbox(option: QStyleOption, painter: QPainter) -> None:
         )
         painter.setBrush(palette.color(QPalette.ColorRole.Base))
         painter.drawRoundedRect(box, radius, radius)
+    painter.restore()
+
+
+def _step_button(field: QRect, *, up: bool) -> QRect:
+    """Where the up or down button of a number ``field`` is, inside its border."""
+    inside = field.adjusted(1, 1, -1, -1)
+    middle = inside.center().y()
+    left = inside.right() - _STEP_BUTTON_WIDTH + 1
+    if up:
+        return QRect(QPoint(left, inside.top()), QPoint(inside.right(), middle))
+    return QRect(QPoint(left, middle + 1), inside.bottomRight())
+
+
+def _draw_step_button(
+    painter: QPainter, field: QWidget, *, up: bool, enabled: bool
+) -> None:
+    """An arrow, in the accent and on a lighter background under the mouse.
+
+    It is grayed out unless ``enabled``: the number can't go further that way.
+    """
+    button = _step_button(field.rect(), up=up)
+    # Qt doesn't say which of the two buttons the mouse is over.
+    mouse = field.mapFromGlobal(QCursor.pos())
+    hovered = enabled and field.underMouse() and button.contains(mouse)
+    if hovered:
+        color = QColor(_current.accent)
+    elif enabled:
+        color = QColor(_current.dim)
+    else:
+        color = QColor(_current.dim).darker(200)
+    painter.save()
+    if hovered:
+        background = QColor(_current.accent)
+        background.setAlpha(60)
+        painter.fillRect(button, background)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    pen = QPen(color, 1.2)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    painter.setPen(pen)
+    center = QRectF(button).center()
+    tip = -1.75 if up else 1.75
+    arrow = QPainterPath(center + QPointF(-3.5, -tip))
+    arrow.lineTo(center + QPointF(0, tip))
+    arrow.lineTo(center + QPointF(3.5, -tip))
+    painter.drawPath(arrow)
     painter.restore()
 
 

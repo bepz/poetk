@@ -3,9 +3,26 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QObject, QRect, QSize
-from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPalette, QPixmap
-from PySide6.QtWidgets import QApplication, QLabel, QStyle, QStyleOptionButton
+from PySide6.QtCore import QObject, QPoint, QRect, QSize, Qt
+from PySide6.QtGui import (
+    QColor,
+    QCursor,
+    QIcon,
+    QImage,
+    QPainter,
+    QPalette,
+    QPixmap,
+)
+from PySide6.QtWidgets import (
+    QApplication,
+    QLabel,
+    QLineEdit,
+    QSpinBox,
+    QStyle,
+    QStyleOptionButton,
+    QToolButton,
+    QWidget,
+)
 from pytestqt.qtbot import QtBot
 
 from poetk import theme
@@ -183,3 +200,135 @@ def test_checkboxes_are_filled_in_the_accent_while_checked(
     inside = checkbox(state).pixelColor(3, 10)
 
     assert inside.name() == QApplication.palette().color(group, role).name()
+
+
+FIELD_STYLES = ["", "QSpinBox { background: #101010; border: 1px solid #202020; }"]
+"""Qt draws a number field in another way once it has a style sheet."""
+
+
+@pytest.fixture(params=FIELD_STYLES, ids=["plain", "with a style sheet"])
+def number_field(request: pytest.FixtureRequest, qtbot: QtBot) -> QSpinBox:
+    """A number field in poetk's style, at 5 of 0 to 10."""
+    style = theme._Style()
+    theme._use_palette(theme.DEFAULT_THEME)
+    field = QSpinBox()
+    style.setParent(field)
+    field.setStyle(style)
+    field.setStyleSheet(request.param)
+    field.setRange(0, 10)
+    field.setValue(5)
+    field.resize(120, 30)
+    qtbot.addWidget(field)
+    # Away from the field, wherever the mouse is while the tests run.
+    QCursor.setPos(field.mapToGlobal(QPoint(500, 500)))
+    field.show()
+    return field
+
+
+def up_arrow(field: QSpinBox) -> QPoint:
+    return QPoint(field.width() - 14, 8)
+
+
+def down_arrow(field: QSpinBox) -> QPoint:
+    return QPoint(field.width() - 14, field.height() - 8)
+
+
+def colors_around(widget: QWidget, point: QPoint) -> set[str]:
+    """The colors ``widget`` shows in a small square around ``point``."""
+    image = widget.grab().toImage()
+    ratio = image.devicePixelRatio()
+    return {
+        image.pixelColor(round(x * ratio), round(y * ratio)).name()
+        for x in range(point.x() - 5, point.x() + 6)
+        for y in range(point.y() - 5, point.y() + 6)
+    }
+
+
+def test_arrows_change_the_number(qtbot: QtBot, number_field: QSpinBox) -> None:
+    left = Qt.MouseButton.LeftButton
+
+    qtbot.mouseClick(number_field, left, pos=up_arrow(number_field))
+    assert number_field.value() == 6
+
+    qtbot.mouseClick(number_field, left, pos=down_arrow(number_field))
+    assert number_field.value() == 5
+
+
+def test_arrows_are_drawn_beside_the_number(number_field: QSpinBox) -> None:
+    line = number_field.lineEdit()
+
+    assert len(colors_around(number_field, up_arrow(number_field))) > 1
+    assert len(colors_around(number_field, down_arrow(number_field))) > 1
+    assert line.geometry().right() < up_arrow(number_field).x() - 5
+
+
+def test_an_arrow_is_gray_where_the_number_ends(number_field: QSpinBox) -> None:
+    up, down = up_arrow(number_field), down_arrow(number_field)
+    up_before = colors_around(number_field, up)
+    down_before = colors_around(number_field, down)
+
+    number_field.setValue(0)
+
+    assert colors_around(number_field, up) == up_before
+    assert colors_around(number_field, down) != down_before
+
+
+def test_only_the_arrow_under_the_mouse_lights_up(
+    qtbot: QtBot, number_field: QSpinBox
+) -> None:
+    up, down = up_arrow(number_field), down_arrow(number_field)
+    up_before = colors_around(number_field, up)
+    down_before = colors_around(number_field, down)
+
+    QCursor.setPos(number_field.mapToGlobal(up))
+    qtbot.waitUntil(number_field.underMouse)
+
+    assert colors_around(number_field, up) != up_before
+    assert colors_around(number_field, down) == down_before
+
+
+def test_translucent_fields_are_even_behind_the_arrows(
+    qtbot: QtBot, number_field: QSpinBox
+) -> None:
+    number_field.setStyleSheet(
+        "QSpinBox { background: rgba(0, 0, 0, 160); border: 1px solid black; }"
+        "QLineEdit { background: transparent; }"
+    )
+    number_field.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+    pixmap = QPixmap(number_field.size())
+    pixmap.fill(Qt.GlobalColor.white)
+
+    number_field.render(pixmap, renderFlags=QWidget.RenderFlag.DrawChildren)
+
+    image = pixmap.toImage()
+    middle = number_field.height() // 2
+    behind_text = image.pixelColor(60, middle)
+    behind_arrows = image.pixelColor(number_field.width() - 4, middle)
+    assert behind_arrows == behind_text
+
+
+def test_the_button_that_clears_a_field_is_poetks_cross(qtbot: QtBot) -> None:
+    clear = QStyle.StandardPixmap.SP_LineEditClearButton
+
+    icon = theme._Style().standardIcon(clear)
+
+    cross = theme.icon(theme._CLEAR_ICON)
+    size = QSize(16, 16)
+    assert icon.pixmap(size).toImage() == cross.pixmap(size).toImage()
+
+
+def test_buttons_in_a_field_show_the_background_of_a_style_sheet(
+    qtbot: QtBot,
+) -> None:
+    field = QLineEdit("F2")
+    qtbot.addWidget(field)
+    style = theme._Style()
+    style.setParent(field)
+    field.setClearButtonEnabled(True)
+    field.setStyleSheet("QToolButton { background: #ff0000; }")
+    button = field.findChild(QToolButton)
+    assert isinstance(button, QToolButton)
+    button.setStyle(style)
+    field.show()
+
+    assert button.grab().toImage().pixelColor(1, 1).name() == "#ff0000"
