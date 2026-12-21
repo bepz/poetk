@@ -98,7 +98,7 @@ def test_is_registered_as_poetk_tool() -> None:
     assert entry_point.load() is CraftAssist
 
 
-def test_hotkey_shows_and_logs_the_item(
+def test_hotkey_shows_the_item_without_logging_it(
     tester: ToolTester[CraftAssist],
     tool: CraftAssist,
     reader: FakeReader,
@@ -111,7 +111,7 @@ def test_hotkey_shows_and_logs_the_item(
 
     tester.hotkeys.press("Ctrl+D")
 
-    assert f"Copied an item:\n{AMULET}" in caplog.text
+    assert AMULET not in caplog.text
     assert tool.status.isHidden()
     assert not tool.view.isHidden()
     assert tool.panel.is_open

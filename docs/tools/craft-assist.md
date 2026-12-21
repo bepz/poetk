@@ -69,8 +69,7 @@ Craft assist reads items in every language of the game, but shows the currency, 
 mods that an item can get, in English. Only English items have been tested. Please
 report it if your language doesn't work. If Craft assist doesn't know an item, for example
 because a new patch added it, the panel says so, and which version of the game poetk's
-data is from. The text of each item that it read
-is in `%APPDATA%\poetk\poetk.log`, which helps when you report a problem.
+data is from.
 
 ## What a currency can do
 

@@ -95,7 +95,6 @@ class CraftAssist(Tool[CraftAssistConfig]):
         self.panel.open()
 
     def _show(self, text: str) -> None:
-        logger.info("Copied an item:\n%s", text)
         if text == self._text:
             self.status.hide()  # It may tell about a changed hotkey.
             return
