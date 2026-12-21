@@ -3,6 +3,7 @@ from PySide6.QtCore import QModelIndex, QSize, Qt
 from pytestqt.qtbot import QtBot
 
 from poetk import theme
+from poetk.overlay._style import _panel_style
 from poetk.theme import MIN_TEXT_HEIGHT, MIN_TEXT_WIDTH
 from poetk.widgets import GroupedComboBox, MarkdownView
 
@@ -54,6 +55,28 @@ def test_headers_take_the_themes_accent(combo: GroupedComboBox) -> None:
     header = row(combo, "Act 1").data(Qt.ItemDataRole.ForegroundRole)
     assert header.color().name() == azure.accent
     assert row(combo, "  The Riverbank").data(Qt.ItemDataRole.ForegroundRole) is None
+
+
+def golden_pixels(combo: GroupedComboBox, text: str) -> int:
+    """How many pixels of the row ``text`` are gold, like the default accent."""
+    view = combo.view()
+    image = view.viewport().grab(view.visualRect(row(combo, text))).toImage()
+    colors = (
+        image.pixelColor(x, y)
+        for x in range(image.width())
+        for y in range(image.height())
+    )
+    # Gray or white text has as much red as blue, gold far more.
+    return sum(color.red() - color.blue() > 50 for color in colors)
+
+
+def test_headers_show_in_the_accent_on_a_panel(combo: GroupedComboBox) -> None:
+    combo.hidePopup()
+    combo.setStyleSheet(_panel_style(theme.current()))
+    combo.showPopup()
+
+    assert golden_pixels(combo, "Act 1") > 0
+    assert golden_pixels(combo, "  The Riverbank") == 0
 
 
 def test_clicking_a_header_keeps_the_list_open(

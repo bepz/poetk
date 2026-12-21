@@ -42,6 +42,8 @@ QComboBox QAbstractItemView {{
     color: {text};
     selection-background-color: {translucent(accent, 90)};
 }}
+/* The headers of grouped lists: without this, the list's color hides theirs. */
+QComboBox::item:disabled {{ color: {accent}; }}
 QPushButton {{
     background-color: {translucent(accent, 40)};
     color: {accent};
