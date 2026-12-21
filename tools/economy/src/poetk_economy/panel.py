@@ -86,6 +86,7 @@ QTreeWidget {{
     border: none;
     outline: 0;
 }}
+QHeaderView {{ background: transparent; border: none; }}
 QTreeWidget::item {{ padding: 2px 4px; }}
 QTreeWidget::item:hover {{ background-color: {theme.translucent(accent, 50)}; }}
 QHeaderView::section {{
