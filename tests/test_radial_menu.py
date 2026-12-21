@@ -185,6 +185,25 @@ class TestMenu:
         click_item(menu, qtbot, 1)
         assert recorder.events == ["closed", 2]
 
+    def test_sub_items_can_lead_back_to_each_other(self, qtbot: QtBot) -> None:
+        def town() -> list[RadialItem]:
+            return [RadialItem("Hideout", items=hideout)]
+
+        def hideout() -> list[RadialItem]:
+            return [RadialItem("Town", items=town)]
+
+        menu = RadialMenu(town(), on_chosen=lambda item: None)
+        qtbot.addWidget(menu._window)
+        menu.open(screen_center())
+
+        shown = []
+        for clicked in (0, 0, CENTER, CENTER):
+            click_item(menu, qtbot, clicked)
+            shown.append(menu._window.shown[0].label)
+
+        assert shown == ["Town", "Hideout", "Town", "Hideout"]
+        assert not menu._window.in_submenu
+
     @pytest.mark.parametrize("where", [CENTER, None], ids=["center", "outside"])
     def test_click_in_center_or_outside_closes(
         self, menu: RadialMenu, recorder: Recorder, qtbot: QtBot, where: int | None

@@ -93,8 +93,12 @@ class RadialItem:
     enabled: bool = True
     """Disabled items are shown dimmed and can't be chosen."""
 
-    items: Sequence[RadialItem] = ()
-    """Sub-items: choosing this item shows them in the ring instead."""
+    items: Sequence[RadialItem] | Callable[[], Sequence[RadialItem]] = ()
+    """Sub-items: choosing this item shows them in the ring instead.
+
+    A function is called for them each time, so that items can also lead back
+    to a ring the player came from.
+    """
 
 
 def item_at(x: float, y: float, count: int) -> int | None:
@@ -197,8 +201,8 @@ class _RadialMenuWindow(QWidget):
         self._on_chosen = on_chosen
         self._on_closed = on_closed
         self._top: Sequence[RadialItem] = ()
-        self._path: list[RadialItem] = []
-        """The items whose sub-items show, outermost first."""
+        self._path: list[Sequence[RadialItem]] = []
+        """The sub-items on the way to those that show, outermost first."""
         self.hovered: int | None = None
         self._mouse_before = QPoint()
         """Where the mouse was when the menu opened."""
@@ -206,7 +210,7 @@ class _RadialMenuWindow(QWidget):
     @property
     def shown(self) -> Sequence[RadialItem]:
         """The items in the ring right now."""
-        return self._path[-1].items if self._path else self._top
+        return self._path[-1] if self._path else self._top
 
     @property
     def in_submenu(self) -> bool:
@@ -242,7 +246,8 @@ class _RadialMenuWindow(QWidget):
             if not item.enabled:
                 return
             if item.items:
-                self._path.append(item)
+                items = item.items
+                self._path.append(items if isinstance(items, Sequence) else items())
                 self.hovered = None
                 self.update()
             else:

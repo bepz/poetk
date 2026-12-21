@@ -690,6 +690,8 @@ self.context.add_hotkey("Ctrl+F3", menu.open)
 
 An item has a label, and optionally an icon, a value for the tool, and
 sub-items, which open as a new ring with a click; its center then goes back.
+Give `items` a function that returns the sub-items if they depend on something
+that changes, or lead back to the ring they came from.
 Disabled items show dimmed and can't be chosen. A click in the center or
 outside the ring, Esc, or switching to another window closes the menu
 without a choice. `on_chosen` gets the chosen item after the menu closed and
