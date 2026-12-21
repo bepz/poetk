@@ -82,8 +82,9 @@ turned it, also across restarts.
 
 ## Radial menus
 
-Some tools offer a radial menu, usually opened with a hotkey: a ring of
-choices around the mouse, also while you play. Click a choice to pick it; the
+A radial menu is a ring of choices around the mouse, usually opened with a
+hotkey, also while you play. You can make your own, see [Menus](menus.md), and
+some tools have one. Click a choice to pick it; the
 mouse then goes back to where it was when the menu opened. Choices with a `›`
 open more choices; the center then goes back. A click in the center or outside
 the ring, or ++esc++, closes the menu without a choice, and the game gets the
@@ -115,6 +116,9 @@ General
     all of poetk's hotkeys are paused, so you can also press one that is
     already set. Once you changed it, an arrow at the end of the field sets
     it back to ++ctrl+shift+space++.
+
+Menus
+:   Your own menus for the game, see [Menus](menus.md).
 
 One page per tool
 :   The options of each installed tool. The switch behind a tool's name
@@ -186,7 +190,7 @@ tells you so.
 
 | File                              | Contents                                         |
 | --------------------------------- | ------------------------------------------------ |
-| `%APPDATA%\poetk\config.json`     | The options of poetk and all tools.              |
+| `%APPDATA%\poetk\config.json`     | The options of poetk and all tools, and your menus. |
 | `%APPDATA%\poetk\layout.json`     | Where you moved panels and the icon bar, and which panels you hid. |
 | `%APPDATA%\poetk\updates.json`    | The version you chose to skip, if any.           |
 | `%APPDATA%\poetk\poetk.lock`      | Shows that poetk runs, so that it doesn't start twice. |

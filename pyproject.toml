@@ -27,7 +27,6 @@ dev = [
     "git-cliff>=2.14.2",
     "mkdocstrings[python]>=1.0.8",
     "poetk-campaign-guide",
-    "poetk-clipboard",
     "poetk-craft-assist",
     "poetk-economy",
     "poetk-notes",
@@ -78,7 +77,7 @@ pythonpath = ["scripts"]
 addopts = ["--import-mode=importlib", "--cov", "--cov-report=term-missing", "--strict-markers"]
 
 [tool.coverage.run]
-source = ["poetk", "poetk_campaign_guide", "poetk_clipboard", "poetk_craft_assist", "poetk_economy", "poetk_notes", "poetk_session_stats", "poetk_speedrun_timer"]
+source = ["poetk", "poetk_campaign_guide", "poetk_craft_assist", "poetk_economy", "poetk_notes", "poetk_session_stats", "poetk_speedrun_timer"]
 branch = true
 
 [tool.coverage.report]
@@ -92,7 +91,6 @@ members = ["tools/*"]
 [tool.uv.sources]
 poetk-speedrun-timer = { workspace = true }
 poetk-notes = { workspace = true }
-poetk-clipboard = { workspace = true }
 poetk-session-stats = { workspace = true }
 poetk-campaign-guide = { workspace = true }
 poetk-economy = { workspace = true }

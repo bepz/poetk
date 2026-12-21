@@ -6,7 +6,6 @@ requires-python = ">=3.14"
 members = [
     "poetk",
     "poetk-campaign-guide",
-    "poetk-clipboard",
     "poetk-craft-assist",
     "poetk-economy",
     "poetk-notes",
@@ -445,7 +444,6 @@ dev = [
     { name = "git-cliff" },
     { name = "mkdocstrings", extra = ["python"] },
     { name = "poetk-campaign-guide" },
-    { name = "poetk-clipboard" },
     { name = "poetk-craft-assist" },
     { name = "poetk-economy" },
     { name = "poetk-notes" },
@@ -472,7 +470,6 @@ dev = [
     { name = "git-cliff", specifier = ">=2.14.2" },
     { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0.8" },
     { name = "poetk-campaign-guide", editable = "tools/campaign-guide" },
-    { name = "poetk-clipboard", editable = "tools/clipboard" },
     { name = "poetk-craft-assist", editable = "tools/craft-assist" },
     { name = "poetk-economy", editable = "tools/economy" },
     { name = "poetk-notes", editable = "tools/notes" },
@@ -491,21 +488,6 @@ dev = [
 name = "poetk-campaign-guide"
 version = "0.13.1"
 source = { editable = "tools/campaign-guide" }
-dependencies = [
-    { name = "poetk" },
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "poetk", editable = "." },
-    { name = "pydantic", specifier = ">=2.14.4" },
-]
-
-[[package]]
-name = "poetk-clipboard"
-version = "0.13.1"
-source = { editable = "tools/clipboard" }
 dependencies = [
     { name = "poetk" },
     { name = "pydantic" },

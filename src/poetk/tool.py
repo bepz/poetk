@@ -304,7 +304,7 @@ class ToolContext[C: BaseModel]:
     ) -> Callable[[], None]:
         """Let other tools offer what a hotkey of this tool does, see `actions`.
 
-        For example, the player can put it in the Clipboard's radial menu. This
+        The player can also put it in a menu of their own, see the options. This
         works without a key, so add the action whether or not the player set
         one. `add_hotkey` still has to register the key.
 

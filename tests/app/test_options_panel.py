@@ -5,9 +5,11 @@ from typing import Any
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFormLayout,
+    QKeySequenceEdit,
     QLabel,
     QLineEdit,
     QListWidgetItem,
@@ -18,8 +20,19 @@ from PySide6.QtWidgets import (
 from pytestqt.qtbot import QtBot
 
 from poetk import Tool, theme
+from poetk.actions import Action
 from poetk.app.autostart import CANT_START_WITH_WINDOWS
 from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
+from poetk.app.hotkey import GlobalHotkeys
+from poetk.app.menus.config import (
+    MENUS_SECTION,
+    ChatCommand,
+    Menu,
+    MenuItem,
+    MenusConfig,
+)
+from poetk.app.menus.page import ActionPicker, MenusPage
+from poetk.app.menus.runner import Menus
 from poetk.app.model_form import ModelForm
 from poetk.app.options_panel import (
     ENABLE_HINT,
@@ -64,20 +77,39 @@ def tools(
 
 
 @pytest.fixture
+def hotkeys() -> GlobalHotkeys:
+    return GlobalHotkeys()
+
+
+@pytest.fixture
+def menus(
+    config_store: ConfigStore,
+    overlay: Overlay,
+    hotkeys: GlobalHotkeys,
+    tools: ToolManager,
+) -> Menus:
+    section = config_store.register(MENUS_SECTION, MenusConfig)
+    return Menus(section, overlay, hotkeys, tools.actions)
+
+
+@pytest.fixture
 def resolved() -> Resolved:
     return []
 
 
 @pytest.fixture
 def make_panel(
-    qtbot: QtBot, global_config: ConfigSection[GlobalConfig], resolved: Resolved
+    qtbot: QtBot,
+    global_config: ConfigSection[GlobalConfig],
+    menus: Menus,
+    resolved: Resolved,
 ) -> Any:
     def make(tools: ToolManager) -> OptionsPanel:
         def resolve(section: ConfigSection[Any], resolution: Resolution) -> None:
             resolved.append((section, resolution))
             section.resolve(resolution)
 
-        panel = OptionsPanel(global_config, tools, resolve)
+        panel = OptionsPanel(global_config, tools, menus, resolve)
         qtbot.addWidget(panel)
         panel.refresh()
         return panel
@@ -140,7 +172,7 @@ def texts(page: QWidget) -> str:
 
 
 def test_has_general_tool_and_about_pages(panel: OptionsPanel) -> None:
-    assert panel.page_titles == ["General", "Counter", "About"]
+    assert panel.page_titles == ["General", "Menus", "Counter", "About"]
 
 
 def test_only_tool_pages_are_marked_as_such(panel: OptionsPanel) -> None:
@@ -160,7 +192,7 @@ def test_lines_set_the_tools_apart(panel: OptionsPanel) -> None:
 
     entries = ["---" if row.data(SEPARATOR_ROLE) else row.text() for row in rows]
 
-    assert entries == ["General", "---", "Counter", "---", "About"]
+    assert entries == ["General", "Menus", "---", "Counter", "---", "About"]
     separators = [row for row in rows if row.data(SEPARATOR_ROLE)]
     assert all(row.flags() == Qt.ItemFlag.NoItemFlags for row in separators)
 
@@ -328,12 +360,13 @@ def test_general_page_can_check_for_updates(
     qtbot: QtBot,
     global_config: ConfigSection[GlobalConfig],
     tools: ToolManager,
+    menus: Menus,
     releases: FakeReleases,
     tmp_path: Path,
 ) -> None:
     updater = Updater(releases, StateFile(tmp_path / "updates.json", UpdateState))
     panel = OptionsPanel(
-        global_config, tools, lambda section, resolution: None, updater=updater
+        global_config, tools, menus, lambda section, resolution: None, updater=updater
     )
     qtbot.addWidget(panel)
     panel.refresh()
@@ -361,11 +394,15 @@ def test_update_options_are_grayed_out_if_poetk_cant_update_itself(
 
 
 def test_start_with_windows_can_be_changed_if_poetk_can_start_with_windows(
-    qtbot: QtBot, global_config: ConfigSection[GlobalConfig], tools: ToolManager
+    qtbot: QtBot,
+    global_config: ConfigSection[GlobalConfig],
+    tools: ToolManager,
+    menus: Menus,
 ) -> None:
     panel = OptionsPanel(
         global_config,
         tools,
+        menus,
         lambda section, resolution: None,
         can_start_with_windows=True,
     )
@@ -486,12 +523,14 @@ def test_empty_client_log_path_shows_the_detected_log(
     qtbot: QtBot,
     global_config: ConfigSection[GlobalConfig],
     tools: ToolManager,
+    menus: Menus,
     tmp_path: Path,
 ) -> None:
     detected = tmp_path / "Client.txt"
     panel = OptionsPanel(
         global_config,
         tools,
+        menus,
         lambda section, resolution: None,
         detect_client_log=lambda: detected,
     )
@@ -546,7 +585,7 @@ def test_tool_without_options_says_so(
 
     set_enabled(panel, "plain", False)
 
-    assert panel.page_titles == ["General", "Without options", "About"]
+    assert panel.page_titles == ["General", "Menus", "Without options", "About"]
     assert NO_OPTIONS in texts(panel.show_page("Without options"))
     assert panel.apply()
 
@@ -569,7 +608,7 @@ def test_tool_shows_its_icon(
     assert not panel.navigation.grab().isNull()  # Draws the icon, faded.
 
 
-@pytest.mark.parametrize("name", ["General", "About"])
+@pytest.mark.parametrize("name", ["General", "Menus", "About"])
 def test_poetks_own_pages_have_an_icon(panel: OptionsPanel, name: str) -> None:
     (item,) = panel.navigation.findItems(name, Qt.MatchFlag.MatchExactly)
 
@@ -584,9 +623,10 @@ def test_apply_before_refresh_saves_nothing(
     qtbot: QtBot,
     global_config: ConfigSection[GlobalConfig],
     tools: ToolManager,
+    menus: Menus,
     config_store: ConfigStore,
 ) -> None:
-    panel = OptionsPanel(global_config, tools, lambda section, resolution: None)
+    panel = OptionsPanel(global_config, tools, menus, lambda section, resolution: None)
     qtbot.addWidget(panel)
 
     assert panel.apply()
@@ -712,3 +752,107 @@ def test_opacities_are_sliders_in_percent(
     assert (passive.minimum(), passive.maximum()) == (0, 100)
     assert panel.apply()
     assert global_config.value.interactive_opacity == 0.75
+
+
+class TestMenus:
+    MAIN = Menu(id="main", name="Main", items=[MenuItem(action=ChatCommand(text="hi"))])
+
+    @pytest.fixture
+    def panel(self, make_panel: Any, tools: ToolManager, menus: Menus) -> OptionsPanel:
+        """A panel that shows the page of the menus, with one menu."""
+        menus.section.update(MenusConfig(menus=[self.MAIN]))
+        panel: OptionsPanel = make_panel(tools)
+        panel.show_page("Menus")
+        return panel
+
+    @staticmethod
+    def set_hotkey(panel: OptionsPanel, hotkey: str) -> None:
+        edit = find(current_page(panel), QKeySequenceEdit)
+        edit.setKeySequence(QKeySequence(hotkey))
+
+    def test_changes_are_saved(self, panel: OptionsPanel, menus: Menus) -> None:
+        page = find(current_page(panel), MenusPage)
+        page.new.click()
+        self.set_hotkey(panel, "F2")
+        assert menus.section.value.menus == [self.MAIN]
+
+        assert panel.apply()
+
+        main, new = menus.section.value.menus
+        assert main == self.MAIN.model_copy(update={"hotkey": "F2"})
+        assert new.items == []
+
+    def test_offers_the_hotkeys_of_tools_that_start(
+        self, panel: OptionsPanel, tools: ToolManager
+    ) -> None:
+        picker = find(current_page(panel), MenusPage).editors.findChild(ActionPicker)
+        assert picker is not None
+
+        tools.actions.add(Action("stats.reset", "Stats", "Reset", lambda: None))
+
+        assert picker.findText("  Reset") != -1
+
+    def test_actions_before_the_first_refresh_are_fine(
+        self,
+        qtbot: QtBot,
+        global_config: ConfigSection[GlobalConfig],
+        tools: ToolManager,
+        menus: Menus,
+    ) -> None:
+        panel = OptionsPanel(
+            global_config, tools, menus, lambda section, resolution: None
+        )
+        qtbot.addWidget(panel)
+
+        tools.actions.add(Action("stats.reset", "Stats", "Reset", lambda: None))
+
+        panel.refresh()
+        assert "Menus" in panel.page_titles
+
+    def test_ok_shows_once_that_a_hotkey_is_in_use(
+        self,
+        panel: OptionsPanel,
+        hotkeys: GlobalHotkeys,
+        closes: list[None],
+    ) -> None:
+        hotkeys.add("F2", lambda: None)
+        self.set_hotkey(panel, "F2")
+        panel.show_page("General")
+
+        click(panel, QDialogButtonBox.StandardButton.Ok)
+        assert closes == []
+        assert "Menus" in texts(current_page(panel))
+        assert "The shortcut 'F2' is already in use." in texts(current_page(panel))
+
+        click(panel, QDialogButtonBox.StandardButton.Ok)
+        assert closes == [None]
+
+    def test_hotkey_that_another_option_lets_go_of_works_right_away(
+        self,
+        panel: OptionsPanel,
+        global_config: ConfigSection[GlobalConfig],
+        menus: Menus,
+        hotkeys: GlobalHotkeys,
+    ) -> None:
+        remove = hotkeys.add("F2", lambda: None)
+        global_config.on_change(lambda config: remove())
+        self.set_hotkey(panel, "F2")
+        find(panel.show_page("General"), QSlider).setValue(50)
+
+        assert panel.apply()
+
+        assert menus.hotkey_problems == {}
+
+    def test_invalid_menus_can_be_resolved(
+        self, make_panel: Any, tools: ToolManager, menus: Menus
+    ) -> None:
+        menus.section.store.path.write_text(json.dumps({"menus": {"menus": "none"}}))
+        menus.section.store.load()
+        panel = make_panel(tools)
+        page = panel.show_page("Menus")
+        assert page.findChild(MenusPage) is None
+
+        button(page, "Reset to defaults").click()
+
+        assert menus.section.is_valid
+        assert current_page(panel).findChild(MenusPage) is not None

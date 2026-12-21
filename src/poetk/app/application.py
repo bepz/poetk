@@ -15,7 +15,10 @@ from poetk.app.autostart import Autostart
 from poetk.app.game_focus import GameFocus
 from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.app.hotkey import GlobalHotkeys
-from poetk.app.options_panel import OptionsPanel
+from poetk.app.menus.clipboard_import import import_clipboard
+from poetk.app.menus.config import MENUS_SECTION, MenusConfig
+from poetk.app.menus.runner import Menus
+from poetk.app.options_panel import MENUS_PAGE, OptionsPanel
 from poetk.app.startup_notice import StartupNotice
 from poetk.app.tool_manager import ToolManager
 from poetk.app.tray import TrayIcon
@@ -110,13 +113,20 @@ class Application:
         self.autostart = Autostart()
         self.hotkeys = GlobalHotkeys()
         self._remove_toggle_hotkey: Callable[[], None] = lambda: None
+        self._tools_dir = config_path.with_name(TOOL_DATA_DIR_NAME)
         self.tools = ToolManager(
             self.store,
             self.client_log,
             self.overlay,
             tools,
-            config_path.with_name(TOOL_DATA_DIR_NAME),
+            self._tools_dir,
             self.hotkeys,
+        )
+        self.menus = Menus(
+            self.store.register(MENUS_SECTION, MenusConfig),
+            self.overlay,
+            self.hotkeys,
+            self.tools.actions,
         )
         self.tray = TrayIcon(on_quit=self.quit)
         self.updater: Updater | None = None
@@ -134,6 +144,7 @@ class Application:
         self.options = OptionsPanel(
             self.global_config,
             self.tools,
+            self.menus,
             self.resolve,
             on_recording=self._pause_hotkeys,
             detect_client_log=lambda: find_client_log(self._log_candidates),
@@ -178,8 +189,10 @@ class Application:
         self.tray.show()
         self._restore_layout()
         invalid = self.store.load()
+        self._import_clipboard()
 
         self._apply_global_config(self.global_config.value_with_defaults)
+        self.menus.start()
         self.overlay.show()
         self.poll_timer.start()
 
@@ -199,6 +212,13 @@ class Application:
             self.tray.showMessage("poetk", "\n".join(problems))
         if self.global_config.value_with_defaults.show_startup_notice:
             self._show_startup_notice_in_game(problems)
+
+    def _import_clipboard(self) -> None:
+        if self.menus.section.is_saved:
+            return
+        menu = import_clipboard(self.store.path, self._tools_dir)
+        if menu is not None:
+            self.menus.section.update(MenusConfig(menus=[menu]))
 
     def _show_startup_notice_in_game(self, problems: Sequence[str]) -> None:
         # The tray's notifications don't show over a game in fullscreen.
@@ -225,6 +245,8 @@ class Application:
     def _section_title(self, section: ConfigSection[Any]) -> str:
         if section is self.global_config:
             return "poetk"
+        if section is self.menus.section:
+            return MENUS_PAGE
         return self.tools.name(self.tools.tool_id_of(section))
 
     def open_options(self, page: str | None = None) -> None:

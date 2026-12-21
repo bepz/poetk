@@ -22,6 +22,7 @@ from poetk import Tool, theme
 from poetk.app.application import Application
 from poetk.app.game_focus import GameFocus
 from poetk.app.global_config import GlobalConfig
+from poetk.app.menus.config import ChatCommand, Menu, MenuItem, MenusConfig
 from poetk.app.model_form import ModelForm
 from poetk.app.startup_notice import StartupNotice
 from poetk.app.theme_tiles import ThemeTiles
@@ -232,6 +233,66 @@ class TestStartupNotice:
         app.start()
 
         assert startup_notices(app) == []
+
+
+class TestMenus:
+    @pytest.fixture
+    def clipboard(self, config_path: Path) -> None:
+        """What the Clipboard, a tool of older versions, left behind."""
+        options = {"tools": {"clipboard": {"menu_hotkey": "F2"}}}
+        config_path.write_text(json.dumps(options))
+        state = config_path.parent / "tools" / "clipboard" / "state.json"
+        state.parent.mkdir(parents=True)
+        state.write_text(json.dumps({"entries": [{"text": "/hideout", "send": True}]}))
+
+    def test_hotkey_opens_a_saved_menu(
+        self,
+        make_app: Any,
+        config_path: Path,
+        hotkey_backends: list[FakeHotkeyBackend],
+    ) -> None:
+        config = MenusConfig(menus=[Menu(id="main", hotkey="F2")])
+        config_path.write_text(json.dumps({"menus": config.model_dump(mode="json")}))
+        app = make_app()
+        app.start()
+
+        hotkey_backends[0].press("F2")
+
+        assert app.menus.radial_menu("main").is_open
+
+    def test_clipboard_becomes_a_menu(
+        self,
+        clipboard: None,
+        app: Application,
+        hotkey_backends: list[FakeHotkeyBackend],
+    ) -> None:
+        [menu] = app.menus.section.value.menus
+        assert menu.items == [MenuItem(action=ChatCommand(text="/hideout"))]
+
+        hotkey_backends[0].press("F2")
+
+        assert app.menus.radial_menu(menu.id).is_open
+
+    def test_clipboard_is_imported_only_once(
+        self, clipboard: None, app: Application, make_app: Any
+    ) -> None:
+        app.menus.section.update(MenusConfig())
+
+        restarted = make_app()
+        restarted.start()
+
+        assert restarted.menus.section.value.menus == []
+
+    def test_invalid_menus_are_reported(
+        self, make_app: Any, config_path: Path, messages: list[str]
+    ) -> None:
+        config_path.write_text(json.dumps({"menus": {"menus": "none"}}))
+
+        make_app().start()
+
+        assert messages == [
+            "The saved options of Menus are invalid. Open the options to fix them."
+        ]
 
 
 class TestInvalidOptionsOnStart:
@@ -547,7 +608,7 @@ class TestWhileRunning:
 
         assert app.overlay.options_visible
         assert app.options.window() is app.overlay.window
-        assert app.options.page_titles == ["General", "Counter", "About"]
+        assert app.options.page_titles == ["General", "Menus", "Counter", "About"]
 
     def test_recording_a_hotkey_pauses_the_hotkeys(
         self,

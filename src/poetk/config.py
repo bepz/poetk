@@ -115,6 +115,11 @@ class ConfigSection[M: BaseModel]:
         return list(self._errors)
 
     @property
+    def is_saved(self) -> bool:
+        """Whether the file holds values of this section, not only defaults."""
+        return bool(self._persisted)
+
+    @property
     def is_valid(self) -> bool:
         """Whether the persisted values passed validation."""
         return not self._errors

@@ -46,13 +46,13 @@ whenever the game is in front.
 
 - [Using poetk](using-poetk.md): the overlay, its modes, the options, and
   what to do when something doesn't work.
+- [Menus](menus.md): make menus that open around the mouse, for chat
+  commands, texts and your tools' hotkeys.
 - [Writing tools](writing-tools.md): build your own tool, step by step along
   the example tool that ships with poetk.
 - [Built-in tools](tools/index.md): the tools that come with poetk:
   - [Campaign Guide](tools/campaign-guide.md): follow your own route through
     the campaign, with notes for each zone and level.
-  - [Clipboard](tools/clipboard.md): write saved texts, like chat commands,
-    into the game from a radial menu, and use your tools' hotkeys from it.
   - [Craft assist](tools/craft-assist.md): see the mods of an item, what you
     can use on it, and which mods that can add.
   - [Economy](tools/economy.md): search the prices of the currency

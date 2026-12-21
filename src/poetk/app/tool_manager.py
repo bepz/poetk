@@ -40,7 +40,8 @@ class ToolManager:
         self._client_log = client_log
         self._data_root = data_root
         self._hotkeys = hotkeys
-        self._actions = Actions()
+        self.actions = Actions()
+        """What the hotkeys of the running tools do."""
         self._league = PlayedLeague()
         self._overlay = overlay
         self._tools = dict(tools)
@@ -114,7 +115,7 @@ class ToolManager:
             tool_id=tool_id,
             data_dir=self.data_dir(tool_id),
             hotkeys=self._hotkeys,
-            actions=self._actions,
+            actions=self.actions,
             league=self._league,
         )
         tool = tool_class(context)

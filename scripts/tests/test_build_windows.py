@@ -14,7 +14,7 @@ from build_windows import (
 )
 
 NOTES = BundledTool("notes", "poetk-notes", "poetk_notes")
-CLIPBOARD = BundledTool("clipboard", "poetk-clipboard", "poetk_clipboard")
+ECONOMY = BundledTool("economy", "poetk-economy", "poetk_economy")
 
 
 def test_bundles_every_built_in_tool() -> None:
@@ -22,7 +22,6 @@ def test_bundles_every_built_in_tool() -> None:
 
     assert [tool.id for tool in tools] == [
         "campaign-guide",
-        "clipboard",
         "craft-assist",
         "economy",
         "notes",
@@ -56,7 +55,7 @@ def test_pyinstaller_gets_each_tools_code_data_and_metadata() -> None:
 def test_missing_tools_are_those_the_log_doesnt_name() -> None:
     log = "2026-12-03 INFO poetk.app.tool_manager: Tool 'notes' started.\n"
 
-    assert missing_tools(log, [NOTES, CLIPBOARD]) == ["clipboard"]
+    assert missing_tools(log, [NOTES, ECONOMY]) == ["economy"]
 
 
 class FakeDistribution(Distribution):

@@ -617,8 +617,8 @@ this for its reset hotkey, at the start and whenever the options change:
 
 ### Actions
 
-Players can also use a tool's hotkeys without a key, for example from the
-[Clipboard](tools/clipboard.md)'s radial menu. For that, add an action for each
+Players can also use a tool's hotkeys without a key, for example from
+[their own menus](menus.md). For that, add an action for each
 `Hotkey` option once, when the tool starts, whether or not the player set a key:
 
 ```python
@@ -627,7 +627,7 @@ self.context.add_action("reset_hotkey", self.reset)
 
 The first argument is the name of the option, whose title the action gets. A tool
 that only calls `add_hotkey` isn't offered to other tools. Leave out hotkeys that
-make no sense there, like the one that opens the Clipboard's menu itself.
+make no sense there, like one that opens a menu itself.
 
 To offer the actions of other tools yourself, read `self.context.actions`. Each has
 an `id` to save, the name of its `tool`, a `title`, and `run` to do it. They come and

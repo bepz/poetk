@@ -36,6 +36,9 @@ from PySide6.QtWidgets import (
 from poetk import theme
 from poetk.app.autostart import CANT_START_WITH_WINDOWS
 from poetk.app.global_config import GlobalConfig
+from poetk.app.menus.config import MenusConfig
+from poetk.app.menus.page import MenusPage
+from poetk.app.menus.runner import Menus
 from poetk.app.model_form import ModelForm
 from poetk.app.theme_tiles import ThemeTiles
 from poetk.app.tool_manager import ToolManager
@@ -70,9 +73,13 @@ _ICON_GAP = 6
 """Space between a page's icon and its name."""
 _ICONS = Path(__file__).parent.parent / "icons"
 GENERAL_ICON = _ICONS / "sliders.svg"
+MENUS_ICON = _ICONS / "menus.svg"
 ABOUT_ICON = _ICONS / "info.svg"
 _SEPARATOR_HEIGHT = 13
 _SEPARATOR_ALPHA = 100
+
+MENUS_PAGE = "Menus"
+"""The title of the page with the user's menus."""
 
 ENABLE_HINT = "Switch on to enable the tool, off to disable it."
 LOCKED_HINT = "Fix poetk's options on the General page to enable or disable tools."
@@ -201,10 +208,10 @@ class _PageListDelegate(QStyledItemDelegate):
 class OptionsPanel(QWidget):
     """Options on pages that the user picks from a list on the left.
 
-    The pages are *General* for poetk itself, one page for each tool, and
-    *About*. A switch behind each tool's entry enables or disables it.
-    Changes are validated and saved on OK or Apply. A page whose saved options
-    are invalid shows the problems and offers to resolve them.
+    The pages are *General* for poetk itself, *Menus* for the user's menus, one
+    page for each tool, and *About*. A switch behind each tool's entry enables
+    or disables it. Changes are validated and saved on OK or Apply. A page whose
+    saved options are invalid shows the problems and offers to resolve them.
     """
 
     closed = Signal()
@@ -220,6 +227,7 @@ class OptionsPanel(QWidget):
         self,
         global_config: ConfigSection[GlobalConfig],
         tools: ToolManager,
+        menus: Menus,
         resolve: Resolve,
         on_recording: Callable[[bool], None] = lambda recording: None,
         detect_client_log: Callable[[], Path | None] = lambda: None,
@@ -244,6 +252,7 @@ class OptionsPanel(QWidget):
         self.setMinimumSize(760, 460)
         self._global_config = global_config
         self._tools = tools
+        self._menus = menus
         self._resolve = resolve
 
         self.navigation = QListWidget()
@@ -281,8 +290,10 @@ class OptionsPanel(QWidget):
         layout.addWidget(buttons)
 
         self._general_form: ModelForm | None = None
+        self._menus_page: MenusPage | None = None
         self._tool_forms: dict[str, ModelForm] = {}
         self._tool_items: dict[str, QListWidgetItem] = {}
+        menus.actions.on_changed(self._show_actions)
 
     def refresh(self) -> None:
         """Rebuild all pages from the current option values."""
@@ -291,12 +302,15 @@ class OptionsPanel(QWidget):
             self.pages.removeWidget(page)
             page.deleteLater()
         self._general_form = None
+        self._menus_page = None
         self._tool_forms.clear()
         self._tool_items.clear()
         self.error_label.hide()
 
         general = self._add_page("General", self._general_page())
         general.setIcon(theme.icon(GENERAL_ICON))
+        menus = self._add_page(MENUS_PAGE, self._menus_section_page())
+        menus.setIcon(theme.icon(MENUS_ICON))
         self._add_separator()
         enabled = self._global_config.value_with_defaults
         for tool_id, section in self._tools.sections.items():
@@ -358,6 +372,12 @@ class OptionsPanel(QWidget):
             if value is not None:
                 tool_values[tool_id] = value
 
+        menus_value: MenusConfig | None = None
+        if self._menus_page is not None:
+            menus_value = _validate(
+                MenusConfig, self._menus_page.values, MENUS_PAGE, errors
+            )
+
         global_value: GlobalConfig | None = None
         if self._general_form is not None:
             global_value = _validate(
@@ -374,13 +394,30 @@ class OptionsPanel(QWidget):
             section = self._tools.sections[tool_id]
             if value != section.value:
                 section.update(value)
+        if menus_value is not None and menus_value != self._menus.section.value:
+            self._menus.section.update(menus_value)
         if global_value is not None and global_value != self._global_config.value:
             self._global_config.update(global_value)
+        if self._menus.hotkey_problems:
+            # The other options may just have let go of the hotkeys.
+            self._menus.set_hotkeys()
+        self._show_hotkey_problems()
         return True
 
     def accept(self) -> None:
-        """Save all changes and close, unless some values are invalid."""
-        if self.apply():
+        """Save all changes and close, unless some values are invalid.
+
+        If the hotkey of a menu turns out to be in use, the panel stays open once,
+        on the page that says so.
+        """
+        problems_before = self._menus.hotkey_problems
+        if not self.apply():
+            return
+        problems = self._menus.hotkey_problems
+        if self._menus_page is not None and problems and problems != problems_before:
+            self.show_page(MENUS_PAGE)
+            self._menus_page.select_menu(next(iter(problems)))
+        else:
             self.closed.emit()
 
     def _add_page(self, title: str, page: QWidget) -> QListWidgetItem:
@@ -456,6 +493,30 @@ class OptionsPanel(QWidget):
         layout.addWidget(reset, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addStretch()
         return page
+
+    def _menus_section_page(self) -> QWidget:
+        page, layout = _page(MENUS_PAGE)
+        section = self._menus.section
+        if section.is_valid:
+            self._menus_page = MenusPage(
+                section.value.menus,
+                self._menus.actions.all,
+                on_recording=self._on_recording,
+            )
+            self._show_hotkey_problems()
+            layout.addWidget(self._menus_page, stretch=1)
+        else:
+            layout.addWidget(self._resolution(section))
+            layout.addStretch()
+        return page
+
+    def _show_actions(self) -> None:
+        if self._menus_page is not None:
+            self._menus_page.show_actions(self._menus.actions.all)
+
+    def _show_hotkey_problems(self) -> None:
+        if self._menus_page is not None:
+            self._menus_page.show_hotkey_problems(self._menus.hotkey_problems)
 
     def _detected_client_log(self) -> str:
         """What an empty client log path stands for: the log poetk finds."""

@@ -1,0 +1,329 @@
+from collections.abc import Callable
+
+import pytest
+from PySide6.QtCore import QModelIndex, Qt
+from PySide6.QtWidgets import QComboBox, QLineEdit
+from pytestqt.qtbot import QtBot
+
+from poetk.actions import Action
+from poetk.app.menus.config import (
+    DELETED_MENU,
+    UNNAMED_MENU,
+    Chat,
+    ChatCommand,
+    Menu,
+    MenuItem,
+    MenusConfig,
+    OpenMenu,
+    PasteText,
+    UseHotkey,
+)
+from poetk.app.menus.page import (
+    CHOOSE_MENU,
+    NO_OTHER_MENU,
+    ItemsEditor,
+    MenuEditor,
+    MenusPage,
+)
+
+HIDEOUT = MenuItem(action=ChatCommand(text="/hideout"))
+MAPS = MenuItem(label="Maps", action=PasteText(text="waystone"))
+RESET = MenuItem(action=UseHotkey(id="stats.reset", title="Reset"))
+
+ACTIONS = [
+    Action("timer.finish", "Timer", "Finish", lambda: None),
+    Action("stats.reset", "Stats", "Reset", lambda: None),
+]
+
+
+@pytest.fixture
+def make_page(qtbot: QtBot) -> Callable[..., MenusPage]:
+    def make(*menus: Menu) -> MenusPage:
+        page = MenusPage(menus, ACTIONS)
+        qtbot.addWidget(page)
+        page.show()
+        return page
+
+    return make
+
+
+@pytest.fixture
+def page(make_page: Callable[..., MenusPage]) -> MenusPage:
+    """A page with a menu *Main*, which has two items, and an empty menu *Trade*."""
+    return make_page(
+        Menu(id="main", name="Main", hotkey="F2", items=[HIDEOUT, MAPS]),
+        Menu(id="trade", name="Trade"),
+    )
+
+
+def menus(page: MenusPage) -> list[Menu]:
+    """The menus as the user edited them."""
+    return MenusConfig.model_validate(page.values).menus
+
+
+def editor(page: MenusPage) -> MenuEditor:
+    """The editor that shows."""
+    assert page.current is not None
+    return page.current
+
+
+def items(page: MenusPage) -> ItemsEditor:
+    """The editor of the items that shows."""
+    return editor(page).items
+
+
+def titles(page: MenusPage) -> list[str]:
+    return [page.list.item(row).text() for row in range(page.list.count())]
+
+
+def enter(field: QLineEdit, text: str) -> None:
+    """Replace the text of ``field``, like the user does."""
+    field.setText(text)
+    field.textEdited.emit(text)
+
+
+def choose(choices: QComboBox, text: str) -> None:
+    """Choose ``text`` in ``choices``, like the user does."""
+    row = choices.findText(text)
+    choices.setCurrentIndex(row)
+    choices.activated.emit(row)
+
+
+def choices(box: QComboBox) -> list[str]:
+    return [box.itemText(row) for row in range(box.count())]
+
+
+class TestMenus:
+    def test_unedited_menus_stay_the_same(self, page: MenusPage) -> None:
+        assert menus(page) == [
+            Menu(id="main", name="Main", hotkey="F2", items=[HIDEOUT, MAPS]),
+            Menu(id="trade", name="Trade"),
+        ]
+
+    def test_new_menu_can_be_named_and_filled(self, page: MenusPage) -> None:
+        page.new.click()
+        assert titles(page) == ["Main", "Trade", UNNAMED_MENU]
+
+        enter(editor(page).name, "Crafting")
+        items(page).new.click()
+        enter(items(page).text, "/hideout")
+
+        assert titles(page) == ["Main", "Trade", "Crafting"]
+        assert menus(page)[-1].name == "Crafting"
+        assert menus(page)[-1].items == [HIDEOUT]
+
+    def test_selecting_a_menu_shows_it(self, page: MenusPage) -> None:
+        page.list.setCurrentRow(1)
+
+        assert editor(page).name.text() == "Trade"
+        assert items(page).items == []
+
+    @pytest.mark.parametrize(("deleted", "left"), [(0, "Trade"), (1, "Main")])
+    def test_delete_removes_the_selected_menu(
+        self, page: MenusPage, deleted: int, left: str
+    ) -> None:
+        page.list.setCurrentRow(deleted)
+
+        page.delete.click()
+
+        assert titles(page) == [left]
+        assert [menu.name for menu in menus(page)] == [left]
+        assert editor(page).name.text() == left
+
+    def test_without_menus_a_hint_says_what_they_are_for(self, page: MenusPage) -> None:
+        assert not page.hint.isVisible()
+
+        page.delete.click()
+        page.delete.click()
+
+        assert menus(page) == []
+        assert page.hint.isVisible()
+        assert not page.delete.isEnabled()
+
+        page.new.click()
+        assert not page.hint.isVisible()
+        assert page.delete.isEnabled()
+
+    def test_hotkey_problems_show_on_their_menu(self, page: MenusPage) -> None:
+        page.show_hotkey_problems({"trade": "In use."})
+        assert not editor(page).problem.isVisible()
+
+        page.select_menu("trade")
+        assert editor(page).problem.isVisible()
+        assert editor(page).problem.text() == "In use."
+
+        page.show_hotkey_problems({})
+        assert not editor(page).problem.isVisible()
+
+
+class TestItems:
+    def test_selecting_an_item_shows_it(self, page: MenusPage) -> None:
+        editor = items(page)
+        assert editor.text.text() == "/hideout"
+
+        editor.list.setCurrentRow(1)
+
+        assert editor.label.text() == "Maps"
+        assert editor.action.currentText() == "Paste text"
+        assert editor.text.text() == "waystone"
+
+    def test_new_item_is_a_chat_command(self, page: MenusPage) -> None:
+        editor = items(page)
+
+        editor.new.click()
+
+        assert editor.items == [HIDEOUT, MAPS, MenuItem()]
+        assert editor.list.item(2).text() == "(empty)"
+        assert editor.action.currentText() == "Chat command"
+        assert editor.chat.currentText() == "Local"
+
+    def test_edited_label_shows_in_the_list(self, page: MenusPage) -> None:
+        enter(items(page).label, "Home")
+
+        assert items(page).list.item(0).text() == "Home"
+        assert items(page).items[0].label == "Home"
+
+    def test_delete_removes_the_selected_item(self, page: MenusPage) -> None:
+        editor = items(page)
+
+        editor.delete.click()
+        assert editor.items == [MAPS]
+
+        editor.delete.click()
+        assert editor.items == []
+        assert not editor.delete.isEnabled()
+        assert not editor.label.isEnabled()
+
+    def test_dragging_reorders_the_items(self, page: MenusPage) -> None:
+        editor = items(page)
+        assert Qt.ItemFlag.ItemIsDragEnabled in editor.list.item(0).flags()
+
+        editor.list.model().moveRow(QModelIndex(), 1, QModelIndex(), 0)
+
+        assert editor.items == [MAPS, HIDEOUT]
+
+    def test_whisper_asks_for_its_recipient(self, page: MenusPage) -> None:
+        editor = items(page)
+        assert editor.chat.isVisible()
+        assert not editor.recipient.isVisible()
+
+        choose(editor.chat, "Whisper")
+        assert editor.recipient.isVisible()
+        enter(editor.recipient, "Exile")
+        enter(editor.text, "hi")
+
+        assert editor.items[0].action == ChatCommand(
+            chat=Chat.WHISPER, recipient="Exile", text="hi"
+        )
+
+    def test_pasted_text_has_nothing_to_do_with_the_chat(self, page: MenusPage) -> None:
+        editor = items(page)
+
+        choose(editor.action, "Paste text")
+
+        assert editor.items[0].action == PasteText(text="/hideout")
+        assert editor.text.isVisible()
+        assert not editor.chat.isVisible()
+        assert not editor.recipient.isVisible()
+
+    def test_icons_tell_the_actions_apart(
+        self, make_page: Callable[..., MenusPage]
+    ) -> None:
+        opens_menu = MenuItem(action=OpenMenu(menu="trade"))
+        page = make_page(Menu(items=[HIDEOUT, MAPS, RESET, opens_menu]))
+        shown = [items(page).list.item(row) for row in range(4)]
+
+        assert all(not item.icon().isNull() for item in shown)
+        assert len({item.icon().cacheKey() for item in shown}) == 4
+        assert len({item.toolTip() for item in shown}) == 4
+
+
+class TestToolHotkeys:
+    def test_hotkeys_are_grouped_by_tool(self, page: MenusPage) -> None:
+        assert choices(items(page).action) == [
+            "Chat command",
+            "Paste text",
+            "Open menu",
+            "Stats",
+            "  Reset",
+            "Timer",
+            "  Finish",
+        ]
+
+    def test_chosen_hotkey_needs_no_other_field(self, page: MenusPage) -> None:
+        editor = items(page)
+
+        choose(editor.action, "  Reset")
+
+        assert editor.items[0] == RESET
+        assert editor.list.item(0).text() == "Reset"
+        for field in (editor.chat, editor.recipient, editor.text, editor.menu):
+            assert not field.isVisible()
+
+    def test_hotkey_of_a_tool_that_is_off_stays(
+        self, make_page: Callable[..., MenusPage]
+    ) -> None:
+        page = make_page(Menu(items=[HIDEOUT, RESET]))
+        editor = items(page)
+        editor.list.setCurrentRow(1)
+        assert editor.action.currentText() == "  Reset"
+
+        page.show_actions([])
+        assert editor.action.currentText() == "Reset (tool is off)"
+        assert editor.items[1] == RESET
+
+        page.show_actions(ACTIONS)
+        assert editor.action.currentText() == "  Reset"
+
+
+class TestOpenMenu:
+    def test_offers_the_other_menus(self, page: MenusPage) -> None:
+        editor = items(page)
+
+        choose(editor.action, "Open menu")
+        assert choices(editor.menu) == ["Trade"]
+        assert editor.menu.currentIndex() == -1
+        assert editor.menu.placeholderText() == CHOOSE_MENU
+        assert editor.items[0].action == OpenMenu()
+
+        choose(editor.menu, "Trade")
+        assert editor.items[0].action == OpenMenu(menu="trade")
+        assert editor.list.item(0).text() == "Trade"
+        assert not editor.text.isVisible()
+
+    def test_without_other_menus_says_to_make_one(
+        self, make_page: Callable[..., MenusPage]
+    ) -> None:
+        editor = items(make_page(Menu(items=[MenuItem(action=OpenMenu())])))
+
+        assert editor.menu.placeholderText() == NO_OTHER_MENU
+
+    def test_follows_the_names_of_the_menus(self, page: MenusPage) -> None:
+        main = items(page)
+        choose(main.action, "Open menu")
+        choose(main.menu, "Trade")
+
+        page.list.setCurrentRow(1)
+        enter(editor(page).name, "Friends")
+        assert main.list.item(0).text() == "Friends"
+        assert main.menu.currentText() == "Friends"
+
+        page.delete.click()
+        assert main.list.item(0).text() == DELETED_MENU
+        assert main.menu.currentText() == DELETED_MENU
+        assert main.items[0].action == OpenMenu(menu="trade")
+
+
+def test_recording_a_hotkey_is_reported(qtbot: QtBot) -> None:
+    recording: list[bool] = []
+    page = MenusPage([Menu(hotkey="F2")], [], on_recording=recording.append)
+    qtbot.addWidget(page)
+    page.show()
+    page.activateWindow()
+    hotkey = editor(page)._hotkey.widget
+
+    hotkey.findChildren(QLineEdit)[0].setFocus()
+    qtbot.waitUntil(lambda: recording == [True])
+    editor(page).name.setFocus()
+
+    qtbot.waitUntil(lambda: recording == [True, False])

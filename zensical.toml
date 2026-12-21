@@ -6,11 +6,11 @@ site_url = "https://bepz.github.io/poetk/"
 nav = [
   { "Home" = "index.md" },
   { "Using poetk" = "using-poetk.md" },
+  { "Menus" = "menus.md" },
   { "Writing tools" = "writing-tools.md" },
   { "Built-in tools" = [
     "tools/index.md",
     { "Campaign Guide" = "tools/campaign-guide.md" },
-    { "Clipboard" = "tools/clipboard.md" },
     { "Craft assist" = "tools/craft-assist.md" },
     { "Economy" = "tools/economy.md" },
     { "Notes" = "tools/notes.md" },
