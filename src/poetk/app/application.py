@@ -156,7 +156,7 @@ class Application:
         # A theme the user chose shows right away; Cancel goes back to the
         # saved one, OK or Apply saves it.
         self.options.theme_previewed.connect(theme._set_current)
-        theme._use_accent(theme.current())
+        theme._use_in_qt()
         self.options.closed.connect(self._show_saved_theme)
         self.overlay.on_panels_moved(lambda positions: self._save_layout())
         self.overlay.on_panels_resized(lambda sizes: self._save_layout())

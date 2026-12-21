@@ -3,9 +3,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QObject, QSize
-from PySide6.QtGui import QColor, QIcon, QPixmap
-from PySide6.QtWidgets import QLabel
+from PySide6.QtCore import QObject, QRect, QSize
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPalette, QPixmap
+from PySide6.QtWidgets import QApplication, QLabel, QStyle, QStyleOptionButton
 from pytestqt.qtbot import QtBot
 
 from poetk import theme
@@ -142,3 +142,44 @@ def test_other_images_show_as_they_are(qapp: object, tmp_path: Path) -> None:
     theme._set_current(AZURE)
 
     assert color_of(theme.icon(path)).name() == "#ff0000"
+
+
+ENABLED = QStyle.StateFlag.State_Enabled
+CHECKED = QStyle.StateFlag.State_On
+UNCHECKED = QStyle.StateFlag.State_Off
+
+
+def checkbox(state: QStyle.StateFlag) -> QImage:
+    """A checkbox as poetk's style draws it, 20 pixels wide."""
+    theme._use_palette(theme.DEFAULT_THEME)
+    option = QStyleOptionButton()
+    option.rect = QRect(0, 0, 20, 20)
+    option.state = state
+    option.palette = QApplication.palette()
+    image = QImage(20, 20, QImage.Format.Format_ARGB32)
+    image.fill(QColor(0, 0, 0, 0))
+    painter = QPainter(image)
+    box = QStyle.PrimitiveElement.PE_IndicatorCheckBox
+    theme._Style().drawPrimitive(box, option, painter)
+    painter.end()
+    return image
+
+
+@pytest.mark.parametrize(
+    ("state", "group", "role"),
+    [
+        (ENABLED | CHECKED, QPalette.ColorGroup.Normal, QPalette.ColorRole.Accent),
+        (CHECKED, QPalette.ColorGroup.Disabled, QPalette.ColorRole.Accent),
+        (ENABLED | UNCHECKED, QPalette.ColorGroup.Normal, QPalette.ColorRole.Base),
+    ],
+    ids=["checked", "checked but disabled", "unchecked"],
+)
+def test_checkboxes_are_filled_in_the_accent_while_checked(
+    qapp: object,
+    state: QStyle.StateFlag,
+    group: QPalette.ColorGroup,
+    role: QPalette.ColorRole,
+) -> None:
+    inside = checkbox(state).pixelColor(3, 10)
+
+    assert inside.name() == QApplication.palette().color(group, role).name()

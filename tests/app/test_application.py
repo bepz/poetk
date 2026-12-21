@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QKeySequenceEdit,
     QLabel,
+    QProxyStyle,
     QPushButton,
     QSlider,
     QWidget,
@@ -869,6 +870,23 @@ class TestTheme:
         app.options.closed.emit()
 
         assert theme.current() == theme.DEFAULT_THEME
+
+    def test_controls_look_the_same_on_every_windows(self, app: Application) -> None:
+        # Qt's Windows styles take the colors of Windows' light or dark mode.
+        style = QApplication.style()
+
+        assert isinstance(style, QProxyStyle)
+        assert style.baseStyle().name() == "fusion"
+
+    def test_controls_take_the_colors_of_the_theme(
+        self, app: Application, theme_choice: ThemeTiles
+    ) -> None:
+        self.choose_azure(theme_choice)
+
+        palette = QApplication.palette()
+        azure = theme.THEMES[ThemeName.AZURE]
+        assert palette.color(QPalette.ColorRole.Text).name() == azure.text
+        assert palette.color(QPalette.ColorRole.Highlight).name() == azure.accent
 
     def test_controls_use_the_accent_of_the_theme(
         self, app: Application, theme_choice: ThemeTiles

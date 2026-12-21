@@ -24,10 +24,35 @@ from types import MappingProxyType
 from typing import override
 from weakref import WeakMethod, ref
 
-from PySide6.QtCore import QByteArray, QObject, QPoint, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QIconEngine, QPainter, QPalette, QPixmap
+from PySide6.QtCore import (
+    QByteArray,
+    QObject,
+    QPoint,
+    QPointF,
+    QRect,
+    QRectF,
+    QSize,
+    Qt,
+)
+from PySide6.QtGui import (
+    QColor,
+    QGuiApplication,
+    QIcon,
+    QIconEngine,
+    QPainter,
+    QPainterPath,
+    QPalette,
+    QPen,
+    QPixmap,
+)
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QProxyStyle,
+    QStyle,
+    QStyleOption,
+    QWidget,
+)
 
 __all__ = [
     "ICON_BUTTON_WIDTH",
@@ -160,21 +185,119 @@ def _set_current(theme: Theme) -> None:
     _current = theme
     # First, as the style sheets the followers set fix the palette of their
     # widgets as it is then.
-    _use_accent(theme)
+    _use_palette(theme)
     for follower in list(_followers.values()):
         apply = follower()
         if apply is not None:
             apply(theme)
 
 
-def _use_accent(theme: Theme) -> None:
-    """Draw Qt's own controls, like sliders, in the accent of ``theme``.
+def _use_in_qt() -> None:
+    """Draw Qt's own controls in the current theme, whatever Windows' settings.
 
-    Without it they show the accent color the user chose in Windows.
+    Qt's Windows styles take the colors of Windows' light or dark mode and its
+    accent color, and Windows 10 draws its own controls. Fusion draws them the
+    same everywhere, in the colors of the palette.
     """
-    palette = QApplication.palette()
-    palette.setColor(QPalette.ColorRole.Accent, QColor(theme.accent))
+    QGuiApplication.styleHints().setColorScheme(Qt.ColorScheme.Dark)
+    # Setting a style resets the palette, so the palette comes after it.
+    QApplication.setStyle(_Style())
+    _use_palette(_current)
+
+
+def _use_palette(theme: Theme) -> None:
+    """Make the colors of ``theme`` those of Qt's controls, like sliders."""
+    background = QColor(theme.background)
+    window = background.lighter(140)
+    field = background.lighter(180)
+    disabled = QColor(theme.dim).darker(130)
+    role = QPalette.ColorRole
+    palette = QPalette()
+    for color_role, color in {
+        role.Window: window,
+        role.WindowText: QColor(theme.text),
+        role.Base: field,
+        role.AlternateBase: window.lighter(115),
+        role.Text: QColor(theme.text),
+        role.Button: field,
+        role.ButtonText: QColor(theme.text),
+        role.BrightText: QColor(theme.text),
+        role.PlaceholderText: QColor(theme.dim),
+        role.ToolTipBase: background,
+        role.ToolTipText: QColor(theme.text),
+        role.Highlight: QColor(theme.accent),
+        role.HighlightedText: background,
+        role.Link: QColor(theme.accent),
+        role.LinkVisited: QColor(theme.accent),
+        role.Accent: QColor(theme.accent),
+        role.Light: field.lighter(150),
+        role.Midlight: field.lighter(120),
+        role.Mid: field.darker(130),
+        role.Dark: background,
+        role.Shadow: QColor("#000000"),
+    }.items():
+        palette.setColor(color_role, color)
+    for color_role in (role.WindowText, role.Text, role.ButtonText, role.Accent):
+        palette.setColor(QPalette.ColorGroup.Disabled, color_role, disabled)
     QApplication.setPalette(palette)
+
+
+class _Style(QProxyStyle):
+    """Fusion, with checkboxes filled in the accent while checked."""
+
+    def __init__(self) -> None:
+        super().__init__("Fusion")
+
+    @override
+    def drawPrimitive(
+        self,
+        element: QStyle.PrimitiveElement,
+        option: QStyleOption,
+        painter: QPainter,
+        widget: QWidget | None = None,
+    ) -> None:
+        if element is QStyle.PrimitiveElement.PE_IndicatorCheckBox:
+            _draw_checkbox(option, painter)
+        else:
+            super().drawPrimitive(element, option, painter, widget)
+
+
+def _draw_checkbox(option: QStyleOption, painter: QPainter) -> None:
+    """A rounded box, filled in the accent with a tick while checked."""
+    palette = option.palette
+    enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
+    group = QPalette.ColorGroup.Normal if enabled else QPalette.ColorGroup.Disabled
+    checked = bool(option.state & QStyle.StateFlag.State_On)
+    box = QRectF(option.rect).adjusted(0.5, 0.5, -0.5, -0.5)
+    radius = box.width() / 5
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    if checked:
+        accent = palette.color(group, QPalette.ColorRole.Accent)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(accent)
+        painter.drawRoundedRect(box, radius, radius)
+        tick = QPainterPath(_at(box, 0.25, 0.52))
+        tick.lineTo(_at(box, 0.43, 0.7))
+        tick.lineTo(_at(box, 0.76, 0.32))
+        pen = QPen(palette.color(QPalette.ColorRole.Dark), box.width() / 9)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(tick)
+    else:
+        painter.setPen(
+            QPen(palette.color(group, QPalette.ColorRole.PlaceholderText), 1)
+        )
+        painter.setBrush(palette.color(QPalette.ColorRole.Base))
+        painter.drawRoundedRect(box, radius, radius)
+    painter.restore()
+
+
+def _at(box: QRectF, x: float, y: float) -> QPointF:
+    """The point at ``x`` and ``y`` of the way across ``box``."""
+    return QPointF(box.left() + x * box.width(), box.top() + y * box.height())
 
 
 def follow(widget: QObject, apply: Callable[[Theme], None]) -> None:

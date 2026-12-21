@@ -103,7 +103,7 @@ General
     | **Client log path**      | Where the game's `Client.txt` is. Leave it empty to detect it automatically; the empty field shows the file found, or that none was. |
     | **Background opacity in passive mode** | How opaque the panels' backgrounds are while you play, from 0% (none) to 100% (solid). Text, icons and borders always show in full; below 50%, the text gets a dark shadow to stay readable over the game. |
     | **Background opacity in interactive mode** | The same while you use the overlay, also on a temporary panel like that of [Craft assist](tools/craft-assist.md). The options always have a solid background. |
-    | **Theme**                | The overlay's colors: *Gold*, *Crimson*, *Azure*, *Jade* or *Ash*, each a tile with a small panel in its colors. The theme you choose shows right away; **Cancel** goes back to the saved one. |
+    | **Theme**                | The overlay's colors: *Gold*, *Crimson*, *Azure*, *Jade* or *Ash*, each a tile with a small panel in its colors. The theme you choose shows right away; **Cancel** goes back to the saved one. Windows' light or dark mode and its accent color don't change poetk's look. |
     | **Startup notification** | Show a banner when you switch to the game the first time, see [The overlay](#the-overlay). |
     | **Start with Windows**   | Start poetk when you sign in to Windows. Off by default. Works for installed and portable poetk; a portable one you moved is found again the next time you start it. Uninstalling poetk turns it off. Grayed out when you run poetk from source. |
     | **Check for updates**    | Look for new poetk releases on GitHub and offer to install them, see [Updates](#updates). |
