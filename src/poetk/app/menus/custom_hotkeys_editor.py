@@ -1,9 +1,10 @@
 """Adds, edits and deletes the custom hotkeys: those that the user adds."""
 
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any
+from typing import Any, override
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QFormLayout,
     QFrame,
@@ -113,16 +114,19 @@ class CustomHotkeyEditor(QWidget):
         self.details.hide()
 
         keys = QHBoxLayout()
+        keys.setSpacing(LABEL_GAP)
         keys.addWidget(self._keys.widget, stretch=1)
-        keys.addWidget(self.delete)
+        # At the top, next to the field: a warning may show below the field.
+        keys.addWidget(self.delete, alignment=Qt.AlignmentFlag.AlignTop)
         right = QVBoxLayout()
         right.addLayout(keys)
         right.addWidget(self.problem)
         grid = QGridLayout(self)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(LABEL_GAP)
-        grid.addWidget(self.row, 0, 0)
-        grid.addLayout(right, 0, 1)
+        grid.addWidget(self.row, 0, 0, Qt.AlignmentFlag.AlignTop)
+        # At the top, so that the bin stays next to the field.
+        grid.addLayout(right, 0, 1, Qt.AlignmentFlag.AlignTop)
         grid.addWidget(self.details, 1, 0, 1, 2)
         grid.setColumnStretch(1, 1)
 
@@ -133,6 +137,15 @@ class CustomHotkeyEditor(QWidget):
         self.fields.edited.connect(self.changed)
         self.show_problem("")
         self.show_title({})
+
+    @override
+    def showEvent(self, event: QShowEvent) -> None:
+        # As tall as the field, which is known only in the font it shows in.
+        # What it does is centered on the field, also when a problem shows.
+        height = self.recorder.sizeHint().height()
+        self.delete.setFixedHeight(height)
+        self.row.setMinimumHeight(height)
+        super().showEvent(event)
 
     @property
     def id(self) -> str:

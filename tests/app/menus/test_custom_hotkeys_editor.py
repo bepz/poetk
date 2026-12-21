@@ -1,7 +1,7 @@
 from collections.abc import Callable
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QComboBox, QLineEdit
 from pytestqt.qtbot import QtBot
@@ -17,6 +17,7 @@ from poetk.app.menus.config import (
 )
 from poetk.app.menus.custom_hotkeys_editor import (
     INDENT,
+    LABEL_GAP,
     CustomHotkeyEditor,
     CustomHotkeysEditor,
 )
@@ -210,3 +211,31 @@ def test_recording_a_hotkey_is_reported(qtbot: QtBot) -> None:
     hideout.fields.label.setFocus()
 
     qtbot.waitUntil(lambda: recording == [True, False])
+
+
+def test_bin_is_as_tall_as_the_keys_and_apart_from_them(
+    qtbot: QtBot, editor: CustomHotkeysEditor
+) -> None:
+    hideout = editor.editors[0]
+    field = hideout.recorder
+    bin = hideout.delete
+
+    def field_right() -> int:
+        return field.mapTo(hideout, field.rect().topRight()).x()
+
+    qtbot.waitUntil(lambda: bin.height() == field.height())
+    assert bin.mapTo(hideout, bin.rect().topLeft()).y() == (
+        field.mapTo(hideout, field.rect().topLeft()).y()
+    )
+    assert bin.x() - field_right() - 1 == LABEL_GAP
+
+
+def test_what_it_does_stays_next_to_the_keys_with_a_problem(
+    qtbot: QtBot, editor: CustomHotkeysEditor
+) -> None:
+    hideout = editor.editors[0]
+
+    editor.show_hotkey_problems({"hideout": "In use."})
+
+    qtbot.waitUntil(lambda: hideout.row.height() >= hideout.recorder.height())
+    assert hideout.row.y() == hideout.recorder.mapTo(hideout, QPoint(0, 0)).y()
