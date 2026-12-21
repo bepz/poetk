@@ -160,7 +160,6 @@ class OutcomeRow(QFrame):
         bold.setBold(True)
         widths = QFontMetrics(bold)
         self.chevron.setFixedWidth(CHEVRON_SIZE)
-        self.chevron.setVisible(not compact)
         tiers = "T88" if compact else f"T88{TO}88"
         self.tier.setFixedWidth(widths.horizontalAdvance(tiers))
         self.chance.setFixedWidth(widths.horizontalAdvance("100.0%"))
@@ -169,6 +168,8 @@ class OutcomeRow(QFrame):
         layout.setContentsMargins(0, 4, 0, 4)
         layout.setSpacing(_GAP)
         layout.addWidget(self.chevron, 0, Qt.AlignmentFlag.AlignVCenter)
+        # Only now, in the row: a widget without a parent shows as a window.
+        self.chevron.setVisible(not compact)
         layout.addWidget(self.tier, 0, _TOP)
         layout.addWidget(self.text_label, 1)
         if level:

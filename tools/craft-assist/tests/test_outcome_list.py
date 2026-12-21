@@ -1,7 +1,11 @@
+from collections.abc import Iterator
+from typing import override
+
 import pytest
 from poetk_craft_assist.outcome_list import OutcomeList, OutcomeRow
 from poetk_craft_assist.results import Family, Group, Outcomes, Tier
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt
+from PySide6.QtWidgets import QWidget
 from pytestqt.qtbot import QtBot
 
 from poetk import game_data
@@ -36,6 +40,37 @@ def shown(outcomes: OutcomeList, *families: Family) -> list[OutcomeRow]:
     outcomes.show_outcomes(Outcomes((Group("Adds one of", families),)))
     (section,) = outcomes.sections
     return list(section.rows)
+
+
+class WindowSpy(QObject):
+    """Notes each window that shows."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.shown: list[QWidget] = []
+
+    @override
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        showing = event.type() is QEvent.Type.Show
+        if showing and isinstance(watched, QWidget) and watched.isWindow():
+            self.shown.append(watched)
+        return False
+
+
+@pytest.fixture
+def windows() -> Iterator[WindowSpy]:
+    spy = WindowSpy()
+    app = QCoreApplication.instance()
+    assert app is not None
+    app.installEventFilter(spy)
+    yield spy
+    app.removeEventFilter(spy)
+
+
+def test_rows_open_no_windows(outcomes: OutcomeList, windows: WindowSpy) -> None:
+    shown(outcomes, family(mod("+(10-19) to maximum Life"), mod("+5 to")))
+
+    assert windows.shown == []
 
 
 def test_mod_shows_what_all_its_tiers_can_roll(outcomes: OutcomeList) -> None:
