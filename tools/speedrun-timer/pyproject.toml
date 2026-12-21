@@ -1,6 +1,6 @@
 [project]
 name = "poetk-speedrun-timer"
-version = "0.12.0"
+version = "0.13.0"
 description = "Speedrun timer for poetk: times campaign runs and lists their events"
 readme = "README.md"
 authors = [

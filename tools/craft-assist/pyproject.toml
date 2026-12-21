@@ -1,6 +1,6 @@
 [project]
 name = "poetk-craft-assist"
-version = "0.12.0"
+version = "0.13.0"
 description = "Craft assist for poetk: which crafts an item allows, and what they can do to it"
 readme = "README.md"
 authors = [

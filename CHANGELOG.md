@@ -4,6 +4,95 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.13.0 (2026-12-21)
+
+### Features
+
+- **App:** Replace the logo with a life and mana gem
+- **App:** Use Inter as poetk's font everywhere
+- **App:** Add an option to start poetk with Windows
+- **App:** Log when the game gets and loses focus
+- **Clipboard:** Put hotkeys of other tools in the radial menu
+- **Craft Assist:** Copy the item under the mouse into the log
+- **Craft Assist:** Show the item and what can be used on it
+- **Craft Assist:** Show what the basic currency can do to the item
+- **Craft Assist:** Show what essences and alloys do
+- **Craft Assist:** Show how omens change the outcomes
+- **Craft Assist:** Say how many more mods fit on the item
+- **Craft Assist:** Show what an Orb of Alchemy adds
+- **Craft Assist:** Show which of the item's mods a craft changes
+- **Craft Assist:** Show what liquid emotions and fluxes do
+- **Craft Assist:** Show which mods abyssal bones can offer
+- **Craft Assist:** Show what the marks of reforging do
+- **Craft Assist:** List everything that can still roll
+- **Craft Assist:** Read items in the game's other languages
+- **Craft Assist:** Say when an item may be too new for the data
+- **Craft Assist:** Leave out omens the league doesn't have
+- **Craft Assist:** Pick currency and omens above the outcomes
+- **Craft Assist:** Move the note on the chances to a tooltip
+- **Craft Assist:** Sort the currency into tabs
+- **Craft Assist:** Pick omens like the currency
+- **Craft Assist:** Describe the currency only in its tooltip
+- **Craft Assist:** Group the mods of the item
+- **Craft Assist:** Show lost mods only in the item's list
+- **Craft Assist:** Show the item on a temporary panel
+- **Craft Assist:** Show the game's text when outcomes aren't known
+- **Craft Assist:** List outcomes like the item's mods
+- **Craft Assist:** Rename the read item hotkey to open craft assist
+- **Economy:** Show the prices of the league the user plays in
+- **Economy:** Sort the list by clicking a column's header
+- **Economy:** Search with regular expressions as in the game
+- **Game Data:** Ship the game's data for tools
+- **Game Data:** Tell which items are only in Standard
+- **Options:** Name the current league
+- **Options:** Show each tool's icon before its name
+- **Options:** Set the overlay opacity per mode with sliders
+- **Options:** Choose the theme from tiles with a preview
+- **Options:** Show icons before general and about
+- **Options:** Reset hotkeys to their default
+- **Options:** Rename the mode toggle to toggle interactive mode
+- **Overlay:** Show a notice over the game when poetk is ready
+- **Overlay:** Show the shortcut as keys and mark problems in the startup banner
+- **Overlay:** Move the mouse back after a choice in a radial menu
+- **Overlay:** Add temporary panels
+- **Overlay:** Set the opacity of the panels' backgrounds
+- **poetk:** Let tools use each other's hotkeys without a key
+- **poetk:** Let tools press keys for the player
+- **poetk:** Let the user choose the league they play in
+
+### Fixes
+
+- **App:** Don't lose the game's focus to a late notification
+- **Craft Assist:** Don't leave the item details open after reading
+- **Craft Assist:** Keep the labels together on a resized panel
+- **Craft Assist:** Stop outcome rows from opening windows
+- **Game Data:** Let liquid emotions only replace mods of their kind
+- **Game Data:** Count the affixes that a base allows
+- **Overlay:** Give every line of the startup banner room to show
+- **Overlay:** Keep panels and their titles on the screen
+- **Theme:** Draw sliders and checkboxes in the theme's accent
+- **Theme:** Give sliders the accent of the theme just chosen
+
+### Refactoring
+
+- **Craft Assist:** Separate results from the crafts
+
+### Documentation
+
+- **Craft Assist:** Describe how crafting works
+- **Craft Assist:** Base the data on poe-automine
+- **Craft Assist:** Say where the rules come from
+
+<details>
+<summary>Maintenance (4)</summary>
+
+- **Game Data:** Cover the limit of a base on magic items
+- **Leagues:** Give poe.ninja the same contact as Economy
+- **poetk:** Move the release steps into a skill
+- **poetk:** Check for league and poe.ninja updates before releasing
+
+</details>
+
 ## 0.12.0 (2026-12-14)
 
 ### Features
