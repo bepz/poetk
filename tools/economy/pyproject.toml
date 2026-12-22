@@ -1,6 +1,6 @@
 [project]
 name = "poetk-economy"
-version = "0.13.1"
+version = "0.14.0"
 description = "Economy for poetk: searches the prices of poe.ninja's currency exchange"
 readme = "README.md"
 authors = [

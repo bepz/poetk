@@ -4,6 +4,40 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.14.0 (2026-12-22)
+
+### Features
+
+- **Craft Assist:** Show an item again as the player left it
+- **Menus:** Make your own radial menus in the options
+- **Menus:** Set the tools' hotkeys apart in the list of actions
+- **Menus:** Draw menus as choices around a point
+- **Options:** Set all hotkeys on one page, and add your own
+- **Options:** Fold the groups of hotkeys, and call yours custom
+- **Options:** List custom hotkeys in rows like the tools' hotkeys
+- **Overlay:** Draw scroll bars as a gold bar on a thin line
+- **Radial Menu:** Look up sub-items when they show
+- **Updates:** Say when smart app control may block an update
+
+### Fixes
+
+- **Craft Assist:** Stop writing the text of read items to the log
+- **Options:** Give the bin of a custom hotkey room, at its field's height
+- **Theme:** Draw arrows and clear buttons that fit the overlay
+- **Theme:** Draw lines between list items in the accent
+- **Theme:** Show the headers of grouped lists in the accent
+
+### Refactoring
+
+- **Menus:** Share the fields that set what an item does
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **Economy:** Stop the test server without a delay
+
+</details>
+
 ## 0.13.1 (2026-12-21)
 
 ### Fixes
