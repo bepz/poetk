@@ -4,6 +4,15 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.14.1 (2026-12-22)
+
+<details>
+<summary>Maintenance (1)</summary>
+
+- **Widgets:** Count only exact accent pixels in grouped lists
+
+</details>
+
 ## 0.14.0 (2026-12-22)
 
 ### Features
