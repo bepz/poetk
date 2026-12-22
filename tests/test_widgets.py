@@ -1,5 +1,6 @@
 import pytest
 from PySide6.QtCore import QModelIndex, QSize, Qt
+from PySide6.QtGui import QColor, QFont
 from pytestqt.qtbot import QtBot
 
 from poetk import theme
@@ -57,26 +58,29 @@ def test_headers_take_the_themes_accent(combo: GroupedComboBox) -> None:
     assert row(combo, "  The Riverbank").data(Qt.ItemDataRole.ForegroundRole) is None
 
 
-def golden_pixels(combo: GroupedComboBox, text: str) -> int:
-    """How many pixels of the row ``text`` are gold, like the default accent."""
+def accent_pixels(combo: GroupedComboBox, text: str) -> int:
+    """How many pixels of the row ``text`` have exactly the theme's accent."""
     view = combo.view()
     image = view.viewport().grab(view.visualRect(row(combo, text))).toImage()
-    colors = (
-        image.pixelColor(x, y)
+    accent = QColor(theme.current().accent).rgb()
+    return sum(
+        image.pixel(x, y) == accent
         for x in range(image.width())
         for y in range(image.height())
     )
-    # Gray or white text has as much red as blue, gold far more.
-    return sum(color.red() - color.blue() > 50 for color in colors)
 
 
 def test_headers_show_in_the_accent_on_a_panel(combo: GroupedComboBox) -> None:
     combo.hidePopup()
     combo.setStyleSheet(_panel_style(theme.current()))
+    # Antialiased text has colored edges on Linux, which could pass for gold.
+    font = combo.view().font()
+    font.setStyleStrategy(QFont.StyleStrategy.NoAntialias)
+    combo.view().setFont(font)
     combo.showPopup()
 
-    assert golden_pixels(combo, "Act 1") > 0
-    assert golden_pixels(combo, "  The Riverbank") == 0
+    assert accent_pixels(combo, "Act 1") > 0
+    assert accent_pixels(combo, "  The Riverbank") == 0
 
 
 def test_clicking_a_header_keeps_the_list_open(
