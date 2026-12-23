@@ -221,21 +221,21 @@ def test_loads_no_prices_for_combinations_without_items(
     qtbot: QtBot,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    finds: list[list[Row]] = []
-    read = BookReader.read
+    lefts: list[float] = []
+    read_at = BookReader.read_at
 
-    def counted_read(reader: BookReader, picture: Picture, scale: float) -> list[Row]:
-        rows = read(reader, picture, scale)
-        if rows:
-            finds.append(rows)
-        return rows
+    def counted_read_at(
+        reader: BookReader, picture: Picture, scale: float, left: float
+    ) -> list[Row]:
+        lefts.append(left)
+        return read_at(reader, picture, scale, left)
 
-    monkeypatch.setattr(BookReader, "read", counted_read)
+    monkeypatch.setattr(BookReader, "read_at", counted_read_at)
     tester.screen = screen(paint([RANDOM_CURRENCY], tile=TILE))
     tool = tester.start()
 
-    # The strip, the book, and the book again: the tool has seen the book.
-    qtbot.waitUntil(lambda: len(finds) >= 3, timeout=READ_TIMEOUT_MS)
+    # It reads only where the rows start once it has seen the book.
+    qtbot.waitUntil(lambda: bool(lefts), timeout=READ_TIMEOUT_MS)
 
     assert ninja.requests == []
     assert texts(tool) == []

@@ -27,7 +27,8 @@ list cuts off at its top or bottom gets its price once you scroll it into
 view.
 
 While the book is closed, it looks only at a narrow strip at the left of the
-screen, which takes little time. If you made the game's interface smaller in
+screen. Once it has found the book, it looks only where the rows' runes are.
+Both take little time. If you made the game's interface smaller in
 its options, finding the book can take a few seconds, as the tool tries one
 size after the other.
 

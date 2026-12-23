@@ -68,9 +68,10 @@ class RunicRemnant(Tool):
         self._book_open = False
         self._interface = 0
         """Which of `INTERFACE_SIZES` reads try, while the book isn't found."""
-        self._scale: float | None = None
-        """How much larger the book shows runes than `TILE_PIXELS`, as
-        measured, while it is open."""
+        self._layout: tuple[float, float] | None = None
+        """How much larger the book shows runes than `TILE_PIXELS`, and where
+        its rows start, as measured, while it is open. Reads then only look
+        there, which is much faster."""
         self._rows: list[tuple[Row, game_data.Runeshape]] = []
 
         self.layer = PriceLabels()
@@ -103,10 +104,15 @@ class RunicRemnant(Tool):
         area = (0, 0, round(height * width), round(height * BOOK_HEIGHT))
         image = self.context.grab_screen(area)
         self._ratio = image.devicePixelRatio()
-        scale = self._scale or (
-            height * self._ratio / SCREEN_HEIGHT * INTERFACE_SIZES[self._interface]
-        )
-        self._reading = self._executor.submit(self._reader.read, _pixels(image), scale)
+        pixels = _pixels(image)
+        if self._layout is not None:
+            scale, left = self._layout
+            self._reading = self._executor.submit(
+                self._reader.read_at, pixels, scale, left
+            )
+            return
+        scale = height * self._ratio / SCREEN_HEIGHT * INTERFACE_SIZES[self._interface]
+        self._reading = self._executor.submit(self._reader.read, pixels, scale)
 
     def _check(self) -> None:
         """Show what the read found, once it's done."""
@@ -130,7 +136,7 @@ class RunicRemnant(Tool):
 
     def _close_book(self) -> None:
         self._book_open = False
-        self._scale = None
+        self._layout = None
         self._rows = []
         self._show_prices()
 
@@ -146,7 +152,9 @@ class RunicRemnant(Tool):
             self._book_open = False
             self._missed()
             return
-        self._scale = median(row.size for row, _runeshape in known) / TILE_PIXELS
+        rows = [row for row, _runeshape in known]
+        scale = median(row.size for row in rows) / TILE_PIXELS
+        self._layout = (scale, median(row.left for row in rows))
         self._rows = known
         if any(runeshape.reward is not None for _row, runeshape in self._rows):
             self.context.prices.update()
