@@ -24,6 +24,7 @@ def test_everything_is_found_by_its_id() -> None:
         game_data.augments(),
         game_data.traded_items(),
         game_data.stat_lines(),
+        game_data.runeshapes(),
     ):
         assert entries
         assert all(entry.id == key for key, entry in entries.items())
@@ -98,6 +99,31 @@ def test_every_traded_item_has_a_picture() -> None:
 
 def test_other_items_have_no_picture() -> None:
     assert game_data.picture("Metadata/Items/Rings/FourRing1") is None
+
+
+def test_runeshapes_list_their_runes_in_order_and_what_they_make() -> None:
+    alchemy = game_data.runeshapes()["3SlotOrbofAlchemy1"]
+
+    assert alchemy.runes == ("Adaptive", "Rebirth", "Prismatic")
+    assert alchemy.reward is not None
+    assert alchemy.reward.name == "Orb of Alchemy"
+    assert alchemy.count == 1
+
+
+def test_runeshapes_that_make_no_item_say_what_they_make() -> None:
+    random = game_data.runeshapes()["5SlotAstackofrandomcurrency1"]
+
+    assert random.reward is None
+    assert random.description == "5x Random Currency"
+
+
+def test_every_rune_of_a_runeshape_has_a_picture_on_the_tile() -> None:
+    pictures = game_data.runeshape_pictures()
+    runes = {rune for shape in game_data.runeshapes().values() for rune in shape.runes}
+
+    assert runes <= pictures.keys()
+    assert all(picture.is_file() for picture in pictures.values())
+    assert game_data.runeshape_tile().is_file()
 
 
 def test_weights_are_for_the_kind_of_item() -> None:

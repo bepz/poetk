@@ -18,6 +18,7 @@ from poetk.game_data._models import (
     Essence,
     Mod,
     Omen,
+    Runeshape,
     StatLine,
     TradedItem,
     Translation,
@@ -208,3 +209,26 @@ def picture(item_id: str) -> Path | None:
     """
     path = _pictures().get(item_id)
     return None if path is None else FOLDER / path
+
+
+@cache
+def runeshapes() -> Mapping[str, Runeshape]:
+    """The runeshape combinations of the Runic Remnant, by their id."""
+    return _by_id(Runeshape, _read("runeshapes")["recipes"])
+
+
+@cache
+def runeshape_pictures() -> Mapping[str, Path]:
+    """The PNG files of the runes as the book of runeshape combinations shows them.
+
+    They are by the id of the rune, and go on top of `runeshape_tile`. Runes can
+    share a picture. They are as large as the game shows them on a screen 2160
+    pixels high, unless the player changed the size of the interface.
+    """
+    runes = _read("runeshapes")["runes"]
+    return MappingProxyType({rune: FOLDER / path for rune, path in runes.items()})
+
+
+def runeshape_tile() -> Path:
+    """The PNG file of the tile that the book shows each rune on."""
+    return FOLDER / _read("runeshapes")["tile"]

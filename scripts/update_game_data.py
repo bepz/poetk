@@ -38,6 +38,7 @@ COPIED = (
     "exchange",
     "stats",
     "pictures",
+    "runeshapes",
     "weights",
 )
 TRANSLATIONS = "translations"
@@ -77,10 +78,20 @@ def update_files(export: Path, files: Path) -> str:
         _write(files / TRANSLATIONS / f"{language}.json", content)
     for name, content in contents.items():
         _write(files / f"{name}.json", content)
-    for picture in set(contents["pictures"]["pictures"].values()):
+    for picture in _pictures(contents):
         (files / picture).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(export / picture, files / picture)
     return versions.pop()
+
+
+def _pictures(contents: Mapping[str, Any]) -> set[str]:
+    """The paths of the pictures that the files name, from their folder."""
+    runeshapes = contents["runeshapes"]
+    return {
+        *contents["pictures"]["pictures"].values(),
+        runeshapes["tile"],
+        *runeshapes["runes"].values(),
+    }
 
 
 def descriptions() -> dict[str, str]:

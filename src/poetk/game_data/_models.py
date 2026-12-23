@@ -244,6 +244,37 @@ class TradedItem(_Data):
     )
 
 
+class RuneshapeReward(_Data):
+    """The item that a runeshape combination makes."""
+
+    id: str
+    name: str = Field(description="Its name in English, as poe.ninja has it.")
+
+
+class Runeshape(_Data):
+    """A runeshape combination of the Runic Remnant: runes that make a reward."""
+
+    id: str
+    runes: tuple[str, ...] = Field(
+        description="The ids of its runes, in the order that the book of "
+        "combinations shows them. A rune can be in it more than once."
+    )
+    reward: RuneshapeReward | None = Field(
+        default=None,
+        description="The item that it makes, unless it makes something else, which "
+        "`description` says.",
+    )
+    description: str | None = Field(
+        default=None,
+        description="What it makes, in English, if it isn't an item, like \"5x Random "
+        'Currency".',
+    )
+    count: int = Field(description="How many of the reward it makes.")
+    gem_level: int | None = Field(
+        default=None, description="The level of the gem it makes, if it makes one."
+    )
+
+
 class StatText(_Data):
     """A way the game words a line, with ``#`` for each number and its sign."""
 

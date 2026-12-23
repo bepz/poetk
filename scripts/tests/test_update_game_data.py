@@ -15,7 +15,7 @@ from update_game_data import (
 
 
 def write_export(folder: Path, version: str = "1.0.0c") -> None:
-    """An export of poe-automine with a picture and two languages."""
+    """An export of poe-automine with pictures and two languages."""
     for name in COPIED:
         write(folder, name, {"version": version, name: {}})
     write(
@@ -23,10 +23,19 @@ def write_export(folder: Path, version: str = "1.0.0c") -> None:
         "pictures",
         {"version": version, "pictures": {"Orb": "pictures/Currency/Orb.png"}},
     )
+    runes = {"Fire": "runeshapes/Fire.png"}
+    write(
+        folder,
+        "runeshapes",
+        {"version": version, "tile": "runeshapes/Tile.png", "runes": runes},
+    )
     languages = {"English": {"items": {}}, "German": {"items": {"Orb": "Sphäre"}}}
     write(folder, TRANSLATIONS, {"version": version, "languages": languages})
     (folder / "pictures" / "Currency").mkdir(parents=True)
     (folder / "pictures" / "Currency" / "Orb.png").write_bytes(b"png")
+    (folder / "runeshapes").mkdir()
+    (folder / "runeshapes" / "Fire.png").write_bytes(b"fire")
+    (folder / "runeshapes" / "Tile.png").write_bytes(b"tile")
 
 
 def write(folder: Path, name: str, content: object) -> None:
@@ -54,6 +63,14 @@ def test_files_are_replaced_by_those_of_the_export(
     assert not (files / "old.json").exists()
     assert json.loads((files / "mods.json").read_bytes())["version"] == "1.0.0c"
     assert (files / "pictures" / "Currency" / "Orb.png").read_bytes() == b"png"
+
+
+def test_the_pictures_of_runeshapes_are_copied(export: Path, tmp_path: Path) -> None:
+    update_files(export, tmp_path / "files")
+
+    runeshapes = tmp_path / "files" / "runeshapes"
+    assert (runeshapes / "Fire.png").read_bytes() == b"fire"
+    assert (runeshapes / "Tile.png").read_bytes() == b"tile"
 
 
 def test_every_language_gets_its_own_file(export: Path, tmp_path: Path) -> None:
