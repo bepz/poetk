@@ -39,6 +39,7 @@ from poetk.prices import (
     format_amount,
     format_change,
     format_prices,
+    price_amounts,
 )
 from poetk.radial_menu import RadialItem, RadialMenu
 from poetk.state import StateFile, save_text
@@ -110,6 +111,7 @@ __all__ = [
     "hold_keys",
     "icon_button",
     "press_keys",
+    "price_amounts",
     "save_text",
     "theme",
 ]

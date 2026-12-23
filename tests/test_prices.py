@@ -22,6 +22,7 @@ from poetk.prices import (
     format_prices,
     overview_url,
     parse_prices,
+    price_amounts,
 )
 from poetk.testing import FakeNinja, NinjaItem
 
@@ -255,6 +256,12 @@ def test_a_divine_orb_without_rates_shows_in_divine_orbs() -> None:
     lonely = replace(DIVINE_ORB, exalted=None, chaos=None)
 
     assert format_prices(lonely, set(PriceUnit)) == ["1 div"]
+
+
+def test_price_amounts_are_in_the_currencies_that_prices_show_in() -> None:
+    amounts = price_amounts(price("Item", divines=0.5), {PriceUnit.ADAPTIVE})
+
+    assert amounts == [(50, PriceUnit.EXALTED)]
 
 
 @pytest.mark.parametrize(("value", "shown"), [(0, "0"), (0.123, "0.12"), (2.0, "2")])

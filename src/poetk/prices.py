@@ -207,19 +207,30 @@ _ABBREVIATIONS = {
 def format_prices(price: Price, units: Collection[PriceUnit]) -> list[str]:
     """``price`` in each of ``units``, like ``["1.5 div", "160 ex"]``.
 
-    They come in the order of `PriceUnit`, each currency once. An item isn't
-    priced in itself: a divine orb shows in exalted orbs, also adaptively.
-    Neither is it priced in a currency poe.ninja sent no rate for. If that
-    leaves none of ``units``, ``price`` shows adaptively.
+    They are the amounts of `price_amounts`, with their currencies.
+    """
+    return [
+        f"{format_amount(amount)} {_ABBREVIATIONS[currency]}"
+        for amount, currency in price_amounts(price, units)
+    ]
+
+
+def price_amounts(
+    price: Price, units: Collection[PriceUnit]
+) -> list[tuple[float, PriceUnit]]:
+    """``price`` in each of ``units``, like ``[(1.5, DIVINE), (160, EXALTED)]``.
+
+    They come in the order of `PriceUnit`, each currency once, and never
+    `PriceUnit.ADAPTIVE`: it becomes the currency that suits ``price``. An
+    item isn't priced in itself: a divine orb shows in exalted orbs, also
+    adaptively. Neither is it priced in a currency poe.ninja sent no rate
+    for. If that leaves none of ``units``, ``price`` shows adaptively.
     """
     amounts = _amounts(price) or {PriceUnit.DIVINE: price.divines}
     adaptive = _adaptive(price.divines, amounts)
     wanted = [adaptive if unit is PriceUnit.ADAPTIVE else unit for unit in units]
     currencies = [currency for currency in amounts if currency in wanted] or [adaptive]
-    return [
-        f"{format_amount(amounts[currency])} {_ABBREVIATIONS[currency]}"
-        for currency in currencies
-    ]
+    return [(amounts[currency], currency) for currency in currencies]
 
 
 def _amounts(price: Price) -> dict[PriceUnit, float]:
