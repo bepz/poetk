@@ -85,6 +85,9 @@ that, it loads them again only once they are an hour old, as poe.ninja
 doesn't update them more often: when you search, or by itself while
 favorites show. If loading failed, it tries again after a minute. This keeps
 the requests to poe.ninja, a community resource, to what you actually use.
+poetk shares the prices with the other tools that show them, like the
+[Runic Remnant Calculator](runic-remnant.md), so they need no requests of
+their own.
 
 The panel's title names the league of the prices, and the line below the
 results says when they were fetched, or what went wrong. poetk's log,

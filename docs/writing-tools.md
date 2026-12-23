@@ -203,6 +203,8 @@ a `ToolContext`:
 | `on_game_focus_changed`  | React right away when the game gains or loses focus.               |
 | `league`                 | Know which league the user plays in.                               |
 | `on_league_changed`      | React when the user chooses another league in poetk's options.     |
+| `prices`                 | Know what items are worth on poe.ninja's exchange, in that league. |
+| `on_prices_changed`      | React when the prices load, or are gone for another league.        |
 | `state_file`             | Keep state that isn't an option, like progress, between sessions.  |
 | `data_dir`               | Keep the tool's own files.                                         |
 | `add_hotkey`             | React to a keyboard shortcut, even while the game has focus.       |
@@ -540,6 +542,37 @@ them in permanent ones:
 if game_data.is_standard_only(omen.id) and not self.context.league.is_permanent:
     ...  # the player can't have it
 ```
+
+### Prices
+
+`self.context.prices` has the prices of poe.ninja's currency exchange, in the
+league that the user plays in. poetk shares them between all tools, so that
+poe.ninja gets few requests: they load only once a tool calls `update()`, and
+again only when they are an hour old. A tool calls it when it is about to show
+prices, and shows them from `on_prices_changed`:
+
+```python
+self.context.on_prices_changed(self._show_price)
+self.context.prices.update()
+
+
+def _show_price(self) -> None:
+    price = self.context.prices.find("Divine Orb")
+    if price is not None:
+        units = {PriceUnit.ADAPTIVE}
+        self.label.setText(", ".join(format_prices(price.times(3), units)))
+```
+
+`loading`, `error` and `problems` say whether the prices load, and why some
+didn't. In tests, `FakeNinja` from `poetk.testing` stands in for poe.ninja:
+
+```python
+with FakeNinja() as ninja:
+    ninja.set_prices("Currency", NinjaItem("Divine Orb", 1))
+    tester = ToolTester(MyTool, tmp_path, ninja=ninja)
+```
+
+See the [prices reference](reference/prices.md).
 
 ### Game focus
 

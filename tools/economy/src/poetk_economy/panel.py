@@ -18,15 +18,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from poetk import theme
-from poetk_economy.graph import HISTORY_ROLE, GraphDelegate
-from poetk_economy.ninja import (
+from poetk import (
     Price,
     PriceUnit,
     format_amount,
     format_change,
     format_prices,
+    theme,
 )
+from poetk_economy.graph import HISTORY_ROLE, GraphDelegate
 
 ICONS = Path(__file__).with_name("icons")
 

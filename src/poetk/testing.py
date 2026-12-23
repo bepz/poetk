@@ -17,14 +17,34 @@ application, like the one pytest-qt's ``qapp`` fixture provides::
         tester.log('Generating level 1 area "G1_1" with seed 1')
 
         assert tool.label.text() == "G1_1"
+
+A tool that shows prices gets them from `FakeNinja`, a poe.ninja for the
+test::
+
+    @pytest.fixture
+    def tester(qapp: object, tmp_path: Path) -> Iterator[ToolTester[MyTool]]:
+        with FakeNinja() as ninja:
+            ninja.set_prices("Currency", NinjaItem("Divine Orb", 1))
+            tester = ToolTester(MyTool, tmp_path, ninja=ninja)
+            yield tester
+            tester.stop()
 """
 
+import json
+import threading
+import time
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from types import TracebackType
+from typing import Any, Self, override
+from urllib.parse import parse_qs, urlsplit
 
 from pydantic import BaseModel
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice
+from PySide6.QtGui import QColor, QImage, QImageWriter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 
@@ -32,15 +52,19 @@ from poetk.actions import Actions
 from poetk.client_log import ClientLog
 from poetk.config import ConfigSection, ConfigStore
 from poetk.hotkeys import HotkeyError
-from poetk.leagues import League, PlayedLeague
+from poetk.leagues import League, PlayedLeague, bundled_leagues
 from poetk.overlay import Overlay, OverlayMode
 from poetk.panel import Panel
+from poetk.prices import CATEGORIES, Prices
 from poetk.tool import Tool, ToolContext
 
-__all__ = ["LOG_TIME", "FakeHotkeys", "ToolTester"]
+__all__ = ["LOG_TIME", "FakeHotkeys", "FakeNinja", "NinjaItem", "ToolTester"]
 
 LOG_TIME = datetime(2025, 1, 12, 18, 3, 44)
 """When `ToolTester.log` says the game logged a line, unless told otherwise."""
+
+NO_NINJA = "http://127.0.0.1:1"
+"""Where tools look for poe.ninja in tests without `FakeNinja`: nowhere."""
 
 
 class FakeHotkeys:
@@ -73,11 +97,190 @@ class FakeHotkeys:
         self.handlers[shortcut]()
 
 
+@dataclass(frozen=True)
+class NinjaItem:
+    """An item and its price, as `FakeNinja` sends it."""
+
+    name: str
+    divines: float
+    change: float | None = 0
+    """How much its price changed over the last 7 days, in percent."""
+    icon: str = f"{NO_NINJA}/none.png"
+    """The address of its picture."""
+
+
+class FakeNinja:
+    """Answers like poe.ninja's API, with the prices that the test sets.
+
+    It runs on this computer until it is closed, also by leaving a ``with``
+    block. Its answers say not to keep prices, and to keep other files, like
+    pictures, for a day. There are 100 exalted orbs and 20 chaos orbs to a
+    divine orb.
+    """
+
+    def __init__(self) -> None:
+        """Start answering, without prices."""
+        self._server = _NinjaHttpServer(("127.0.0.1", 0), _NinjaHandler)
+        self._server.ninja = self
+        self.url = f"http://127.0.0.1:{self._server.server_port}"
+        """Where its API is."""
+        self.overviews: dict[tuple[str, str], bytes] = {}
+        """What it answers for the prices of a category, by the league's id and
+        the category's type. Set it to send what isn't prices."""
+        self.files: dict[str, bytes] = {}
+        """Other files, like pictures, by their path."""
+        self.failing: set[str] = set()
+        """Paths, or types of categories, that fail with a server error."""
+        self.delay = 0.0
+        """How long each answer takes, in seconds."""
+        self.requests: list[str] = []
+        """The paths that were asked for, with their query, in order."""
+        self.user_agents: list[str] = []
+        """Which program asked, for each request."""
+        self.most_at_once = 0
+        """The most requests that it answered at the same time."""
+        self._at_once = 0
+        self._lock = threading.Lock()
+        # By default, the server takes up to half a second to notice that it
+        # should stop.
+        threading.Thread(
+            target=self._server.serve_forever,
+            kwargs={"poll_interval": 0.01},
+            daemon=True,
+        ).start()
+
+    def __enter__(self) -> Self:
+        """Answer until the ``with`` block ends."""
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        """Stop answering."""
+        self.close()
+
+    def close(self) -> None:
+        """Stop answering."""
+        self._server.shutdown()
+        self._server.server_close()
+
+    @property
+    def loads(self) -> int:
+        """How often the prices started to load, from the first category."""
+        first = f"type={CATEGORIES[0].type}"
+        return sum(request.endswith(first) for request in self.requests)
+
+    def set_prices(
+        self, category_type: str, *items: NinjaItem, league: League | None = None
+    ) -> None:
+        """Answer with ``items`` for the category of ``category_type``.
+
+        Args:
+            category_type: How the API calls the category, like ``Ritual``.
+            items: The items and their prices.
+            league: Whose prices they are; without it, the current league's.
+        """
+        league_id = (league or bundled_leagues().current).id
+        self.overviews[league_id, category_type] = _overview(items)
+
+    def add_picture(self, path: str) -> str:
+        """Send a small picture at ``path``, and return its address."""
+        image = QImage(8, 8, QImage.Format.Format_ARGB32)
+        image.fill(QColor("gold"))
+        data = QByteArray()
+        buffer = QBuffer(data)
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        QImageWriter(buffer, QByteArray(b"png")).write(image)
+        self.files[path] = bytes(data.data())
+        return self.url + path
+
+    def _track(self, change: int) -> None:
+        """Count a request that starts (``1``) or ends (``-1``)."""
+        with self._lock:
+            self._at_once += change
+            self.most_at_once = max(self.most_at_once, self._at_once)
+
+    def _answer(self, target: str) -> tuple[int, bytes]:
+        parts = urlsplit(target)
+        query = {key: values[0] for key, values in parse_qs(parts.query).items()}
+        if parts.path in self.failing or query.get("type") in self.failing:
+            return 500, b"Server error"
+        if parts.path == "/economy/exchange/current/overview":
+            # Like poe.ninja, answer with no prices for what it has none of.
+            key = (query["league"], query["type"])
+            return 200, self.overviews.get(key, _overview(()))
+        if parts.path in self.files:
+            return 200, self.files[parts.path]
+        return 404, b"Not found"
+
+
+def _overview(items: Sequence[NinjaItem]) -> bytes:
+    """poe.ninja's prices of a category."""
+    ids = [f"item-{number}" for number in range(len(items))]
+    data = {
+        "core": {"rates": {"exalted": 100.0, "chaos": 20.0}, "primary": "divine"},
+        "lines": [
+            {
+                "id": id,
+                "primaryValue": item.divines,
+                "volumePrimaryValue": 10.0,
+                "sparkline": {"totalChange": item.change},
+            }
+            for id, item in zip(ids, items, strict=True)
+        ],
+        "items": [
+            {"id": id, "name": item.name, "image": item.icon}
+            for id, item in zip(ids, items, strict=True)
+        ],
+    }
+    return json.dumps(data).encode()
+
+
+class _NinjaHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        assert isinstance(self.server, _NinjaHttpServer)
+        ninja = self.server.ninja
+        ninja._track(1)
+        ninja.requests.append(self.path)
+        ninja.user_agents.append(self.headers.get("User-Agent", ""))
+        status, body = ninja._answer(self.path)
+        time.sleep(ninja.delay)
+        ninja._track(-1)
+        self.send_response(status)
+        # Prices change within a test, pictures don't.
+        picture = self.path in ninja.files
+        self.send_header("Cache-Control", "max-age=86400" if picture else "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    @override
+    def log_message(self, format: str, *args: Any) -> None:
+        """Keep the test output clean."""
+
+
+class _NinjaHttpServer(ThreadingHTTPServer):
+    ninja: FakeNinja
+
+    @override
+    def handle_error(self, request: object, client_address: object) -> None:
+        """Ignore requests that are cancelled, e.g. when a tool stops."""
+
+
 class ToolTester[T: Tool[Any]]:
     """Runs a tool like poetk does, for tests."""
 
     def __init__(
-        self, tool_class: type[T], folder: Path, tool_id: str = "tool"
+        self,
+        tool_class: type[T],
+        folder: Path,
+        tool_id: str = "tool",
+        *,
+        ninja: FakeNinja | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         """Prepare to run ``tool_class``, keeping its files in ``folder``.
 
@@ -85,6 +288,10 @@ class ToolTester[T: Tool[Any]]:
             tool_class: The tool to test.
             folder: Holds the options, the client log and the tool's data.
             tool_id: The tool's id, as in its entry point.
+            ninja: Where the tool's prices come from. Without it, they
+                can't load.
+            clock: Decides when the prices load again, in seconds, see
+                `Prices`.
         """
         self._tool_class = tool_class
         self._tool_id = tool_id
@@ -101,6 +308,10 @@ class ToolTester[T: Tool[Any]]:
         self._actions = Actions()
         self._league = PlayedLeague()
         self._data_dir = folder / "tools" / tool_id
+        self._prices_cache = folder / "prices"
+        self._ninja_url = NO_NINJA if ninja is None else ninja.url
+        self._prices: Prices | None = None
+        self._clock = clock
         self._tool: T | None = None
         self._context: ToolContext[Any] | None = None
 
@@ -150,6 +361,9 @@ class ToolTester[T: Tool[Any]]:
     def start(self) -> T:
         """Start the tool, or start it again like after a restart of poetk."""
         self.stop()
+        self._prices = Prices(
+            self._league, self._prices_cache, api_url=self._ninja_url, clock=self._clock
+        )
         self._context = ToolContext(
             self._tool_class.name,
             self._config,
@@ -160,19 +374,25 @@ class ToolTester[T: Tool[Any]]:
             hotkeys=self._hotkeys,
             actions=self._actions,
             league=self._league,
+            prices=self._prices,
         )
         self._tool = self._tool_class(self._context)
         self._tool.start()
         return self._tool
 
     def stop(self) -> None:
-        """Stop the tool, if it runs, and remove its panels and hotkeys."""
-        if self._tool is None or self._context is None:
+        """Stop the tool, if it runs, and remove its panels and hotkeys.
+
+        Also cancels the downloads of its prices.
+        """
+        if self._tool is None or self._context is None or self._prices is None:
             return
         self._tool.stop()
         self._context._close()
+        self._prices.close()
         self._tool = None
         self._context = None
+        self._prices = None
 
     def log(self, message: str, at: datetime = LOG_TIME) -> None:
         """Write ``message`` to the client log like the game does, and read it."""

@@ -12,6 +12,7 @@ from poetk.config import ConfigSection, ConfigStore
 from poetk.hotkeys import Hotkey, HotkeyError
 from poetk.leagues import League, PlayedLeague
 from poetk.overlay import Overlay, OverlayMode
+from poetk.prices import Prices
 from poetk.radial_menu import RadialItem
 from poetk.tool import ToolContext, discover_tools
 
@@ -256,6 +257,49 @@ class TestToolContext:
         context._close()
         played.league = hardcore
         assert changes == [standard]
+
+    def test_prices_are_those_that_poetk_shares(
+        self,
+        config: ConfigSection[SampleConfig],
+        client_log: ClientLog,
+        overlay: Overlay,
+        data_dir: Path,
+    ) -> None:
+        played = PlayedLeague()
+        prices = Prices(played, data_dir / "prices")
+        context = ToolContext(
+            "Sample",
+            config,
+            client_log,
+            overlay,
+            tool_id="sample",
+            data_dir=data_dir,
+            league=played,
+            prices=prices,
+        )
+        changes: list[League] = []
+        context.on_prices_changed(lambda: changes.append(prices.league))
+        standard, hardcore = (League(id=name, name=name) for name in ("Std", "HC"))
+
+        played.league = standard
+        assert context.prices is prices
+
+        context._close()
+        played.league = hardcore
+        assert changes == [standard]
+        prices.close()
+
+    def test_without_shared_prices_a_tool_has_its_own_until_it_stops(
+        self, context: ToolContext[SampleConfig]
+    ) -> None:
+        own = context.prices
+        assert context.prices is own
+        assert own.league == context.league
+
+        context._close()
+
+        assert context.prices is not own
+        context._close()
 
     def test_action_changes_reach_handlers(
         self, context: ToolContext[SampleConfig]

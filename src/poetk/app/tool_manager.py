@@ -11,9 +11,13 @@ from poetk.client_log import ClientLog
 from poetk.config import ConfigSection, ConfigStore
 from poetk.leagues import PlayedLeague
 from poetk.overlay import Overlay, OverlayPanel
+from poetk.prices import Prices
 from poetk.tool import Hotkeys, Tool, ToolContext
 
 logger = logging.getLogger(__name__)
+
+PRICES_CACHE = "prices"
+"""Where poe.ninja's answers are kept, next to the tools' data folders."""
 
 
 class ToolManager:
@@ -35,7 +39,8 @@ class ToolManager:
         """Register a configuration section for each tool in ``tools``.
 
         Each tool's data folder is ``data_root / <tool id>``. Tools add their
-        global hotkeys to ``hotkeys``.
+        global hotkeys to ``hotkeys``. The prices that the tools share keep
+        poe.ninja's answers in a folder next to ``data_root``.
         """
         self._client_log = client_log
         self._data_root = data_root
@@ -43,6 +48,8 @@ class ToolManager:
         self.actions = Actions()
         """What the hotkeys of the running tools do."""
         self._league = PlayedLeague()
+        self.prices = Prices(self._league, data_root.with_name(PRICES_CACHE))
+        """The prices that the tools share."""
         self._overlay = overlay
         self._tools = dict(tools)
         self.sections: Mapping[str, ConfigSection[Any]] = {
@@ -105,6 +112,14 @@ class ToolManager:
         for tool_id in list(self._running):
             self._stop(tool_id)
 
+    def close(self) -> None:
+        """Stop every running tool, and cancel the downloads of the prices.
+
+        No tool can start after.
+        """
+        self.stop_all()
+        self.prices.close()
+
     def _start(self, tool_id: str) -> None:
         tool_class = self._tools[tool_id]
         context = ToolContext(
@@ -117,6 +132,7 @@ class ToolManager:
             hotkeys=self._hotkeys,
             actions=self.actions,
             league=self._league,
+            prices=self.prices,
         )
         tool = tool_class(context)
         try:

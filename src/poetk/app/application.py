@@ -279,7 +279,7 @@ class Application:
 
     def quit(self) -> None:
         """Stop all tools and exit poetk."""
-        self.tools.stop_all()
+        self.tools.close()
         QApplication.quit()
 
     def _show_saved_theme(self) -> None:

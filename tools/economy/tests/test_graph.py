@@ -8,11 +8,12 @@ from poetk_economy.graph import (
     graph_color,
     graph_points,
 )
-from poetk_economy.ninja import Price, PriceUnit
 from poetk_economy.panel import PriceList
 from PySide6.QtCore import QPointF
 from PySide6.QtGui import QColor, QImage
 from pytestqt.qtbot import QtBot
+
+from poetk import Price, PriceUnit
 
 
 def price(name: str, history: Sequence[float | None]) -> Price:

@@ -29,11 +29,17 @@ from poetk.leagues import League, PlayedLeague
 from poetk.options import field_title
 from poetk.overlay import Overlay, OverlayMode, OverlayPanel
 from poetk.panel import Panel
+from poetk.prices import Prices
 from poetk.radial_menu import RadialItem, RadialMenu
 from poetk.state import StateFile
 from poetk.timer import Timer
 
 TOOL_ENTRY_POINT_GROUP = "poetk.tools"
+
+
+PRICES_CACHE = "prices"
+"""Where a tool keeps poe.ninja's answers when poetk shares no prices with it,
+in its data folder."""
 
 
 class Hotkeys(Protocol):
@@ -75,6 +81,7 @@ class ToolContext[C: BaseModel]:
         hotkeys: Hotkeys | None = None,
         actions: Actions | None = None,
         league: PlayedLeague | None = None,
+        prices: Prices | None = None,
     ) -> None:
         """Create a context. poetk does this for every tool it starts.
 
@@ -93,6 +100,9 @@ class ToolContext[C: BaseModel]:
                 its own.
             league: The league that the user plays in. Without it, it is the
                 current one.
+            prices: The prices that poetk shares between the tools. Without
+                it, the tool gets its own, with poe.ninja's answers in its
+                data folder.
         """
         self._name = name
         self._config = config
@@ -102,6 +112,8 @@ class ToolContext[C: BaseModel]:
         self._hotkeys = hotkeys or _NoHotkeys()
         self._actions = actions or Actions()
         self._league = league or PlayedLeague()
+        self._prices = prices
+        self._own_prices: Prices | None = None
         self._tool_id = tool_id
         self._panel: Panel | None = None
         self._extra_panels: list[Panel] = []
@@ -369,6 +381,26 @@ class ToolContext[C: BaseModel]:
         return self._keep(self._league.on_changed(handler))
 
     @property
+    def prices(self) -> Prices:
+        """The prices on poe.ninja's exchange, of the league that the user plays in.
+
+        poetk shares them between the tools. They load only when a tool calls
+        `Prices.update`. See `on_prices_changed` to follow changes.
+        """
+        if self._prices is None:
+            self._own_prices = Prices(self._league, self._data_dir / PRICES_CACHE)
+            self._prices = self._own_prices
+        return self._prices
+
+    def on_prices_changed(self, handler: Callable[[], None]) -> Callable[[], None]:
+        """Call ``handler`` whenever `prices` change, see `Prices.on_changed`.
+
+        Returns:
+            A function that cancels it, like `subscribe`.
+        """
+        return self._keep(self.prices.on_changed(handler))
+
+    @property
     def mode(self) -> OverlayMode:
         """The overlay's current mode. See `on_mode_changed` to follow changes."""
         return self._overlay.mode
@@ -446,6 +478,10 @@ class ToolContext[C: BaseModel]:
         self._file_watchers.clear()
         self._panel = None
         self._extra_panels.clear()
+        if self._own_prices is not None:
+            self._own_prices.close()
+            self._own_prices = None
+            self._prices = None
 
 
 class Tool[C: BaseModel = NoConfig](ABC):

@@ -17,12 +17,12 @@ against this list:
 
 | Where | What |
 | --- | --- |
-| `tools/economy/src/poetk_economy/ninja.py` | `API_URL`, the endpoint (`overview_url`), `CATEGORIES` (API `type` and poe.ninja's title, in poe.ninja's order), the Pydantic models of the answers and the fields they read |
-| `tools/economy/src/poetk_economy/tool.py` | How often and how prices load: `REFRESH_SECONDS`, `RETRY_SECONDS`, one category after the other, only when the user searches |
-| `tools/economy/src/poetk_economy/downloader.py` | `USER_AGENT`, the HTTP disk cache |
-| `tools/economy/tests/test_ninja.py` | Answers trimmed from real API responses (`CURRENCY_OVERVIEW`) |
-| `tools/economy/tests/test_tool.py` | The fake poe.ninja server, with the endpoint paths |
-| `docs/tools/economy.md` | The categories and the loading rules, for users |
+| `src/poetk/prices.py` | `API_URL`, the endpoint (`overview_url`), `CATEGORIES` (API `type` and poe.ninja's title, in poe.ninja's order), the Pydantic models of the answers and the fields they read; how often and how `Prices` loads: `REFRESH_SECONDS`, `RETRY_SECONDS`, one category after the other, only when a tool asks |
+| `src/poetk/downloader.py` | `USER_AGENT`, the HTTP disk cache |
+| `tests/test_prices.py` | Answers trimmed from real API responses (`CURRENCY_OVERVIEW`) |
+| `src/poetk/testing.py` | `FakeNinja`, the fake poe.ninja server, with the endpoint paths |
+| `tools/economy/src/poetk_economy/tool.py`, `tools/runic-remnant/src/poetk_runic_remnant/tool.py` | The tools that show the prices |
+| `docs/tools/economy.md`, `docs/tools/runic-remnant.md` | The categories and the loading rules, for users |
 
 When this skill was written (December 2026), the code used:
 
@@ -86,7 +86,7 @@ User-Agent that names poetk, never at endpoints the docs call internal:
 
 - The leagues endpoint: the shape, and which league comes first.
 - One overview the code uses, like `Currency` of the current league: the
-  shape against the models in `ninja.py`, and the headers
+  shape against the models in `src/poetk/prices.py`, and the headers
   (`Cache-Control`, `ETag`).
 - Only if the docs list a new PoE 2 `type`: one overview of it, to see
   that it has prices.
@@ -143,8 +143,8 @@ and stop.
 Follow `AGENTS.md`. In particular:
 
 - A fix starts with a test that fails without it. Update the trimmed real
-  answers in `test_ninja.py` from the live responses fetched in step 2,
-  trimmed to a few lines, and the fake server's paths in `test_tool.py`.
+  answers in `tests/test_prices.py` from the live responses fetched in step 2,
+  trimmed to a few lines, and the fake server's paths in `FakeNinja` (`src/poetk/testing.py`).
 - New categories go into `CATEGORIES` in poe.ninja's order, with its
   title, and into the list on `docs/tools/economy.md`.
 - Keep requests few: keep loading on demand, one request at a time, and
