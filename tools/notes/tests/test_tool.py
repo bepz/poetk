@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QListWidget, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 
 from poetk import OverlayMode, Panel
-from poetk.testing import FakeHotkeys, ToolTester
+from poetk.testing import ToolTester
 
 type StartTool = Callable[[], Notes]
 
@@ -29,11 +29,6 @@ def tester(qapp: object, tmp_path: Path) -> Iterator[ToolTester[Notes]]:
     tester = ToolTester(Notes, tmp_path, tool_id="notes")
     yield tester
     tester.stop()
-
-
-@pytest.fixture
-def hotkeys(tester: ToolTester[Notes]) -> FakeHotkeys:
-    return tester.hotkeys
 
 
 @pytest.fixture
@@ -127,11 +122,6 @@ def panel(tester: ToolTester[Notes], key: str) -> Panel:
 
 def keys(tester: ToolTester[Notes]) -> list[str | None]:
     return [panel.key for panel in tester.panels]
-
-
-def hidden(tester: ToolTester[Notes]) -> set[str | None]:
-    """The keys of the panels hidden in passive mode."""
-    return {panel.key for panel in tester.panels if panel.hidden_when_passive}
 
 
 def frame(tester: ToolTester[Notes], key: str) -> QWidget:
@@ -277,6 +267,15 @@ class TestNotePanel:
         assert shown(tool) == ["Hello"]
         assert tool.editor.toPlainText() == "Hello"
 
+    def test_naming_the_same_folder_keeps_the_note_in_the_editor(
+        self, tester: ToolTester[Notes], two_notes: Notes, data_dir: Path
+    ) -> None:
+        choose(two_notes, "Act 2")
+
+        tester.config = NotesConfig(notes_folder=data_dir / NOTES_FOLDER_NAME)
+
+        assert two_notes.editing == "Act 2"
+
 
 class TestSeveralNotePanels:
     def test_new_note_panel_shows_the_note_in_the_editor(
@@ -348,20 +347,6 @@ class TestSeveralNotePanels:
             "editor",
             "note-1",
         ]
-
-    def test_hotkey_without_note_panels_does_nothing(
-        self,
-        tester: ToolTester[Notes],
-        two_notes: Notes,
-        hotkeys: FakeHotkeys,
-        qtbot: QtBot,
-    ) -> None:
-        close(tester, two_notes.note_panels[0])
-        tester.config = NotesConfig(toggle_hotkey="Ctrl+F5")
-
-        hotkeys.press("Ctrl+F5")
-
-        assert hidden(tester) == set()
 
     def test_new_panels_get_new_keys(
         self, two_notes: Notes, tester: ToolTester[Notes], qtbot: QtBot
@@ -962,86 +947,8 @@ class TestChangesOutside:
         assert shown(two_notes) == ["One"]
 
 
-class TestHotkeys:
-    @pytest.fixture
-    def with_hotkey(
-        self, tester: ToolTester[Notes], two_notes: Notes, qtbot: QtBot
-    ) -> Notes:
-        click(qtbot, two_notes.controls.new_panel)
-        tester.config = NotesConfig(toggle_hotkey="Ctrl+F5")
-        return two_notes
-
-    def test_toggle_hides_and_shows_all_note_panels(
-        self, with_hotkey: Notes, hotkeys: FakeHotkeys, tester: ToolTester[Notes]
-    ) -> None:
-        hotkeys.press("Ctrl+F5")
-        assert hidden(tester) == {"note-1", "note-2"}
-
-        hotkeys.press("Ctrl+F5")
-        assert hidden(tester) == set()
-
-    def test_toggle_hides_all_if_some_show(
-        self, with_hotkey: Notes, hotkeys: FakeHotkeys, tester: ToolTester[Notes]
-    ) -> None:
-        with_hotkey.note_panels[0].panel.hidden_when_passive = True
-
-        hotkeys.press("Ctrl+F5")
-
-        assert hidden(tester) == {"note-1", "note-2"}
-
-    def test_other_tools_toggle_without_a_key(
-        self, two_notes: Notes, tester: ToolTester[Notes]
-    ) -> None:
-        tester.run_action("toggle_hotkey")
-
-        assert hidden(tester) == {"note-1"}
-
-    def test_no_hotkeys_by_default(self, tool: Notes, hotkeys: FakeHotkeys) -> None:
-        assert hotkeys.handlers == {}
-
-    def test_changed_hotkey_replaces_the_old_one(
-        self,
-        tester: ToolTester[Notes],
-        with_hotkey: Notes,
-        hotkeys: FakeHotkeys,
-    ) -> None:
-        tester.config = NotesConfig(toggle_hotkey="Ctrl+F8")
-
-        assert set(hotkeys.handlers) == {"Ctrl+F8"}
-
-    def test_cleared_hotkey_is_removed(
-        self,
-        tester: ToolTester[Notes],
-        with_hotkey: Notes,
-        hotkeys: FakeHotkeys,
-    ) -> None:
-        tester.config = NotesConfig()
-
-        assert hotkeys.handlers == {}
-
-    def test_unusable_hotkey_is_reported(
-        self,
-        tester: ToolTester[Notes],
-        tool: Notes,
-        hotkeys: FakeHotkeys,
-    ) -> None:
-        tester.config = NotesConfig(toggle_hotkey="Ctrl+Shift+Space")
-
-        assert hotkeys.handlers == {}
-        assert tool.controls.hotkey_problems.text() == (
-            "Show/hide hotkey: The shortcut 'Ctrl+Shift+Space' is already in use."
-        )
-
-    def test_other_option_changes_keep_the_hotkey(
-        self,
-        tester: ToolTester[Notes],
-        with_hotkey: Notes,
-        hotkeys: FakeHotkeys,
-        tmp_path: Path,
-    ) -> None:
-        tester.config = NotesConfig(toggle_hotkey="Ctrl+F5", notes_folder=tmp_path)
-
-        assert set(hotkeys.handlers) == {"Ctrl+F5"}
+def test_options_saved_with_the_old_show_hide_hotkey_still_load() -> None:
+    assert NotesConfig.model_validate({"toggle_hotkey": "F5"}) == NotesConfig()
 
 
 def test_panels_have_their_icons(two_notes: Notes, tester: ToolTester[Notes]) -> None:

@@ -1,13 +1,12 @@
 """The Notes tool: Markdown notes on the overlay."""
 
-from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
 from pydantic import BaseModel, Field
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 
-from poetk import Hotkey, HotkeyError, OverlayMode, Panel, Placeholder, Tool
+from poetk import OverlayMode, Panel, Placeholder, Tool
 from poetk_notes.checklist import toggle_task
 from poetk_notes.notes import NotesFolder, TitleError, in_order, matches
 from poetk_notes.panel import (
@@ -38,11 +37,6 @@ class NotesConfig(BaseModel):
             description="Where notes are kept, one Markdown file per note. "
             "Leave empty for the notes folder in poetk's data.",
         )
-    )
-    toggle_hotkey: Hotkey | None = Field(
-        default=None,
-        title="Show/hide",
-        description="Shows or hides the note panels while you play.",
     )
 
 
@@ -133,10 +127,6 @@ class Notes(Tool[NotesConfig]):
         self.editor.textChanged.connect(self._edited)
 
         self.context.on_config_changed(self._apply_config)
-        self._hotkey: str | None = None
-        self._remove_hotkey: Callable[[], None] | None = None
-        self._set_hotkey(self.context.config)
-        self.context.add_action("toggle_hotkey", self._toggle_note_panels)
         self.context.on_mode_changed(self._apply_mode)
         for shown in self._state.panels:
             self._add_note_panel(shown)
@@ -155,36 +145,11 @@ class Notes(Tool[NotesConfig]):
         return config.notes_folder or self.context.data_dir / NOTES_FOLDER_NAME
 
     def _apply_config(self, config: NotesConfig) -> None:
-        self._set_hotkey(config)
         path = self._notes_path(config)
         if path != self.folder.path:
             self._save_note()
             self.folder = NotesFolder(path)
             self._edit(None)
-
-    def _set_hotkey(self, config: NotesConfig) -> None:
-        if config.toggle_hotkey == self._hotkey:
-            return
-        self._hotkey = config.toggle_hotkey
-        if self._remove_hotkey is not None:
-            self._remove_hotkey()
-            self._remove_hotkey = None
-        problem = ""
-        if self._hotkey:
-            try:
-                self._remove_hotkey = self.context.add_hotkey(
-                    self._hotkey, self._toggle_note_panels
-                )
-            except HotkeyError as error:
-                problem = f"Show/hide hotkey: {error}"
-        self.controls.show_hotkey_problems(problem)
-
-    def _toggle_note_panels(self) -> None:
-        """Hide all note panels in passive mode, or show them if all are hidden."""
-        panels = [note_panel.panel for note_panel in self.note_panels]
-        hide = any(not panel.hidden_when_passive for panel in panels)
-        for panel in panels:
-            panel.hidden_when_passive = hide
 
     def _apply_mode(self, mode: OverlayMode) -> None:
         if mode is OverlayMode.PASSIVE:

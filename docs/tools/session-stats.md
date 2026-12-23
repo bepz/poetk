@@ -33,7 +33,7 @@ In Clearfell Encampment for 4:05
 
 The session continues when you close poetk and start it again, until you
 start a new one: click **Reset** (the undo arrow) on the panel in interactive
-mode, or press the *Reset* hotkey. Session Stats saves the session whenever
+mode. Session Stats saves the session whenever
 it counts something, when the game loses focus, and every minute of play.
 
 The session is kept in `%APPDATA%\poetk\tools\session-stats\state.json`.
@@ -44,9 +44,3 @@ The session is kept in `%APPDATA%\poetk\tools\session-stats\state.json`.
 | ------------------ | --------------------------------------------------------------- |
 | **Character**      | Only count this character's deaths and level-ups. Empty: everyone's in your area. |
 | **Count AFK time** | Keep counting the time played while AFK mode is on.             |
-
-On the [*Hotkeys*](../hotkeys.md) page, under *Session Stats*:
-
-| Hotkey    | Meaning                                    |
-| --------- | ------------------------------------------ |
-| **Reset** | Starts a new session, even while you play. |

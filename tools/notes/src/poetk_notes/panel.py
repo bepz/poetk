@@ -147,7 +147,6 @@ class NoteControls(QWidget):
         )
 
         self.status = _dim_label()
-        self.hotkey_problems = _dim_label()
 
         buttons = QHBoxLayout()
         for button in (self.new, self.rename, self.delete):
@@ -164,13 +163,11 @@ class NoteControls(QWidget):
             self.title_problem,
             self._deleting,
             self.status,
-            self.hotkey_problems,
         ):
             layout.addWidget(part)
         self.finish_renaming()
         self.finish_deleting()
         self.show_status("")
-        self.show_hotkey_problems("")
 
     @property
     def renaming(self) -> bool:
@@ -234,11 +231,6 @@ class NoteControls(QWidget):
     def finish_deleting(self) -> None:
         """Stop asking."""
         self._deleting.setVisible(False)
-
-    def show_hotkey_problems(self, text: str) -> None:
-        """Tell the user which hotkeys can't be used, or hide the message."""
-        self.hotkey_problems.setText(text)
-        self.hotkey_problems.setVisible(bool(text))
 
     def show_status(self, text: str) -> None:
         """Tell the user about a problem, or hide the message if ``text`` is empty."""

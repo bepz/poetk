@@ -65,19 +65,6 @@ Notes save themselves: a second after you stop typing, and right away when
 you edit another note or return to passive mode. If a note can't be saved,
 the editor says why, and your text stays in the editor.
 
-## Hotkeys
-
-The *Show/hide* hotkey hides all note panels while you play, and shows them
-again. It works while you play, even though the game has focus. Hiding works
-like the eye button in a panel's menu, which hides only that panel. If some
-note panels are hidden and others aren't, the hotkey hides all of them.
-
-Set the hotkey on the [*Hotkeys*](../hotkeys.md) page of the options, such as
-++ctrl+f5++.
-
-If the hotkey can't be set, for example because another program or poetk's
-*Toggle interactive mode* hotkey already uses it, the editor says so.
-
 ## Where notes are kept
 
 Each note is a Markdown file named after its title, such as `Act 1.md`, in
@@ -98,9 +85,3 @@ and the note in the editor, also across restarts.
 | Option           | Meaning                                                             |
 | ---------------- | ------------------------------------------------------------------- |
 | **Notes folder** | Where notes are kept. Empty: the `notes` folder in poetk's data.    |
-
-On the [*Hotkeys*](../hotkeys.md) page, under *Notes*:
-
-| Hotkey        | Meaning                                       |
-| ------------- | --------------------------------------------- |
-| **Show/hide** | Hides or shows all note panels while you play. |

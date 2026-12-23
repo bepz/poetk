@@ -9,7 +9,6 @@ from poetk_session_stats import (
     SessionStatsTool,
     format_duration,
 )
-from pydantic import ValidationError
 from PySide6.QtWidgets import QLabel
 
 from poetk.testing import ToolTester
@@ -167,34 +166,6 @@ def test_reset_button_starts_a_new_session(
     assert panel_texts(tester)[:2] == ["Played: 0:00", "Deaths: 0"]
 
 
-def test_reset_hotkey_starts_a_new_session(
-    tester: ToolTester[SessionStatsTool],
-) -> None:
-    tester.config = SessionStatsConfig(reset_hotkey="Ctrl+F5")
-    play(tester, 30)
-
-    tester.hotkeys.press("Ctrl+F5")
-
-    assert panel_texts(tester)[0] == "Played: 0:00"
-
-
-def test_a_new_reset_hotkey_replaces_the_old_one(
-    tester: ToolTester[SessionStatsTool],
-) -> None:
-    tester.config = SessionStatsConfig(reset_hotkey="Ctrl+F5")
-    tester.config = SessionStatsConfig(reset_hotkey="Ctrl+F6")
-
-    assert list(tester.hotkeys.handlers) == ["Ctrl+F6"]
-
-
-def test_says_when_the_reset_hotkey_is_taken(
-    tester: ToolTester[SessionStatsTool],
-) -> None:
-    tester.config = SessionStatsConfig(reset_hotkey="Ctrl+Shift+Space")
-
-    assert panel_texts(tester)[-1].startswith("Reset hotkey: ")
-
-
 def test_reset_button_shows_only_in_interactive_mode(
     tester: ToolTester[SessionStatsTool],
 ) -> None:
@@ -211,11 +182,6 @@ def test_formats_durations_like_a_clock(seconds: int, text: str) -> None:
     assert format_duration(seconds) == text
 
 
-def test_reset_hotkey_must_be_a_shortcut() -> None:
-    with pytest.raises(ValidationError):
-        SessionStatsConfig(reset_hotkey="Ctrl+")
-
-
 def test_panel_has_its_icon(tester: ToolTester[SessionStatsTool]) -> None:
     (panel,) = tester.panels
 
@@ -223,11 +189,7 @@ def test_panel_has_its_icon(tester: ToolTester[SessionStatsTool]) -> None:
     assert panel.icon.is_file()
 
 
-def test_resets_from_other_tools_without_a_key(
-    tester: ToolTester[SessionStatsTool],
-) -> None:
-    play(tester, 30)
-
-    tester.run_action("reset_hotkey")
-
-    assert panel_texts(tester)[0] == "Played: 0:00"
+def test_options_saved_with_the_old_reset_hotkey_still_load() -> None:
+    assert SessionStatsConfig.model_validate({"reset_hotkey": "F5"}) == (
+        SessionStatsConfig()
+    )

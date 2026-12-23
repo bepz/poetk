@@ -439,19 +439,6 @@ class TestLevelNotes:
 
         assert saved_progress(data_dir).dismissed_levels == []
 
-    def test_dismiss_hotkey_hides_the_notes(
-        self,
-        tool: CampaignGuide,
-        tester: ToolTester[CampaignGuide],
-        level_up: Callable[[str, int], None],
-    ) -> None:
-        change_options(tester, dismiss_hotkey="Ctrl+F3")
-        level_up("Exile", 13)
-
-        tester.hotkeys.press("Ctrl+F3")
-
-        assert tool.level_view.isHidden()
-
     def test_level_and_dismissed_notes_survive_a_restart(
         self, start_tool: StartTool, level_up: Callable[[str, int], None]
     ) -> None:
@@ -537,21 +524,14 @@ class TestHotkeys:
         tester.hotkeys.press("Ctrl+F2")
         assert tool.step_view.breadcrumbs.text() == "Act 1 / Mud Burrow"
 
-    def test_other_tools_move_and_dismiss_without_keys(
-        self,
-        tool: CampaignGuide,
-        tester: ToolTester[CampaignGuide],
-        level_up: Callable[[str, int], None],
+    def test_other_tools_move_without_keys(
+        self, tool: CampaignGuide, tester: ToolTester[CampaignGuide]
     ) -> None:
         tester.run_action("next_step_hotkey")
         assert tool.step_view.breadcrumbs.text() == "Act 1 / Mud Burrow"
 
         tester.run_action("previous_step_hotkey")
         assert tool.step_view.breadcrumbs.text() != "Act 1 / Mud Burrow"
-
-        level_up("Exile", 13)
-        tester.run_action("dismiss_hotkey")
-        assert tool.level_view.isHidden()
 
     def test_step_hotkeys_do_nothing_without_a_route(
         self, tool: CampaignGuide, tester: ToolTester[CampaignGuide], data_dir: Path

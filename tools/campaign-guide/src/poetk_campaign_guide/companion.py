@@ -88,11 +88,6 @@ class CampaignGuideConfig(BaseModel):
         title="Previous step",
         description="Goes back to the previous step, even while you play.",
     )
-    dismiss_hotkey: Hotkey | None = Field(
-        default=None,
-        title="Dismiss level notes",
-        description="Hides the level notes shown, even while you play.",
-    )
 
 
 class StepControls(QWidget):
@@ -241,7 +236,6 @@ class CampaignGuide(Tool[CampaignGuideConfig]):
         self._set_hotkeys(self.context.config)
         self.context.add_action("next_step_hotkey", lambda: self._move(1))
         self.context.add_action("previous_step_hotkey", lambda: self._move(-1))
-        self.context.add_action("dismiss_hotkey", self._dismiss_level_notes)
         self._open_route(self.context.config.route_file)
 
     def start_over(self) -> None:
@@ -289,11 +283,7 @@ class CampaignGuide(Tool[CampaignGuideConfig]):
             self._render()
 
     def _set_hotkeys(self, config: CampaignGuideConfig) -> None:
-        hotkeys = (
-            config.next_step_hotkey,
-            config.previous_step_hotkey,
-            config.dismiss_hotkey,
-        )
+        hotkeys = (config.next_step_hotkey, config.previous_step_hotkey)
         if hotkeys == self._hotkeys:
             return
         self._hotkeys = hotkeys
@@ -304,7 +294,6 @@ class CampaignGuide(Tool[CampaignGuideConfig]):
         for shortcut, action, name in (
             (config.next_step_hotkey, lambda: self._move(1), "Next step"),
             (config.previous_step_hotkey, lambda: self._move(-1), "Previous step"),
-            (config.dismiss_hotkey, self._dismiss_level_notes, "Dismiss level notes"),
         ):
             if shortcut is None:
                 continue

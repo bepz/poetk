@@ -9,7 +9,7 @@ This guide walks through the example tool that ships with poetk, in
 you died, how many levels you gained, how many areas you entered, and how long
 you've been in the current one. Time counts only while the game has focus.
 The session continues after a restart of poetk, until you reset it with a
-button or a hotkey:
+button:
 
 ```python
 --8<-- "tools/session-stats/src/poetk_session_stats/__init__.py"
@@ -53,11 +53,6 @@ class SessionStatsConfig(BaseModel):
         default=False,
         title="Count AFK time",
         description="Keep counting the time played while AFK mode is on.",
-    )
-    reset_hotkey: Hotkey | None = Field(
-        default=None,
-        title="Reset",
-        description="Starts a new session, even while you play.",
     )
 ```
 
@@ -228,7 +223,6 @@ and starts a clock that counts the seconds played:
         self._afk = False
         self._area: str | None = None
         self._seconds_in_area = 0
-        self._remove_hotkey: Callable[[], None] | None = None
 
         panel = self.context.panel
         panel.icon = ICONS / "session-stats.svg"
@@ -237,7 +231,6 @@ and starts a clock that counts the seconds played:
         self._levels = panel.add_label()
         self._areas = panel.add_label()
         self._current_area = panel.add_label()
-        self._status = panel.add_label()
         self.reset_button = icon_button(ICONS / "reset.svg", "Start a new session")
         self.reset_button.clicked.connect(self.reset)
         panel.add_widget(self.reset_button)
@@ -249,8 +242,6 @@ and starts a clock that counts the seconds played:
         self.context.subscribe(AfkModeChanged, self._set_afk)
         self.context.on_config_changed(self._apply_config)
         self.context.on_game_focus_changed(self._follow_focus)
-        self._set_hotkey(self.context.config.reset_hotkey)
-        self.context.add_action("reset_hotkey", self.reset)
 
         self.context.add_timer(TICK_SECONDS, self.tick).start()
         self._show()
@@ -632,22 +623,24 @@ Adding one fails with a `HotkeyError` if it is invalid or already in use,
 for example by another program or by poetk's *Toggle interactive mode* hotkey, so show the
 error to the user. `add_hotkey` returns a function that removes the hotkey,
 for example before adding the newly chosen one when the options change.
-poetk removes the tool's hotkeys when it stops. The example tool does all of
-this for its reset hotkey, at the start and whenever the options change:
+poetk removes the tool's hotkeys when it stops. Call a method like this one
+when the tool starts and whenever the options change:
 
 ```python
-    def _set_hotkey(self, shortcut: str | None) -> None:
-        """Replace the reset hotkey, and tell the user if it can't be used."""
+    def _set_hotkey(self, config: TimerConfig) -> None:
+        """Replace the start hotkey, and tell the user if it can't be used."""
         if self._remove_hotkey is not None:
             self._remove_hotkey()
             self._remove_hotkey = None
-        self._show_status("")
-        if shortcut is None:
+        self._status.setText("")
+        if config.start_hotkey is None:
             return
         try:
-            self._remove_hotkey = self.context.add_hotkey(shortcut, self.reset)
+            self._remove_hotkey = self.context.add_hotkey(
+                config.start_hotkey, self._start
+            )
         except HotkeyError as error:
-            self._show_status(f"Reset hotkey: {error}")
+            self._status.setText(f"Start hotkey: {error}")
 ```
 
 ### Actions
@@ -657,7 +650,7 @@ Players can also use a tool's hotkeys without a key, for example from
 `Hotkey` option once, when the tool starts, whether or not the player set a key:
 
 ```python
-self.context.add_action("reset_hotkey", self.reset)
+self.context.add_action("start_hotkey", self._start)
 ```
 
 The first argument is the name of the option, whose title the action gets. A tool
@@ -900,7 +893,7 @@ The example tool's tests start with these; the clock's ticks are called
 directly, so the tests don't have to wait:
 
 ```python
---8<-- "tools/session-stats/tests/test_tool.py:1:89"
+--8<-- "tools/session-stats/tests/test_tool.py:1:88"
 ```
 
 The tests need [pytest-qt](https://pytest-qt.readthedocs.io/) for the Qt

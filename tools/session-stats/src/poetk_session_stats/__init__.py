@@ -6,7 +6,6 @@ counts only while the game has focus. The session continues after a restart
 of poetk, until you reset it.
 """
 
-from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
@@ -16,8 +15,6 @@ from poetk import (
     AfkModeChanged,
     AreaEntered,
     CharacterSlain,
-    Hotkey,
-    HotkeyError,
     LevelUp,
     Placeholder,
     Tool,
@@ -47,11 +44,6 @@ class SessionStatsConfig(BaseModel):
         title="Count AFK time",
         description="Keep counting the time played while AFK mode is on.",
     )
-    reset_hotkey: Hotkey | None = Field(
-        default=None,
-        title="Reset",
-        description="Starts a new session, even while you play.",
-    )
 
 
 class Session(BaseModel):
@@ -77,7 +69,6 @@ class SessionStatsTool(Tool[SessionStatsConfig]):
         self._afk = False
         self._area: str | None = None
         self._seconds_in_area = 0
-        self._remove_hotkey: Callable[[], None] | None = None
 
         panel = self.context.panel
         panel.icon = ICONS / "session-stats.svg"
@@ -86,7 +77,6 @@ class SessionStatsTool(Tool[SessionStatsConfig]):
         self._levels = panel.add_label()
         self._areas = panel.add_label()
         self._current_area = panel.add_label()
-        self._status = panel.add_label()
         self.reset_button = icon_button(ICONS / "reset.svg", "Start a new session")
         self.reset_button.clicked.connect(self.reset)
         panel.add_widget(self.reset_button)
@@ -98,8 +88,6 @@ class SessionStatsTool(Tool[SessionStatsConfig]):
         self.context.subscribe(AfkModeChanged, self._set_afk)
         self.context.on_config_changed(self._apply_config)
         self.context.on_game_focus_changed(self._follow_focus)
-        self._set_hotkey(self.context.config.reset_hotkey)
-        self.context.add_action("reset_hotkey", self.reset)
 
         self.context.add_timer(TICK_SECONDS, self.tick).start()
         self._show()
@@ -162,25 +150,7 @@ class SessionStatsTool(Tool[SessionStatsConfig]):
         return wanted is None or character == wanted
 
     def _apply_config(self, config: SessionStatsConfig) -> None:
-        self._set_hotkey(config.reset_hotkey)
-        self._show()
-
-    def _set_hotkey(self, shortcut: str | None) -> None:
-        """Replace the reset hotkey, and tell the user if it can't be used."""
-        if self._remove_hotkey is not None:
-            self._remove_hotkey()
-            self._remove_hotkey = None
-        self._show_status("")
-        if shortcut is None:
-            return
-        try:
-            self._remove_hotkey = self.context.add_hotkey(shortcut, self.reset)
-        except HotkeyError as error:
-            self._show_status(f"Reset hotkey: {error}")
-
-    def _show_status(self, text: str) -> None:
-        self._status.setText(text)
-        self._status.setVisible(bool(text))
+        self._show()  # Counting AFK time may have been switched on or off.
 
     def _save(self) -> None:
         self._session_file.save(self.session)

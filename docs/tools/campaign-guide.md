@@ -114,8 +114,7 @@ and *Previous step* hotkeys on the [*Hotkeys*](../hotkeys.md) page of the option
 When your character levels up, the panel shows the notes for the levels
 reached so far, lowest first, each under its level. So a note isn't missed
 when you gain several levels at once. The notes stay until you click
-**Dismiss level notes** in interactive mode, or press the *Dismiss level
-notes* hotkey, which hides all notes shown. Notes for higher levels show
+**Dismiss level notes** in interactive mode, which hides all notes shown. Notes for higher levels show
 when your character reaches them.
 
 The game reports level-ups of everyone in your area, party members included.
@@ -174,7 +173,6 @@ On the [*Hotkeys*](../hotkeys.md) page, under *Campaign Guide*:
 | ----------------------- | ------------------------------------------------------------ |
 | **Next step**           | Moves on to the next step.                                   |
 | **Previous step**       | Goes back to the previous step.                              |
-| **Dismiss level notes** | Hides the level notes shown.                                 |
 
 If a hotkey is already in use, the panel says so below the notes.
 
