@@ -8,6 +8,9 @@ hotkeys in groups: *poetk* first, then each tool that has hotkeys, then *Text
 hotkeys*. The *General* page and the page of each tool with hotkeys link to
 their group here.
 
+A tool that is switched off has no group: its hotkeys do nothing. Switch it on
+in the list of pages to set them. Its keys stay saved while it is off.
+
 Click a group's heading to fold it, and again to unfold it. A folded group shows
 its keys after its name, or how many hotkeys it has if none is set.
 

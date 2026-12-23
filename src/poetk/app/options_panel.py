@@ -97,6 +97,9 @@ HOTKEYS_PAGE = "Hotkeys"
 HOTKEYS_LINK = 'Set the hotkeys on the <a href="hotkeys">Hotkeys</a> page.'
 """Shown on the pages whose hotkeys the Hotkeys page lists."""
 
+SWITCH_ON_FOR_HOTKEYS = "Switch the tool on to set its hotkeys."
+"""Shown instead of `HOTKEYS_LINK` on the page of a tool that is off."""
+
 FIX_GENERAL_FIRST = "Fix poetk's options on the General page to set its hotkeys."
 
 ENABLE_HINT = "Switch on to enable the tool, off to disable it."
@@ -318,6 +321,8 @@ class OptionsPanel(QWidget):
         self._text_editor: TextHotkeysEditor | None = None
         self._tool_forms: dict[str, ModelForm] = {}
         self._tool_items: dict[str, QListWidgetItem] = {}
+        self._hotkey_links: dict[str, QLabel] = {}
+        self.navigation.itemChanged.connect(lambda item: self._show_tool_hotkeys())
         menus.actions.on_changed(self._show_actions)
 
     def refresh(self) -> None:
@@ -332,6 +337,7 @@ class OptionsPanel(QWidget):
         self._text_editor = None
         self._tool_forms.clear()
         self._tool_items.clear()
+        self._hotkey_links.clear()
         self.error_label.hide()
 
         general = self._add_page("General", self._general_page())
@@ -363,6 +369,7 @@ class OptionsPanel(QWidget):
         self._add_separator()
         about = self._add_page("About", self._about_page())
         about.setIcon(theme.icon(ABOUT_ICON))
+        self._show_tool_hotkeys()
         self._fit_navigation()
         self.navigation.setCurrentRow(0)
 
@@ -645,6 +652,19 @@ class OptionsPanel(QWidget):
         link.linkActivated.connect(lambda href: self.show_hotkeys(key))
         return link
 
+    def _show_tool_hotkeys(self) -> None:
+        """Show the hotkeys of the tools whose switch is on, and only those.
+
+        The switches take effect on OK or Apply, their hotkeys right away.
+        """
+        for tool_id, item in self._tool_items.items():
+            on = item.checkState() is Qt.CheckState.Checked
+            has_hotkeys = hotkey_options(self._tools.sections[tool_id].model)
+            if self._hotkeys_page is not None and has_hotkeys:
+                self._hotkeys_page.set_shown(tool_id, on)
+            if (link := self._hotkey_links.get(tool_id)) is not None:
+                link.setText(HOTKEYS_LINK if on else SWITCH_ON_FOR_HOTKEYS)
+
     def _show_actions(self) -> None:
         actions = self._menus.actions.all
         if self._menus_page is not None:
@@ -681,7 +701,8 @@ class OptionsPanel(QWidget):
                 self._tool_forms[tool_id] = form
                 layout.addWidget(form)
             if hotkeys:
-                layout.addWidget(self._hotkeys_link(tool_id))
+                self._hotkey_links[tool_id] = self._hotkeys_link(tool_id)
+                layout.addWidget(self._hotkey_links[tool_id])
         else:
             layout.addWidget(self._resolution(section))
         layout.addStretch()

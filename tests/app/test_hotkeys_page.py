@@ -214,3 +214,21 @@ def test_text_hotkeys_line_up_with_the_others(qtbot: QtBot) -> None:
     assert editor.label_width is not None
     assert editor.label_width >= MIN_LABEL_WIDTH
     qtbot.waitUntil(lambda: len(lefts()) == 1)  # Once the page is laid out again.
+
+
+def test_hidden_group_stays_hidden_when_unfolded(page: HotkeysPage) -> None:
+    page.set_shown("timer", False)
+    assert page.group_titles == ["Broken", TEXT_HEADING]
+    assert all(not edit.isVisible() for edit in recorders(page))
+
+    page.set_folded("timer", False)
+    assert all(not edit.isVisible() for edit in recorders(page))
+
+    page.set_shown("timer", True)
+    assert all(edit.isVisible() for edit in recorders(page))
+
+
+def test_hidden_group_keeps_its_hotkeys(page: HotkeysPage) -> None:
+    page.set_shown("timer", False)
+
+    assert page.values_of("timer") == {"split": "F1", "reset": "F2"}

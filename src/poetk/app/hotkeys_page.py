@@ -107,6 +107,12 @@ class _Group:
     """What folding hides: everything below the heading."""
     editors: dict[str, Editor] = field(default_factory=dict)
     folded: bool = False
+    shown: bool = True
+
+    def show_rows(self) -> None:
+        """Show the rows while the group shows and isn't folded."""
+        for row in self.rows:
+            row.setVisible(self.shown and not self.folded)
 
 
 class HotkeysPage(QScrollArea):
@@ -151,8 +157,10 @@ class HotkeysPage(QScrollArea):
 
     @property
     def group_titles(self) -> list[str]:
-        """The titles of the groups, in order, then that of the user's hotkeys."""
-        return [group.heading.text.text() for group in self._groups.values()]
+        """The titles of the groups that show, in order, then the user's hotkeys."""
+        return [
+            group.heading.text.text() for group in self._groups.values() if group.shown
+        ]
 
     def values_of(self, key: str) -> dict[str, Any]:
         """The hotkeys of the group ``key`` as edited, by option name.
@@ -182,9 +190,18 @@ class HotkeysPage(QScrollArea):
         """Fold the group ``key``, or unfold it."""
         group = self._groups[key]
         group.folded = folded
-        for row in group.rows:
-            row.setVisible(not folded)
+        group.show_rows()
         group.heading.show_folded(folded, _summary(group.editors))
+
+    def set_shown(self, key: str, shown: bool) -> None:
+        """Show the group ``key``, or hide it, like that of a tool that is off.
+
+        Its hotkeys stay part of `values_of`.
+        """
+        group = self._groups[key]
+        group.shown = shown
+        group.heading.setVisible(shown)
+        group.show_rows()
 
     def show_group(self, key: str) -> None:
         """Unfold the group ``key``, and scroll to it."""

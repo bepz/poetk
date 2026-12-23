@@ -54,6 +54,7 @@ from poetk.app.options_panel import (
     NO_CLIENT_LOG,
     NO_OPTIONS,
     SEPARATOR_ROLE,
+    SWITCH_ON_FOR_HOTKEYS,
     TOOL_PAGE_ROLE,
     OptionsPanel,
 )
@@ -1013,6 +1014,48 @@ class TestHotkeys:
 
         assert page.group_titles == ["poetk", "Timer", "Keys", TEXT_HEADING]
         assert "Toggle interactive mode" in texts(page)
+
+    def test_hides_the_hotkeys_of_a_tool_while_it_is_switched_off(
+        self, panel: OptionsPanel
+    ) -> None:
+        page = self.hotkeys_page(panel)
+
+        set_enabled(panel, "timer", False)
+        assert page.group_titles == ["poetk", "Keys", TEXT_HEADING]
+
+        set_enabled(panel, "timer", True)
+        assert page.group_titles == ["poetk", "Timer", "Keys", TEXT_HEADING]
+
+    def test_lists_no_hotkeys_of_tools_that_are_off(
+        self,
+        make_panel: Any,
+        tools: ToolManager,
+        global_config: ConfigSection[GlobalConfig],
+    ) -> None:
+        global_config.update(GlobalConfig(enabled_tools={"keys": False}))
+
+        page = self.hotkeys_page(make_panel(tools))
+
+        assert page.group_titles == ["poetk", "Timer", TEXT_HEADING]
+
+    def test_keeps_the_hotkeys_of_a_tool_that_is_switched_off(
+        self, panel: OptionsPanel, tools: ToolManager
+    ) -> None:
+        self.press(self.hotkeys_page(panel), "F9", row=1)
+        set_enabled(panel, "timer", False)
+
+        assert panel.apply()
+
+        assert "F9" in tools.sections["timer"].value.model_dump().values()
+
+    def test_page_of_a_tool_that_is_off_says_to_switch_it_on_for_hotkeys(
+        self, panel: OptionsPanel
+    ) -> None:
+        set_enabled(panel, "timer", False)
+        page = panel.show_page("Timer")
+
+        assert SWITCH_ON_FOR_HOTKEYS in texts(page)
+        assert HOTKEYS_LINK not in texts(page)
 
     @pytest.mark.parametrize(
         ("title", "key"), [("General", GLOBAL_SECTION), ("Timer", "timer")]
