@@ -1,4 +1,4 @@
-"""The fields that set what an item of a menu, or a custom hotkey, does."""
+"""The fields that set what an item of a menu, or a text hotkey, does."""
 
 from collections.abc import Mapping, Sequence
 from itertools import groupby
@@ -43,8 +43,11 @@ BREADCRUMB_MARK = "\u203a"  # A single right-pointing angle, as in the radial me
 _BREADCRUMB_ROLE = Qt.ItemDataRole.UserRole + 1
 """What the closed list shows for a hotkey: its tool, then its title."""
 
-_KINDS = {"chat": "Chat command", "paste": "Paste text", "menu": "Open menu"}
-"""What an item can do besides using the hotkeys of the tools."""
+MENU_KINDS = {"chat": "Chat command", "paste": "Paste text", "menu": "Open menu"}
+"""What an item of a menu can do besides using the hotkeys of the tools."""
+
+TEXT_KINDS = {"chat": "Chat command", "paste": "Paste text"}
+"""What a text hotkey can do."""
 
 _LOOKS = {
     "chat": ("send.svg", "Sends it in the game's chat"),
@@ -69,15 +72,21 @@ def show_look(list_item: QListWidgetItem, item: MenuItem) -> None:
 
 
 class ActionPicker(GroupedComboBox):
-    """Chooses what an item does: one of `_KINDS`, or a hotkey of a tool.
+    """Chooses what an item does: one of its kinds, or a hotkey of a tool.
 
     A line sets the hotkeys apart, grouped by tool. Once chosen, a hotkey
     shows after the name of its tool, like a breadcrumb: *Stats*, an angle, *Reset*.
     """
 
-    def __init__(self, actions: Sequence[Action]) -> None:
-        """Create a list that offers the hotkeys that do ``actions``."""
+    def __init__(
+        self, actions: Sequence[Action], kinds: Mapping[str, str] = MENU_KINDS
+    ) -> None:
+        """Create a list that offers ``kinds`` and the hotkeys that do ``actions``.
+
+        ``kinds`` are the titles of the kinds of actions, by kind.
+        """
         super().__init__()
+        self._kinds = kinds
         self._actions: Sequence[Action] = ()
         self.show_actions(actions)
 
@@ -92,7 +101,7 @@ class ActionPicker(GroupedComboBox):
     @choice.setter
     def choice(self, choice: str | UseHotkey) -> None:
         self.clear()
-        for kind, title in _KINDS.items():
+        for kind, title in self._kinds.items():
             self.addItem(title, kind)
         if self._actions:
             self.insertSeparator(self.count())
@@ -153,14 +162,19 @@ class ItemFields(QWidget):
     edited = Signal()
     """The user changed the item."""
 
-    def __init__(self, actions: Sequence[Action]) -> None:
-        """Create empty fields, which offer the hotkeys that do ``actions``."""
+    def __init__(
+        self, actions: Sequence[Action], kinds: Mapping[str, str] = MENU_KINDS
+    ) -> None:
+        """Create empty fields that offer ``kinds`` and the hotkeys of ``actions``.
+
+        ``kinds`` are the titles of the kinds of actions, by kind.
+        """
         super().__init__()
         self._menu_titles: Mapping[str, str] = {}
         # Created in the order they show, which is also the order of Tab.
         self.label = QLineEdit()
         self.label.setPlaceholderText("Optional, shown instead of what it does")
-        self.action = ActionPicker(actions)
+        self.action = ActionPicker(actions, kinds)
         self.chat = QComboBox()
         for chat in Chat:
             self.chat.addItem(chat.capitalize(), chat)

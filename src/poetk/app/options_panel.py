@@ -1,6 +1,6 @@
 """The central options panel with global and tool-specific options."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any, override
@@ -37,16 +37,16 @@ from poetk import theme
 from poetk.app.autostart import CANT_START_WITH_WINDOWS
 from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.app.hotkeys_page import (
-    CUSTOM_GROUP,
+    TEXT_GROUP,
     HotkeyGroup,
     HotkeysPage,
     hotkey_options,
 )
-from poetk.app.menus.config import CustomHotkeysConfig, MenusConfig
-from poetk.app.menus.custom_hotkeys import CustomHotkeys
-from poetk.app.menus.custom_hotkeys_editor import CustomHotkeysEditor
+from poetk.app.menus.config import MenusConfig, TextHotkeysConfig
 from poetk.app.menus.page import MenusPage
 from poetk.app.menus.runner import Menus
+from poetk.app.menus.text_hotkeys import TextHotkeys
+from poetk.app.menus.text_hotkeys_editor import TextHotkeysEditor
 from poetk.app.model_form import ModelForm
 from poetk.app.theme_tiles import ThemeTiles
 from poetk.app.tool_manager import ToolManager
@@ -247,7 +247,7 @@ class OptionsPanel(QWidget):
         global_config: ConfigSection[GlobalConfig],
         tools: ToolManager,
         menus: Menus,
-        custom_hotkeys: CustomHotkeys,
+        text_hotkeys: TextHotkeys,
         resolve: Resolve,
         on_recording: Callable[[bool], None] = lambda recording: None,
         detect_client_log: Callable[[], Path | None] = lambda: None,
@@ -273,7 +273,7 @@ class OptionsPanel(QWidget):
         self._global_config = global_config
         self._tools = tools
         self._menus = menus
-        self._custom_hotkeys = custom_hotkeys
+        self._text_hotkeys = text_hotkeys
         self._resolve = resolve
 
         self.navigation = QListWidget()
@@ -315,7 +315,7 @@ class OptionsPanel(QWidget):
         self._general_form: ModelForm | None = None
         self._menus_page: MenusPage | None = None
         self._hotkeys_page: HotkeysPage | None = None
-        self._custom_editor: CustomHotkeysEditor | None = None
+        self._text_editor: TextHotkeysEditor | None = None
         self._tool_forms: dict[str, ModelForm] = {}
         self._tool_items: dict[str, QListWidgetItem] = {}
         menus.actions.on_changed(self._show_actions)
@@ -329,7 +329,7 @@ class OptionsPanel(QWidget):
         self._general_form = None
         self._menus_page = None
         self._hotkeys_page = None
-        self._custom_editor = None
+        self._text_editor = None
         self._tool_forms.clear()
         self._tool_items.clear()
         self.error_label.hide()
@@ -419,10 +419,10 @@ class OptionsPanel(QWidget):
                 MenusConfig, self._menus_page.values, MENUS_PAGE, errors
             )
 
-        custom_value: CustomHotkeysConfig | None = None
-        if self._custom_editor is not None:
-            custom_value = _validate(
-                CustomHotkeysConfig, self._custom_editor.values, HOTKEYS_PAGE, errors
+        text_value: TextHotkeysConfig | None = None
+        if self._text_editor is not None:
+            text_value = _validate(
+                TextHotkeysConfig, self._text_editor.values, HOTKEYS_PAGE, errors
             )
 
         global_value: GlobalConfig | None = None
@@ -443,13 +443,13 @@ class OptionsPanel(QWidget):
                 section.update(value)
         if menus_value is not None and menus_value != self._menus.section.value:
             self._menus.section.update(menus_value)
-        custom_section = self._custom_hotkeys.section
-        if custom_value is not None and custom_value != custom_section.value:
-            custom_section.update(custom_value)
+        text_section = self._text_hotkeys.section
+        if text_value is not None and text_value != text_section.value:
+            text_section.update(text_value)
         if global_value is not None and global_value != self._global_config.value:
             self._global_config.update(global_value)
         # The other options may just have let go of the keys.
-        for hotkeys in (self._menus, self._custom_hotkeys):
+        for hotkeys in (self._menus, self._text_hotkeys):
             if hotkeys.hotkey_problems:
                 hotkeys.set_hotkeys()
         self._show_hotkey_problems()
@@ -462,17 +462,17 @@ class OptionsPanel(QWidget):
         panel stays open once, on the page that says so.
         """
         menus_before = self._menus.hotkey_problems
-        custom_before = self._custom_hotkeys.hotkey_problems
+        text_before = self._text_hotkeys.hotkey_problems
         if not self.apply():
             return
         menus = self._menus.hotkey_problems
-        custom = self._custom_hotkeys.hotkey_problems
+        problems = self._text_hotkeys.hotkey_problems
         if self._menus_page is not None and menus and menus != menus_before:
             self.show_page(MENUS_PAGE)
             self._menus_page.select_menu(next(iter(menus)))
-        elif self._custom_editor is not None and custom and custom != custom_before:
-            self.show_hotkeys(CUSTOM_GROUP)
-            self._custom_editor.select(next(iter(custom)))
+        elif self._text_editor is not None and problems and problems != text_before:
+            self.show_hotkeys(TEXT_GROUP)
+            self._text_editor.select(next(iter(problems)))
         else:
             self.closed.emit()
 
@@ -610,21 +610,16 @@ class OptionsPanel(QWidget):
         for tool_id, section in self._tools.sections.items():
             if hotkey_options(section.model):
                 groups.append(self._tool_hotkeys(tool_id, section))
-        custom_section = self._custom_hotkeys.section
-        custom: QWidget
-        if custom_section.is_valid:
-            self._custom_editor = CustomHotkeysEditor(
-                custom_section.value.hotkeys,
-                self._menus.actions.all,
-                on_recording=self._on_recording,
+        text_section = self._text_hotkeys.section
+        text_hotkeys: QWidget
+        if text_section.is_valid:
+            self._text_editor = TextHotkeysEditor(
+                text_section.value.hotkeys, on_recording=self._on_recording
             )
-            self._custom_editor.show_menus(self._menu_titles())
-            if self._menus_page is not None:
-                self._menus_page.titles_changed.connect(self._custom_editor.show_menus)
-            custom = self._custom_editor
+            text_hotkeys = self._text_editor
         else:
-            custom = self._resolution(custom_section)
-        self._hotkeys_page = HotkeysPage(groups, custom, self._on_recording)
+            text_hotkeys = self._resolution(text_section)
+        self._hotkeys_page = HotkeysPage(groups, text_hotkeys, self._on_recording)
         self._show_hotkey_problems()
         layout.addWidget(self._hotkeys_page, stretch=1)
         return page
@@ -650,25 +645,17 @@ class OptionsPanel(QWidget):
         link.linkActivated.connect(lambda href: self.show_hotkeys(key))
         return link
 
-    def _menu_titles(self) -> Mapping[str, str]:
-        """The titles of the menus, as edited on their page if it edits them."""
-        if self._menus_page is not None:
-            return self._menus_page.titles
-        return self._menus.section.value_with_defaults.titles
-
     def _show_actions(self) -> None:
         actions = self._menus.actions.all
         if self._menus_page is not None:
             self._menus_page.show_actions(actions)
-        if self._custom_editor is not None:
-            self._custom_editor.show_actions(actions)
 
     def _show_hotkey_problems(self) -> None:
         if self._menus_page is not None:
             self._menus_page.show_hotkey_problems(self._menus.hotkey_problems)
-        if self._custom_editor is not None:
-            problems = self._custom_hotkeys.hotkey_problems
-            self._custom_editor.show_hotkey_problems(problems)
+        if self._text_editor is not None:
+            problems = self._text_hotkeys.hotkey_problems
+            self._text_editor.show_hotkey_problems(problems)
 
     def _detected_client_log(self) -> str:
         """What an empty client log path stands for: the log poetk finds."""

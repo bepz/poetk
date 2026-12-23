@@ -1,13 +1,16 @@
 """The user's menus, stored in the ``menus`` section of the options file."""
 
+import logging
 from collections.abc import Mapping
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from poetk.hotkeys import Hotkey
+
+logger = logging.getLogger(__name__)
 
 MENUS_SECTION = "menus"
 
@@ -187,16 +190,63 @@ class MenusConfig(BaseModel):
 HOTKEYS_SECTION = "hotkeys"
 
 
-class CustomHotkey(MenuItem):
-    """A hotkey that the user added, which does what an item of a menu does."""
+type TextAction = ChatCommand | PasteText
+"""What a text hotkey does. The hotkeys of tools and menus are set on them."""
+
+TEXT_ACTIONS = ("chat", "paste")
+"""The kinds of `TextAction`."""
+
+
+class TextHotkey(BaseModel):
+    """A hotkey that the user added, which sends a chat command or pastes a text."""
 
     id: str = Field(default_factory=lambda: uuid4().hex)
     """Tells the hotkeys apart, e.g. to say which one is in use."""
 
+    label: str = Field(default="", description="Shown instead of the text.")
+    action: Annotated[TextAction, Field(discriminator="kind")] = Field(
+        default_factory=ChatCommand
+    )
     hotkey: Hotkey | None = None
 
+    @property
+    def title(self) -> str:
+        """The label, or else the start of the text."""
+        return self.label.strip() or _shorten(self.action.text)
 
-class CustomHotkeysConfig(BaseModel):
-    """All hotkeys that the user added."""
 
-    hotkeys: list[CustomHotkey] = Field(default_factory=list)
+class TextHotkeysConfig(BaseModel):
+    """All text hotkeys that the user added."""
+
+    hotkeys: list[TextHotkey] = Field(default_factory=list)
+
+    @field_validator("hotkeys", mode="before")
+    @classmethod
+    def _drop_other_actions(cls, hotkeys: Any) -> Any:
+        """Leave out hotkeys that use a tool's hotkey or open a menu.
+
+        Before text hotkeys, the user's hotkeys could also do that, which the
+        options of the tools and the menus do now.
+        """
+        if not isinstance(hotkeys, list):
+            return hotkeys
+        kept = []
+        for hotkey in hotkeys:
+            kind = _action_kind(hotkey)
+            if kind is None or kind in TEXT_ACTIONS:
+                kept.append(hotkey)
+            else:
+                logger.warning(
+                    "Left out the hotkey %s, which did what a tool or menu does: "
+                    "set it in the options of the tool or the menu.",
+                    hotkey.get("hotkey") or "without keys",
+                )
+        return kept
+
+
+def _action_kind(hotkey: Any) -> str | None:
+    """The kind of action of a saved hotkey, if it says one."""
+    if not isinstance(hotkey, dict):
+        return None
+    action = hotkey.get("action")
+    return action.get("kind") if isinstance(action, dict) else None

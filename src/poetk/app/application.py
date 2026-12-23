@@ -19,11 +19,11 @@ from poetk.app.menus.clipboard_import import import_clipboard
 from poetk.app.menus.config import (
     HOTKEYS_SECTION,
     MENUS_SECTION,
-    CustomHotkeysConfig,
     MenusConfig,
+    TextHotkeysConfig,
 )
-from poetk.app.menus.custom_hotkeys import CustomHotkeys
 from poetk.app.menus.runner import Menus
+from poetk.app.menus.text_hotkeys import TextHotkeys
 from poetk.app.options_panel import HOTKEYS_PAGE, MENUS_PAGE, OptionsPanel
 from poetk.app.startup_notice import StartupNotice
 from poetk.app.tool_manager import ToolManager
@@ -134,8 +134,8 @@ class Application:
             self.hotkeys,
             self.tools.actions,
         )
-        self.custom_hotkeys = CustomHotkeys(
-            self.store.register(HOTKEYS_SECTION, CustomHotkeysConfig),
+        self.text_hotkeys = TextHotkeys(
+            self.store.register(HOTKEYS_SECTION, TextHotkeysConfig),
             self.hotkeys,
             self.menus,
         )
@@ -156,7 +156,7 @@ class Application:
             self.global_config,
             self.tools,
             self.menus,
-            self.custom_hotkeys,
+            self.text_hotkeys,
             self.resolve,
             on_recording=self._pause_hotkeys,
             detect_client_log=lambda: find_client_log(self._log_candidates),
@@ -205,7 +205,7 @@ class Application:
 
         self._apply_global_config(self.global_config.value_with_defaults)
         self.menus.start()
-        self.custom_hotkeys.start()
+        self.text_hotkeys.start()
         self.overlay.show()
         self.poll_timer.start()
 
@@ -260,7 +260,7 @@ class Application:
             return "poetk"
         if section is self.menus.section:
             return MENUS_PAGE
-        if section is self.custom_hotkeys.section:
+        if section is self.text_hotkeys.section:
             return HOTKEYS_PAGE
         return self.tools.name(self.tools.tool_id_of(section))
 

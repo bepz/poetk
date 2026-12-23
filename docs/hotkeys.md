@@ -4,7 +4,7 @@ All hotkeys are set on one page of the options: poetk's own, those of each tool,
 and hotkeys you add yourself, for example ++f5++ to go to your hideout.
 
 Open the options and choose *Hotkeys* in the list of pages. The page lists the
-hotkeys in groups: *poetk* first, then each tool that has hotkeys, then *Custom
+hotkeys in groups: *poetk* first, then each tool that has hotkeys, then *Text
 hotkeys*. The *General* page and the page of each tool with hotkeys link to
 their group here.
 
@@ -32,25 +32,25 @@ As everywhere in the options, **OK** or **Apply** saves your changes, and
 [The overlay](using-poetk.md#the-overlay). It is ++ctrl+shift+space++ unless you
 change it.
 
-## Custom hotkeys
+## Text hotkeys
 
-Add hotkeys that do what an item of a [menu](menus.md) does, without opening a
-menu. Each custom hotkey is a row like those of the tools: what it does on the
-left, its keys on the right.
+Add hotkeys that send a chat command or paste a text, without opening a
+[menu](menus.md). Each text hotkey is a row like those of the tools: what it
+does on the left, its keys on the right.
 
-- **Add custom hotkey** adds one at the end. Press its keys right away, then
+- **Add text hotkey** adds one at the end. Press its keys right away, then
   choose what it does.
-- **Delete custom hotkey** (bin), at the end of a row, removes that hotkey.
+- **Delete text hotkey** (bin), at the end of a row, removes that hotkey.
 
 Click what a hotkey does to edit it: its fields open below the row, and those
 of the other hotkeys close. Click it again to close them. Its **Action** is one
-of those of a [menu item](menus.md#what-an-item-does):
+of these, as for a [menu item](menus.md#what-an-item-does):
 
 - **Chat command** sends a text in a chat, like `/hideout` in the local chat.
 - **Paste text** pastes a text where you type, like a search in a stash.
-- **Open menu** opens one of your menus around the mouse.
-- A **hotkey of a tool**, such as *Speedrun Timer › Finish*, does what that
-  hotkey does. You can so give it a second key.
+
+To open a menu with a hotkey, set the menu's own **Hotkey** on the
+[Menus](menus.md) page. A tool's hotkeys are in the tool's group above.
 
 The **Label** is what the row shows instead of what the hotkey does. A hotkey
 without keys, or without what its action needs, like the text of a chat

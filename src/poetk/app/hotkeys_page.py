@@ -18,21 +18,21 @@ from PySide6.QtWidgets import (
 
 from poetk import theme
 from poetk.app.clickable import Clickable
-from poetk.app.menus.custom_hotkeys_editor import LABEL_GAP, CustomHotkeysEditor
+from poetk.app.menus.text_hotkeys_editor import LABEL_GAP, TextHotkeysEditor
 from poetk.app.model_form import create_editor
 from poetk.hotkeys import HotkeyEditor
 from poetk.options import Editor, EditorContext, field_title, option_editor
 from poetk.theme import ICON_SIZE
 
-CUSTOM_HEADING = "Custom hotkeys"
-CUSTOM_GROUP = "poetk.custom"
+TEXT_HEADING = "Text hotkeys"
+TEXT_GROUP = "poetk.text"
 """The key of the user's own hotkeys, for `HotkeysPage.show_group`."""
 
 MIN_LABEL_WIDTH = 120
-"""The narrowest the column of the labels gets, so that custom hotkeys show."""
+"""The narrowest the column of the labels gets, so that text hotkeys show."""
 
 _ICONS = Path(__file__).parent.parent / "icons"
-CUSTOM_ICON = _ICONS / "hotkey.svg"
+TEXT_ICON = _ICONS / "hotkey.svg"
 _FOLDED_ICON = _ICONS / "chevron-right.svg"
 _UNFOLDED_ICON = _ICONS / "chevron-down.svg"
 
@@ -120,16 +120,16 @@ class HotkeysPage(QScrollArea):
     def __init__(
         self,
         groups: Sequence[HotkeyGroup],
-        custom: QWidget,
+        text_hotkeys: QWidget,
         on_recording: Callable[[bool], None] = lambda recording: None,
     ) -> None:
-        """Create a page with ``groups`` first, then ``custom``, the user's hotkeys.
+        """Create a page with ``groups`` first, then ``text_hotkeys``, the user's.
 
         ``on_recording`` is called with `True` when a hotkey field starts to
         record keys, and with `False` when it stops.
         """
         super().__init__()
-        self.custom = custom
+        self.text_hotkeys = text_hotkeys
         self._context = EditorContext(on_recording=on_recording)
         self._groups: dict[str, _Group] = {}
         self._content = QWidget()
@@ -141,8 +141,8 @@ class HotkeysPage(QScrollArea):
         self._labels: list[QLabel] = []
         for group in groups:
             self._add_group(group)
-        self._add_heading(CUSTOM_GROUP, CUSTOM_HEADING, CUSTOM_ICON)
-        self._add_row(custom)
+        self._add_heading(TEXT_GROUP, TEXT_HEADING, TEXT_ICON)
+        self._add_row(text_hotkeys)
         self._grid.setRowStretch(self._grid.rowCount(), 1)
         self.setWidget(self._content)
         self.setWidgetResizable(True)
@@ -170,8 +170,8 @@ class HotkeysPage(QScrollArea):
             [MIN_LABEL_WIDTH, *(label.sizeHint().width() for label in self._labels)]
         )
         self._grid.setColumnMinimumWidth(0, width)
-        if isinstance(self.custom, CustomHotkeysEditor):
-            self.custom.label_width = width
+        if isinstance(self.text_hotkeys, TextHotkeysEditor):
+            self.text_hotkeys.label_width = width
         super().showEvent(event)
 
     def is_folded(self, key: str) -> bool:

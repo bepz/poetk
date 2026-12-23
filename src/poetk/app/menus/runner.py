@@ -9,11 +9,11 @@ from poetk.actions import Actions
 from poetk.app.menus.config import (
     ChatCommand,
     Menu,
-    MenuAction,
     MenuItem,
     MenusConfig,
     OpenMenu,
     PasteText,
+    TextAction,
     UseHotkey,
 )
 from poetk.app.menus.writing import paste_text, send_to_chat
@@ -120,19 +120,16 @@ class Menus:
                 open_menu = self._radial_menus[menu.id].open
                 self._hotkeys.add(menu.id, menu.title, menu.hotkey, open_menu)
 
-    def run(self, action: MenuAction) -> None:
+    def run(self, action: TextAction | UseHotkey) -> None:
         """Do what ``action`` does, as when the player chose it in a menu.
 
-        Opening a menu opens it around the mouse.
+        Items that open another menu show it themselves, see `RadialItem.items`.
         """
         match action:
             case ChatCommand() as command:
                 send_to_chat(command.message)
             case PasteText(text=text):
                 paste_text(text)
-            case OpenMenu(menu=id):
-                if (radial_menu := self._radial_menus.get(id or "")) is not None:
-                    radial_menu.open()
             case hotkey:  # UseHotkey, the only action left
                 QTimer.singleShot(ACTION_DELAY_MS, lambda: self._run_action(hotkey.id))
 

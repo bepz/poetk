@@ -26,22 +26,22 @@ from poetk.actions import Action
 from poetk.app.autostart import CANT_START_WITH_WINDOWS
 from poetk.app.global_config import GLOBAL_SECTION, GlobalConfig
 from poetk.app.hotkey import GlobalHotkeys
-from poetk.app.hotkeys_page import CUSTOM_HEADING, HotkeysPage
+from poetk.app.hotkeys_page import TEXT_HEADING, HotkeysPage
 from poetk.app.menus.config import (
     HOTKEYS_SECTION,
     MENUS_SECTION,
     ChatCommand,
-    CustomHotkey,
-    CustomHotkeysConfig,
     Menu,
     MenuItem,
     MenusConfig,
+    TextHotkey,
+    TextHotkeysConfig,
 )
-from poetk.app.menus.custom_hotkeys import CustomHotkeys
-from poetk.app.menus.custom_hotkeys_editor import CustomHotkeysEditor
 from poetk.app.menus.item_fields import ActionPicker
 from poetk.app.menus.page import MenusPage
 from poetk.app.menus.runner import Menus
+from poetk.app.menus.text_hotkeys import TextHotkeys
+from poetk.app.menus.text_hotkeys_editor import TextHotkeysEditor
 from poetk.app.model_form import ModelForm
 from poetk.app.options_panel import (
     ENABLE_HINT,
@@ -106,11 +106,11 @@ def menus(
 
 
 @pytest.fixture
-def custom_hotkeys(
+def text_hotkeys(
     config_store: ConfigStore, hotkeys: GlobalHotkeys, menus: Menus
-) -> CustomHotkeys:
-    section = config_store.register(HOTKEYS_SECTION, CustomHotkeysConfig)
-    return CustomHotkeys(section, hotkeys, menus)
+) -> TextHotkeys:
+    section = config_store.register(HOTKEYS_SECTION, TextHotkeysConfig)
+    return TextHotkeys(section, hotkeys, menus)
 
 
 @pytest.fixture
@@ -123,7 +123,7 @@ def make_panel(
     qtbot: QtBot,
     global_config: ConfigSection[GlobalConfig],
     menus: Menus,
-    custom_hotkeys: CustomHotkeys,
+    text_hotkeys: TextHotkeys,
     resolved: Resolved,
 ) -> Any:
     def make(tools: ToolManager) -> OptionsPanel:
@@ -131,7 +131,7 @@ def make_panel(
             resolved.append((section, resolution))
             section.resolve(resolution)
 
-        panel = OptionsPanel(global_config, tools, menus, custom_hotkeys, resolve)
+        panel = OptionsPanel(global_config, tools, menus, text_hotkeys, resolve)
         qtbot.addWidget(panel)
         panel.refresh()
         return panel
@@ -383,7 +383,7 @@ def test_general_page_can_check_for_updates(
     global_config: ConfigSection[GlobalConfig],
     tools: ToolManager,
     menus: Menus,
-    custom_hotkeys: CustomHotkeys,
+    text_hotkeys: TextHotkeys,
     releases: FakeReleases,
     tmp_path: Path,
 ) -> None:
@@ -392,7 +392,7 @@ def test_general_page_can_check_for_updates(
         global_config,
         tools,
         menus,
-        custom_hotkeys,
+        text_hotkeys,
         lambda section, resolution: None,
         updater=updater,
     )
@@ -426,13 +426,13 @@ def test_start_with_windows_can_be_changed_if_poetk_can_start_with_windows(
     global_config: ConfigSection[GlobalConfig],
     tools: ToolManager,
     menus: Menus,
-    custom_hotkeys: CustomHotkeys,
+    text_hotkeys: TextHotkeys,
 ) -> None:
     panel = OptionsPanel(
         global_config,
         tools,
         menus,
-        custom_hotkeys,
+        text_hotkeys,
         lambda section, resolution: None,
         can_start_with_windows=True,
     )
@@ -554,7 +554,7 @@ def test_empty_client_log_path_shows_the_detected_log(
     global_config: ConfigSection[GlobalConfig],
     tools: ToolManager,
     menus: Menus,
-    custom_hotkeys: CustomHotkeys,
+    text_hotkeys: TextHotkeys,
     tmp_path: Path,
 ) -> None:
     detected = tmp_path / "Client.txt"
@@ -562,7 +562,7 @@ def test_empty_client_log_path_shows_the_detected_log(
         global_config,
         tools,
         menus,
-        custom_hotkeys,
+        text_hotkeys,
         lambda section, resolution: None,
         detect_client_log=lambda: detected,
     )
@@ -691,11 +691,11 @@ def test_apply_before_refresh_saves_nothing(
     global_config: ConfigSection[GlobalConfig],
     tools: ToolManager,
     menus: Menus,
-    custom_hotkeys: CustomHotkeys,
+    text_hotkeys: TextHotkeys,
     config_store: ConfigStore,
 ) -> None:
     panel = OptionsPanel(
-        global_config, tools, menus, custom_hotkeys, lambda section, resolution: None
+        global_config, tools, menus, text_hotkeys, lambda section, resolution: None
     )
     qtbot.addWidget(panel)
 
@@ -833,7 +833,7 @@ class TestMenus:
         make_panel: Any,
         tools: ToolManager,
         menus: Menus,
-        custom_hotkeys: CustomHotkeys,
+        text_hotkeys: TextHotkeys,
     ) -> OptionsPanel:
         """A panel that shows the page of the menus, with one menu."""
         menus.section.update(MenusConfig(menus=[self.MAIN]))
@@ -874,13 +874,13 @@ class TestMenus:
         global_config: ConfigSection[GlobalConfig],
         tools: ToolManager,
         menus: Menus,
-        custom_hotkeys: CustomHotkeys,
+        text_hotkeys: TextHotkeys,
     ) -> None:
         panel = OptionsPanel(
             global_config,
             tools,
             menus,
-            custom_hotkeys,
+            text_hotkeys,
             lambda section, resolution: None,
         )
         qtbot.addWidget(panel)
@@ -913,7 +913,7 @@ class TestMenus:
         panel: OptionsPanel,
         global_config: ConfigSection[GlobalConfig],
         menus: Menus,
-        custom_hotkeys: CustomHotkeys,
+        text_hotkeys: TextHotkeys,
         hotkeys: GlobalHotkeys,
     ) -> None:
         remove = hotkeys.add("F2", lambda: None)
@@ -930,7 +930,7 @@ class TestMenus:
         make_panel: Any,
         tools: ToolManager,
         menus: Menus,
-        custom_hotkeys: CustomHotkeys,
+        text_hotkeys: TextHotkeys,
     ) -> None:
         menus.section.store.path.write_text(json.dumps({"menus": {"menus": "none"}}))
         menus.section.store.load()
@@ -990,9 +990,9 @@ class TestHotkeys:
         return panel.hotkeys_page
 
     @staticmethod
-    def custom(panel: OptionsPanel) -> CustomHotkeysEditor:
-        editor = TestHotkeys.hotkeys_page(panel).custom
-        assert isinstance(editor, CustomHotkeysEditor)
+    def text_hotkeys(panel: OptionsPanel) -> TextHotkeysEditor:
+        editor = TestHotkeys.hotkeys_page(panel).text_hotkeys
+        assert isinstance(editor, TextHotkeysEditor)
         return editor
 
     @staticmethod
@@ -1011,7 +1011,7 @@ class TestHotkeys:
     ) -> None:
         page = self.hotkeys_page(panel)
 
-        assert page.group_titles == ["poetk", "Timer", "Keys", CUSTOM_HEADING]
+        assert page.group_titles == ["poetk", "Timer", "Keys", TEXT_HEADING]
         assert "Toggle interactive mode" in texts(page)
 
     @pytest.mark.parametrize(
@@ -1053,10 +1053,10 @@ class TestHotkeys:
         assert tools.sections["timer"].value == TimerConfig(split="F6", laps=5)
         assert tools.sections["keys"].value == KeysConfig(go="F7")
 
-    def test_custom_hotkeys_are_saved(
-        self, panel: OptionsPanel, custom_hotkeys: CustomHotkeys
+    def test_text_hotkeys_are_saved(
+        self, panel: OptionsPanel, text_hotkeys: TextHotkeys
     ) -> None:
-        editor = self.custom(panel)
+        editor = self.text_hotkeys(panel)
         editor.new.click()
         assert editor.current is not None
         self.press(editor.current, "F5")
@@ -1065,7 +1065,7 @@ class TestHotkeys:
 
         assert panel.apply()
 
-        [hotkey] = custom_hotkeys.section.value.hotkeys
+        [hotkey] = text_hotkeys.section.value.hotkeys
         assert hotkey.hotkey == "F5"
         assert hotkey.action == ChatCommand(text="/hideout")
 
@@ -1090,29 +1090,29 @@ class TestHotkeys:
         assert panel.apply()
         assert "Keys" in page.group_titles
 
-    def test_invalid_custom_hotkeys_can_be_resolved(
-        self, make_panel: Any, tools: ToolManager, custom_hotkeys: CustomHotkeys
+    def test_invalid_text_hotkeys_can_be_resolved(
+        self, make_panel: Any, tools: ToolManager, text_hotkeys: TextHotkeys
     ) -> None:
-        store = custom_hotkeys.section.store
+        store = text_hotkeys.section.store
         store.path.write_text(json.dumps({"hotkeys": {"hotkeys": "none"}}))
         store.load()
         panel = make_panel(tools)
         page = panel.show_page(HOTKEYS_PAGE)
-        assert page.findChild(CustomHotkeysEditor) is None
+        assert page.findChild(TextHotkeysEditor) is None
 
         button(page, "Reset to defaults").click()
 
-        assert custom_hotkeys.section.is_valid
-        assert current_page(panel).findChild(CustomHotkeysEditor) is not None
+        assert text_hotkeys.section.is_valid
+        assert current_page(panel).findChild(TextHotkeysEditor) is not None
 
-    def test_ok_shows_once_that_a_custom_hotkey_is_in_use(
+    def test_ok_shows_once_that_a_text_hotkey_is_in_use(
         self,
         panel: OptionsPanel,
         hotkeys: GlobalHotkeys,
         closes: list[None],
     ) -> None:
         hotkeys.add("F5", lambda: None)
-        editor = self.custom(panel)
+        editor = self.text_hotkeys(panel)
         editor.new.click()
         assert editor.current is not None
         self.press(editor.current, "F5")
@@ -1129,63 +1129,23 @@ class TestHotkeys:
         click(panel, QDialogButtonBox.StandardButton.Ok)
         assert closes == [None]
 
-    def test_custom_hotkey_that_another_option_lets_go_of_works_right_away(
+    def test_text_hotkey_that_another_option_lets_go_of_works_right_away(
         self,
         panel: OptionsPanel,
         global_config: ConfigSection[GlobalConfig],
-        custom_hotkeys: CustomHotkeys,
+        text_hotkeys: TextHotkeys,
         hotkeys: GlobalHotkeys,
     ) -> None:
         remove = hotkeys.add("F5", lambda: None)
         global_config.on_change(lambda config: remove())
-        custom_hotkeys.section.update(
-            CustomHotkeysConfig(
-                hotkeys=[CustomHotkey(hotkey="F5", action=ChatCommand(text="/hideout"))]
+        text_hotkeys.section.update(
+            TextHotkeysConfig(
+                hotkeys=[TextHotkey(hotkey="F5", action=ChatCommand(text="/hideout"))]
             )
         )
-        assert custom_hotkeys.hotkey_problems
+        assert text_hotkeys.hotkey_problems
         find(panel.show_page("General"), QSlider).setValue(50)
 
         assert panel.apply()
 
-        assert custom_hotkeys.hotkey_problems == {}
-
-    def test_offers_the_hotkeys_of_tools_that_start(
-        self, panel: OptionsPanel, tools: ToolManager
-    ) -> None:
-        editor = self.custom(panel)
-        editor.new.click()
-        picker = editor.findChild(ActionPicker)
-        assert picker is not None
-
-        tools.actions.add(Action("stats.reset", "Stats", "Reset", lambda: None))
-
-        assert picker.findText("  Reset") != -1
-
-    def test_offers_the_menus_as_they_are_edited(
-        self, panel: OptionsPanel, menus: Menus
-    ) -> None:
-        menus_page = find(panel.show_page("Menus"), MenusPage)
-        menus_page.new.click()
-        assert menus_page.current is not None
-        menus_page.current.name.setText("Trade")
-        menus_page.current.name.textEdited.emit("Trade")
-        editor = self.custom(panel)
-        editor.new.click()
-        assert editor.current is not None
-        menu = editor.current.fields.menu
-
-        assert menu.findText("Trade") != -1
-
-    def test_offers_the_saved_menus_while_they_are_invalid(
-        self, make_panel: Any, tools: ToolManager, menus: Menus
-    ) -> None:
-        menus.section.store.path.write_text(json.dumps({"menus": {"menus": "none"}}))
-        menus.section.store.load()
-        panel = make_panel(tools)
-
-        editor = self.custom(panel)
-        editor.new.click()
-        assert editor.current is not None
-
-        assert editor.current.fields.menu.count() == 0
+        assert text_hotkeys.hotkey_problems == {}

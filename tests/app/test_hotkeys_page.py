@@ -8,15 +8,15 @@ from PySide6.QtWidgets import QKeySequenceEdit, QLabel, QLineEdit, QWidget
 from pytestqt.qtbot import QtBot
 
 from poetk.app.hotkeys_page import (
-    CUSTOM_GROUP,
-    CUSTOM_HEADING,
     MIN_LABEL_WIDTH,
+    TEXT_GROUP,
+    TEXT_HEADING,
     HotkeyGroup,
     HotkeysPage,
     hotkey_options,
 )
-from poetk.app.menus.config import CustomHotkey
-from poetk.app.menus.custom_hotkeys_editor import CustomHotkeysEditor
+from poetk.app.menus.config import TextHotkey
+from poetk.app.menus.text_hotkeys_editor import TextHotkeysEditor
 from poetk.hotkeys import Hotkey
 
 ICON = Path(__file__).parents[2] / "src" / "poetk" / "icons" / "hotkey.svg"
@@ -40,7 +40,7 @@ def page(qtbot: QtBot) -> HotkeysPage:
             HotkeyGroup("timer", "Timer", ICON, TimerConfig(reset="F2")),
             HotkeyGroup("broken", "Broken", None, None, problem="Fix it first."),
         ],
-        QLabel("custom"),
+        QLabel("text hotkeys"),
     )
     qtbot.addWidget(page)
     page.resize(400, 120)
@@ -57,8 +57,8 @@ def texts(page: HotkeysPage) -> list[str]:
 
 
 def test_lists_the_groups_then_the_users_hotkeys(page: HotkeysPage) -> None:
-    assert page.group_titles == ["Timer", "Broken", CUSTOM_HEADING]
-    assert isinstance(page.custom, QLabel)
+    assert page.group_titles == ["Timer", "Broken", TEXT_HEADING]
+    assert isinstance(page.text_hotkeys, QLabel)
 
 
 def test_group_lists_its_hotkeys(page: HotkeysPage) -> None:
@@ -80,7 +80,7 @@ def test_values_are_the_hotkeys_as_edited(page: HotkeysPage) -> None:
 
 
 def test_shows_a_group(page: HotkeysPage) -> None:
-    page.show_group(CUSTOM_GROUP)
+    page.show_group(TEXT_GROUP)
     assert page.verticalScrollBar().value() > 0
 
     page.show_group("timer")
@@ -100,9 +100,9 @@ def test_recording_a_hotkey_is_reported(qtbot: QtBot) -> None:
 
     recorders(page)[0].findChildren(QLineEdit)[0].setFocus()
     qtbot.waitUntil(lambda: recording == [True])
-    custom = page.custom
-    assert isinstance(custom, QWidget)
-    custom.setFocus()
+    text_hotkeys = page.text_hotkeys
+    assert isinstance(text_hotkeys, QWidget)
+    text_hotkeys.setFocus()
 
     qtbot.waitUntil(lambda: recording == [True, False])
 
@@ -116,7 +116,7 @@ def test_fields_of_all_groups_line_up(qtbot: QtBot) -> None:
             HotkeyGroup("timer", "Timer", None, TimerConfig()),
             HotkeyGroup("short", "Short", None, ShortConfig()),
         ],
-        QLabel("custom"),
+        QLabel("text hotkeys"),
     )
     qtbot.addWidget(page)
     page.show()
@@ -186,12 +186,12 @@ def test_folded_group_of_one_hotkey_says_so(qtbot: QtBot) -> None:
     assert headings(page)[0].findChildren(QLabel)[-1].text() == "1 hotkey, none set"
 
 
-def test_custom_hotkeys_fold_too(page: HotkeysPage) -> None:
+def test_text_hotkeys_fold_too(page: HotkeysPage) -> None:
     page.show()
 
-    page.set_folded(CUSTOM_GROUP, True)
+    page.set_folded(TEXT_GROUP, True)
 
-    assert not page.custom.isVisible()
+    assert not page.text_hotkeys.isVisible()
 
 
 def test_showing_a_group_unfolds_it(page: HotkeysPage) -> None:
@@ -202,15 +202,15 @@ def test_showing_a_group_unfolds_it(page: HotkeysPage) -> None:
     assert not page.is_folded("timer")
 
 
-def test_custom_hotkeys_line_up_with_the_others(qtbot: QtBot) -> None:
-    custom = CustomHotkeysEditor([CustomHotkey(hotkey="F5")], [])
-    page = HotkeysPage([HotkeyGroup("timer", "Timer", None, TimerConfig())], custom)
+def test_text_hotkeys_line_up_with_the_others(qtbot: QtBot) -> None:
+    editor = TextHotkeysEditor([TextHotkey(hotkey="F5")])
+    page = HotkeysPage([HotkeyGroup("timer", "Timer", None, TimerConfig())], editor)
     qtbot.addWidget(page)
     page.show()
 
     def lefts() -> set[int]:
         return {edit.mapTo(page, edit.rect().topLeft()).x() for edit in recorders(page)}
 
-    assert custom.label_width is not None
-    assert custom.label_width >= MIN_LABEL_WIDTH
+    assert editor.label_width is not None
+    assert editor.label_width >= MIN_LABEL_WIDTH
     qtbot.waitUntil(lambda: len(lefts()) == 1)  # Once the page is laid out again.

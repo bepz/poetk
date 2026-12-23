@@ -25,11 +25,11 @@ from poetk.app.global_config import GlobalConfig
 from poetk.app.menus import runner
 from poetk.app.menus.config import (
     ChatCommand,
-    CustomHotkey,
-    CustomHotkeysConfig,
     Menu,
     MenuItem,
     MenusConfig,
+    TextHotkey,
+    TextHotkeysConfig,
 )
 from poetk.app.model_form import ModelForm
 from poetk.app.startup_notice import StartupNotice
@@ -303,7 +303,7 @@ class TestMenus:
         ]
 
 
-class TestCustomHotkeys:
+class TestTextHotkeys:
     def test_saved_hotkey_writes_into_the_chat(
         self,
         make_app: Any,
@@ -313,8 +313,8 @@ class TestCustomHotkeys:
     ) -> None:
         sent: list[str] = []
         monkeypatch.setattr(runner, "send_to_chat", sent.append)
-        hotkey = CustomHotkey(hotkey="F5", action=ChatCommand(text="/hideout"))
-        config = CustomHotkeysConfig(hotkeys=[hotkey])
+        hotkey = TextHotkey(hotkey="F5", action=ChatCommand(text="/hideout"))
+        config = TextHotkeysConfig(hotkeys=[hotkey])
         config_path.write_text(json.dumps({"hotkeys": config.model_dump(mode="json")}))
         app = make_app()
         app.start()

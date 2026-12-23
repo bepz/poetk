@@ -1,4 +1,4 @@
-"""Adds, edits and deletes the custom hotkeys: those that the user adds."""
+"""Adds, edits and deletes the text hotkeys, which send or paste a text."""
 
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, override
@@ -18,10 +18,9 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import theme
-from poetk.actions import Action
 from poetk.app.clickable import Clickable
-from poetk.app.menus.config import CustomHotkey
-from poetk.app.menus.item_fields import EMPTY, ICONS, ItemFields, look_of
+from poetk.app.menus.config import MenuItem, TextHotkey
+from poetk.app.menus.item_fields import EMPTY, ICONS, TEXT_KINDS, ItemFields, look_of
 from poetk.hotkeys import HotkeyEditor
 from poetk.options import EditorContext
 from poetk.theme import ICON_SIZE
@@ -33,10 +32,10 @@ LABEL_GAP = 12
 INDENT = 12
 """How far the fields of an open hotkey are indented, past a line."""
 
-ADD_HOTKEY = "Add custom hotkey"
+ADD_HOTKEY = "Add text hotkey"
 
-NO_CUSTOM_HOTKEYS = (
-    "Add a hotkey that does what an item of a menu does, e.g. F5 to send "
+NO_TEXT_HOTKEYS = (
+    "Add a hotkey that sends a chat command or pastes a text, e.g. F5 to send "
     "/hideout in the chat."
 )
 
@@ -51,7 +50,7 @@ def _details_style(colors: theme.Theme) -> str:
     )
 
 
-class CustomHotkeyEditor(QWidget):
+class TextHotkeyEditor(QWidget):
     """Edits one hotkey: a row with what it does and its keys, and fields below.
 
     The fields show while the hotkey is `editing`. Clicking the row asks for
@@ -68,12 +67,9 @@ class CustomHotkeyEditor(QWidget):
     """The user clicked the bin."""
 
     def __init__(
-        self,
-        hotkey: CustomHotkey,
-        actions: Sequence[Action],
-        on_recording: Callable[[bool], None],
+        self, hotkey: TextHotkey, on_recording: Callable[[bool], None]
     ) -> None:
-        """Create an editor for ``hotkey``. See `CustomHotkeysEditor` for the rest."""
+        """Create an editor for ``hotkey``. See `TextHotkeysEditor` for the rest."""
         super().__init__()
         self._id = hotkey.id
         self._keys = HotkeyEditor().create(
@@ -84,7 +80,7 @@ class CustomHotkeyEditor(QWidget):
         self.problem = QLabel()
         self.problem.setWordWrap(True)
         theme.style(self.problem, lambda colors: f"color: {colors.error};")
-        self.delete = icon_button(ICONS / "delete.svg", "Delete custom hotkey")
+        self.delete = icon_button(ICONS / "delete.svg", "Delete text hotkey")
         self.delete.clicked.connect(self.delete_requested)
 
         self.row = Clickable()
@@ -102,8 +98,8 @@ class CustomHotkeyEditor(QWidget):
         title.addWidget(self._icon)
         title.addWidget(self.text, stretch=1)
 
-        self.fields = ItemFields(actions)
-        self.fields.item = hotkey
+        self.fields = ItemFields([], TEXT_KINDS)
+        self.fields.item = MenuItem(label=hotkey.label, action=hotkey.action)
         self.fields.form.setHorizontalSpacing(LABEL_GAP)
         self.details = QFrame()
         self.details.setObjectName("details")
@@ -136,7 +132,7 @@ class CustomHotkeyEditor(QWidget):
         recorder.keySequenceChanged.connect(lambda keys: self.changed.emit())
         self.fields.edited.connect(self.changed)
         self.show_problem("")
-        self.show_title({})
+        self.show_title()
 
     @override
     def showEvent(self, event: QShowEvent) -> None:
@@ -178,7 +174,7 @@ class CustomHotkeyEditor(QWidget):
 
     @property
     def values(self) -> dict[str, Any]:
-        """The hotkey as the user edited it, to be validated as a `CustomHotkey`."""
+        """The hotkey as the user edited it, to be validated as a `TextHotkey`."""
         item = self.fields.item
         return {
             "id": self.id,
@@ -187,13 +183,13 @@ class CustomHotkeyEditor(QWidget):
             "action": item.action,
         }
 
-    def show_title(self, menu_titles: Mapping[str, str]) -> None:
-        """Show what the hotkey does in its row; it may open one of ``menu_titles``."""
+    def show_title(self) -> None:
+        """Show what the hotkey does in its row."""
         item = self.fields.item
         icon, hint = look_of(item.action)
         self._icon.setPixmap(theme.icon(icon).pixmap(ICON_SIZE))
         self._icon.setToolTip(hint)
-        self.text.setText(item.title(menu_titles) or EMPTY)
+        self.text.setText(item.title({}) or EMPTY)
 
     def show_problem(self, text: str) -> None:
         """Tell the user why the hotkey doesn't work, or nothing if it does."""
@@ -201,30 +197,26 @@ class CustomHotkeyEditor(QWidget):
         self.problem.setVisible(bool(text))
 
 
-class CustomHotkeysEditor(QWidget):
-    """Lists the custom hotkeys, each with its keys, and edits one at a time."""
+class TextHotkeysEditor(QWidget):
+    """Lists the text hotkeys, each with its keys, and edits one at a time."""
 
     def __init__(
         self,
-        hotkeys: Sequence[CustomHotkey],
-        actions: Sequence[Action],
+        hotkeys: Sequence[TextHotkey],
         on_recording: Callable[[bool], None] = lambda recording: None,
     ) -> None:
         """Create an editor of ``hotkeys``.
 
         Args:
             hotkeys: The hotkeys as they are saved.
-            actions: What the hotkeys of the running tools do.
             on_recording: Called with `True` when a hotkey field starts to
                 record keys, and with `False` when it stops.
         """
         super().__init__()
-        self._actions = actions
         self._on_recording = on_recording
-        self._menu_titles: Mapping[str, str] = {}
         self._label_width: int | None = None
         self._rows = QVBoxLayout()
-        self.hint = QLabel(NO_CUSTOM_HOTKEYS)
+        self.hint = QLabel(NO_TEXT_HOTKEYS)
         self.hint.setWordWrap(True)
         theme.style_dim(self.hint)
         self.new = QPushButton(theme.icon(ICONS / "new.svg"), ADD_HOTKEY)
@@ -242,18 +234,18 @@ class CustomHotkeysEditor(QWidget):
 
     @property
     def values(self) -> dict[str, Any]:
-        """The hotkeys as edited, to be validated as `CustomHotkeysConfig`."""
+        """The hotkeys as edited, to be validated as `TextHotkeysConfig`."""
         return {"hotkeys": [editor.values for editor in self.editors]}
 
     @property
-    def editors(self) -> list[CustomHotkeyEditor]:
+    def editors(self) -> list[TextHotkeyEditor]:
         """The editors of the hotkeys, in order."""
         rows = (self._rows.itemAt(index) for index in range(self._rows.count()))
         widgets = (row.widget() for row in rows if row is not None)
-        return [widget for widget in widgets if isinstance(widget, CustomHotkeyEditor)]
+        return [widget for widget in widgets if isinstance(widget, TextHotkeyEditor)]
 
     @property
-    def current(self) -> CustomHotkeyEditor | None:
+    def current(self) -> TextHotkeyEditor | None:
         """The editor of the hotkey whose fields show, if one does."""
         return next((editor for editor in self.editors if editor.editing), None)
 
@@ -273,7 +265,7 @@ class CustomHotkeysEditor(QWidget):
 
     def add_hotkey(self) -> None:
         """Add a hotkey without keys at the end, and record its keys."""
-        editor = self._add(CustomHotkey())
+        editor = self._add(TextHotkey())
         self.select(editor.id)
         self._show_hint()
         editor.recorder.setFocus()
@@ -283,40 +275,25 @@ class CustomHotkeysEditor(QWidget):
         for editor in self.editors:
             editor.editing = editor.id == id
 
-    def show_actions(self, actions: Sequence[Action]) -> None:
-        """Offer the hotkeys of the tools that do ``actions``."""
-        self._actions = actions
-        for editor in self.editors:
-            editor.fields.show_actions(actions)
-
-    def show_menus(self, titles: Mapping[str, str]) -> None:
-        """Offer to open the menus with ``titles``, by id."""
-        self._menu_titles = titles
-        for editor in self.editors:
-            editor.fields.show_menus(titles)
-            editor.show_title(titles)
-
     def show_hotkey_problems(self, problems: Mapping[str, str]) -> None:
         """Show why hotkeys don't work, by their id."""
         for editor in self.editors:
             editor.show_problem(problems.get(editor.id, ""))
 
-    def _add(self, hotkey: CustomHotkey) -> CustomHotkeyEditor:
-        editor = CustomHotkeyEditor(hotkey, self._actions, self._on_recording)
-        editor.fields.show_menus(self._menu_titles)
-        editor.show_title(self._menu_titles)
+    def _add(self, hotkey: TextHotkey) -> TextHotkeyEditor:
+        editor = TextHotkeyEditor(hotkey, self._on_recording)
         if self._label_width is not None:
             editor.set_label_width(self._label_width)
-        editor.changed.connect(lambda: editor.show_title(self._menu_titles))
+        editor.changed.connect(editor.show_title)
         editor.edit_requested.connect(lambda: self._toggle(editor))
         editor.delete_requested.connect(lambda: self._delete(editor))
         self._rows.addWidget(editor)
         return editor
 
-    def _toggle(self, editor: CustomHotkeyEditor) -> None:
+    def _toggle(self, editor: TextHotkeyEditor) -> None:
         self.select("" if editor.editing else editor.id)
 
-    def _delete(self, editor: CustomHotkeyEditor) -> None:
+    def _delete(self, editor: TextHotkeyEditor) -> None:
         self._rows.removeWidget(editor)
         editor.hide()
         editor.deleteLater()

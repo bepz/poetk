@@ -6,33 +6,28 @@ from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QComboBox, QLineEdit
 from pytestqt.qtbot import QtBot
 
-from poetk.actions import Action
 from poetk.app.menus.config import (
     ChatCommand,
-    CustomHotkey,
-    CustomHotkeysConfig,
-    OpenMenu,
     PasteText,
-    UseHotkey,
-)
-from poetk.app.menus.custom_hotkeys_editor import (
-    INDENT,
-    LABEL_GAP,
-    CustomHotkeyEditor,
-    CustomHotkeysEditor,
+    TextHotkey,
+    TextHotkeysConfig,
 )
 from poetk.app.menus.item_fields import EMPTY
+from poetk.app.menus.text_hotkeys_editor import (
+    INDENT,
+    LABEL_GAP,
+    TextHotkeyEditor,
+    TextHotkeysEditor,
+)
 
-HIDEOUT = CustomHotkey(id="hideout", hotkey="F5", action=ChatCommand(text="/hideout"))
-MAPS = CustomHotkey(id="maps", label="Maps", action=PasteText(text="waystone"))
-
-ACTIONS = [Action("stats.reset", "Stats", "Reset", lambda: None)]
+HIDEOUT = TextHotkey(id="hideout", hotkey="F5", action=ChatCommand(text="/hideout"))
+MAPS = TextHotkey(id="maps", label="Maps", action=PasteText(text="waystone"))
 
 
 @pytest.fixture
-def make_editor(qtbot: QtBot) -> Callable[..., CustomHotkeysEditor]:
-    def make(*hotkeys: CustomHotkey) -> CustomHotkeysEditor:
-        editor = CustomHotkeysEditor(hotkeys, ACTIONS)
+def make_editor(qtbot: QtBot) -> Callable[..., TextHotkeysEditor]:
+    def make(*hotkeys: TextHotkey) -> TextHotkeysEditor:
+        editor = TextHotkeysEditor(hotkeys)
         qtbot.addWidget(editor)
         editor.show()
         return editor
@@ -41,22 +36,22 @@ def make_editor(qtbot: QtBot) -> Callable[..., CustomHotkeysEditor]:
 
 
 @pytest.fixture
-def editor(make_editor: Callable[..., CustomHotkeysEditor]) -> CustomHotkeysEditor:
+def editor(make_editor: Callable[..., TextHotkeysEditor]) -> TextHotkeysEditor:
     """An editor of F5 for /hideout, and of a hotkey without keys that pastes."""
     return make_editor(HIDEOUT, MAPS)
 
 
-def hotkeys(editor: CustomHotkeysEditor) -> list[CustomHotkey]:
+def hotkeys(editor: TextHotkeysEditor) -> list[TextHotkey]:
     """The hotkeys as the user edited them."""
-    return CustomHotkeysConfig.model_validate(editor.values).hotkeys
+    return TextHotkeysConfig.model_validate(editor.values).hotkeys
 
 
-def current(editor: CustomHotkeysEditor) -> CustomHotkeyEditor:
+def current(editor: TextHotkeysEditor) -> TextHotkeyEditor:
     assert editor.current is not None
     return editor.current
 
 
-def titles(editor: CustomHotkeysEditor) -> list[str]:
+def titles(editor: TextHotkeysEditor) -> list[str]:
     return [hotkey.text.text() for hotkey in editor.editors]
 
 
@@ -71,17 +66,17 @@ def choose(choices: QComboBox, text: str) -> None:
     choices.activated.emit(row)
 
 
-def test_unedited_hotkeys_stay_the_same(editor: CustomHotkeysEditor) -> None:
+def test_unedited_hotkeys_stay_the_same(editor: TextHotkeysEditor) -> None:
     assert hotkeys(editor) == [HIDEOUT, MAPS]
 
 
-def test_rows_show_what_the_hotkeys_do(editor: CustomHotkeysEditor) -> None:
+def test_rows_show_what_the_hotkeys_do(editor: TextHotkeysEditor) -> None:
     assert titles(editor) == ["/hideout", "Maps"]
     assert editor.current is None
 
 
 def test_clicking_a_row_opens_its_fields_and_closes_the_others(
-    qtbot: QtBot, editor: CustomHotkeysEditor
+    qtbot: QtBot, editor: TextHotkeysEditor
 ) -> None:
     hideout, maps = editor.editors
 
@@ -98,7 +93,7 @@ def test_clicking_a_row_opens_its_fields_and_closes_the_others(
 
 
 def test_new_hotkey_records_its_keys_and_can_be_filled(
-    qtbot: QtBot, editor: CustomHotkeysEditor
+    qtbot: QtBot, editor: TextHotkeysEditor
 ) -> None:
     editor.activateWindow()
     editor.new.click()
@@ -115,18 +110,17 @@ def test_new_hotkey_records_its_keys_and_can_be_filled(
     assert hotkeys(editor)[-1].action == ChatCommand(text="/kingsmarch")
 
 
-def test_hotkey_can_use_a_hotkey_of_a_tool(editor: CustomHotkeysEditor) -> None:
-    editor.select("hideout")
+def test_hotkeys_only_send_or_paste_a_text(editor: TextHotkeysEditor) -> None:
+    action = editor.editors[0].fields.action
 
-    choose(current(editor).fields.action, "  Reset")
+    offered = [action.itemText(row) for row in range(action.count())]
 
-    assert hotkeys(editor)[0].action == UseHotkey(id="stats.reset", title="Reset")
-    assert titles(editor)[0] == "Reset"
+    assert offered == ["Chat command", "Paste text"]
 
 
 @pytest.mark.parametrize(("deleted", "left"), [(0, MAPS), (1, HIDEOUT)])
 def test_bin_deletes_its_hotkey(
-    editor: CustomHotkeysEditor, deleted: int, left: CustomHotkey
+    editor: TextHotkeysEditor, deleted: int, left: TextHotkey
 ) -> None:
     editor.editors[deleted].delete.click()
 
@@ -134,7 +128,7 @@ def test_bin_deletes_its_hotkey(
 
 
 def test_without_hotkeys_a_hint_says_what_they_are_for(
-    make_editor: Callable[..., CustomHotkeysEditor],
+    make_editor: Callable[..., TextHotkeysEditor],
 ) -> None:
     editor = make_editor(HIDEOUT)
     assert not editor.hint.isVisible()
@@ -146,7 +140,7 @@ def test_without_hotkeys_a_hint_says_what_they_are_for(
     assert not editor.hint.isVisible()
 
 
-def test_hotkey_problems_show_in_their_row(editor: CustomHotkeysEditor) -> None:
+def test_hotkey_problems_show_in_their_row(editor: TextHotkeysEditor) -> None:
     hideout, maps = editor.editors
 
     editor.show_hotkey_problems({"maps": "In use."})
@@ -158,33 +152,7 @@ def test_hotkey_problems_show_in_their_row(editor: CustomHotkeysEditor) -> None:
     assert not maps.problem.isVisible()
 
 
-def test_follows_the_actions_of_the_tools(editor: CustomHotkeysEditor) -> None:
-    action = editor.editors[0].fields.action
-
-    editor.show_actions([])
-    assert action.findText("  Reset") == -1
-
-    editor.show_actions(ACTIONS)
-    assert action.findText("  Reset") != -1
-
-
-def test_follows_the_names_of_the_menus(
-    make_editor: Callable[..., CustomHotkeysEditor],
-) -> None:
-    editor = make_editor(CustomHotkey(hotkey="F2", action=OpenMenu(menu="main")))
-    editor.show_menus({"main": "Main"})
-    assert titles(editor) == ["Main"]
-
-    editor.show_menus({"main": "Trade"})
-    assert titles(editor) == ["Trade"]
-    assert editor.editors[0].fields.menu.currentText() == "Trade"
-
-    editor.new.click()
-    choose(current(editor).fields.action, "Open menu")
-    assert current(editor).fields.menu.findText("Trade") != -1
-
-
-def test_labels_get_the_width_they_are_given(editor: CustomHotkeysEditor) -> None:
+def test_labels_get_the_width_they_are_given(editor: TextHotkeysEditor) -> None:
     assert editor.label_width is None
 
     editor.label_width = 150
@@ -199,7 +167,7 @@ def test_labels_get_the_width_they_are_given(editor: CustomHotkeysEditor) -> Non
 
 def test_recording_a_hotkey_is_reported(qtbot: QtBot) -> None:
     recording: list[bool] = []
-    editor = CustomHotkeysEditor([HIDEOUT], [], on_recording=recording.append)
+    editor = TextHotkeysEditor([HIDEOUT], on_recording=recording.append)
     qtbot.addWidget(editor)
     editor.show()
     editor.activateWindow()
@@ -214,7 +182,7 @@ def test_recording_a_hotkey_is_reported(qtbot: QtBot) -> None:
 
 
 def test_bin_is_as_tall_as_the_keys_and_apart_from_them(
-    qtbot: QtBot, editor: CustomHotkeysEditor
+    qtbot: QtBot, editor: TextHotkeysEditor
 ) -> None:
     hideout = editor.editors[0]
     field = hideout.recorder
@@ -231,7 +199,7 @@ def test_bin_is_as_tall_as_the_keys_and_apart_from_them(
 
 
 def test_what_it_does_stays_next_to_the_keys_with_a_problem(
-    qtbot: QtBot, editor: CustomHotkeysEditor
+    qtbot: QtBot, editor: TextHotkeysEditor
 ) -> None:
     hideout = editor.editors[0]
 
