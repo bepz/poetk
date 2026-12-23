@@ -7,15 +7,19 @@ from statistics import median
 import numpy as np
 from PySide6.QtGui import QImage
 
-from poetk import PriceUnit, Tool, format_prices, game_data
+from poetk import Price, PriceUnit, Tool, format_amount, game_data, price_amounts
 from poetk_runic_remnant.book import SPACING, TILE_PIXELS, BookReader, Picture, Row
 from poetk_runic_remnant.combinations import Combinations, reward_price
-from poetk_runic_remnant.labels import PriceLabel, PriceLabels
+from poetk_runic_remnant.labels import PriceLabel, PriceLabels, Worth
 
 ICON = Path(__file__).with_name("icons") / "runic-remnant.svg"
 
 READ_SECONDS = 1.0
 """How often the screen is read while the game has focus."""
+
+OPEN_READ_SECONDS = 0.3
+"""How often the screen is read while the book is open, which is faster to
+read: so prices follow the list closely as it scrolls."""
 
 CHECK_SECONDS = 0.1
 """How often a read in the background is checked for being done."""
@@ -37,11 +41,24 @@ INTERFACE_SIZES = (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6)
 """How large the game's interface can be, relative to its largest size. While
 the book isn't found, each read tries the next one."""
 
-LABEL_LEFT = 13.3
-"""How far right of a row's first rune its price shows, in tiles apart: just
-right of the book."""
+LABEL_LEFT = 13.15
+"""How far right of the rows' first runes the book's right edge is, in tiles
+apart: where prices show."""
 
-PRICE_UNITS = {PriceUnit.ADAPTIVE}
+STILL = 0.15
+"""How far a row can seem to move from one read to the next while it doesn't,
+in tiles: reads find rows to a few pixels only. Its price moves only once the
+row moved farther, as when the list scrolls."""
+
+LOW_SHARE = 0.25
+"""The share of the highest price that shows, below which prices are dim."""
+
+CURRENCY_ITEMS = {
+    PriceUnit.DIVINE: "Metadata/Items/Currency/CurrencyModValues",
+    PriceUnit.EXALTED: "Metadata/Items/Currency/CurrencyAddModToRare",
+    PriceUnit.CHAOS: "Metadata/Items/Currency/CurrencyRerollRare",
+}
+"""The ids of the currencies that prices show in, for their pictures."""
 
 
 class RunicRemnant(Tool):
@@ -70,9 +87,11 @@ class RunicRemnant(Tool):
         """Which of `INTERFACE_SIZES` reads try, while the book isn't found."""
         self._layout: tuple[float, float] | None = None
         """How much larger the book shows runes than `TILE_PIXELS`, and where
-        its rows start, as measured, while it is open. Reads then only look
-        there, which is much faster."""
-        self._rows: list[tuple[Row, game_data.Runeshape]] = []
+        its rows start, as measured when it opened, while it is open. Reads
+        then only look there, which is much faster, and prices show at the
+        same place."""
+        self._rows: list[tuple[float, game_data.Runeshape]] = []
+        """Where the combinations that show are, from the top, and which."""
 
         self.layer = PriceLabels()
         self.context.add_layer(self.layer)
@@ -135,6 +154,8 @@ class RunicRemnant(Tool):
         self._close_book()
 
     def _close_book(self) -> None:
+        if self._layout is not None:
+            self._read_timer.seconds = READ_SECONDS
         self._book_open = False
         self._layout = None
         self._rows = []
@@ -152,25 +173,67 @@ class RunicRemnant(Tool):
             self._book_open = False
             self._missed()
             return
-        rows = [row for row, _runeshape in known]
-        scale = median(row.size for row in rows) / TILE_PIXELS
-        self._layout = (scale, median(row.left for row in rows))
-        self._rows = known
-        if any(runeshape.reward is not None for _row, runeshape in self._rows):
+        if self._layout is None:
+            rows = [row for row, _runeshape in known]
+            scale = median(row.size for row in rows) / TILE_PIXELS
+            self._layout = (scale, median(row.left for row in rows))
+            self._read_timer.seconds = OPEN_READ_SECONDS
+        self._rows = self._steady(known, self._layout[0] * TILE_PIXELS)
+        if any(runeshape.reward is not None for _top, runeshape in self._rows):
             self.context.prices.update()
         self._show_prices()
 
+    def _steady(
+        self, rows: list[tuple[Row, game_data.Runeshape]], tile: float
+    ) -> list[tuple[float, game_data.Runeshape]]:
+        """Where ``rows`` are, where they were unless they moved `STILL` far."""
+        before = {runeshape.id: top for top, runeshape in self._rows}
+        steady: list[tuple[float, game_data.Runeshape]] = []
+        for row, runeshape in rows:
+            top = before.get(runeshape.id, row.top)
+            if abs(row.top - top) >= STILL * tile:
+                top = row.top
+            steady.append((top, runeshape))
+        return steady
+
     def _show_prices(self) -> None:
-        labels: list[PriceLabel] = []
-        for row, runeshape in self._rows:
-            price = reward_price(runeshape, self.context.prices)
-            if price is None:
-                continue
-            text = "≈ " + " / ".join(format_prices(price, PRICE_UNITS))
-            left = row.left + LABEL_LEFT * SPACING * row.size
-            middle = row.top + row.size / 2
-            labels.append(PriceLabel(text, left / self._ratio, middle / self._ratio))
-        self.layer.show_prices(labels)
+        priced = [
+            (top, price)
+            for top, runeshape in self._rows
+            if (price := reward_price(runeshape, self.context.prices)) is not None
+        ]
+        if self._layout is None or not priced:
+            self.layer.clear()
+            return
+        scale, left = self._layout
+        tile = scale * TILE_PIXELS
+        best = max(price.divines for _top, price in priced)
+        labels = [
+            _label(price, (top + tile / 2) / self._ratio, _worth(price, best))
+            for top, price in priced
+        ]
+        self.layer.show_prices(
+            labels,
+            left=(left + LABEL_LEFT * SPACING * tile) / self._ratio,
+            height=SPACING * tile / self._ratio,
+        )
+
+
+def _label(price: Price, middle: float, worth: Worth) -> PriceLabel:
+    """A label with ``price`` in the currency that suits it."""
+    amount, currency = price_amounts(price, {PriceUnit.ADAPTIVE})[0]
+    picture = game_data.picture(CURRENCY_ITEMS[currency])
+    assert picture is not None, "poetk ships the pictures of currencies"
+    return PriceLabel(format_amount(amount), picture, middle, worth)
+
+
+def _worth(price: Price, best: float) -> Worth:
+    """How ``price`` compares with the highest that shows, ``best`` divines."""
+    if price.divines >= best:
+        return Worth.BEST
+    if price.divines < LOW_SHARE * best:
+        return Worth.LOW
+    return Worth.FAIR
 
 
 def _pixels(image: QImage) -> Picture:

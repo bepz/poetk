@@ -4,11 +4,18 @@ from pathlib import Path
 
 import pytest
 from poetk_runic_remnant import tool as runic_remnant_tool
-from poetk_runic_remnant.book import TILE_PIXELS, BookReader, Picture, Row
-from poetk_runic_remnant.tool import SCREEN_HEIGHT, RunicRemnant
+from poetk_runic_remnant.book import SPACING, TILE_PIXELS, BookReader, Picture, Row
+from poetk_runic_remnant.labels import Worth
+from poetk_runic_remnant.tool import (
+    CURRENCY_ITEMS,
+    LABEL_LEFT,
+    SCREEN_HEIGHT,
+    RunicRemnant,
+)
 from PySide6.QtGui import QImage
 from pytestqt.qtbot import QtBot
 
+from poetk import PriceUnit, game_data
 from poetk.testing import FakeNinja, NinjaItem, ToolTester
 
 ALCHEMY = ("Adaptive", "Rebirth", "Prismatic")
@@ -62,6 +69,7 @@ def tester(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[ToolTester[RunicRemnant]]:
     monkeypatch.setattr(runic_remnant_tool, "READ_SECONDS", 0.02)
+    monkeypatch.setattr(runic_remnant_tool, "OPEN_READ_SECONDS", 0.02)
     monkeypatch.setattr(runic_remnant_tool, "CHECK_SECONDS", 0.01)
     tester = ToolTester(RunicRemnant, tmp_path, tool_id="runic-remnant", ninja=ninja)
     tester.screen = screen(paint([], tile=TILE))
@@ -69,6 +77,28 @@ def tester(
     tester.game_focused = True
     yield tester
     tester.stop()
+
+
+@pytest.fixture
+def reads(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Where `BookReader.read_at` looked for the rows, once for each read."""
+    lefts: list[float] = []
+    read_at = BookReader.read_at
+
+    def counted_read_at(
+        reader: BookReader, picture: Picture, scale: float, left: float
+    ) -> list[Row]:
+        lefts.append(left)
+        return read_at(reader, picture, scale, left)
+
+    monkeypatch.setattr(BookReader, "read_at", counted_read_at)
+    return lefts
+
+
+def wait_for_reads(qtbot: QtBot, reads: list[float], count: int) -> None:
+    """Wait until the tool read the open book ``count`` more times."""
+    done = len(reads) + count
+    qtbot.waitUntil(lambda: len(reads) >= done, timeout=READ_TIMEOUT_MS)
 
 
 def texts(tool: RunicRemnant) -> list[str]:
@@ -93,24 +123,46 @@ def test_shows_what_the_rewards_of_the_combinations_are_worth(
     )
     tool = tester.start()
 
-    wait_for_prices(qtbot, tool, ["≈ 1 ex", "≈ 0.2 ex"])
+    wait_for_prices(qtbot, tool, ["1", "0.2"])
 
 
-def test_shows_each_price_right_of_the_book_beside_its_row(
+def test_shows_each_price_at_the_right_edge_of_the_book_beside_its_row(
     tester: ToolTester[RunicRemnant], paint: PaintBook, qtbot: QtBot
 ) -> None:
     tester.screen = screen(
         paint([ALCHEMY, RANDOM_CURRENCY, ARMOURERS_SCRAP], tile=TILE)
     )
     tool = tester.start()
-    wait_for_prices(qtbot, tool, ["≈ 1 ex", "≈ 0.2 ex"])
+    wait_for_prices(qtbot, tool, ["1", "0.2"])
 
     alchemy, scrap = tool.layer.labels
 
-    assert alchemy.x() > 40 + 12 * TILE
+    edge = 40 + LABEL_LEFT * SPACING * TILE
+    assert alchemy.x() == scrap.x() == pytest.approx(edge, abs=4)
     middles = [label.geometry().center().y() for label in (alchemy, scrap)]
     rows = [30 + TILE / 2, 30 + 2 * ROW_SPACING * TILE + TILE / 2]
     assert middles == pytest.approx(rows, abs=3)
+    assert alchemy.height() == pytest.approx(SPACING * TILE, abs=2)
+
+
+def test_prices_stay_where_they_are_while_the_book_doesnt_scroll(
+    tester: ToolTester[RunicRemnant],
+    paint: PaintBook,
+    qtbot: QtBot,
+    reads: list[float],
+) -> None:
+    tester.screen = screen(paint([ALCHEMY, ARMOURERS_SCRAP], tile=TILE))
+    tool = tester.start()
+    wait_for_prices(qtbot, tool, ["1", "0.2"])
+    places = [label.geometry() for label in tool.layer.labels]
+
+    # Reads find the runes a pixel or so off now and then.
+    tester.screen = screen(
+        paint([ALCHEMY, ARMOURERS_SCRAP], tile=TILE, left=41, top=31)
+    )
+    wait_for_reads(qtbot, reads, 3)
+
+    assert [label.geometry() for label in tool.layer.labels] == places
 
 
 def test_follows_the_list_as_it_scrolls(
@@ -118,11 +170,77 @@ def test_follows_the_list_as_it_scrolls(
 ) -> None:
     tester.screen = screen(paint([ALCHEMY, ARMOURERS_SCRAP], tile=TILE))
     tool = tester.start()
-    wait_for_prices(qtbot, tool, ["≈ 1 ex", "≈ 0.2 ex"])
+    wait_for_prices(qtbot, tool, ["1", "0.2"])
 
     tester.screen = screen(paint([ARMOURERS_SCRAP, EXALTED_ORBS], tile=TILE))
 
-    wait_for_prices(qtbot, tool, ["≈ 0.2 ex", "≈ 0.8 ex"])
+    wait_for_prices(qtbot, tool, ["0.2", "0.8"])
+    scrap, _exalted = tool.layer.labels
+    assert scrap.geometry().center().y() == pytest.approx(30 + TILE / 2, abs=3)
+
+
+def test_shows_no_price_for_a_row_scrolled_out_of_view(
+    tester: ToolTester[RunicRemnant], paint: PaintBook, qtbot: QtBot
+) -> None:
+    tester.screen = screen(paint([ALCHEMY, ARMOURERS_SCRAP], tile=TILE))
+    tool = tester.start()
+    wait_for_prices(qtbot, tool, ["1", "0.2"])
+
+    tester.screen = screen(paint([ARMOURERS_SCRAP, RANDOM_CURRENCY], tile=TILE))
+
+    wait_for_prices(qtbot, tool, ["0.2"])
+
+
+def test_reads_the_open_book_more_often(
+    tester: ToolTester[RunicRemnant],
+    paint: PaintBook,
+    qtbot: QtBot,
+    reads: list[float],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(runic_remnant_tool, "READ_SECONDS", 1.0)
+    tester.screen = screen(paint([ALCHEMY], tile=TILE))
+    tool = tester.start()
+    wait_for_prices(qtbot, tool, ["1"])
+
+    # Once a second, 10 reads would take 10 seconds.
+    qtbot.waitUntil(lambda: len(reads) >= 10, timeout=5_000)
+
+
+def test_highlights_the_highest_price_and_dims_low_ones(
+    tester: ToolTester[RunicRemnant], paint: PaintBook, qtbot: QtBot
+) -> None:
+    rows = [ARMOURERS_SCRAP, ALCHEMY, EXALTED_ORBS]
+    tester.screen = screen(paint(rows, tile=TILE))
+    tool = tester.start()
+    wait_for_prices(qtbot, tool, ["0.2", "1", "0.8"])
+
+    worths = [label.worth for label in tool.layer.labels]
+
+    assert worths == [Worth.LOW, Worth.BEST, Worth.FAIR]
+
+
+def test_shows_the_picture_of_the_currency_that_prices_are_in(
+    tester: ToolTester[RunicRemnant],
+    ninja: FakeNinja,
+    paint: PaintBook,
+    qtbot: QtBot,
+) -> None:
+    ninja.set_prices(
+        "Currency",
+        NinjaItem("Orb of Alchemy", 2),
+        NinjaItem("Armourer's Scrap", 0.001),
+    )
+    tester.screen = screen(paint([ALCHEMY, ARMOURERS_SCRAP], tile=TILE))
+    tool = tester.start()
+    wait_for_prices(qtbot, tool, ["2", "0.2"])
+
+    currencies = [label.currency for label in tool.layer.labels]
+
+    assert currencies == [
+        game_data.picture(CURRENCY_ITEMS[PriceUnit.DIVINE]),
+        game_data.picture(CURRENCY_ITEMS[PriceUnit.EXALTED]),
+    ]
 
 
 def test_shows_no_prices_once_the_book_closes(
@@ -130,7 +248,7 @@ def test_shows_no_prices_once_the_book_closes(
 ) -> None:
     tester.screen = screen(paint([ALCHEMY], tile=TILE))
     tool = tester.start()
-    wait_for_prices(qtbot, tool, ["≈ 1 ex"])
+    wait_for_prices(qtbot, tool, ["1"])
 
     tester.screen = screen(paint([], tile=TILE))
 
@@ -142,7 +260,7 @@ def test_shows_no_prices_while_the_game_hasnt_focus(
 ) -> None:
     tester.screen = screen(paint([ALCHEMY], tile=TILE))
     tool = tester.start()
-    wait_for_prices(qtbot, tool, ["≈ 1 ex"])
+    wait_for_prices(qtbot, tool, ["1"])
 
     tester.game_focused = False
     qtbot.wait(100)
@@ -162,7 +280,7 @@ def test_loads_prices_only_once_it_sees_the_book(
 
     tester.screen = screen(paint([ALCHEMY], tile=TILE))
 
-    wait_for_prices(qtbot, tool, ["≈ 1 ex"])
+    wait_for_prices(qtbot, tool, ["1"])
     assert ninja.loads == 1
 
 
@@ -173,7 +291,7 @@ def test_finds_the_book_in_a_smaller_interface(
     tester.screen = screen(paint([ALCHEMY], tile=small, size=(1600, 1600)), ratio=2)
     tool = tester.start()
 
-    wait_for_prices(qtbot, tool, ["≈ 1 ex"])
+    wait_for_prices(qtbot, tool, ["1"])
 
 
 def test_tries_other_sizes_while_it_finds_runes_but_no_combination(
@@ -188,7 +306,7 @@ def test_tries_other_sizes_while_it_finds_runes_but_no_combination(
     tester.screen = screen(paint([ALCHEMY], tile=TILE))
     tool = tester.start()
 
-    wait_for_prices(qtbot, tool, ["≈ 1 ex"])
+    wait_for_prices(qtbot, tool, ["1"])
 
 
 def test_shows_prices_where_windows_scales_the_screen(
@@ -198,7 +316,7 @@ def test_shows_prices_where_windows_scales_the_screen(
     book = paint([ALCHEMY], tile=tile, left=60, top=45, size=(1200, 1200))
     tester.screen = screen(book, ratio=1.5)
     tool = tester.start()
-    wait_for_prices(qtbot, tool, ["≈ 1 ex"])
+    wait_for_prices(qtbot, tool, ["1"])
 
     (label,) = tool.layer.labels
 
@@ -211,7 +329,7 @@ def test_shows_no_price_for_rewards_poe_ninja_doesnt_price(
     tester.screen = screen(paint([RANDOM_CURRENCY, ALCHEMY], tile=TILE))
     tool = tester.start()
 
-    wait_for_prices(qtbot, tool, ["≈ 1 ex"])
+    wait_for_prices(qtbot, tool, ["1"])
 
 
 def test_loads_no_prices_for_combinations_without_items(
@@ -219,23 +337,13 @@ def test_loads_no_prices_for_combinations_without_items(
     ninja: FakeNinja,
     paint: PaintBook,
     qtbot: QtBot,
-    monkeypatch: pytest.MonkeyPatch,
+    reads: list[float],
 ) -> None:
-    lefts: list[float] = []
-    read_at = BookReader.read_at
-
-    def counted_read_at(
-        reader: BookReader, picture: Picture, scale: float, left: float
-    ) -> list[Row]:
-        lefts.append(left)
-        return read_at(reader, picture, scale, left)
-
-    monkeypatch.setattr(BookReader, "read_at", counted_read_at)
     tester.screen = screen(paint([RANDOM_CURRENCY], tile=TILE))
     tool = tester.start()
 
     # It reads only where the rows start once it has seen the book.
-    qtbot.waitUntil(lambda: bool(lefts), timeout=READ_TIMEOUT_MS)
+    wait_for_reads(qtbot, reads, 1)
 
     assert ninja.requests == []
     assert texts(tool) == []

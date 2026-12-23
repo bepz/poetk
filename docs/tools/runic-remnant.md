@@ -2,15 +2,20 @@
 
 The Runic Remnant Calculator shows what the runeshape combinations of the
 Runic Remnant are worth. While the book of runeshape combinations is open,
-it writes the price of each combination's reward next to its row, right of
-the book, as [poe.ninja](https://poe.ninja/poe2/economy) prices it:
+it shows the price of each combination's reward on a tab at the book's right
+edge, beside its row, as [poe.ninja](https://poe.ninja/poe2/economy) prices
+it:
 
 ```text
 Runeshape Combinations
-[rune][rune][rune][rune]          1x Swift Alloy   ≈ 2.5 div
-[rune][rune][rune]               1x Orb of Alchemy  ≈ 1.2 ex
-[rune][rune][rune]                  2x Runic Alloy  ≈ 1 div
+[rune][rune][rune][rune]          1x Swift Alloy |[ 2.5 (divine orb)]
+[rune][rune][rune]               1x Orb of Alchemy |[ 1.2 (exalted orb)]
+[rune][rune][rune]                  2x Runic Alloy |[ 1 (divine orb)]
 ```
+
+The highest price that shows is gold, and prices below a quarter of it are
+dim, so the combination worth making stands out. The tabs grow and shrink
+with the game's interface.
 
 Enable it with its switch in the list of pages in the options. It has no
 options of its own and no panel: the prices show over the game, in passive
@@ -22,9 +27,9 @@ The tool recognises the runes by their pictures, which come from the game's
 files, and finds each combination by its runes in their order. It doesn't
 read the book's text, so the size of your screen, the language of the game
 and its font don't matter. It reads the left part of the screen once a
-second, also when you scroll the list, and the prices follow. A row that the
-list cuts off at its top or bottom gets its price once you scroll it into
-view.
+second, and about three times a second while the book is open, so the prices
+follow the list as you scroll it. A row that the list cuts off at its top or
+bottom gets its price once you scroll it into view.
 
 While the book is closed, it looks only at a narrow strip at the left of the
 screen. Once it has found the book, it looks only where the rows' runes are.
@@ -39,7 +44,8 @@ panel covers.
 
 - A price is for the whole reward: *2x Runic Alloy* is worth two Runic
   Alloys.
-- Prices show in divine orbs from one divine up, else in exalted orbs.
+- Prices show in divine orbs from one divine up, else in exalted orbs. The
+  tab shows the currency's picture.
 - Rewards that aren't one item, like *5x Random Currency*, have no price, nor
   have gems of a set level, like *Skill Level 20: Detonate Living*, which
   aren't traded on the exchange. Neither have items that poe.ninja has no
