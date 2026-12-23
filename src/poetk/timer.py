@@ -31,6 +31,11 @@ class Timer:
         """How long it waits before it calls the handler."""
         return self._timer.interval() / 1000
 
+    @seconds.setter
+    def seconds(self, seconds: float) -> None:
+        """Wait ``seconds`` from now on. A running timer starts over."""
+        self._timer.setInterval(round(seconds * 1000))
+
     @property
     def is_running(self) -> bool:
         """Whether it will call the handler. A timer that doesn't repeat stops then."""

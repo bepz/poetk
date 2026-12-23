@@ -45,3 +45,15 @@ def test_stopped_timer_doesnt_call(qtbot: QtBot, calls: list[None]) -> None:
     qtbot.wait(50)
     assert calls == []
     assert not timer.is_running
+
+
+def test_waits_as_long_as_it_is_told_from_then_on(
+    qtbot: QtBot, calls: list[None]
+) -> None:
+    timer = Timer(60, lambda: calls.append(None))
+    timer.start()
+
+    timer.seconds = 0.01
+
+    qtbot.waitUntil(lambda: len(calls) >= 1)
+    assert timer.seconds == 0.01
