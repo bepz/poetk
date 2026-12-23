@@ -57,6 +57,7 @@ from poetk.theme import ICON_SIZE
 type Resolve = Callable[[ConfigSection[Any], Resolution], None]
 
 _NAVIGATION_WIDTH = 180
+"""How wide the page list is at least. It is wider where a name needs it."""
 
 TOOL_PAGE_ROLE = Qt.ItemDataRole.UserRole
 """Marks the entries of the page list that belong to a tool."""
@@ -276,7 +277,9 @@ class OptionsPanel(QWidget):
         self._resolve = resolve
 
         self.navigation = QListWidget()
-        self.navigation.setFixedWidth(_NAVIGATION_WIDTH)
+        self.navigation.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff  # It fits the names.
+        )
         self.navigation.setItemDelegate(_PageListDelegate(self.navigation))
         self.navigation.setMouseTracking(True)  # Hovered names light up.
         self.navigation.setStyleSheet(_NAVIGATION_STYLE)
@@ -360,6 +363,7 @@ class OptionsPanel(QWidget):
         self._add_separator()
         about = self._add_page("About", self._about_page())
         about.setIcon(theme.icon(ABOUT_ICON))
+        self._fit_navigation()
         self.navigation.setCurrentRow(0)
 
     @property
@@ -488,6 +492,30 @@ class OptionsPanel(QWidget):
         item.setData(_PAGE_INDEX_ROLE, self.pages.addWidget(page))
         self.navigation.addItem(item)
         return item
+
+    def _fit_navigation(self) -> None:
+        """Make the page list as wide as its longest name needs.
+
+        Each entry has room for an icon and a switch, and the list for its
+        scroll bar, in case its pages don't fit in its height.
+        """
+        metrics = self.navigation.fontMetrics()
+        name = max(
+            metrics.horizontalAdvance(item.text()) for item in self._page_items()
+        )
+        entry = (
+            ICON_SIZE.width()
+            + _ICON_GAP
+            + name
+            + _SWITCH_GAP
+            + _SWITCH_WIDTH
+            + _ITEM_PADDING
+        )
+        scroll_bar = self.navigation.verticalScrollBar().sizeHint().width()
+        frame = 2 * self.navigation.frameWidth()
+        self.navigation.setFixedWidth(
+            max(_NAVIGATION_WIDTH, entry + scroll_bar + frame)
+        )
 
     def _add_separator(self) -> None:
         item = QListWidgetItem()

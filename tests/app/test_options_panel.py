@@ -646,6 +646,35 @@ def test_tool_shows_its_icon(
     assert not panel.navigation.grab().isNull()  # Draws the icon, faded.
 
 
+class LongNamedTool(ToolWithoutOptions):
+    name = "Runic Remnant Calculator of Everything"
+
+
+def test_page_list_fits_long_names(
+    make_panel: Any,
+    config_store: ConfigStore,
+    client_log: ClientLog,
+    overlay: Overlay,
+    tool_data_root: Path,
+) -> None:
+    tools = ToolManager(
+        config_store, client_log, overlay, {"long": LongNamedTool}, tool_data_root
+    )
+    panel = make_panel(tools)
+    navigation = panel.navigation
+
+    name = navigation.fontMetrics().horizontalAdvance(LongNamedTool.name)
+
+    assert navigation.width() > name
+    assert (
+        navigation.horizontalScrollBarPolicy() is Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+    )
+
+
+def test_page_list_keeps_its_width_with_short_names(panel: OptionsPanel) -> None:
+    assert panel.navigation.width() == 180
+
+
 @pytest.mark.parametrize("name", ["General", "Menus", "About"])
 def test_poetks_own_pages_have_an_icon(panel: OptionsPanel, name: str) -> None:
     (item,) = panel.navigation.findItems(name, Qt.MatchFlag.MatchExactly)
