@@ -135,12 +135,19 @@ class RunicRemnant(Tool):
         self._show_prices()
 
     def _found(self, rows: list[Row]) -> None:
-        self._scale = median(row.size for row in rows) / TILE_PIXELS
-        self._rows = [
+        known = [
             (row, runeshape)
             for row in rows
             if (runeshape := self._combinations.find(row.pictures)) is not None
         ]
+        if not known:
+            # Runes, but no combination: read at the wrong size, where only the
+            # rows' first runes are found. So try the next size.
+            self._book_open = False
+            self._missed()
+            return
+        self._scale = median(row.size for row, _runeshape in known) / TILE_PIXELS
+        self._rows = known
         if any(runeshape.reward is not None for _row, runeshape in self._rows):
             self.context.prices.update()
         self._show_prices()

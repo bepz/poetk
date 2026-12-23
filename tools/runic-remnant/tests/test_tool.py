@@ -27,6 +27,10 @@ SCREEN = 800
 TILE = round(TILE_PIXELS * SCREEN / SCREEN_HEIGHT)
 """How large the book shows runes on the tests' screen."""
 
+READ_TIMEOUT_MS = 30_000
+"""How long tests wait for the tool to find the book. That can take a read per
+interface size, which is long on a slow machine, like a CI runner."""
+
 
 def screen(picture: Picture, ratio: float = 1) -> QImage:
     """``picture`` as Qt has it, for a screen that Windows scales by ``ratio``."""
@@ -72,7 +76,7 @@ def texts(tool: RunicRemnant) -> list[str]:
 
 
 def wait_for_prices(qtbot: QtBot, tool: RunicRemnant, prices: list[str]) -> None:
-    qtbot.waitUntil(lambda: texts(tool) == prices)
+    qtbot.waitUntil(lambda: texts(tool) == prices, timeout=READ_TIMEOUT_MS)
 
 
 def test_runic_remnant_is_registered_as_poetk_tool() -> None:
@@ -172,6 +176,21 @@ def test_finds_the_book_in_a_smaller_interface(
     wait_for_prices(qtbot, tool, ["≈ 1 ex"])
 
 
+def test_tries_other_sizes_while_it_finds_runes_but_no_combination(
+    tester: ToolTester[RunicRemnant],
+    paint: PaintBook,
+    qtbot: QtBot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # At 90 % of its size, the strip still finds the rows' first runes, but
+    # the book's other runes aren't found.
+    monkeypatch.setattr(runic_remnant_tool, "INTERFACE_SIZES", (0.9, 1.0))
+    tester.screen = screen(paint([ALCHEMY], tile=TILE))
+    tool = tester.start()
+
+    wait_for_prices(qtbot, tool, ["≈ 1 ex"])
+
+
 def test_shows_prices_where_windows_scales_the_screen(
     tester: ToolTester[RunicRemnant], paint: PaintBook, qtbot: QtBot
 ) -> None:
@@ -216,7 +235,7 @@ def test_loads_no_prices_for_combinations_without_items(
     tool = tester.start()
 
     # The strip, the book, and the book again: the tool has seen the book.
-    qtbot.waitUntil(lambda: len(finds) >= 3)
+    qtbot.waitUntil(lambda: len(finds) >= 3, timeout=READ_TIMEOUT_MS)
 
     assert ninja.requests == []
     assert texts(tool) == []
