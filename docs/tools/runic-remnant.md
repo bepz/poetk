@@ -1,0 +1,51 @@
+# Runic Remnant Calculator
+
+The Runic Remnant Calculator shows what the runeshape combinations of the
+Runic Remnant are worth. While the book of runeshape combinations is open,
+it writes the price of each combination's reward next to its row, right of
+the book, as [poe.ninja](https://poe.ninja/poe2/economy) prices it:
+
+```text
+Runeshape Combinations
+[rune][rune][rune][rune]          1x Swift Alloy   ≈ 2.5 div
+[rune][rune][rune]               1x Orb of Alchemy  ≈ 1.2 ex
+[rune][rune][rune]                  2x Runic Alloy  ≈ 1 div
+```
+
+Enable it with its switch in the list of pages in the options. It has no
+options of its own and no panel: the prices show over the game, in passive
+and interactive mode, while the game has focus.
+
+## How it reads the book
+
+The tool recognises the runes by their pictures, which come from the game's
+files, and finds each combination by its runes in their order. It doesn't
+read the book's text, so the size of your screen, the language of the game
+and its font don't matter. It reads the left part of the screen once a
+second, also when you scroll the list, and the prices follow. A row that the
+list cuts off at its top or bottom gets its price once you scroll it into
+view.
+
+While the book is closed, it looks only at a narrow strip at the left of the
+screen, which takes little time. If you made the game's interface smaller in
+its options, finding the book can take a few seconds, as the tool tries one
+size after the other.
+
+Keep poetk's panels away from the book: the tool can't see runes that a
+panel covers.
+
+## Prices
+
+- A price is for the whole reward: *2x Runic Alloy* is worth two Runic
+  Alloys.
+- Prices show in divine orbs from one divine up, else in exalted orbs.
+- Rewards that aren't one item, like *5x Random Currency*, have no price, nor
+  have gems of a set level, like *Skill Level 20: Detonate Living*, which
+  aren't traded on the exchange. Neither have items that poe.ninja has no
+  price of.
+
+The prices are of the **League** in poetk's [general
+options](../using-poetk.md#options). They load from poe.ninja the first time
+the tool sees the book, and again once they are an hour old. poetk shares
+them with the other tools, like [Economy](economy.md), so poe.ninja gets no
+more requests for them.

@@ -1,0 +1,22 @@
+[project]
+name = "poetk-runic-remnant"
+version = "0.14.1"
+description = "Runic Remnant Calculator for poetk: prices the runeshape combinations of the Runic Remnant"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
+dependencies = [
+    "numpy>=2.5.5",
+    "opencv-python-headless>=5.1.0.95",
+    "poetk",
+]
+
+[project.entry-points."poetk.tools"]
+runic-remnant = "poetk_runic_remnant.tool:RunicRemnant"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+poetk = { workspace = true }

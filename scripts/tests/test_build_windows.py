@@ -25,6 +25,7 @@ def test_bundles_every_built_in_tool() -> None:
         "craft-assist",
         "economy",
         "notes",
+        "runic-remnant",
         "session-stats",
         "speedrun-timer",
     ]
