@@ -4,6 +4,8 @@ from pathlib import Path
 import pytest
 from poetk_session_stats import SessionStatsTool
 from pydantic import BaseModel, Field
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QScreen
 from PySide6.QtWidgets import QWidget
 from pytestqt.qtbot import QtBot
 
@@ -300,6 +302,21 @@ class TestToolContext:
 
         assert context.prices is not own
         context._close()
+
+    def test_grab_screen_pictures_the_screen_the_overlay_covers(
+        self,
+        context: ToolContext[SampleConfig],
+        overlay: Overlay,
+        other_screen: QScreen,
+    ) -> None:
+        overlay.screen = other_screen
+
+        assert context.grab_screen().size() == QSize(640, 480)
+
+    def test_grab_screen_pictures_a_part_of_the_screen(
+        self, context: ToolContext[SampleConfig]
+    ) -> None:
+        assert context.grab_screen((10, 20, 30, 40)).size() == QSize(30, 40)
 
     def test_action_changes_reach_handlers(
         self, context: ToolContext[SampleConfig]

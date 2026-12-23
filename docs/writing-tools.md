@@ -212,6 +212,7 @@ a `ToolContext`:
 | `actions`                | Find what the hotkeys of all running tools do, and run it.         |
 | `on_actions_changed`     | React when tools with actions start or stop.                       |
 | `add_layer`              | Draw over the whole screen, below the panels.                      |
+| `grab_screen`            | Read what the screen shows, like the game's interface.             |
 | `add_timer`              | Do something after a while, once or repeatedly, like a clock.      |
 | `add_file_watcher`       | React when files or folders change, also outside poetk.            |
 
@@ -749,6 +750,25 @@ self.heatmap.hide()  # Until the player turns it on.
 ```
 
 The layer is removed when the tool stops.
+
+### Reading the screen
+
+`self.context.grab_screen` takes a picture of what the screen shows, or of a
+part of it, given as `(x, y, width, height)` in the coordinates of layers. A
+tool can read the game's interface from it, like the
+[Runic Remnant Calculator](tools/runic-remnant.md) reads the runes in a book:
+
+```python
+image = self.context.grab_screen((0, 0, 600, 800))
+ratio = image.devicePixelRatio()  # Above 1 where Windows scales the screen.
+```
+
+The picture has the screen's own pixels: divide its coordinates by
+`devicePixelRatio()` to draw on a layer where it found something. The
+overlay is on the picture too, so don't draw over what you read. Grabbing
+takes a few milliseconds and runs on the overlay's thread; read large
+pictures in a thread of your own, as the Runic Remnant Calculator does. In
+tests, set `ToolTester.screen` to the picture the tool should see.
 
 ### Timers
 

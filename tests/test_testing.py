@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel
 from PySide6.QtCore import QSize
+from PySide6.QtGui import QColor, QImage
 from pytestqt.qtbot import QtBot
 
 from poetk import Action, AreaGenerated, OverlayMode, Tool
@@ -194,3 +195,29 @@ def test_taken_shortcuts_cant_be_added() -> None:
 
     with pytest.raises(HotkeyError, match="already in use"):
         hotkeys.add("Ctrl+Shift+Space", lambda: None)
+
+
+def test_the_screen_is_qts_unless_the_test_sets_one(
+    tester: ToolTester[Recorder],
+) -> None:
+    tool = tester.start()
+
+    assert tester.screen is None
+    assert tool.context.grab_screen().size() == QSize(800, 800)
+
+
+def test_the_tool_grabs_the_screen_that_the_test_sets(
+    tester: ToolTester[Recorder],
+) -> None:
+    screen = QImage(300, 240, QImage.Format.Format_RGB32)
+    screen.fill(QColor("gold"))
+    screen.setDevicePixelRatio(1.5)
+    tester.screen = screen
+    tool = tester.start()
+
+    whole = tool.context.grab_screen()
+    part = tool.context.grab_screen((10, 20, 30, 40))
+
+    assert whole.size() == QSize(300, 240)
+    assert (part.size(), part.devicePixelRatio()) == (QSize(45, 60), 1.5)
+    assert part.pixelColor(0, 0) == QColor("gold")

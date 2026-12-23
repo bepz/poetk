@@ -56,7 +56,7 @@ from poetk.leagues import League, PlayedLeague, bundled_leagues
 from poetk.overlay import Overlay, OverlayMode
 from poetk.panel import Panel
 from poetk.prices import CATEGORIES, Prices
-from poetk.tool import Tool, ToolContext
+from poetk.tool import Tool, ToolContext, grab_screen
 
 __all__ = ["LOG_TIME", "FakeHotkeys", "FakeNinja", "NinjaItem", "ToolTester"]
 
@@ -312,6 +312,7 @@ class ToolTester[T: Tool[Any]]:
         self._ninja_url = NO_NINJA if ninja is None else ninja.url
         self._prices: Prices | None = None
         self._clock = clock
+        self._screen: QImage | None = None
         self._tool: T | None = None
         self._context: ToolContext[Any] | None = None
 
@@ -375,6 +376,7 @@ class ToolTester[T: Tool[Any]]:
             actions=self._actions,
             league=self._league,
             prices=self._prices,
+            screen_grabber=self._grab_screen,
         )
         self._tool = self._tool_class(self._context)
         self._tool.start()
@@ -410,6 +412,30 @@ class ToolTester[T: Tool[Any]]:
     @mode.setter
     def mode(self, mode: OverlayMode) -> None:
         self._overlay.mode = mode
+
+    @property
+    def screen(self) -> QImage | None:
+        """What the screen shows, for tools that grab it, see `ToolContext.grab_screen`.
+
+        Its `QImage.devicePixelRatio` is how much Windows scales the screen.
+        Without it, the tool grabs what Qt's screen shows.
+        """
+        return self._screen
+
+    @screen.setter
+    def screen(self, screen: QImage | None) -> None:
+        self._screen = screen
+
+    def _grab_screen(self, area: tuple[int, int, int, int] | None) -> QImage:
+        if self._screen is None:
+            return grab_screen(self._overlay.screen, area)
+        if area is None:
+            return self._screen.copy()
+        ratio = self._screen.devicePixelRatio()
+        x, y, width, height = (round(value * ratio) for value in area)
+        part = self._screen.copy(x, y, width, height)
+        part.setDevicePixelRatio(ratio)
+        return part
 
     @property
     def game_focused(self) -> bool:

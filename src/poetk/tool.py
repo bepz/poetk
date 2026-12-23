@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, ClassVar, Protocol
 
 from pydantic import BaseModel
+from PySide6.QtGui import QImage, QScreen
 from PySide6.QtWidgets import QWidget
 
 from poetk.actions import Action, Actions
@@ -36,6 +37,16 @@ from poetk.timer import Timer
 
 TOOL_ENTRY_POINT_GROUP = "poetk.tools"
 
+
+def grab_screen(screen: QScreen, area: tuple[int, int, int, int] | None) -> QImage:
+    """A picture of what ``screen`` shows, or of its part ``area``."""
+    # Qt grabs the whole screen for a width and height of -1.
+    x, y, width, height = area or (0, 0, -1, -1)
+    return screen.grabWindow(0, x, y, width, height).toImage()
+
+
+type ScreenGrabber = Callable[[tuple[int, int, int, int] | None], QImage]
+"""Takes a picture of the screen, or of the part ``(x, y, width, height)``."""
 
 PRICES_CACHE = "prices"
 """Where a tool keeps poe.ninja's answers when poetk shares no prices with it,
@@ -82,6 +93,7 @@ class ToolContext[C: BaseModel]:
         actions: Actions | None = None,
         league: PlayedLeague | None = None,
         prices: Prices | None = None,
+        screen_grabber: ScreenGrabber | None = None,
     ) -> None:
         """Create a context. poetk does this for every tool it starts.
 
@@ -103,6 +115,9 @@ class ToolContext[C: BaseModel]:
             prices: The prices that poetk shares between the tools. Without
                 it, the tool gets its own, with poe.ninja's answers in its
                 data folder.
+            screen_grabber: Takes the pictures of `grab_screen`, instead of
+                the screen that the overlay covers. For tests, see
+                `poetk.testing.ToolTester.screen`.
         """
         self._name = name
         self._config = config
@@ -114,6 +129,7 @@ class ToolContext[C: BaseModel]:
         self._league = league or PlayedLeague()
         self._prices = prices
         self._own_prices: Prices | None = None
+        self._screen_grabber = screen_grabber or self._grab_overlay_screen
         self._tool_id = tool_id
         self._panel: Panel | None = None
         self._extra_panels: list[Panel] = []
@@ -434,6 +450,24 @@ class ToolContext[C: BaseModel]:
             A function that cancels it, like `subscribe`.
         """
         return self._keep(self._overlay.on_game_focus_changed(handler))
+
+    def grab_screen(self, area: tuple[int, int, int, int] | None = None) -> QImage:
+        """A picture of what the screen that the overlay covers shows now.
+
+        That's the screen the game is on. The picture has the screen's own
+        pixels: where Windows scales the screen, it is larger than ``area``
+        by `QImage.devicePixelRatio`. The overlay is on it too, so a tool
+        that reads the game from it doesn't draw over what it reads.
+
+        Args:
+            area: The part to grab, as ``(x, y, width, height)`` in the
+                coordinates of the overlay and its layers. Without it, the
+                whole screen.
+        """
+        return self._screen_grabber(area)
+
+    def _grab_overlay_screen(self, area: tuple[int, int, int, int] | None) -> QImage:
+        return grab_screen(self._overlay.screen, area)
 
     def on_config_changed(self, handler: Callable[[C], None]) -> Callable[[], None]:
         """Call ``handler`` with the new values whenever the tool's options change.
