@@ -61,7 +61,7 @@ whenever the game is in front.
     exchange, as poe.ninja collects them.
   - [Notes](tools/notes.md): read your Markdown notes while you play, and
     write them on the overlay.
-  - [Runic Remnant Calculator](tools/runic-remnant.md): see what the
+  - [Runic Remnant Checker](tools/runic-remnant.md): see what the
     runeshape combinations of the Runic Remnant are worth.
   - [Session Stats](tools/session-stats.md): see how long you've played this
     session, your deaths, levels gained and areas entered.

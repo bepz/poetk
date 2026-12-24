@@ -1,6 +1,6 @@
-# Runic Remnant Calculator
+# Runic Remnant Checker
 
-The Runic Remnant Calculator shows what the runeshape combinations of the
+The Runic Remnant Checker shows what the runeshape combinations of the
 Runic Remnant are worth. While the book of runeshape combinations is open,
 it shows the price of each combination's reward on a tab at the book's right
 edge, beside its row, as [poe.ninja](https://poe.ninja/poe2/economy) prices

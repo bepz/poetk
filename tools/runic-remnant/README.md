@@ -1,6 +1,6 @@
 # poetk-runic-remnant
 
-A built-in tool of [poetk](../../README.md): Runic Remnant Calculator. While
+A built-in tool of [poetk](../../README.md): Runic Remnant Checker. While
 the book of runeshape combinations of the Runic Remnant is open, it writes
 next to each combination what its reward is worth, as
 [poe.ninja](https://poe.ninja/poe2/economy) prices it. It recognises the

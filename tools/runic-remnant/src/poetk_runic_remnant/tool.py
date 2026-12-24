@@ -1,4 +1,4 @@
-"""The Runic Remnant Calculator: prices the runeshape combinations in the book."""
+"""The Runic Remnant Checker: prices the runeshape combinations in the book."""
 
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
@@ -81,7 +81,7 @@ class RunicRemnant(Tool[RunicRemnantConfig]):
     player set a price of their own.
     """
 
-    name = "Runic Remnant Calculator"
+    name = "Runic Remnant Checker"
     icon = ICON
     config_model = RunicRemnantConfig
 

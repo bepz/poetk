@@ -15,7 +15,7 @@ nav = [
     { "Craft assist" = "tools/craft-assist.md" },
     { "Economy" = "tools/economy.md" },
     { "Notes" = "tools/notes.md" },
-    { "Runic Remnant Calculator" = "tools/runic-remnant.md" },
+    { "Runic Remnant Checker" = "tools/runic-remnant.md" },
     { "Session Stats" = "tools/session-stats.md" },
     { "Speedrun Timer" = "tools/speedrun-timer.md" },
   ] },

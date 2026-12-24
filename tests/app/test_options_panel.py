@@ -648,7 +648,7 @@ def test_tool_shows_its_icon(
 
 
 class LongNamedTool(ToolWithoutOptions):
-    name = "Runic Remnant Calculator of Everything"
+    name = "Runic Remnant Checker of Everything"
 
 
 def test_page_list_fits_long_names(

@@ -768,7 +768,7 @@ The layer is removed when the tool stops.
 `self.context.grab_screen` takes a picture of what the screen shows, or of a
 part of it, given as `(x, y, width, height)` in the coordinates of layers. A
 tool can read the game's interface from it, like the
-[Runic Remnant Calculator](tools/runic-remnant.md) reads the runes in a book:
+[Runic Remnant Checker](tools/runic-remnant.md) reads the runes in a book:
 
 ```python
 image = self.context.grab_screen((0, 0, 600, 800))
@@ -779,7 +779,7 @@ The picture has the screen's own pixels: divide its coordinates by
 `devicePixelRatio()` to draw on a layer where it found something. The
 overlay is on the picture too, so don't draw over what you read. Grabbing
 takes a few milliseconds and runs on the overlay's thread; read large
-pictures in a thread of your own, as the Runic Remnant Calculator does. In
+pictures in a thread of your own, as the Runic Remnant Checker does. In
 tests, set `ToolTester.screen` to the picture the tool should see.
 
 ### Timers

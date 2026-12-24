@@ -232,7 +232,7 @@ OwnPrices = Annotated[list[OwnPrice], OwnPricesEditor()]
 
 
 class RunicRemnantConfig(BaseModel):
-    """Options of the Runic Remnant Calculator."""
+    """Options of the Runic Remnant Checker."""
 
     own_prices: OwnPrices = Field(
         default_factory=list,
