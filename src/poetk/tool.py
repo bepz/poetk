@@ -11,6 +11,7 @@ configuration, the client log, its own overlay panel, a folder for its
 files, global hotkeys, timers, and file watchers.
 """
 
+import sys
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from importlib.metadata import entry_points
@@ -18,9 +19,10 @@ from pathlib import Path
 from typing import Any, ClassVar, Protocol
 
 from pydantic import BaseModel
-from PySide6.QtGui import QImage, QScreen
+from PySide6.QtGui import QGuiApplication, QImage, QScreen
 from PySide6.QtWidgets import QWidget
 
+from poetk import _screen_grab
 from poetk.actions import Action, Actions
 from poetk.client_log import ClientLog, LogEvent
 from poetk.config import ConfigSection, NoConfig
@@ -39,7 +41,13 @@ TOOL_ENTRY_POINT_GROUP = "poetk.tools"
 
 
 def grab_screen(screen: QScreen, area: tuple[int, int, int, int] | None) -> QImage:
-    """A picture of what ``screen`` shows, or of its part ``area``."""
+    """A picture of what ``screen`` shows, or of its part ``area``.
+
+    On Windows, it doesn't make the cursor flicker, unlike Qt's grab.
+    """
+    on_windows = sys.platform == "win32" and QGuiApplication.platformName() == "windows"
+    if on_windows:  # pragma: no cover - tests use Qt's offscreen platform
+        return _screen_grab.grab_without_flicker(screen, area)
     # Qt grabs the whole screen for a width and height of -1.
     x, y, width, height = area or (0, 0, -1, -1)
     return screen.grabWindow(0, x, y, width, height).toImage()
