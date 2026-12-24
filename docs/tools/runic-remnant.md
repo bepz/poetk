@@ -26,19 +26,20 @@ the game has focus.
 The tool recognises the runes by their pictures, which come from the game's
 files, and finds each combination by its runes in their order. It doesn't
 read the book's text, so the size of your screen, the language of the game
-and its font don't matter. It reads the left part of the screen once a
-second, and about three times a second while the book is open, so the prices
-follow the list as you scroll it. A row that the list cuts off at its top or
-bottom gets its price once you scroll it into view.
+and its font don't matter.
 
-While the book is closed, it looks only at a narrow strip at the left of the
-screen. Once it has found the book, it looks only where the rows' runes are.
-Both take little time. If you made the game's interface smaller in
-its options, finding the book can take a few seconds, as the tool tries one
-size after the other.
+The game always shows the book at the same place, as large as your screen
+is high. Five times a second, the tool looks at the top of the book's
+parchment, above its title, to tell whether the book is open. That takes a
+fraction of a millisecond, so the prices show about a quarter of a second
+after you open the book. While it is open, the tool reads the rows about
+three times a second, so the prices follow the list as you scroll it. A row
+that the list cuts off at its top or bottom gets its price once you scroll
+it into view.
 
-Keep poetk's panels away from the book: the tool can't see runes that a
-panel covers.
+The game has to fill the screen, as it does in fullscreen or in borderless
+windowed mode. Keep poetk's panels away from the book: the tool can't see
+what a panel covers.
 
 ## Prices
 

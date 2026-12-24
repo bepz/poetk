@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 import pytest
 from poetk_runic_remnant.book import SPACING, Picture
+from poetk_runic_remnant.tool import BORDER_PICTURE
 
 from poetk import game_data
 
@@ -57,3 +58,17 @@ def paint_book(
 def paint() -> Callable[..., Picture]:
     """Paints a book, see `paint_book`."""
     return paint_book
+
+
+def border_on_screen(width: int, height: int) -> Picture:
+    """The top of the book's parchment, as large as a screen shows it."""
+    grey = cv2.imread(str(BORDER_PICTURE), cv2.IMREAD_GRAYSCALE)
+    assert grey is not None
+    resized = cv2.resize(grey, (width, height), interpolation=cv2.INTER_LINEAR)
+    return cv2.cvtColor(resized, cv2.COLOR_GRAY2BGR)
+
+
+@pytest.fixture
+def border() -> Callable[[int, int], Picture]:
+    """Paints the top of the book's parchment, see `border_on_screen`."""
+    return border_on_screen

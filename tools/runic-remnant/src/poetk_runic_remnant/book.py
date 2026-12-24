@@ -3,6 +3,10 @@
 The book shows each combination as a row of runes, each on a tile, left to
 right. They are found by comparing the picture with the game's own pictures
 of the runes, so the text in the book doesn't matter, nor its language.
+
+The game has no option for the size of its interface: the book is always as
+large as the screen is high, at the same place. So the tool knows where to
+look, and only needs to know whether the book is open, which `Border` tells.
 """
 
 from collections.abc import Iterable
@@ -32,9 +36,9 @@ WORKING_PIXELS = 40
 large enough to tell all runes apart, also on highlighted tiles."""
 
 SLACK = 2
-"""How many pixels a rune may be from where `BookReader.read_at` expects it,
-as large as runes are compared: the size that `BookReader.read` measured isn't
-exact to the pixel."""
+"""How many pixels a rune may be from where `BookReader.read` expects it, as
+large as runes are compared: the book's place on the screen is known only to
+a pixel or two."""
 
 MOST_RUNES = 10
 """How many runes the longest combinations have."""
@@ -43,6 +47,11 @@ THRESHOLD = 0.67
 """How alike a part of the screen and a rune must be to count as the rune,
 from 0 to 1. At `WORKING_PIXELS`, runes in the book are above 0.78, other
 parts of the screen below 0.56."""
+
+BORDER_THRESHOLD = 0.9
+"""How alike the screen and `Border`'s picture must be for the book to be
+open, from -1 to 1. In a recording of the game, open books were above 0.98,
+the game behind them below 0.76."""
 
 
 @dataclass(frozen=True)
@@ -66,6 +75,29 @@ class _Match:
     picture: Path
 
 
+class Border:
+    """The top of the book's parchment, which shows while the book is open.
+
+    It is above the book's title, and looks the same in every language.
+    """
+
+    def __init__(self, picture: Path) -> None:
+        """Know the border by its ``picture``, grey and as small as it's compared.
+
+        Raises:
+            ValueError: If the file isn't a picture.
+        """
+        self._picture = _read(picture)
+
+    def shows(self, screen: Picture) -> bool:
+        """Whether ``screen``, the part of the screen where the border is, shows it."""
+        height, width = self._picture.shape
+        grey = cv2.cvtColor(screen, cv2.COLOR_BGR2GRAY)
+        small = cv2.resize(grey, (width, height), interpolation=cv2.INTER_AREA)
+        score = cv2.matchTemplate(small, self._picture, cv2.TM_CCOEFF_NORMED)
+        return float(score[0, 0]) >= BORDER_THRESHOLD
+
+
 class BookReader:
     """Finds the combinations that the book shows in pictures of the screen."""
 
@@ -84,28 +116,13 @@ class BookReader:
         self._sized: dict[int, list[tuple[Path, Picture]]] = {}
         self._units: dict[int, np.ndarray] = {}
 
-    def read(self, screen: Picture, scale: float) -> list[Row]:
-        """The combinations in ``screen``, top to bottom.
-
-        Rows whose runes aren't all found, like one cut off at the edge of
-        the list, aren't there.
-
-        Args:
-            screen: The part of the screen that the book is on.
-            scale: How much larger the book shows runes than `TILE_PIXELS`.
-        """
-        small, shrink = _shrunk(screen, scale)
-        size = round(TILE_PIXELS * scale * shrink)
-        matches = _best(self._find(small, size), distance=size / 2)
-        rows = [_row(group, size) for group in _rows(matches, size)]
-        return [_grown(row, shrink) for row in _aligned(rows)]
-
-    def read_at(self, screen: Picture, scale: float, left: float) -> list[Row]:
+    def read(self, screen: Picture, scale: float, left: float) -> list[Row]:
         """The combinations in ``screen``, for a book whose rows start at ``left``.
 
-        Like `read`, but much faster, for a book that `read` found: it looks
-        for the rows' first runes only around ``left``, and compares the tiles
-        right of them with the runes only where the tiles are.
+        It looks for the rows' first runes only around ``left``, and compares
+        the tiles right of them with the runes only where the tiles are. Rows
+        whose runes aren't all found, like one cut off at the edge of the list,
+        aren't there.
 
         Args:
             screen: The part of the screen that the book is on.
@@ -282,17 +299,6 @@ def _best(matches: list[_Match], distance: float) -> list[_Match]:
     return kept
 
 
-def _rows(matches: list[_Match], size: int) -> list[list[_Match]]:
-    """``matches`` grouped by the row they are in, top to bottom, left to right."""
-    rows: list[list[_Match]] = []
-    for match in sorted(matches, key=lambda match: match.y):
-        if rows and match.y - rows[-1][0].y < size / 2:
-            rows[-1].append(match)
-        else:
-            rows.append([match])
-    return [sorted(row, key=lambda match: match.x) for row in rows]
-
-
 def _row(matches: list[_Match], size: int) -> Row:
     """The row of ``matches``, with the size of its tiles as they are apart.
 
@@ -309,11 +315,3 @@ def _row(matches: list[_Match], size: int) -> Row:
     if len(matches) > 1:
         measured = (last.x - first.x) / (len(matches) - 1) / SPACING
     return Row(pictures=pictures, left=first.x, top=first.y, size=measured)
-
-
-def _aligned(rows: list[Row]) -> list[Row]:
-    """The complete ``rows`` that start where the book's rows start."""
-    if not rows:
-        return []
-    start = min(row.left for row in rows)
-    return [row for row in rows if row.pictures and row.left - start < row.size / 2]

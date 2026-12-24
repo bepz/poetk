@@ -3,13 +3,19 @@
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from statistics import median
 
 import numpy as np
 from PySide6.QtGui import QImage
 
 from poetk import PriceUnit, Tool, format_amount, game_data, price_amounts
-from poetk_runic_remnant.book import SPACING, TILE_PIXELS, BookReader, Picture, Row
+from poetk_runic_remnant.book import (
+    SPACING,
+    TILE_PIXELS,
+    BookReader,
+    Border,
+    Picture,
+    Row,
+)
 from poetk_runic_remnant.combinations import Combinations, reward_price
 from poetk_runic_remnant.custom_values import (
     CustomValue,
@@ -21,32 +27,36 @@ from poetk_runic_remnant.labels import PriceLabel, PriceLabels, Worth
 
 ICON = Path(__file__).with_name("icons") / "runic-remnant.svg"
 
-READ_SECONDS = 1.0
-"""How often the screen is read while the game has focus."""
+READ_SECONDS = 0.2
+"""How often the tool checks whether the book is open, while the game has
+focus. A check takes a fraction of a millisecond, so prices show soon after
+the book opens."""
 
 OPEN_READ_SECONDS = 0.3
-"""How often the screen is read while the book is open, which is faster to
-read: so prices follow the list closely as it scrolls."""
+"""How often the book is read while it is open: so prices follow the list
+closely as it scrolls."""
 
-CHECK_SECONDS = 0.1
+CHECK_SECONDS = 0.05
 """How often a read in the background is checked for being done."""
 
 SCREEN_HEIGHT = 2160
-"""How high a screen is in pixels where runes are `TILE_PIXELS` large."""
+"""How high a screen is in pixels where runes are `TILE_PIXELS` large. The
+book is as large as the screen is high: the game has no option for the size
+of its interface."""
+
+BORDER = (0.03, 0.087, 0.49, 0.021)
+"""Where the top of the book's parchment is, which `Border` looks for: its
+left, top, width and height, in screen heights."""
+
+BORDER_PICTURE = Path(__file__).with_name("book-border.png")
 
 BOOK_WIDTH = 0.56
 BOOK_HEIGHT = 0.72
-"""How much of the screen the book can cover from its top left corner, in
-screen heights, at the largest size of the interface."""
+"""How much of the screen the book covers from its top left corner, in screen
+heights."""
 
-FIRST_RUNES_WIDTH = 0.12
-"""How wide the strip at the left of the screen is where the rows' first runes
-are, in screen heights. While the book is closed, only that strip is read,
-which is faster."""
-
-INTERFACE_SIZES = (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6)
-"""How large the game's interface can be, relative to its largest size. While
-the book isn't found, each read tries the next one."""
+ROWS_LEFT = 112 / SCREEN_HEIGHT
+"""Where the rows' first runes start, in screen heights."""
 
 LABEL_LEFT = 13.15
 """How far right of the rows' first runes the book's right edge is, in tiles
@@ -74,8 +84,9 @@ class _Amount:
 class RunicRemnant(Tool[RunicRemnantConfig]):
     """Writes next to each runeshape combination in the book what it is worth.
 
-    While the game has focus, it reads the screen every second in the
-    background. It finds the combinations by the pictures of their runes,
+    While the game has focus, it checks five times a second whether the book
+    is open, by the top of its parchment. While it is, it reads the book in
+    the background. It finds the combinations by the pictures of their runes,
     also when the player scrolls the list, and prices their rewards with
     poe.ninja's prices of the league that the player plays in, unless the
     player set a custom value.
@@ -94,14 +105,8 @@ class RunicRemnant(Tool[RunicRemnantConfig]):
         self._reading: Future[list[Row]] | None = None
         self._ratio = 1.0
         """How much larger the picture being read is than the overlay."""
+        self._border = Border(BORDER_PICTURE)
         self._book_open = False
-        self._interface = 0
-        """Which of `INTERFACE_SIZES` reads try, while the book isn't found."""
-        self._layout: tuple[float, float] | None = None
-        """How much larger the book shows runes than `TILE_PIXELS`, and where
-        its rows start, as measured when it opened, while it is open. Reads
-        then only look there, which is much faster, and prices show at the
-        same place."""
         self._rows: list[tuple[float, game_data.Runeshape]] = []
         """Where the combinations that show are, from the top, and which."""
 
@@ -128,23 +133,21 @@ class RunicRemnant(Tool[RunicRemnantConfig]):
         self._close_book()
 
     def _read(self) -> None:
-        """Read the screen in the background, unless a read still runs."""
+        """Read the book in the background if it's open, unless a read still runs."""
         if self._reading is not None:
             return
         height = self.layer.height()
-        width = BOOK_WIDTH if self._book_open else FIRST_RUNES_WIDTH
-        area = (0, 0, round(height * width), round(height * BOOK_HEIGHT))
-        image = self.context.grab_screen(area)
+        if not self._book_open:
+            border = self.context.grab_screen(_area(BORDER, height))
+            if not self._border.shows(_pixels(border)):
+                return
+        image = self.context.grab_screen(_area((0, 0, BOOK_WIDTH, BOOK_HEIGHT), height))
         self._ratio = image.devicePixelRatio()
-        pixels = _pixels(image)
-        if self._layout is not None:
-            scale, left = self._layout
-            self._reading = self._executor.submit(
-                self._reader.read_at, pixels, scale, left
-            )
-            return
-        scale = height * self._ratio / SCREEN_HEIGHT * INTERFACE_SIZES[self._interface]
-        self._reading = self._executor.submit(self._reader.read, pixels, scale)
+        scale = self._screen_height() / SCREEN_HEIGHT
+        left = ROWS_LEFT * self._screen_height()
+        self._reading = self._executor.submit(
+            self._reader.read, _pixels(image), scale, left
+        )
 
     def _check(self) -> None:
         """Show what the read found, once it's done."""
@@ -152,46 +155,29 @@ class RunicRemnant(Tool[RunicRemnantConfig]):
             return
         rows = self._reading.result()
         self._reading = None
-        if not rows:
-            self._missed()
-        elif self._book_open:
-            self._found(rows)
-        else:
-            # The strip shows the first runes only, so read the whole book.
-            self._book_open = True
-            self._read()
-
-    def _missed(self) -> None:
-        if not self._book_open:
-            self._interface = (self._interface + 1) % len(INTERFACE_SIZES)
-        self._close_book()
-
-    def _close_book(self) -> None:
-        if self._layout is not None:
-            self._read_timer.seconds = READ_SECONDS
-        self._book_open = False
-        self._layout = None
-        self._rows = []
-        self._show_prices()
-
-    def _found(self, rows: list[Row]) -> None:
         known = [
             (row, runeshape)
             for row in rows
             if (runeshape := self._combinations.find(row.pictures)) is not None
         ]
-        if not known:
-            # Runes, but no combination: read at the wrong size, where only the
-            # rows' first runes are found. So try the next size.
-            self._book_open = False
-            self._missed()
+        if known:
+            self._found(known)
+        else:
+            self._close_book()
+
+    def _close_book(self) -> None:
+        if not self._book_open:
             return
-        if self._layout is None:
-            rows = [row for row, _runeshape in known]
-            scale = median(row.size for row in rows) / TILE_PIXELS
-            self._layout = (scale, median(row.left for row in rows))
+        self._book_open = False
+        self._read_timer.seconds = READ_SECONDS
+        self._rows = []
+        self._show_prices()
+
+    def _found(self, known: list[tuple[Row, game_data.Runeshape]]) -> None:
+        if not self._book_open:
+            self._book_open = True
             self._read_timer.seconds = OPEN_READ_SECONDS
-        self._rows = self._steady(known, self._layout[0] * TILE_PIXELS)
+        self._rows = self._steady(known, self._tile())
         # Custom values are compared with poe.ninja's prices in divine orbs.
         custom = self._custom_values()
         if any(
@@ -200,6 +186,14 @@ class RunicRemnant(Tool[RunicRemnantConfig]):
         ):
             self.context.prices.update()
         self._show_prices()
+
+    def _screen_height(self) -> float:
+        """How high the screen is, in its own pixels."""
+        return self.layer.height() * self._ratio
+
+    def _tile(self) -> float:
+        """How large the book shows runes, in the screen's own pixels."""
+        return self._screen_height() / SCREEN_HEIGHT * TILE_PIXELS
 
     def _steady(
         self, rows: list[tuple[Row, game_data.Runeshape]], tile: float
@@ -216,16 +210,18 @@ class RunicRemnant(Tool[RunicRemnantConfig]):
 
     def _show_prices(self) -> None:
         custom = self._custom_values()
-        amounts = [
-            (top, amount)
+        worth = [
+            (top, runeshape, self._amount(runeshape, custom.get(runeshape.id)))
             for top, runeshape in self._rows
-            if (amount := self._amount(runeshape, custom.get(runeshape.id))) is not None
         ]
-        if self._layout is None or not amounts:
+        amounts = [
+            (top, amount) for top, _runeshape, amount in worth if amount is not None
+        ]
+        if not amounts:
             self.layer.clear()
             return
-        scale, left = self._layout
-        tile = scale * TILE_PIXELS
+        tile = self._tile()
+        left = ROWS_LEFT * self._screen_height()
         best = max((amount.divines or 0 for _top, amount in amounts), default=0)
         labels = [
             PriceLabel(
@@ -281,3 +277,16 @@ def _pixels(image: QImage) -> Picture:
     )
     # Each pixel is blue, green, red and an unused byte.
     return rows[:, : width * 4].reshape(height, width, 4)[:, :, :3].copy()
+
+
+def _area(
+    part: tuple[float, float, float, float], height: int
+) -> tuple[int, int, int, int]:
+    """``part`` of a screen ``height`` high, from screen heights to its pixels."""
+    x, y, width, part_height = part
+    return (
+        round(x * height),
+        round(y * height),
+        round(width * height),
+        round(part_height * height),
+    )

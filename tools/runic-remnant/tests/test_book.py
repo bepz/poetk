@@ -3,7 +3,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from poetk_runic_remnant.book import TILE_PIXELS, BookReader, Picture, Row
+from poetk_runic_remnant.book import TILE_PIXELS, BookReader, Border, Picture, Row
+from poetk_runic_remnant.tool import BORDER_PICTURE
 
 from poetk import game_data
 
@@ -21,14 +22,12 @@ def reader() -> BookReader:
     return BookReader(set(pictures.values()), game_data.runeshape_tile())
 
 
-@pytest.fixture(params=["read", "read_at"])
-def read_book(request: pytest.FixtureRequest, reader: BookReader) -> ReadBook:
-    """Reads a book with `BookReader.read`, or with `read_at` where rows start."""
+@pytest.fixture
+def read_book(reader: BookReader) -> ReadBook:
+    """Reads a book whose rows start at ``left``, where `paint` paints them."""
 
     def read_book(screen: Picture, scale: float, left: float = 40) -> list[Row]:
-        if request.param == "read":
-            return reader.read(screen, scale)
-        return reader.read_at(screen, scale, left)
+        return reader.read(screen, scale, left)
 
     return read_book
 
@@ -113,23 +112,23 @@ def test_reads_the_longest_rows_up_to_the_edge_of_the_screen(
     assert runes(row) == longest[:9]  # The tenth rune is off the screen.
 
 
-def test_read_at_follows_rows_up_and_down_the_list(
-    reader: BookReader, paint: PaintBook
+def test_follows_rows_up_and_down_the_list(
+    read_book: ReadBook, paint: PaintBook
 ) -> None:
     screen = paint([ALCHEMY, ARMOURERS_SCRAP], tile=TILE_PIXELS, top=300)
 
-    rows = reader.read_at(screen, scale=1, left=40)
+    rows = read_book(screen, scale=1)
 
     assert [runes(row) for row in rows] == [ALCHEMY, ARMOURERS_SCRAP]
     assert rows[0].top == pytest.approx(300, abs=2)
 
 
-def test_read_at_finds_nothing_where_rows_dont_start(
-    reader: BookReader, paint: PaintBook
+def test_finds_nothing_where_rows_dont_start(
+    read_book: ReadBook, paint: PaintBook
 ) -> None:
     screen = paint([ALCHEMY, RANDOM_CURRENCY], tile=TILE_PIXELS)
 
-    assert reader.read_at(screen, scale=1, left=300) == []
+    assert read_book(screen, scale=1, left=300) == []
 
 
 def test_refuses_files_that_arent_pictures(tmp_path: Path) -> None:
@@ -138,3 +137,34 @@ def test_refuses_files_that_arent_pictures(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match=r"Fire\.png isn't a picture\."):
         BookReader([text], game_data.runeshape_tile())
+
+
+type PaintBorder = Callable[[int, int], Picture]
+
+
+@pytest.fixture(scope="module")
+def book_border() -> Border:
+    return Border(BORDER_PICTURE)
+
+
+@pytest.mark.parametrize("size", [(1058, 45), (529, 23), (353, 15)])
+def test_border_shows_where_the_book_is_open(
+    book_border: Border, border: PaintBorder, size: tuple[int, int]
+) -> None:
+    assert book_border.shows(border(*size))
+
+
+def test_border_doesnt_show_on_the_game_behind_the_book(
+    book_border: Border, paint: PaintBook
+) -> None:
+    game = paint([], tile=TILE_PIXELS, size=(1058, 45))
+
+    assert not book_border.shows(game)
+
+
+def test_border_doesnt_show_on_a_screen_of_one_colour(book_border: Border) -> None:
+    assert not book_border.shows(np.full((45, 1058, 3), 90, np.uint8))
+
+
+def test_border_doesnt_show_mirrored(book_border: Border, border: PaintBorder) -> None:
+    assert not book_border.shows(border(1058, 45)[:, ::-1])
