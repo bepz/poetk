@@ -1,9 +1,14 @@
 """Which runeshape combination a row of runes in the book is."""
 
+import re
 from collections.abc import Mapping
 from pathlib import Path
 
 from poetk import Price, Prices, game_data
+
+_MARKUP = re.compile(r"\[(?:[^|\]]*\|)?([^\]]*)\]")
+"""The game's markup in descriptions, like ``[Rarity|Unique]``, which shows
+as its last part."""
 
 
 class Combinations:
@@ -36,3 +41,13 @@ def reward_price(runeshape: game_data.Runeshape, prices: Prices) -> Price | None
         return None
     price = prices.find(reward.name)
     return None if price is None else price.times(runeshape.count)
+
+
+def combination_name(runeshape: game_data.Runeshape) -> str:
+    """What ``runeshape`` makes, as the book says, like *3x Orb of Alchemy*."""
+    reward = runeshape.reward
+    if reward is None:
+        return _MARKUP.sub(r"\1", runeshape.description or runeshape.id)
+    if runeshape.gem_level is not None:
+        return f"{reward.name} (level {runeshape.gem_level})"
+    return f"{runeshape.count}x {reward.name}"

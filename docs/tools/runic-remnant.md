@@ -18,8 +18,8 @@ dim, so the combination worth making stands out. The tabs grow and shrink
 with the game's interface.
 
 Enable it with its switch in the list of pages in the options. It has no
-options of its own and no panel: the prices show over the game, in passive
-and interactive mode, while the game has focus.
+panel: the prices show over the game, in passive and interactive mode, while
+the game has focus.
 
 ## How it reads the book
 
@@ -47,12 +47,24 @@ panel covers.
 - Prices show in divine orbs from one divine up, else in exalted orbs. The
   tab shows the currency's picture.
 - Rewards that aren't one item, like *5x Random Currency*, have no price, nor
-  have gems of a set level, like *Skill Level 20: Detonate Living*, which
+  have gems of a set level, like a level 20 *Detonate Living*, which
   aren't traded on the exchange. Neither have items that poe.ninja has no
-  price of.
+  price of. Set [your own prices](#your-prices) for them.
 
 The prices are of the **League** in poetk's [general
 options](../using-poetk.md#options). They load from poe.ninja the first time
 the tool sees the book, and again once they are an hour old. poetk shares
 them with the other tools, like [Economy](economy.md), so poe.ninja gets no
 more requests for them.
+
+## Your prices
+
+On the tool's page in the options, **Your prices** sets what combinations are
+worth to you, such as a unique item, which poe.ninja doesn't price. Click
+**Add price**, then type any part of the combination's name, like *boots*,
+and choose it from the list. Set the amount and the currency: divine,
+exalted or chaos orbs.
+
+Your price shows instead of poe.ninja's, in the currency you chose, also for
+combinations that poe.ninja prices. To tell which price is highest, the tool
+counts yours in divine orbs at poe.ninja's rates.

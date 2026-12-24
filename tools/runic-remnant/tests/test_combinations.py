@@ -2,7 +2,11 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from poetk_runic_remnant.combinations import Combinations, reward_price
+from poetk_runic_remnant.combinations import (
+    Combinations,
+    combination_name,
+    reward_price,
+)
 from poetk_runic_remnant.tool import RunicRemnant
 from pytestqt.qtbot import QtBot
 
@@ -82,3 +86,15 @@ def test_the_reward_is_worth_its_price_times_its_count(
 )
 def test_some_rewards_have_no_price(prices: Prices, runeshape: str) -> None:
     assert reward_price(RUNESHAPES[runeshape], prices) is None
+
+
+@pytest.mark.parametrize(
+    ("combination", "name"),
+    [
+        ("3SlotOrbofAlchemy1", "1x Orb of Alchemy"),
+        ("3SlotUniqueBoots1", "Unique Boots"),
+        ("5SlotLevel20DetonateLiving1", "Detonate Living (level 20)"),
+    ],
+)
+def test_names_combinations_by_what_they_make(combination: str, name: str) -> None:
+    assert combination_name(RUNESHAPES[combination]) == name

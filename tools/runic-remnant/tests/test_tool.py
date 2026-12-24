@@ -6,12 +6,12 @@ import pytest
 from poetk_runic_remnant import tool as runic_remnant_tool
 from poetk_runic_remnant.book import SPACING, TILE_PIXELS, BookReader, Picture, Row
 from poetk_runic_remnant.labels import Worth
-from poetk_runic_remnant.tool import (
-    CURRENCY_ITEMS,
-    LABEL_LEFT,
-    SCREEN_HEIGHT,
-    RunicRemnant,
+from poetk_runic_remnant.own_prices import (
+    OwnPrice,
+    RunicRemnantConfig,
+    currency_picture,
 )
+from poetk_runic_remnant.tool import LABEL_LEFT, SCREEN_HEIGHT, RunicRemnant
 from PySide6.QtGui import QImage
 from pytestqt.qtbot import QtBot
 
@@ -99,6 +99,22 @@ def wait_for_reads(qtbot: QtBot, reads: list[float], count: int) -> None:
     """Wait until the tool read the open book ``count`` more times."""
     done = len(reads) + count
     qtbot.waitUntil(lambda: len(reads) >= done, timeout=READ_TIMEOUT_MS)
+
+
+def combination(runes: tuple[str, ...]) -> str:
+    """The id of the combination of ``runes``."""
+    runeshapes = game_data.runeshapes().values()
+    return next(runeshape.id for runeshape in runeshapes if runeshape.runes == runes)
+
+
+def own_prices(*prices: tuple[tuple[str, ...], float, PriceUnit]) -> RunicRemnantConfig:
+    """Options with the player's ``prices``: runes, amount and currency each."""
+    return RunicRemnantConfig(
+        own_prices=[
+            OwnPrice(combination=combination(runes), amount=amount, currency=currency)
+            for runes, amount, currency in prices
+        ]
+    )
 
 
 def texts(tool: RunicRemnant) -> list[str]:
@@ -238,8 +254,8 @@ def test_shows_the_picture_of_the_currency_that_prices_are_in(
     currencies = [label.currency for label in tool.layer.labels]
 
     assert currencies == [
-        game_data.picture(CURRENCY_ITEMS[PriceUnit.DIVINE]),
-        game_data.picture(CURRENCY_ITEMS[PriceUnit.EXALTED]),
+        currency_picture(PriceUnit.DIVINE),
+        currency_picture(PriceUnit.EXALTED),
     ]
 
 
@@ -347,3 +363,61 @@ def test_loads_no_prices_for_combinations_without_items(
 
     assert ninja.requests == []
     assert texts(tool) == []
+
+
+def test_shows_your_price_of_a_combination_that_poe_ninja_doesnt_price(
+    tester: ToolTester[RunicRemnant],
+    ninja: FakeNinja,
+    paint: PaintBook,
+    qtbot: QtBot,
+) -> None:
+    tester.config = own_prices((RANDOM_CURRENCY, 3, PriceUnit.CHAOS))
+    tester.screen = screen(paint([RANDOM_CURRENCY], tile=TILE))
+    tool = tester.start()
+
+    wait_for_prices(qtbot, tool, ["3"])
+    (label,) = tool.layer.labels
+    assert label.currency == currency_picture(PriceUnit.CHAOS)
+    # Its price is compared with poe.ninja's in divine orbs.
+    qtbot.waitUntil(lambda: ninja.loads == 1)
+
+
+def test_your_price_shows_instead_of_poe_ninjas(
+    tester: ToolTester[RunicRemnant], paint: PaintBook, qtbot: QtBot
+) -> None:
+    tester.config = own_prices((ALCHEMY, 2, PriceUnit.DIVINE))
+    tester.screen = screen(paint([ALCHEMY, ARMOURERS_SCRAP], tile=TILE))
+    tool = tester.start()
+
+    wait_for_prices(qtbot, tool, ["2", "0.2"])
+    currencies = [label.currency for label in tool.layer.labels]
+    assert currencies == [
+        currency_picture(PriceUnit.DIVINE),
+        currency_picture(PriceUnit.EXALTED),
+    ]
+
+
+def test_compares_your_prices_with_poe_ninjas_in_divine_orbs(
+    tester: ToolTester[RunicRemnant], paint: PaintBook, qtbot: QtBot
+) -> None:
+    # 3 exalted orbs at 0.004 divines each are worth more than the alchemy orb.
+    tester.config = own_prices((RANDOM_CURRENCY, 3, PriceUnit.EXALTED))
+    tester.screen = screen(paint([RANDOM_CURRENCY, ALCHEMY], tile=TILE))
+    tool = tester.start()
+    wait_for_prices(qtbot, tool, ["3", "1"])
+
+    qtbot.waitUntil(
+        lambda: [label.worth for label in tool.layer.labels] == [Worth.BEST, Worth.FAIR]
+    )
+
+
+def test_shows_your_prices_as_soon_as_you_change_them(
+    tester: ToolTester[RunicRemnant], paint: PaintBook, qtbot: QtBot
+) -> None:
+    tester.screen = screen(paint([ALCHEMY], tile=TILE))
+    tool = tester.start()
+    wait_for_prices(qtbot, tool, ["1"])
+
+    tester.config = own_prices((ALCHEMY, 5, PriceUnit.EXALTED))
+
+    assert texts(tool) == ["5"]

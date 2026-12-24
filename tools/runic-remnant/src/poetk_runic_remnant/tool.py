@@ -1,16 +1,23 @@
 """The Runic Remnant Calculator: prices the runeshape combinations in the book."""
 
 from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 from statistics import median
 
 import numpy as np
 from PySide6.QtGui import QImage
 
-from poetk import Price, PriceUnit, Tool, format_amount, game_data, price_amounts
+from poetk import PriceUnit, Tool, format_amount, game_data, price_amounts
 from poetk_runic_remnant.book import SPACING, TILE_PIXELS, BookReader, Picture, Row
 from poetk_runic_remnant.combinations import Combinations, reward_price
 from poetk_runic_remnant.labels import PriceLabel, PriceLabels, Worth
+from poetk_runic_remnant.own_prices import (
+    OwnPrice,
+    RunicRemnantConfig,
+    currency_picture,
+    in_divines,
+)
 
 ICON = Path(__file__).with_name("icons") / "runic-remnant.svg"
 
@@ -53,25 +60,30 @@ row moved farther, as when the list scrolls."""
 LOW_SHARE = 0.25
 """The share of the highest price that shows, below which prices are dim."""
 
-CURRENCY_ITEMS = {
-    PriceUnit.DIVINE: "Metadata/Items/Currency/CurrencyModValues",
-    PriceUnit.EXALTED: "Metadata/Items/Currency/CurrencyAddModToRare",
-    PriceUnit.CHAOS: "Metadata/Items/Currency/CurrencyRerollRare",
-}
-"""The ids of the currencies that prices show in, for their pictures."""
+
+@dataclass(frozen=True)
+class _Amount:
+    """What a combination is worth, as it shows."""
+
+    amount: float
+    currency: PriceUnit
+    divines: float | None
+    """The same in divine orbs, to compare it with others, if it's known."""
 
 
-class RunicRemnant(Tool):
+class RunicRemnant(Tool[RunicRemnantConfig]):
     """Writes next to each runeshape combination in the book what it is worth.
 
     While the game has focus, it reads the screen every second in the
     background. It finds the combinations by the pictures of their runes,
     also when the player scrolls the list, and prices their rewards with
-    poe.ninja's prices of the league that the player plays in.
+    poe.ninja's prices of the league that the player plays in, unless the
+    player set a price of their own.
     """
 
     name = "Runic Remnant Calculator"
     icon = ICON
+    config_model = RunicRemnantConfig
 
     def start(self) -> None:
         """Read the book whenever the game has focus."""
@@ -99,6 +111,7 @@ class RunicRemnant(Tool):
         self._check_timer = self.context.add_timer(CHECK_SECONDS, self._check)
         self.context.on_game_focus_changed(self._follow_focus)
         self.context.on_prices_changed(self._show_prices)
+        self.context.on_config_changed(lambda _config: self._show_prices())
         self._follow_focus(self.context.game_focused)
 
     def stop(self) -> None:
@@ -179,7 +192,12 @@ class RunicRemnant(Tool):
             self._layout = (scale, median(row.left for row in rows))
             self._read_timer.seconds = OPEN_READ_SECONDS
         self._rows = self._steady(known, self._layout[0] * TILE_PIXELS)
-        if any(runeshape.reward is not None for _top, runeshape in self._rows):
+        # Prices of their own are compared with others in divine orbs.
+        own = self._own_prices()
+        if any(
+            runeshape.reward is not None or runeshape.id in own
+            for _top, runeshape in self._rows
+        ):
             self.context.prices.update()
         self._show_prices()
 
@@ -197,20 +215,26 @@ class RunicRemnant(Tool):
         return steady
 
     def _show_prices(self) -> None:
-        priced = [
-            (top, price)
+        own = self._own_prices()
+        amounts = [
+            (top, amount)
             for top, runeshape in self._rows
-            if (price := reward_price(runeshape, self.context.prices)) is not None
+            if (amount := self._amount(runeshape, own.get(runeshape.id))) is not None
         ]
-        if self._layout is None or not priced:
+        if self._layout is None or not amounts:
             self.layer.clear()
             return
         scale, left = self._layout
         tile = scale * TILE_PIXELS
-        best = max(price.divines for _top, price in priced)
+        best = max((amount.divines or 0 for _top, amount in amounts), default=0)
         labels = [
-            _label(price, (top + tile / 2) / self._ratio, _worth(price, best))
-            for top, price in priced
+            PriceLabel(
+                format_amount(amount.amount),
+                currency_picture(amount.currency),
+                (top + tile / 2) / self._ratio,
+                _worth(amount.divines, best),
+            )
+            for top, amount in amounts
         ]
         self.layer.show_prices(
             labels,
@@ -218,20 +242,31 @@ class RunicRemnant(Tool):
             height=SPACING * tile / self._ratio,
         )
 
+    def _own_prices(self) -> dict[str, OwnPrice]:
+        """The player's prices, by combination."""
+        return {price.combination: price for price in self.context.config.own_prices}
 
-def _label(price: Price, middle: float, worth: Worth) -> PriceLabel:
-    """A label with ``price`` in the currency that suits it."""
-    amount, currency = price_amounts(price, {PriceUnit.ADAPTIVE})[0]
-    picture = game_data.picture(CURRENCY_ITEMS[currency])
-    assert picture is not None, "poetk ships the pictures of currencies"
-    return PriceLabel(format_amount(amount), picture, middle, worth)
+    def _amount(
+        self, runeshape: game_data.Runeshape, own: OwnPrice | None
+    ) -> _Amount | None:
+        """What ``runeshape`` is worth: ``own``, the player's, else poe.ninja's."""
+        prices = self.context.prices
+        if own is not None:
+            return _Amount(own.amount, own.currency, in_divines(own, prices))
+        price = reward_price(runeshape, prices)
+        if price is None:
+            return None
+        amount, currency = price_amounts(price, {PriceUnit.ADAPTIVE})[0]
+        return _Amount(amount, currency, price.divines)
 
 
-def _worth(price: Price, best: float) -> Worth:
-    """How ``price`` compares with the highest that shows, ``best`` divines."""
-    if price.divines >= best:
+def _worth(divines: float | None, best: float) -> Worth:
+    """How ``divines`` compares with the highest price that shows, ``best``."""
+    if divines is None:
+        return Worth.FAIR
+    if divines >= best:
         return Worth.BEST
-    if price.divines < LOW_SHARE * best:
+    if divines < LOW_SHARE * best:
         return Worth.LOW
     return Worth.FAIR
 
