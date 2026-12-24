@@ -93,15 +93,18 @@ class PriceTab(QFrame):
         self.setStyleSheet(self._style_sheet(theme.current()))
 
     def _style_sheet(self, current: theme.Theme) -> str:
+        # The highest price is on a tab filled in the accent, to stand out.
+        best = self._worth is Worth.BEST
         color = {
-            Worth.BEST: current.accent,
+            Worth.BEST: current.background,
             Worth.FAIR: current.text,
             Worth.LOW: current.dim,
         }[self._worth]
-        border = current.accent if self._worth is Worth.BEST else current.dim
+        fill = current.accent if best else theme.translucent(current.background, 230)
+        border = current.accent if best else current.dim
         radius = round(self._height * 0.15)
         return (
-            f"PriceTab {{ background: {theme.translucent(current.background, 230)};"
+            f"PriceTab {{ background: {fill};"
             f" border: 1px solid {border}; border-left: none;"
             f" border-top-right-radius: {radius}px;"
             f" border-bottom-right-radius: {radius}px; }}"

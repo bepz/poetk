@@ -13,9 +13,9 @@ Runeshape Combinations
 [rune][rune][rune]                  2x Runic Alloy |[ 1 (divine orb)]
 ```
 
-The highest price that shows is gold, and prices below a quarter of it are
-dim, so the combination worth making stands out. The tabs grow and shrink
-with the game's interface.
+The highest price that shows is on a gold tab, and prices below a quarter of
+it are dim, so the combination worth making stands out. The tabs are as high
+as the book's rows.
 
 Enable it with its switch in the list of pages in the options. It has no
 panel: the prices show over the game, in passive and interactive mode, while
