@@ -4,6 +4,46 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.15.0 (2026-12-24)
+
+> [!WARNING]
+> This release has 2 breaking changes. Read what to do about them before you update.
+
+### Breaking changes
+
+- **Options: Turn custom hotkeys into text hotkeys**\
+Saved custom hotkeys that ran a tool's action or opened a menu are dropped. Set the tool's hotkey in its group, or the menu's hotkey on the Menus page, instead.
+
+- **Tools: Drop the hotkeys that only repeat a button**\
+Keys set for these hotkeys do nothing anymore, and menu items that used them are grayed out. Remove those items from your menus.
+
+### Features
+
+- **Game Data:** Add the runeshape combinations and their rune pictures
+- **Options:** Turn custom hotkeys into text hotkeys *(breaking)*
+- **Options:** Hide the hotkeys of tools that are switched off
+- **Options:** Let tools bring their own option editors
+- **Options:** Let option editors be a section of their own
+- **Prices:** Share poe.ninja's prices between the tools
+- **Prices:** Offer the amounts of a price with their currencies
+- **Runic Remnant:** Add the runic remnant calculator
+- **Runic Remnant:** Show prices on steady tabs at the book's edge
+- **Runic Remnant:** Let players set their own prices of combinations
+- **Runic Remnant:** Rename the tool to Runic Remnant Checker
+- **Runic Remnant:** Edit custom values in a table
+- **Timer:** Let tools change how long a timer waits
+- **Tool:** Let tools read the screen with grab_screen
+- **Tools:** Drop the hotkeys that only repeat a button *(breaking)*
+
+### Fixes
+
+- **Options:** Fit the list of pages to the longest name
+- **Runic Remnant:** Try other sizes when the book shows no combination
+
+### Performance
+
+- **Runic Remnant:** Read only where the book's runes are once found
+
 ## 0.14.1 (2026-12-22)
 
 <details>
