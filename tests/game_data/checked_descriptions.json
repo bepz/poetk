@@ -212,6 +212,8 @@
   "Metadata/Items/Currency/CurrencyPerfectEssenceCritical": "Removes a random modifier and augments a Rare item with a new guaranteed modifier",
   "Metadata/Items/Currency/CurrencyCorruptedEssenceAbyss": "Removes a random modifier and augments a Rare item with a new guaranteed modifier",
   "Metadata/Items/Currency/CurrencyCorruptedEssenceBreach": "Removes a random modifier and augments a Rare item with a\nnew guaranteed Fractured Crafted modifier",
+  "Metadata/Items/Currency/CurrencyConquerorsSanguarEssence": "Removes a random modifier and augments a Rare Caster Weapon with a\nnew guaranteed modifier",
+  "Metadata/Items/Currency/CurrencyConquerorsBloodboundEssence": "Removes a random modifier and augments a Rare Martial Weapon with a\nnew guaranteed modifier",
   "Metadata/Items/Currency/CurrencyLesserEssenceFireResist": "Upgrades a Magic item to a Rare item, adding a guaranteed modifier",
   "Metadata/Items/Currency/CurrencyEssenceFireResist": "Upgrades a Magic item to a Rare item, adding a guaranteed modifier",
   "Metadata/Items/Currency/CurrencyGreaterEssenceFireResist": "Upgrades a Magic item to a Rare item, adding a guaranteed modifier",
