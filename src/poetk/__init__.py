@@ -27,7 +27,14 @@ from poetk.file_watcher import FileWatcher
 from poetk.hotkeys import Hotkey, HotkeyError
 from poetk.keyboard import hold_keys, press_keys
 from poetk.leagues import League, LeagueId, LeagueList, LeaguePicker, bundled_leagues
-from poetk.options import Group, PercentSlider, Placeholder
+from poetk.options import (
+    Editor,
+    EditorContext,
+    Group,
+    OptionEditor,
+    PercentSlider,
+    Placeholder,
+)
 from poetk.overlay import OverlayMode
 from poetk.panel import Panel
 from poetk.prices import (
@@ -67,6 +74,8 @@ __all__ = [
     "CharacterSlain",
     "ChatChannel",
     "ChatMessage",
+    "Editor",
+    "EditorContext",
     "FileWatcher",
     "GameFocusChanged",
     "Group",
@@ -82,6 +91,7 @@ __all__ = [
     "LogLine",
     "MarkdownView",
     "NoConfig",
+    "OptionEditor",
     "OverlayMode",
     "Panel",
     "PercentSlider",

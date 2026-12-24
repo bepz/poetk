@@ -2,7 +2,15 @@
 
 The options give each field of a tool's options model an editor that fits
 its type. poetk's own option types, like `ZoneId` and `Hotkey`, bring their
-editor in their metadata, as an `OptionEditor`.
+editor in their metadata, as an `OptionEditor`. A tool's own types can bring
+one too, for options the options don't know how to edit::
+
+    class TagsEditor(OptionEditor):
+        def create(self, current, optional, context):
+            field = QLineEdit(", ".join(current))
+            return Editor(field, lambda: field.text().split(", "))
+
+    tags: Annotated[list[str], TagsEditor()] = []
 
 An empty text or path field shows in gray what it stands for: the field's
 default, or for an optional field, what its `Placeholder` says::

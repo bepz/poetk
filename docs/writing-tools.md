@@ -146,6 +146,25 @@ The user chooses the league they play in once, in poetk's general options, and
 [`self.context.league`](#the-league) has it, so a tool needs no option for it.
 `LeagueId` is for options that mean another league, such as one to compare with.
 
+For a type that the options don't know, give the field an editor of your
+own: an `OptionEditor`, whose `create` returns an `Editor`, a widget with a
+function that reads the value the user set. The options call that function
+when the user applies them, and validate what it returns like the rest:
+
+```python
+from poetk import Editor, OptionEditor
+
+
+class TagsEditor(OptionEditor):
+    def create(self, current, optional, context):
+        field = QLineEdit(", ".join(current))
+        return Editor(field, lambda: [tag for tag in field.text().split(", ") if tag])
+
+
+class LootConfig(BaseModel):
+    tags: Annotated[list[str], TagsEditor()] = []
+```
+
 Options are optional: a tool that needs none skips this step.
 
 ## 3. Write the tool

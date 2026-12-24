@@ -5,3 +5,6 @@
       members:
         - Placeholder
         - Group
+        - OptionEditor
+        - Editor
+        - EditorContext
