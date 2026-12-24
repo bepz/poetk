@@ -165,6 +165,21 @@ class LootConfig(BaseModel):
     tags: Annotated[list[str], TagsEditor()] = []
 ```
 
+An editor for a list, like a table of entries, can be a section of its own:
+with `section = True`, the option's title is a heading, like a group's, with
+an info icon beside it that shows its description, and the editor takes the
+whole width. Buttons in the editor's `buttons` show at the right of the
+heading, such as one that adds an entry. Sections come after the groups.
+
+```python
+class BookmarksEditor(OptionEditor):
+    section = True
+
+    def create(self, current, optional, context):
+        table = BookmarksTable(current)
+        return Editor(table, lambda: table.values, buttons=[table.add_button])
+```
+
 Options are optional: a tool that needs none skips this step.
 
 ## 3. Write the tool

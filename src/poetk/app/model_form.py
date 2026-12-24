@@ -4,7 +4,9 @@ Each field gets an editor that matches its type. The field's ``title`` is the
 label, its ``description`` the tooltip, and ``ge``/``le`` constraints limit
 number inputs. Option types can bring their own editor, see
 `poetk.options`. Fields with a group, like hotkeys or those marked with
-`Group`, are listed last, under the group's heading. An `Enum` is a drop-down
+`Group`, are listed last, under the group's heading, and after them the
+fields whose editor makes them a section of their own, whose description is
+the tooltip of an info icon beside their heading. An `Enum` is a drop-down
 list, a set of an `Enum` a checkbox per member. Fields of unsupported types
 are shown read-only.
 
@@ -13,7 +15,7 @@ that: the field's default, or `None` for an optional field, whose
 `Placeholder` can say what `None` means.
 """
 
-from collections.abc import Callable, Mapping, Set
+from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import replace
 from enum import Enum
 from pathlib import Path
@@ -21,6 +23,7 @@ from typing import Any, get_args, get_origin
 
 from pydantic import BaseModel
 from pydantic.fields import FieldInfo
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -47,6 +50,10 @@ from poetk.options import (
     unwrap_optional,
 )
 
+INFO_ICON = Path(__file__).parent.parent / "icons" / "info.svg"
+"""Shows the description of a section as its tooltip."""
+
+_INFO_SIZE = QSize(14, 14)
 _INT_LIMIT = 2**31 - 1
 _FLOAT_LIMIT = 1e9
 
@@ -80,8 +87,13 @@ class ModelForm(QWidget):
         self._layout.setContentsMargins(0, 0, 0, 0)
         self._editors: dict[str, Editor] = {}
         groups: dict[str | None, list[str]] = {None: []}
+        sections: list[str] = []
         for name, field in model.model_fields.items():
-            if name not in exclude:
+            if name in exclude:
+                continue
+            if (custom := option_editor(field)) is not None and custom.section:
+                sections.append(name)
+            else:
                 groups.setdefault(option_group(field), []).append(name)
         for group, names in groups.items():
             if group is not None:
@@ -89,6 +101,8 @@ class ModelForm(QWidget):
             for name in names:
                 field = model.model_fields[name]
                 self._add_row(name, field, getattr(value, name))
+        for name in sections:
+            self._add_section(name, model.model_fields[name], getattr(value, name))
 
     def _add_row(self, name: str, field: FieldInfo, current: Any) -> None:
         editor = create_editor(
@@ -100,14 +114,38 @@ class ModelForm(QWidget):
         self._layout.addRow(label, editor.widget)
         self._editors[name] = editor
 
-    def _add_heading(self, text: str) -> None:
+    def _add_section(self, name: str, field: FieldInfo, current: Any) -> None:
+        editor = create_editor(field, current, self._context)
+        self._add_heading(
+            field_title(name, field), editor.buttons, hint=field.description
+        )
+        self._layout.addRow(editor.widget)
+        self._editors[name] = editor
+
+    def _add_heading(
+        self, text: str, buttons: Sequence[QWidget] = (), hint: str | None = None
+    ) -> None:
+        """Add a line and ``text`` as a heading, with ``buttons`` at its right.
+
+        ``hint`` shows as the tooltip of an info icon beside the heading.
+        """
         line = QFrame()
         line.setFrameShape(QFrame.Shape.HLine)
         theme.style(line, _separator_style)
         heading = QLabel(text)
         theme.style_heading(heading)
         self._layout.addRow(line)
-        self._layout.addRow(heading)
+        if not buttons and not hint:
+            self._layout.addRow(heading)
+            return
+        row = QHBoxLayout()
+        row.addWidget(heading)
+        if hint:
+            row.addWidget(_info_icon(hint))
+        row.addStretch()
+        for button in buttons:
+            row.addWidget(button)
+        self._layout.addRow(row)
 
     def editor(self, name: str) -> Editor:
         """The editor of the field ``name``."""
@@ -128,6 +166,17 @@ class ModelForm(QWidget):
     def values(self) -> dict[str, Any]:
         """The current values of all editors, by field name."""
         return {name: editor.value() for name, editor in self._editors.items()}
+
+
+def _info_icon(hint: str) -> QLabel:
+    """An info icon that shows ``hint`` as its tooltip."""
+    icon = QLabel()
+    icon.setToolTip(hint)
+    icon.setCursor(Qt.CursorShape.WhatsThisCursor)
+    theme.follow(
+        icon, lambda _colors: icon.setPixmap(theme.icon(INFO_ICON).pixmap(_INFO_SIZE))
+    )
+    return icon
 
 
 def _separator_style(colors: theme.Theme) -> str:

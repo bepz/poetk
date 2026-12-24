@@ -19,7 +19,7 @@ default, or for an optional field, what its `Placeholder` says::
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from types import NoneType, UnionType
@@ -37,6 +37,10 @@ class Editor:
     widget: QWidget
     value: Callable[[], Any]
     """Returns the option's value as the user set it."""
+    buttons: Sequence[QWidget] = ()
+    """Shown at the right of the option's heading, for an option that is a
+    section of its own, see `OptionEditor.section`, such as one that adds
+    an entry to a list."""
 
 
 @dataclass(frozen=True)
@@ -95,6 +99,12 @@ class OptionEditor(ABC):
     group: str | None = None
     """Options with a group are listed after the others, under the group's
     name as a heading, e.g. *Hotkeys*."""
+
+    section: bool = False
+    """Whether the option is a section of its own, e.g. for a list: its title
+    is a heading, with an info icon whose tooltip is its description and the
+    editor's `Editor.buttons` at its right, and its editor takes the whole
+    width. Sections come last, after the groups."""
 
     @abstractmethod
     def create(self, current: Any, optional: bool, context: EditorContext) -> Editor:
