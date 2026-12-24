@@ -117,6 +117,18 @@ def test_runeshapes_that_make_no_item_say_what_they_make() -> None:
     assert random.description == "5x Random Currency"
 
 
+def test_runeshapes_that_make_traded_items_make_no_gem_of_a_level() -> None:
+    traded = game_data.traded_items()
+    makes_traded = [
+        shape
+        for shape in game_data.runeshapes().values()
+        if shape.reward is not None and shape.reward.id in traded
+    ]
+
+    assert makes_traded
+    assert all(shape.gem_level is None for shape in makes_traded)
+
+
 def test_every_rune_of_a_runeshape_has_a_picture_on_the_tile() -> None:
     pictures = game_data.runeshape_pictures()
     runes = {rune for shape in game_data.runeshapes().values() for rune in shape.runes}
