@@ -49,7 +49,7 @@ panel covers.
 - Rewards that aren't one item, like *5x Random Currency*, have no price, nor
   have gems of a set level, like a level 20 *Detonate Living*, which
   aren't traded on the exchange. Neither have items that poe.ninja has no
-  price of. Set [your own prices](#your-prices) for them.
+  price of. Set [custom values](#custom-values) for them.
 
 The prices are of the **League** in poetk's [general
 options](../using-poetk.md#options). They load from poe.ninja the first time
@@ -57,14 +57,15 @@ the tool sees the book, and again once they are an hour old. poetk shares
 them with the other tools, like [Economy](economy.md), so poe.ninja gets no
 more requests for them.
 
-## Your prices
+## Custom values
 
-On the tool's page in the options, **Your prices** sets what combinations are
-worth to you, such as a unique item, which poe.ninja doesn't price. Click
-**Add price**, then type any part of the combination's name, like *boots*,
-and choose it from the list. Set the amount and the currency: divine,
-exalted or chaos orbs.
+On the tool's page in the options, **Custom values** sets what combinations
+are worth to you, such as a unique item, which poe.ninja doesn't price. Click
+**+** beside the heading, type any part of the combination's name, like
+*boots*, and choose it from the list. Then set the value and its currency:
+divine, exalted or chaos orbs. You can change a value in the table at any
+time, and delete it with its bin.
 
-Your price shows instead of poe.ninja's, in the currency you chose, also for
-combinations that poe.ninja prices. To tell which price is highest, the tool
-counts yours in divine orbs at poe.ninja's rates.
+A custom value shows instead of poe.ninja's price, in the currency you chose,
+also for combinations that poe.ninja prices. To tell which price is highest,
+the tool counts custom values in divine orbs at poe.ninja's rates.

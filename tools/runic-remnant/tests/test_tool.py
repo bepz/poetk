@@ -5,12 +5,12 @@ from pathlib import Path
 import pytest
 from poetk_runic_remnant import tool as runic_remnant_tool
 from poetk_runic_remnant.book import SPACING, TILE_PIXELS, BookReader, Picture, Row
-from poetk_runic_remnant.labels import Worth
-from poetk_runic_remnant.own_prices import (
-    OwnPrice,
+from poetk_runic_remnant.custom_values import (
+    CustomValue,
     RunicRemnantConfig,
     currency_picture,
 )
+from poetk_runic_remnant.labels import Worth
 from poetk_runic_remnant.tool import LABEL_LEFT, SCREEN_HEIGHT, RunicRemnant
 from PySide6.QtGui import QImage
 from pytestqt.qtbot import QtBot
@@ -107,12 +107,16 @@ def combination(runes: tuple[str, ...]) -> str:
     return next(runeshape.id for runeshape in runeshapes if runeshape.runes == runes)
 
 
-def own_prices(*prices: tuple[tuple[str, ...], float, PriceUnit]) -> RunicRemnantConfig:
-    """Options with the player's ``prices``: runes, amount and currency each."""
+def custom_values(
+    *values: tuple[tuple[str, ...], float, PriceUnit],
+) -> RunicRemnantConfig:
+    """Options with the player's custom ``values``: runes, amount and currency each."""
     return RunicRemnantConfig(
-        own_prices=[
-            OwnPrice(combination=combination(runes), amount=amount, currency=currency)
-            for runes, amount, currency in prices
+        custom_values=[
+            CustomValue(
+                combination=combination(runes), amount=amount, currency=currency
+            )
+            for runes, amount, currency in values
         ]
     )
 
@@ -365,27 +369,27 @@ def test_loads_no_prices_for_combinations_without_items(
     assert texts(tool) == []
 
 
-def test_shows_your_price_of_a_combination_that_poe_ninja_doesnt_price(
+def test_shows_your_custom_value_of_a_combination_that_poe_ninja_doesnt_price(
     tester: ToolTester[RunicRemnant],
     ninja: FakeNinja,
     paint: PaintBook,
     qtbot: QtBot,
 ) -> None:
-    tester.config = own_prices((RANDOM_CURRENCY, 3, PriceUnit.CHAOS))
+    tester.config = custom_values((RANDOM_CURRENCY, 3, PriceUnit.CHAOS))
     tester.screen = screen(paint([RANDOM_CURRENCY], tile=TILE))
     tool = tester.start()
 
     wait_for_prices(qtbot, tool, ["3"])
     (label,) = tool.layer.labels
     assert label.currency == currency_picture(PriceUnit.CHAOS)
-    # Its price is compared with poe.ninja's in divine orbs.
+    # It's compared with poe.ninja's prices in divine orbs.
     qtbot.waitUntil(lambda: ninja.loads == 1)
 
 
-def test_your_price_shows_instead_of_poe_ninjas(
+def test_your_custom_value_shows_instead_of_poe_ninjas_price(
     tester: ToolTester[RunicRemnant], paint: PaintBook, qtbot: QtBot
 ) -> None:
-    tester.config = own_prices((ALCHEMY, 2, PriceUnit.DIVINE))
+    tester.config = custom_values((ALCHEMY, 2, PriceUnit.DIVINE))
     tester.screen = screen(paint([ALCHEMY, ARMOURERS_SCRAP], tile=TILE))
     tool = tester.start()
 
@@ -397,11 +401,11 @@ def test_your_price_shows_instead_of_poe_ninjas(
     ]
 
 
-def test_compares_your_prices_with_poe_ninjas_in_divine_orbs(
+def test_compares_your_custom_values_with_poe_ninjas_prices_in_divine_orbs(
     tester: ToolTester[RunicRemnant], paint: PaintBook, qtbot: QtBot
 ) -> None:
     # 3 exalted orbs at 0.004 divines each are worth more than the alchemy orb.
-    tester.config = own_prices((RANDOM_CURRENCY, 3, PriceUnit.EXALTED))
+    tester.config = custom_values((RANDOM_CURRENCY, 3, PriceUnit.EXALTED))
     tester.screen = screen(paint([RANDOM_CURRENCY, ALCHEMY], tile=TILE))
     tool = tester.start()
     wait_for_prices(qtbot, tool, ["3", "1"])
@@ -411,13 +415,13 @@ def test_compares_your_prices_with_poe_ninjas_in_divine_orbs(
     )
 
 
-def test_shows_your_prices_as_soon_as_you_change_them(
+def test_shows_your_custom_values_as_soon_as_you_change_them(
     tester: ToolTester[RunicRemnant], paint: PaintBook, qtbot: QtBot
 ) -> None:
     tester.screen = screen(paint([ALCHEMY], tile=TILE))
     tool = tester.start()
     wait_for_prices(qtbot, tool, ["1"])
 
-    tester.config = own_prices((ALCHEMY, 5, PriceUnit.EXALTED))
+    tester.config = custom_values((ALCHEMY, 5, PriceUnit.EXALTED))
 
     assert texts(tool) == ["5"]

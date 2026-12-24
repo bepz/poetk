@@ -11,13 +11,13 @@ from PySide6.QtGui import QImage
 from poetk import PriceUnit, Tool, format_amount, game_data, price_amounts
 from poetk_runic_remnant.book import SPACING, TILE_PIXELS, BookReader, Picture, Row
 from poetk_runic_remnant.combinations import Combinations, reward_price
-from poetk_runic_remnant.labels import PriceLabel, PriceLabels, Worth
-from poetk_runic_remnant.own_prices import (
-    OwnPrice,
+from poetk_runic_remnant.custom_values import (
+    CustomValue,
     RunicRemnantConfig,
     currency_picture,
     in_divines,
 )
+from poetk_runic_remnant.labels import PriceLabel, PriceLabels, Worth
 
 ICON = Path(__file__).with_name("icons") / "runic-remnant.svg"
 
@@ -78,7 +78,7 @@ class RunicRemnant(Tool[RunicRemnantConfig]):
     background. It finds the combinations by the pictures of their runes,
     also when the player scrolls the list, and prices their rewards with
     poe.ninja's prices of the league that the player plays in, unless the
-    player set a price of their own.
+    player set a custom value.
     """
 
     name = "Runic Remnant Checker"
@@ -192,10 +192,10 @@ class RunicRemnant(Tool[RunicRemnantConfig]):
             self._layout = (scale, median(row.left for row in rows))
             self._read_timer.seconds = OPEN_READ_SECONDS
         self._rows = self._steady(known, self._layout[0] * TILE_PIXELS)
-        # Prices of their own are compared with others in divine orbs.
-        own = self._own_prices()
+        # Custom values are compared with poe.ninja's prices in divine orbs.
+        custom = self._custom_values()
         if any(
-            runeshape.reward is not None or runeshape.id in own
+            runeshape.reward is not None or runeshape.id in custom
             for _top, runeshape in self._rows
         ):
             self.context.prices.update()
@@ -215,11 +215,11 @@ class RunicRemnant(Tool[RunicRemnantConfig]):
         return steady
 
     def _show_prices(self) -> None:
-        own = self._own_prices()
+        custom = self._custom_values()
         amounts = [
             (top, amount)
             for top, runeshape in self._rows
-            if (amount := self._amount(runeshape, own.get(runeshape.id))) is not None
+            if (amount := self._amount(runeshape, custom.get(runeshape.id))) is not None
         ]
         if self._layout is None or not amounts:
             self.layer.clear()
@@ -242,17 +242,18 @@ class RunicRemnant(Tool[RunicRemnantConfig]):
             height=SPACING * tile / self._ratio,
         )
 
-    def _own_prices(self) -> dict[str, OwnPrice]:
-        """The player's prices, by combination."""
-        return {price.combination: price for price in self.context.config.own_prices}
+    def _custom_values(self) -> dict[str, CustomValue]:
+        """The player's custom values, by combination."""
+        values = self.context.config.custom_values
+        return {value.combination: value for value in values}
 
     def _amount(
-        self, runeshape: game_data.Runeshape, own: OwnPrice | None
+        self, runeshape: game_data.Runeshape, custom: CustomValue | None
     ) -> _Amount | None:
-        """What ``runeshape`` is worth: ``own``, the player's, else poe.ninja's."""
+        """What ``runeshape`` is worth: ``custom``, the player's, else poe.ninja's."""
         prices = self.context.prices
-        if own is not None:
-            return _Amount(own.amount, own.currency, in_divines(own, prices))
+        if custom is not None:
+            return _Amount(custom.amount, custom.currency, in_divines(custom, prices))
         price = reward_price(runeshape, prices)
         if price is None:
             return None
