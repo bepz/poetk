@@ -503,7 +503,7 @@ wheels = [
 
 [[package]]
 name = "poetk"
-version = "0.16.0"
+version = "0.16.1"
 source = { editable = "." }
 dependencies = [
     { name = "pydantic" },
@@ -560,7 +560,7 @@ dev = [
 
 [[package]]
 name = "poetk-campaign-guide"
-version = "0.16.0"
+version = "0.16.1"
 source = { editable = "tools/campaign-guide" }
 dependencies = [
     { name = "poetk" },
@@ -575,7 +575,7 @@ requires-dist = [
 
 [[package]]
 name = "poetk-craft-assist"
-version = "0.16.0"
+version = "0.16.1"
 source = { editable = "tools/craft-assist" }
 dependencies = [
     { name = "poetk" },
@@ -590,7 +590,7 @@ requires-dist = [
 
 [[package]]
 name = "poetk-economy"
-version = "0.16.0"
+version = "0.16.1"
 source = { editable = "tools/economy" }
 dependencies = [
     { name = "poetk" },
@@ -605,7 +605,7 @@ requires-dist = [
 
 [[package]]
 name = "poetk-notes"
-version = "0.16.0"
+version = "0.16.1"
 source = { editable = "tools/notes" }
 dependencies = [
     { name = "poetk" },
@@ -620,7 +620,7 @@ requires-dist = [
 
 [[package]]
 name = "poetk-runic-remnant"
-version = "0.16.0"
+version = "0.16.1"
 source = { editable = "tools/runic-remnant" }
 dependencies = [
     { name = "numpy" },
@@ -637,7 +637,7 @@ requires-dist = [
 
 [[package]]
 name = "poetk-session-stats"
-version = "0.16.0"
+version = "0.16.1"
 source = { editable = "tools/session-stats" }
 dependencies = [
     { name = "poetk" },
@@ -652,7 +652,7 @@ requires-dist = [
 
 [[package]]
 name = "poetk-speedrun-timer"
-version = "0.16.0"
+version = "0.16.1"
 source = { editable = "tools/speedrun-timer" }
 dependencies = [
     { name = "poetk" },

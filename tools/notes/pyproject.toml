@@ -1,6 +1,6 @@
 [project]
 name = "poetk-notes"
-version = "0.16.0"
+version = "0.16.1"
 description = "Notes for poetk: Markdown notes on the overlay"
 readme = "README.md"
 authors = [

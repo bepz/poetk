@@ -4,6 +4,12 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.16.1 (2026-12-24)
+
+### Fixes
+
+- **Game Data:** Give 3x greater exalted orb no gem level
+
 ## 0.16.0 (2026-12-24)
 
 ### Features
