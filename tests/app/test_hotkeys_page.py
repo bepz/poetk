@@ -3,10 +3,11 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel, Field
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QImage, QKeySequence
 from PySide6.QtWidgets import QKeySequenceEdit, QLabel, QLineEdit, QWidget
 from pytestqt.qtbot import QtBot
 
+from poetk import theme
 from poetk.app.hotkeys_page import (
     MIN_LABEL_WIDTH,
     TEXT_GROUP,
@@ -157,6 +158,25 @@ def test_keys_fold_a_group_too(qtbot: QtBot, page: HotkeysPage, key: Qt.Key) -> 
     assert not page.is_folded("timer")
     qtbot.keyClick(timer, key)
     assert page.is_folded("timer")
+
+
+def icons(page: HotkeysPage) -> list[QImage]:
+    """The icons on the page: the chevrons of the three groups and two icons."""
+    return [
+        label.pixmap().toImage()
+        for label in page.findChildren(QLabel)
+        if not label.pixmap().isNull()
+    ]
+
+
+def test_icons_follow_the_theme(page: HotkeysPage) -> None:
+    before = icons(page)
+
+    theme._set_current(theme.THEMES[theme.ThemeName.AZURE])
+
+    after = icons(page)
+    assert len(after) == len(before) == 5
+    assert all(new != old for new, old in zip(after, before, strict=True))
 
 
 def test_folded_group_sums_up_its_hotkeys(page: HotkeysPage) -> None:

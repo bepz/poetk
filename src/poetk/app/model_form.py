@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import theme
+from poetk.app.icon_label import IconLabel
 from poetk.options import (
     Editor,
     EditorContext,
@@ -170,12 +171,9 @@ class ModelForm(QWidget):
 
 def _info_icon(hint: str) -> QLabel:
     """An info icon that shows ``hint`` as its tooltip."""
-    icon = QLabel()
+    icon = IconLabel(INFO_ICON, _INFO_SIZE)
     icon.setToolTip(hint)
     icon.setCursor(Qt.CursorShape.WhatsThisCursor)
-    theme.follow(
-        icon, lambda _colors: icon.setPixmap(theme.icon(INFO_ICON).pixmap(_INFO_SIZE))
-    )
     return icon
 
 

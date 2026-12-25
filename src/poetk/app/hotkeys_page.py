@@ -18,11 +18,11 @@ from PySide6.QtWidgets import (
 
 from poetk import theme
 from poetk.app.clickable import Clickable
+from poetk.app.icon_label import IconLabel
 from poetk.app.menus.text_hotkeys_editor import LABEL_GAP, TextHotkeysEditor
 from poetk.app.model_form import create_editor
 from poetk.hotkeys import HotkeyEditor
 from poetk.options import Editor, EditorContext, field_title, option_editor
-from poetk.theme import ICON_SIZE
 
 TEXT_HEADING = "Text hotkeys"
 TEXT_GROUP = "poetk.text"
@@ -76,7 +76,7 @@ class _Heading(Clickable):
         super().__init__()
         self.setObjectName("groupHeading")
         self.setToolTip("Click to fold or unfold")
-        self._chevron = QLabel()
+        self._chevron = IconLabel()
         self.text = QLabel(title)
         theme.style_heading(self.text)
         self.summary = QLabel()
@@ -85,17 +85,14 @@ class _Heading(Clickable):
         row.setContentsMargins(0, 8, 0, 0)
         row.addWidget(self._chevron)
         if icon is not None:
-            picture = QLabel()
-            picture.setPixmap(theme.icon(icon).pixmap(ICON_SIZE))
-            row.addWidget(picture)
+            row.addWidget(IconLabel(icon))
         row.addWidget(self.text, stretch=1)
         row.addWidget(self.summary)
         self.show_folded(False, "")
 
     def show_folded(self, folded: bool, summary: str) -> None:
         """Show whether the group is folded, and then ``summary``."""
-        chevron = _FOLDED_ICON if folded else _UNFOLDED_ICON
-        self._chevron.setPixmap(theme.icon(chevron).pixmap(ICON_SIZE))
+        self._chevron.icon = _FOLDED_ICON if folded else _UNFOLDED_ICON
         self.summary.setText(summary)
         self.summary.setVisible(folded)
 

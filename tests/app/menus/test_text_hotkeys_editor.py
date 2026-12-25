@@ -6,6 +6,7 @@ from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QComboBox, QLineEdit
 from pytestqt.qtbot import QtBot
 
+from poetk import theme
 from poetk.app.menus.config import (
     ChatCommand,
     PasteText,
@@ -73,6 +74,15 @@ def test_unedited_hotkeys_stay_the_same(editor: TextHotkeysEditor) -> None:
 def test_rows_show_what_the_hotkeys_do(editor: TextHotkeysEditor) -> None:
     assert titles(editor) == ["/hideout", "Maps"]
     assert editor.current is None
+
+
+def test_the_icons_of_the_rows_follow_the_theme(editor: TextHotkeysEditor) -> None:
+    before = [hotkey.icon.pixmap().toImage() for hotkey in editor.editors]
+
+    theme._set_current(theme.THEMES[theme.ThemeName.AZURE])
+
+    after = [hotkey.icon.pixmap().toImage() for hotkey in editor.editors]
+    assert all(new != old for new, old in zip(after, before, strict=True))
 
 
 def test_clicking_a_row_opens_its_fields_and_closes_the_others(

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from poetk import theme
 from poetk.app.clickable import Clickable
+from poetk.app.icon_label import IconLabel
 from poetk.app.menus.config import MenuItem, TextHotkey
 from poetk.app.menus.item_fields import EMPTY, ICONS, TEXT_KINDS, ItemFields, look_of
 from poetk.hotkeys import HotkeyEditor
@@ -86,7 +87,7 @@ class TextHotkeyEditor(QWidget):
         self.row = Clickable()
         self.row.setToolTip("Click to edit what it does")
         self.row.clicked.connect(self.edit_requested)
-        self._icon = QLabel()
+        self.icon = IconLabel()
         self.text = QLabel()
         self.text.setWordWrap(True)
         theme.style(
@@ -95,7 +96,7 @@ class TextHotkeyEditor(QWidget):
         )
         title = QHBoxLayout(self.row)
         title.setContentsMargins(0, 0, 0, 0)
-        title.addWidget(self._icon)
+        title.addWidget(self.icon)
         title.addWidget(self.text, stretch=1)
 
         self.fields = ItemFields([], TEXT_KINDS)
@@ -187,8 +188,8 @@ class TextHotkeyEditor(QWidget):
         """Show what the hotkey does in its row."""
         item = self.fields.item
         icon, hint = look_of(item.action)
-        self._icon.setPixmap(theme.icon(icon).pixmap(ICON_SIZE))
-        self._icon.setToolTip(hint)
+        self.icon.icon = icon
+        self.icon.setToolTip(hint)
         self.text.setText(item.title({}) or EMPTY)
 
     def show_problem(self, text: str) -> None:
