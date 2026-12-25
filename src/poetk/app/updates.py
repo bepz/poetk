@@ -572,7 +572,11 @@ def _screen_style(colors: Theme) -> str:
     return f"""
 QFrame#updateScreen {{ background-color: {translucent(colors.background, 220)}; }}
 QLabel {{ color: {colors.text}; }}
-QLabel#heading {{ color: {accent}; font-size: 30px; font-weight: bold; }}
+QLabel#heading {{
+    color: {accent};
+    font-size: 30px;
+    font-weight: bold;
+}}
 QLabel#status {{ color: {colors.dim}; font-size: 15px; }}
 QLabel#caption {{ color: {colors.dim}; font-size: 11px; }}
 QLabel#hint {{ color: {colors.dim}; font-size: 12px; }}
@@ -581,10 +585,10 @@ QLabel#warning {{ color: {colors.error}; font-size: 13px; }}
 QFrame#notes {{
     background-color: rgba(0, 0, 0, 120);
     border: 1px solid {translucent(accent, 90)};
-    border-radius: 4px;
+    border-radius: 2px;
 }}
 QPushButton {{
-    border-radius: 4px;
+    border-radius: 2px;
     padding: 8px 22px;
     font-size: 15px;
 }}
@@ -613,9 +617,9 @@ QPushButton#skip:hover {{ color: {colors.text}; }}
 QProgressBar {{
     background-color: rgba(0, 0, 0, 160);
     border: 1px solid {translucent(accent, 100)};
-    border-radius: 5px;
+    border-radius: 2px;
 }}
-QProgressBar::chunk {{ background-color: {accent}; border-radius: 4px; }}
+QProgressBar::chunk {{ background-color: {accent}; border-radius: 1px; }}
 """
 
 

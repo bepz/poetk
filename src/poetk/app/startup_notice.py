@@ -249,7 +249,7 @@ def _card_style(colors: Theme) -> str:
 QFrame#notice {{
     background-color: {translucent(colors.background, 217)};
     border: 1px solid {translucent(colors.accent, 160)};
-    border-radius: 6px;
+    border-radius: 3px;
 }}
 QLabel {{ background: transparent; }}
 QLabel#title {{ color: {colors.accent}; }}
@@ -260,7 +260,7 @@ QLabel#key {{
     background-color: {translucent(colors.text, 22)};
     border: 1px solid {translucent(colors.accent, 130)};
     border-bottom-width: 2px;
-    border-radius: 3px;
+    border-radius: 2px;
     padding: 0 5px;
 }}
 QLabel#problem {{ color: {colors.error}; }}
