@@ -4,6 +4,21 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.17.0 (2026-12-25)
+
+### Features
+
+- **App:** Bring jetbrains mono instead of inter
+- **App:** Match the startup banner and update screen to the new look
+- **Overlay:** Give panels and the icon bar the look of an old tome
+- **Radial Menu:** Give the ring a gold rim and a medallion center
+- **Theme:** Use diamond checkboxes and warmer gold
+
+### Fixes
+
+- **App:** Redraw the icons of the hotkeys page when the theme changes
+- **Widgets:** Fit the marks of list items beside markdown text
+
 ## 0.16.1 (2026-12-24)
 
 ### Fixes

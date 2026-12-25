@@ -1,6 +1,6 @@
 [project]
 name = "poetk-runic-remnant"
-version = "0.16.1"
+version = "0.17.0"
 description = "Runic Remnant Checker for poetk: prices the runeshape combinations of the Runic Remnant"
 readme = "README.md"
 license = "MIT"
