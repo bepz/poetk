@@ -4,6 +4,12 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.18.0 (2026-12-25)
+
+### Features
+
+- **Game Data:** Add the mods that warping runes allow
+
 ## 0.17.0 (2026-12-25)
 
 ### Features
