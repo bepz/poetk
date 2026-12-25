@@ -5,7 +5,7 @@ from enum import Enum
 from typing import override
 
 from PySide6.QtCore import QEvent, QObject, QPoint, QRect, Qt, QTimer
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import QBoxLayout, QFrame, QPushButton, QWidget
 
 from poetk import theme
@@ -121,7 +121,8 @@ class _IconBar(QFrame):
 
     Its grip, before the options icon, moves it, and hovering it shows a
     menu past its far end that turns it or puts it back. The options icon
-    stays in place while buttons come and go.
+    stays in place while buttons come and go. A thin line strings the
+    buttons together.
     """
 
     def __init__(
@@ -168,6 +169,10 @@ class _IconBar(QFrame):
 
         self.menu = _IconBarMenu(overlay, self.turn, self.reset)
         self.menu.watch(self)
+        theme.follow(self, self._repaint)
+
+    def _repaint(self, colors: theme.Theme) -> None:
+        self.update()  # The line between the buttons, in the accent.
 
     @property
     def position(self) -> QPoint | None:
@@ -217,6 +222,18 @@ class _IconBar(QFrame):
             # without keeping the options icon in place.
             button.show()
         self.place()
+
+    @override
+    def paintEvent(self, event: QPaintEvent) -> None:
+        if not self._dock_buttons:
+            return
+        line = QColor(theme.current().accent)
+        line.setAlpha(128)
+        painter = QPainter(self)
+        painter.setPen(QPen(line, 1))
+        last = self._dock_buttons[-1].geometry().center()
+        painter.drawLine(self.options_button.geometry().center(), last)
+        painter.end()
 
     def options_icon_geometry(self) -> QRect:
         """Where the options icon is on the overlay."""

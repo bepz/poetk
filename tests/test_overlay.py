@@ -30,6 +30,7 @@ from poetk.overlay import (
     Size,
 )
 from poetk.overlay._menu import _PanelMenu
+from poetk.overlay._panel import _Emblem
 from poetk.overlay._style import _ICONS, _SCROLL_BAR_GAP, _SCROLL_BAR_WIDTH
 from poetk.radial_menu import RadialItem
 
@@ -151,7 +152,7 @@ class TestPanels:
 
         theme._set_current(azure)
 
-        assert theme.translucent(azure.accent, 160) in panel.frame.styleSheet()
+        assert azure.accent in panel.frame.styleSheet()
 
     def test_added_panels_are_listed_in_order(self, overlay: Overlay) -> None:
         first = overlay.add_panel("First")
@@ -200,6 +201,97 @@ class TestPanels:
         button.setEnabled(False)
 
         assert button.grab().toImage() != enabled
+
+
+class TestPanelLook:
+    @pytest.fixture
+    def panel(self, overlay: Overlay) -> OverlayPanel:
+        return overlay.add_panel("Area")
+
+    @staticmethod
+    def emblem(panel: OverlayPanel) -> _Emblem:
+        emblem = panel.frame.findChild(_Emblem)
+        assert emblem is not None
+        return emblem
+
+    def test_the_title_starts_with_the_panels_icon(self, panel: OverlayPanel) -> None:
+        diamond = self.emblem(panel).grab().toImage()
+
+        panel.icon = _ICONS / "gear.svg"
+
+        assert self.emblem(panel).icon is not None
+        assert self.emblem(panel).grab().toImage() != diamond
+
+    def test_the_title_starts_with_a_diamond_without_an_icon(
+        self, panel: OverlayPanel
+    ) -> None:
+        panel.icon = _ICONS / "gear.svg"
+
+        panel.icon = None
+
+        assert self.emblem(panel).icon is None
+
+    def test_the_icon_sits_in_a_medallion_in_interactive_mode(
+        self, overlay: Overlay, panel: OverlayPanel
+    ) -> None:
+        passive = self.emblem(panel).grab().toImage()
+
+        overlay.mode = OverlayMode.INTERACTIVE
+
+        assert self.emblem(panel).interactive
+        assert self.emblem(panel).grab().toImage() != passive
+
+    @pytest.mark.parametrize("mode", list(OverlayMode))
+    def test_the_frame_is_the_same_on_both_sides(
+        self, overlay: Overlay, panel: OverlayPanel, mode: OverlayMode
+    ) -> None:
+        overlay.mode = mode
+        image = panel.frame.grab().toImage()
+
+        # The rows below the content show only the frame and its corner marks.
+        # Qt rounds the border's own corners a little unevenly, so they're
+        # left out.
+        corner = 4
+        width = image.width()
+        for y in range(image.height() - 5, image.height()):
+            row = [image.pixelColor(x, y) for x in range(corner, width - corner)]
+            assert row == row[::-1]
+
+    def test_the_title_is_in_the_middle_of_its_bar(self, panel: OverlayPanel) -> None:
+        panel.add_label("Clearfell")
+        panel._fit_size()
+
+        title = panel._title_row.geometry()
+        below_border = title.top() - 1
+        above_line = panel.frame._title_line_height() - (title.bottom() + 1)
+        assert below_border == above_line
+
+    def test_the_title_is_as_far_from_both_sides(self, panel: OverlayPanel) -> None:
+        panel.add_label("Clearfell")
+        panel._fit_size()
+
+        title = panel._title_row.geometry()
+        assert panel.frame.width() - 1 - title.right() == title.left()
+
+    def test_content_is_as_far_below_the_title_line_as_from_the_border(
+        self, panel: OverlayPanel
+    ) -> None:
+        label = panel.add_label("Clearfell")
+        panel._fit_size()
+
+        below_line = label.y() - (panel.frame._title_line_height() + 1)
+        inside_border = label.x() - 1
+        assert below_line == inside_border
+
+    def test_the_frame_fades_in_passive_mode(
+        self, overlay: Overlay, panel: OverlayPanel
+    ) -> None:
+        overlay.mode = OverlayMode.INTERACTIVE
+        interactive = panel.frame.grab().toImage()
+
+        overlay.mode = OverlayMode.PASSIVE
+
+        assert panel.frame.grab().toImage() != interactive
 
 
 class TestPanelBackground:

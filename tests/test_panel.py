@@ -83,6 +83,7 @@ def test_icon_shows_on_the_button_of_the_minimized_panel(
     panel: Panel, overlay: Overlay, tmp_path: Path
 ) -> None:
     icon = tmp_path / "icon.svg"
+    icon.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
 
     panel.icon = icon
 
