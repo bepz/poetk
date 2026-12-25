@@ -36,6 +36,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPaintEvent,
     QPen,
+    QRadialGradient,
 )
 from PySide6.QtWidgets import QWidget
 
@@ -73,8 +74,24 @@ def _slice_pen() -> QPen:
 def _slice_brush(hovered: bool) -> QBrush:
     colors = theme.current()
     if hovered:
-        return QBrush(_translucent(colors.accent, 80))
+        # Lit from the center outwards, towards the rim.
+        light = QRadialGradient(QPointF(0, 0), OUTER_RADIUS)
+        light.setColorAt(INNER_RADIUS / OUTER_RADIUS, _translucent(colors.accent, 40))
+        light.setColorAt(1, _translucent(colors.accent, 120))
+        return QBrush(light)
     return QBrush(_translucent(colors.background, 225))
+
+
+def _medallion_brush(hovered: bool) -> QBrush:
+    """The center's face, lit from above, and brighter under the mouse."""
+    colors = theme.current()
+    radius = INNER_RADIUS - 4
+    face = QRadialGradient(QPointF(0, -radius / 3), radius * 1.2)
+    face.setColorAt(
+        0, QColor(theme._mix(colors.background, colors.accent, 0.4 if hovered else 0.2))
+    )
+    face.setColorAt(1, QColor(theme._mix(colors.background, "#000000", 0.35)))
+    return QBrush(face)
 
 
 @dataclass(frozen=True)
@@ -314,6 +331,7 @@ class _RadialMenuWindow(QWidget):
         items = self.shown
         for index, item in enumerate(items):
             self._paint_slice(painter, index, item, len(items))
+        self._paint_rim(painter)
         self._paint_center(painter)
         painter.end()
 
@@ -363,9 +381,18 @@ class _RadialMenuWindow(QWidget):
             text,
         )
 
+    def _paint_rim(self, painter: QPainter) -> None:
+        """A gold rim around the ring, with a faint one just inside it."""
+        accent = theme.current().accent
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(QColor(accent), 1.5))
+        painter.drawEllipse(QPointF(0, 0), OUTER_RADIUS, OUTER_RADIUS)
+        painter.setPen(QPen(_translucent(accent, 50), 1))
+        painter.drawEllipse(QPointF(0, 0), OUTER_RADIUS - 4, OUTER_RADIUS - 4)
+
     def _paint_center(self, painter: QPainter) -> None:
-        painter.setPen(_slice_pen())
-        painter.setBrush(_slice_brush(self.hovered == CENTER))
+        painter.setPen(QPen(QColor(theme.current().accent), 1.5))
+        painter.setBrush(_medallion_brush(self.hovered == CENTER))
         radius = INNER_RADIUS - 4
         painter.drawEllipse(QPointF(0, 0), radius, radius)
         painter.setPen(QColor(theme.current().accent))
