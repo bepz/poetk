@@ -198,9 +198,16 @@ def test_checkboxes_are_filled_in_the_accent_while_checked(
     group: QPalette.ColorGroup,
     role: QPalette.ColorRole,
 ) -> None:
-    inside = checkbox(state).pixelColor(3, 10)
+    inside = checkbox(state).pixelColor(10, 10)
 
     assert inside.name() == QApplication.palette().color(group, role).name()
+
+
+def test_checkboxes_are_diamonds(qapp: object) -> None:
+    box = checkbox(ENABLED | CHECKED)
+
+    assert box.pixelColor(2, 2).alpha() == 0
+    assert box.pixelColor(10, 3).alpha() == 255
 
 
 def menu_item(kind: QStyleOptionMenuItem.MenuItemType) -> QImage:

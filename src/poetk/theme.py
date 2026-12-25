@@ -129,9 +129,9 @@ THEMES: Mapping[ThemeName, Theme] = MappingProxyType(
     {
         ThemeName.GOLD: Theme(
             accent="#c8aa6e",
-            text="#e6e1d6",
-            dim="#a09a8c",
-            background="#141414",
+            text="#eadfc8",
+            dim="#ab9c7e",
+            background="#17120c",
             error="#d9534f",
         ),
         ThemeName.CRIMSON: Theme(
@@ -389,35 +389,22 @@ def _draw_separator(option: QStyleOption, painter: QPainter) -> None:
 
 
 def _draw_checkbox(option: QStyleOption, painter: QPainter) -> None:
-    """A rounded box, filled in the accent with a tick while checked."""
+    """A diamond, filled in the accent while checked."""
     palette = option.palette
     enabled = bool(option.state & QStyle.StateFlag.State_Enabled)
     group = QPalette.ColorGroup.Normal if enabled else QPalette.ColorGroup.Disabled
     checked = bool(option.state & QStyle.StateFlag.State_On)
-    box = QRectF(option.rect).adjusted(0.5, 0.5, -0.5, -0.5)
-    radius = box.width() / 5
+    box = QRectF(option.rect).adjusted(1.5, 1.5, -1.5, -1.5)
+    diamond = QPainterPath(_at(box, 0.5, 0))
+    for x, y in ((1, 0.5), (0.5, 1), (0, 0.5)):
+        diamond.lineTo(_at(box, x, y))
+    diamond.closeSubpath()
+    accent = palette.color(group, QPalette.ColorRole.Accent)
     painter.save()
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    if checked:
-        accent = palette.color(group, QPalette.ColorRole.Accent)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(accent)
-        painter.drawRoundedRect(box, radius, radius)
-        tick = QPainterPath(_at(box, 0.25, 0.52))
-        tick.lineTo(_at(box, 0.43, 0.7))
-        tick.lineTo(_at(box, 0.76, 0.32))
-        pen = QPen(palette.color(QPalette.ColorRole.Dark), box.width() / 9)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-        painter.setPen(pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawPath(tick)
-    else:
-        painter.setPen(
-            QPen(palette.color(group, QPalette.ColorRole.PlaceholderText), 1)
-        )
-        painter.setBrush(palette.color(QPalette.ColorRole.Base))
-        painter.drawRoundedRect(box, radius, radius)
+    painter.setPen(QPen(accent, 1))
+    painter.setBrush(accent if checked else palette.color(QPalette.ColorRole.Base))
+    painter.drawPath(diamond)
     painter.restore()
 
 
@@ -519,6 +506,20 @@ def translucent(color: str, alpha: int) -> str:
     """``color`` with ``alpha`` (0 to 255), for a style sheet: ``rgba(…)``."""
     rgb = QColor(color)
     return f"rgba({rgb.red()}, {rgb.green()}, {rgb.blue()}, {alpha})"
+
+
+def _mix(color: str, other: str, amount: float) -> str:
+    """``color`` with ``amount`` (0 to 1) of ``other`` mixed in, as ``#rrggbb``."""
+    first, second = QColor(color), QColor(other)
+
+    def channel(a: float, b: float) -> float:
+        return a + (b - a) * amount
+
+    return QColor.fromRgbF(
+        channel(first.redF(), second.redF()),
+        channel(first.greenF(), second.greenF()),
+        channel(first.blueF(), second.blueF()),
+    ).name()
 
 
 def icon(path: Path) -> QIcon:
