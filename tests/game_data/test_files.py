@@ -30,6 +30,20 @@ def test_everything_is_found_by_its_id() -> None:
         assert all(entry.id == key for key, entry in entries.items())
 
 
+def test_warping_runes_allow_mods_that_need_their_tag() -> None:
+    (effect,) = game_data.augments()[
+        "Metadata/Items/SoulCores/RuneWarpingDecayInfluence"
+    ].effects
+    allowing = {
+        mod.name
+        for mod in game_data.mods().values()
+        if any(tag.tag in effect.item_tags and tag.allowed for tag in mod.spawn_tags)
+    }
+
+    assert effect.item_tags == ("decay",)
+    assert allowing == {"Katla's", "of Decay"}
+
+
 def test_mods_include_those_that_only_currency_adds() -> None:
     of_essences = {
         mod

@@ -213,6 +213,11 @@ class AugmentEffect(_Data):
     bonded: tuple[Line, ...] = Field(
         description="Lines that only work with a certain ascendancy."
     )
+    item_tags: tuple[str, ...] = Field(
+        default=(),
+        description='Tags that the item gets, like "decay" from Katla\'s Gloom. '
+        "They allow mods that need them.",
+    )
 
 
 class Augment(_Data):

@@ -149,6 +149,33 @@ def test_reads_the_state(state: str, field: str, expected: bool) -> None:
     assert getattr(parse_item(ring(state)).item, field) is expected
 
 
+def test_reads_mods_that_a_rune_allows() -> None:
+    gloves = """\
+Item Class: Gloves
+Rarity: Rare
+Eagle Caress
+Runeforged Secured Wraps
+--------
+Item Level: 82
+--------
++75 to maximum Life (rune)
+Can roll Decay modifiers (rune)
+--------
+{ Fractured Prefix Modifier "Katla's" (Tier: 1) — Damage, Ailment }
+41(30-42)% increased Magnitude of Poison you inflict
+{ Prefix Modifier "Katla's" (Tier: 1) — Damage, Ailment }
+32(26-32)% increased Magnitude of Ailments you inflict
+--------
+Fractured Item"""
+
+    mods = parse_item(gloves).item.mods
+
+    assert [(mod.mod.id, mod.fractured) for mod in mods] == [
+        ("DecayInfluencePoisonMagnitude2", True),
+        ("DecayInfluenceAilmentMagnitude2", False),
+    ]
+
+
 def test_reads_what_corrupting_the_item_added() -> None:
     helmet = """\
 Item Class: Body Armours
