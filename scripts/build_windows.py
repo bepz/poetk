@@ -38,10 +38,11 @@ DIST = ROOT / "dist"
 APP_ICON = ROOT / "src" / "poetk" / "app" / "icon.svg"
 LICENSES = Path(__file__).parent / "licenses"
 
-FONT_LICENSE = ROOT / "src" / "poetk" / "fonts" / "OFL.txt"
-"""The license of Inter, which poetk brings along as its font."""
+FONTS = ROOT / "src" / "poetk" / "fonts"
 
-FONT_VERSION = "4.1"
+BUNDLED_FONTS = {"JetBrains Mono": "2.305"}
+"""The fonts poetk brings along, with their versions. Each one's license is
+``OFL-<name without spaces>.txt`` next to it."""
 
 WEIGHTS_NOTICE = """\
 How likely mods are, in poetk/game_data/files/weights.json in the _internal
@@ -181,8 +182,10 @@ def third_party_notices(
         ]
     )
     notices.append(_section(f"Qt {version('pyside6-essentials')}", "LGPL-3.0", qt))
-    font = FONT_LICENSE.read_text(encoding="utf-8")
-    notices.append(_section(f"Inter {FONT_VERSION}", "OFL-1.1", font))
+    for font, font_version in BUNDLED_FONTS.items():
+        license_file = FONTS / f"OFL-{font.replace(' ', '')}.txt"
+        license_text = license_file.read_text(encoding="utf-8")
+        notices.append(_section(f"{font} {font_version}", "OFL-1.1", license_text))
     notices.append(_section("Weights of mods", "CC-BY-NC-SA-3.0", WEIGHTS_NOTICE))
     return "".join(notices)
 

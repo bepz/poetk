@@ -6,13 +6,13 @@ from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import QApplication
 
 FONTS = Path(__file__).parent.parent / "fonts"
-"""Inter's regular, italic, bold and bold italic, and its license."""
+"""JetBrains Mono's regular, italic, bold and bold italic, and its license."""
 
-FAMILY = "Inter"
+FAMILY = "JetBrains Mono"
 
 
 def use_bundled_font() -> None:
-    """Load poetk's font and make it the font of every widget.
+    """Load poetk's font, JetBrains Mono, and make it the font of every widget.
 
     It keeps the system's text size, so text is as large as in other apps.
     Call it once the `QApplication` exists.
