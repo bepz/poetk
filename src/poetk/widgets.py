@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import override
 
 from PySide6.QtCore import QEvent, QObject, QSize, Qt
-from PySide6.QtGui import QColor, QMouseEvent, QStandardItemModel
+from PySide6.QtGui import QColor, QFontMetricsF, QMouseEvent, QStandardItemModel
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -22,8 +22,9 @@ from poetk.theme import (
     MIN_TEXT_WIDTH,
 )
 
-LIST_INDENT = 14
-"""Qt indents lists by 40 pixels, too much for a narrow panel."""
+_LIST_MARKER = "00. "
+"""The widest mark Qt puts before a list item that the indent must fit: a
+number up to 99. A checkbox or a bullet is narrower."""
 
 
 class GroupedComboBox(QComboBox):
@@ -112,7 +113,10 @@ class MarkdownView(QTextBrowser):
 
     def show_markdown(self, markdown: str) -> None:
         """Show ``markdown`` rendered."""
-        self.document().setIndentWidth(LIST_INDENT)
+        # Qt indents lists by 40 pixels, too much for a narrow panel, but the
+        # marks before the items must fit, or they are cut off.
+        marker = QFontMetricsF(self.font()).horizontalAdvance(_LIST_MARKER)
+        self.document().setIndentWidth(math.ceil(marker))
         self.setMarkdown(markdown)
         self._measure()
 

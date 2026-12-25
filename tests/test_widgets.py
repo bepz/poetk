@@ -1,6 +1,6 @@
 import pytest
 from PySide6.QtCore import QModelIndex, QSize, Qt
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtGui import QColor, QFont, QImage, QPainter
 from pytestqt.qtbot import QtBot
 
 from poetk import theme
@@ -113,6 +113,34 @@ class TestMarkdownView:
         view.show_text("Can't read my_route*.json")
 
         assert view.text() == "Can't read my_route*.json"
+
+    @pytest.mark.parametrize(
+        "markdown",
+        ["- [ ] Get the gem\n- [x] Kill Beira", "1. Clearfell\n2. Mud Burrow"],
+        ids=["checkboxes", "numbers"],
+    )
+    def test_list_markers_fit_beside_the_text(
+        self, qapp: object, markdown: str
+    ) -> None:
+        view = MarkdownView(WIDTH)
+        view.show_markdown(markdown)
+        view.document().setTextWidth(WIDTH)  # As wide as a shown view.
+
+        # Drawn further right, to see what would be cut off at the view's edge.
+        offset = 40
+        image = QImage(WIDTH + offset, 100, QImage.Format.Format_ARGB32)
+        image.fill(QColor(0, 0, 0, 0))
+        painter = QPainter(image)
+        painter.translate(offset, 0)
+        view.document().drawContents(painter)
+        painter.end()
+
+        inked = [
+            x
+            for x in range(image.width())
+            if any(image.pixelColor(x, y).alpha() for y in range(image.height()))
+        ]
+        assert inked[0] >= offset
 
     def test_wants_to_be_as_tall_as_its_text(self, qapp: object) -> None:
         view = MarkdownView(WIDTH)
