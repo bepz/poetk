@@ -93,8 +93,9 @@ Gnawed bones and the lowest forgemarks only work up to item level 64,
 upgrading forgemarks up to 35. Ancient bones roll mods from level 40, and
 bloodforged mods need item level 65.
 
-An item can only have one crafted mod and one desecrated mod. With a crafted mod,
-it refuses essences, alloys and liquid emotions. Fractured mods can't be removed
+An item can only have one crafted mod and one desecrated mod. The rune *Astrid's
+Creativity* allows a second crafted mod. An item with as many as it can have
+refuses essences, alloys and liquid emotions. Fractured mods can't be removed
 or changed, and desecrated ones can't be fractured, but a forgemark can replace
 them.
 
@@ -170,7 +171,7 @@ both leave room, the rules follow other sources:
 | The Omen of Putrefaction keeps fractured mods | assumed |
 | A forgemark's new mod is of the same kind as the one it replaces | assumed |
 | An upgrading mark raises a mod by exactly one tier, and the player chooses the mods for all marks | guides |
-| A second crafted mod is refused | confirmed by a player; the game says that an item can only have one |
+| A second crafted mod is refused | confirmed by a player; the game says that an item can only have one, and one more with *Astrid's Creativity* |
 | Mirrors work on "an equipable non-unique item", so not on waystones | directions |
 | Baubles work on "a flask", not on charms | directions; confirmed by a player |
 | Perfect Fluxes work on every base that grants a skill, also some amulets and traps, and on unique items, whose skills we don't know | the game's table of skills that items grant |

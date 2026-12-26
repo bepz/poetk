@@ -64,6 +64,8 @@ T4   10(8-10)% increased Attack Speed       [skull] 11
 Runes and everything else for sockets aren't in the list. Craft assist doesn't know
 how much quality and how many sockets an item has, so it also lists currency for
 these on an item that already has the most.
+It does know the rune *Astrid's Creativity*: with it, an item can get a second crafted
+mod.
 
 Craft assist reads items in every language of the game, but shows the currency, and the
 mods that an item can get, in English. Only English items have been tested. Please

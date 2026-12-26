@@ -76,7 +76,7 @@ FRACTURED_RING = with_mods(
     FULL_RING, (replace(mod, fractured=True) for mod in FULL_RING.mods)
 )
 CRAFTED_RING = with_mods(
-    FULL_RING, (replace(mod, crafted=True) for mod in FULL_RING.mods)
+    FULL_RING, (replace(FULL_RING.mods[0], crafted=True), *FULL_RING.mods[1:])
 )
 DESECRATED_RING = with_mods(
     FULL_RING, (replace(mod, desecrated=True) for mod in FULL_RING.mods)
@@ -298,3 +298,24 @@ def test_every_action_has_a_rule() -> None:
 
 def test_every_omen_has_a_rule() -> None:
     assert game_data.omens().keys() == {*OMEN_RULES, *OTHER_OMENS}
+
+
+@pytest.mark.parametrize(
+    ("crafted", "extra", "reason"),
+    [
+        (0, 0, None),
+        (1, 0, "The item already has a crafted mod."),
+        (1, 1, None),
+        (2, 1, "The item already has 2 crafted mods."),
+    ],
+)
+def test_a_rune_allows_another_crafted_mod(
+    crafted: int, extra: int, reason: str | None
+) -> None:
+    mods = [
+        replace(mod, crafted=index < crafted)
+        for index, mod in enumerate(FULL_RING.mods)
+    ]
+    ring = replace(with_mods(FULL_RING, mods), extra_crafted_mods=extra)
+
+    assert obstacle(IDS["Perfect Essence of the Mind"], ring) == reason

@@ -42,6 +42,8 @@ FLASKS = frozenset({"LifeFlask", "ManaFlask"})
 COIN_DOMAIN = "assassin_coin"
 FRACTURABLE_MODS = 4
 """How many mods that can be fractured an item needs to have one fractured."""
+CRAFTED_MODS = 1
+"""How many crafted mods an item can have, if no rune allows more."""
 
 
 def _rarity(*rarities: Rarity) -> _Need:
@@ -143,10 +145,13 @@ def _not_desecrated(item: Item, min_mod_level: int) -> str | None:
     return None
 
 
-def _not_crafted(item: Item, min_mod_level: int) -> str | None:
-    if any(mod.crafted for mod in item.mods):
+def _room_for_crafted(item: Item, min_mod_level: int) -> str | None:
+    crafted = sum(mod.crafted for mod in item.mods)
+    if crafted < CRAFTED_MODS + item.extra_crafted_mods:
+        return None
+    if crafted == 1:
         return "The item already has a crafted mod."
-    return None
+    return f"The item already has {crafted} crafted mods."
 
 
 def _loses_desecrated(item: Item, min_mod_level: int) -> str | None:
@@ -323,8 +328,10 @@ RULES: Mapping[str, _Rule] = {
     "incursion_extract_all_socketables_currency": _Rule((_equipment,), corrupted=None),
     "apply_incubator": _Rule((_rare, _loses_any), ("jewellery",), corrupted=True),
     # Liquid emotions and fluxes
-    "use_liquid_emotion": _Rule((_rare, _not_crafted)),
-    "use_liquid_emotion_then_fracture": _Rule((_rare, _not_crafted, _not_fractured)),
+    "use_liquid_emotion": _Rule((_rare, _room_for_crafted)),
+    "use_liquid_emotion_then_fracture": _Rule(
+        (_rare, _room_for_crafted, _not_fractured)
+    ),
     "convert_elemental_resists_to_fire": _FLUX,
     "convert_elemental_resists_to_cold": _FLUX,
     "convert_elemental_resists_to_lightning": _FLUX,
@@ -593,7 +600,7 @@ def _essence_obstacle(used: Essence, item: Item) -> str | None:
     if not added:
         return _wrong_class(item)
     needs = (_rare, _loses_any) if used.needs_rare else (_magic, _lacks_one_of(added))
-    return _state_obstacle(item) or _first((*needs, _not_crafted), item)
+    return _state_obstacle(item) or _first((*needs, _room_for_crafted), item)
 
 
 def _lacks_one_of(added: Sequence[Mod]) -> _Need:

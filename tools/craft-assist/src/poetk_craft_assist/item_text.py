@@ -86,6 +86,7 @@ def parse_item(text: str) -> CopiedItem:
             level=level,
             rarity=rarity,
             mods=tuple(mod.mod for mod in mods),
+            extra_crafted_mods=words.extra_crafted_mods(lines),
             identified=not words.says(lines, "Unidentified"),
             corrupted=words.says(lines, "Corrupted", "DoubleCorrupted"),
             sanctified=words.says(lines, "Sanctified"),

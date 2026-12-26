@@ -55,6 +55,8 @@ class Item:
     mods: tuple[ItemMod, ...] = ()
     """Its prefixes, suffixes and what corrupting it added, but not its implicit
     mods and what its runes do."""
+    extra_crafted_mods: int = 0
+    """How many crafted mods its runes allow besides the usual one."""
     identified: bool = True
     corrupted: bool = False
     sanctified: bool = False

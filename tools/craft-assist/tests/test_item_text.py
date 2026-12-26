@@ -220,6 +220,25 @@ Fractured Item"""
     ]
 
 
+@pytest.mark.parametrize("language", list(game_data.Language))
+def test_reads_that_a_rune_allows_another_crafted_mod(
+    language: game_data.Language,
+) -> None:
+    (rune,) = (
+        rune
+        for rune in game_data.augments().values()
+        if rune.name == "Astrid's Creativity"
+    )
+    (line,) = rune.effects[0].lines
+    text = game_data.translation(language).stats[line.trade_id][0].text
+    is_english = language is game_data.Language.ENGLISH
+    plain = BOW if is_english else translated(language)
+    socketed = f"{plain}\n--------\n{text.replace('#', '1')} (rune)"
+
+    assert parse_item(plain).item.extra_crafted_mods == 0
+    assert parse_item(socketed).item.extra_crafted_mods == 1
+
+
 def test_reads_what_corrupting_the_item_added() -> None:
     helmet = """\
 Item Class: Body Armours

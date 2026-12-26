@@ -10,6 +10,9 @@ from poetk import game_data
 _CRAFTED, _DESECRATED, _FRACTURED = "Crafted", "Desecrated", "Fractured"
 _AFFIXES = {"prefix": "Prefix", "suffix": "Suffix"}
 
+_EXTRA_CRAFTED_MODS = "stat_1963398329"
+"""The `game_data.StatLine.id` of *Can have # additional Crafted Modifiers*."""
+
 _NUMBER = r"\d+(?:\.\d+)?"
 _RANGE = rf"\(-?{_NUMBER}--?{_NUMBER}\)"
 _ROLLED = re.compile(rf"-?{_NUMBER}({_RANGE})")
@@ -52,6 +55,14 @@ class GameWords:
             for kind, word in _AFFIXES.items()
         }
 
+        # The game notes where a line comes from: ``… Crafted Modifier (rune)``.
+        self._extra_crafted_mods = [
+            re.compile(
+                re.escape(written.text).replace(r"\#", r"(\d+)") + r"(?: \(.+\))?"
+            )
+            for written in self._translation.stats[_EXTRA_CRAFTED_MODS]
+        ]
+
     def item_class(self, lines: Sequence[str]) -> str | None:
         """The name of the item's class, which only items have."""
         return self._value(lines, "ItemDisplayStringClass")
@@ -76,6 +87,15 @@ class GameWords:
     def says(self, lines: Sequence[str], *states: str) -> bool:
         """Whether a line is one of ``states``, like *Corrupted*."""
         return any(self._words[f"ItemPopup{state}"] in lines for state in states)
+
+    def extra_crafted_mods(self, lines: Sequence[str]) -> int:
+        """How many crafted mods the item can have besides the usual one."""
+        matches = (
+            pattern.fullmatch(line)
+            for line in lines
+            for pattern in self._extra_crafted_mods
+        )
+        return sum(int(match[1]) for match in matches if match)
 
     def header(self, line: str) -> Header | None:
         """What ``line`` says about the mod below it, if it is above one."""
