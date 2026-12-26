@@ -176,6 +176,50 @@ Fractured Item"""
     ]
 
 
+def test_reads_a_mod_that_is_both_fractured_and_crafted() -> None:
+    ring = """\
+Item Class: Rings
+Rarity: Rare
+Maelström Turn
+Refined Breach Ring
+--------
+Quality (Fire Modifiers): +65% (augmented)
+--------
+Requires: Level 65
+--------
+Item Level: 82
+--------
+{ Implicit Modifier }
++25% to Maximum Quality
+--------
+{ Fractured Crafted Prefix Modifier "Breachlord's" (Tier: 1) }
++20% to Maximum Quality — Unscalable Value
+{ Prefix Modifier "Magmatic" (Tier: 1) — Damage, Elemental, Fire — 65% Increased }
+40(35-40)% increased Fire Damage
+{ Prefix Modifier "Virile" (Tier: 1) — Life }
++135(120-139) to maximum Life
+{ Suffix Modifier "of Ephij" (Tier: 1) — Elemental, Lightning, Resistance }
++42(41-45)% to Lightning Resistance
+{ Suffix Modifier "of Haast" (Tier: 1) — Elemental, Cold, Resistance }
++41(41-45)% to Cold Resistance
+{ Desecrated Suffix Modifier "of Kindling" (Tier: 2) — Mana }
+14(13-17)% increased Mana Regeneration Rate
+10% increased Light Radius
+--------
+Fractured Item"""
+
+    mods = parse_item(ring).item.mods
+
+    assert [(mod.mod.id, mod.fractured, mod.crafted) for mod in mods] == [
+        ("EssenceBreach", True, True),
+        ("FireDamagePercent6", False, False),
+        ("IncreasedLife8", False, False),
+        ("LightningResist8", False, False),
+        ("ColdResist8", False, False),
+        ("LightRadiusAndManaRegeneration2", False, False),
+    ]
+
+
 def test_reads_what_corrupting_the_item_added() -> None:
     helmet = """\
 Item Class: Body Armours

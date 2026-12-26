@@ -151,12 +151,12 @@ class GameWords:
 
     def _split_marks(self, title: str) -> tuple[Set[str], str]:
         """What is special about a mod, and the ``title`` without it."""
-        marks = set()
         for mark, pattern in self._marks.items():
             if match := pattern.fullmatch(title):
-                marks.add(mark)
-                title = match[1]
-        return marks, title
+                # A mod can have several marks, in any order.
+                marks, title = self._split_marks(match[1])
+                return {mark, *marks}, title
+        return set(), title
 
     def _value(self, lines: Sequence[str], word: str) -> str | None:
         """What follows the label ``word`` in the first line that starts with it."""
