@@ -149,6 +149,9 @@ so that `git-cliff` can generate the changelog.
   `build`, `ci`, `chore`, `revert`.
 - Description: imperative mood, lowercase, no trailing period, ≤ 72 chars
   (e.g. `feat(parser): support multiline input`).
+- Use the scope `internal` for what no release includes, like
+  `scripts/compare_leagues.py`: `feat(internal): add a graph of league prices`.
+  The changelog and release notes leave these commits out.
 - Breaking changes: add `!` after the type/scope and a `BREAKING CHANGE:`
   footer explaining the migration.
 - One logical change per commit.

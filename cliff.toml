@@ -72,7 +72,9 @@ tag_pattern = "v[0-9].*"
 sort_commits = "oldest"
 # The comments only sort the groups; they don't show in the changelog.
 # Commits without a scope concern poetk as a whole.
+# The scope "internal" is for what no release includes, like the scripts.
 commit_parsers = [
+  { message = "^\\w+\\(internal\\)", skip = true },
   { message = "^feat", group = "<!-- 0 -->Features", default_scope = "poetk" },
   { message = "^fix", group = "<!-- 1 -->Fixes", default_scope = "poetk" },
   { message = "^perf", group = "<!-- 2 -->Performance", default_scope = "poetk" },

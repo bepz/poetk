@@ -38,10 +38,11 @@ def next_version(tmp_path: Path, last_release: str, commit: str) -> str:
         ("v0.1.0", "feat(notes)!: change everything", "v0.2.0"),
         ("v0.1.0", "feat(notes): add a feature", "v0.2.0"),
         ("v0.1.0", "fix(notes): fix a bug", "v0.1.1"),
+        ("v0.1.0", "feat(internal): add a script", "v0.1.0"),
         ("v1.2.0", "feat(notes)!: change everything", "v2.0.0"),
     ],
 )
-def test_breaking_changes_raise_the_major_version_only_from_1_0_0(
+def test_the_commits_since_a_release_decide_the_next_version(
     tmp_path: Path, last_release: str, commit: str, expected: str
 ) -> None:
     assert next_version(tmp_path, last_release, commit) == expected
