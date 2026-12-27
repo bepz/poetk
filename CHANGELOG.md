@@ -4,6 +4,24 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.19.0 (2026-12-27)
+
+### Features
+
+- **Craft Assist:** Allow a second crafted mod with Astrid's Creativity
+
+### Fixes
+
+- **Craft Assist:** Read mods that are both fractured and crafted
+
+<details>
+<summary>Maintenance (2)</summary>
+
+- **Craft Assist:** Cover the essence of the breach on fractured items
+- **Craft Assist:** Cover a bow with two crafted mods
+
+</details>
+
 ## 0.18.0 (2026-12-25)
 
 ### Features
