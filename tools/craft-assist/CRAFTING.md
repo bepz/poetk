@@ -160,6 +160,7 @@ both leave room, the rules follow other sources:
 | Forgemarks can replace a desecrated mod | confirmed by a player |
 | Liquid emotions need a mod to replace of the kind that they add | tried in the game with a Liquid Paranoia, which adds a suffix: it replaced the suffix of a jewel, but not on one with only prefixes: "Item does not meet the required number of mods" |
 | An essence that replaces a mod only removes one if its own mod fits afterwards | assumed, as the item would have too many mods otherwise |
+| The Essence of the Breach also works on fractured items, which then have two fractured mods | tried in the game on a rare ring with a fractured prefix |
 | Homogenising omens add a mod that has a tag in common with one on the item, such as *fire* | assumed: the game only says "of the same type as an existing Modifier" |
 | The Alchemy omens give the most prefixes or suffixes that the base allows, and the rest of the 4 mods on the other side | the omens' descriptions; the 4 mods are from the orb's |
 | Omens that change different things work together, such as Whittling and Sinistral Erasure | assumed |

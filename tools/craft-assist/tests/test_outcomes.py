@@ -238,6 +238,72 @@ def test_certain_mod_of_a_perfect_essence_has_no_note() -> None:
     assert outcomes.notes == ()
 
 
+def test_essence_of_the_breach_works_on_a_fractured_item() -> None:
+    before = """\
+Item Class: Rings
+Rarity: Rare
+Pandemonium Twirl
+Amethyst Ring
+--------
+Requires: Level 20
+--------
+Item Level: 25
+--------
+{ Implicit Modifier — Chaos, Resistance }
++8(7-13)% to Chaos Resistance
+--------
+{ Fractured Prefix Modifier "Precise" (Tier: 8) — Attack }
++26(11-32) to Accuracy Rating
+{ Prefix Modifier "Hale" (Tier: 8) — Life }
++15(10-19) to maximum Life
+{ Prefix Modifier "Magpie's" (Tier: 3) }
+9(8-11)% increased Rarity of Items found
+{ Suffix Modifier "of the Mongoose" (Tier: 8) — Attribute }
++7(5-8) to Dexterity
+{ Suffix Modifier "of the Wrestler" (Tier: 7) — Attribute }
++12(9-12) to Strength
+--------
+Fractured Item"""
+    after = """\
+Item Class: Rings
+Rarity: Rare
+Pandemonium Twirl
+Amethyst Ring
+--------
+Requires: Level 28
+--------
+Item Level: 25
+--------
+{ Implicit Modifier — Chaos, Resistance }
++8(7-13)% to Chaos Resistance
+--------
+{ Fractured Prefix Modifier "Precise" (Tier: 8) — Attack }
++26(11-32) to Accuracy Rating
+{ Fractured Crafted Prefix Modifier "Breachlord's" (Tier: 1) }
++20% to Maximum Quality — Unscalable Value
+{ Prefix Modifier "Hale" (Tier: 8) — Life }
++15(10-19) to maximum Life
+{ Suffix Modifier "of the Mongoose" (Tier: 8) — Attribute }
++7(5-8) to Dexterity
+{ Suffix Modifier "of the Wrestler" (Tier: 7) — Attribute }
++12(9-12) to Strength
+--------
+Fractured Item"""
+    copied, crafted = parse_item(before), parse_item(after)
+    name = "Essence of the Breach"
+    essence = next(used for used in game_data.essences().values() if used.name == name)
+
+    outcomes = use(name, copied)
+
+    assert game_data.obstacle(essence.id, copied.item) is None
+    assert removed(outcomes) == {"Hale": 0.5, "Magpie's": 0.5}
+    (family,) = added(outcomes)
+    breachlords = game_data.ItemMod(family.tiers[0].mod, fractured=True, crafted=True)
+    (magpies,) = set(copied.item.mods) - set(crafted.item.mods)
+    assert magpies.mod.name == "Magpie's"
+    assert set(crafted.item.mods) - set(copied.item.mods) == {breachlords}
+
+
 def test_cant_tell_everything() -> None:
     mirror = next(
         used
