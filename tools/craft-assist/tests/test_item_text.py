@@ -239,6 +239,58 @@ def test_reads_that_a_rune_allows_another_crafted_mod(
     assert parse_item(socketed).item.extra_crafted_mods == 1
 
 
+def test_reads_a_bow_with_two_crafted_mods() -> None:
+    bow = """\
+Item Class: Bows
+Rarity: Rare
+Dread Blast
+Gemini Bow
+--------
+Quality: +14% (augmented)
+Physical Damage: 56-98 (augmented)
+Fire Damage: 40-68 (fire)
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.15
+--------
+Requires: Level 78, 163 (unmet) Dex
+--------
+Sockets: S S
+--------
+Item Level: 83
+--------
+Can have 1 additional Crafted Modifier (rune)
+Adds 19 to 28 Cold Damage against Chilled Enemies (rune)
+--------
+{ Implicit Modifier — Attack }
+Bow Attacks have +50% Surpassing chance to fire an additional Projectile
+--------
+{ Fractured Prefix Modifier "Incinerating" (Tier: 4) — Damage, Elemental, Fire, Attack }
+Adds 40(35-44) to 68(56-71) Fire Damage
+{ Desecrated Prefix Modifier "Honed" (Tier: 6) — Damage, Physical, Attack }
+Adds 10(8-12) to 14(14-21) Physical Damage
+{ Crafted Prefix Modifier "Essences" (Tier: 1) — Damage, Elemental, Cold }
+Gain 18(15-20)% of Damage as Extra Cold Damage
+{ Suffix Modifier "of Shards" (Tier: 2) — Attack }
+Bow Attacks have +150(125-150)% Surpassing chance to fire an additional Projectile
+{ Suffix Modifier "of Radiance" (Tier: 1) — Attack }
++53(41-60) to Accuracy Rating
+15% increased Light Radius
+{ Crafted Suffix Modifier "of the Essence" (Tier: 1) — Attack }
++2 to Level of all Attack Skills
+--------
+Fractured Item"""
+
+    item = parse_item(bow).item
+
+    assert item.extra_crafted_mods == 1
+    assert [mod.mod.name for mod in item.mods if mod.crafted] == [
+        "Essences",
+        "of the Essence",
+    ]
+    assert [mod.mod.name for mod in item.mods if mod.fractured] == ["Incinerating"]
+    assert [mod.mod.name for mod in item.mods if mod.desecrated] == ["Honed"]
+
+
 def test_reads_what_corrupting_the_item_added() -> None:
     helmet = """\
 Item Class: Body Armours
