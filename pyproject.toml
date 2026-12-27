@@ -78,7 +78,7 @@ pythonpath = ["scripts"]
 addopts = ["--import-mode=importlib", "--cov", "--cov-report=term-missing", "--strict-markers"]
 
 [tool.coverage.run]
-source = ["poetk", "poetk_campaign_guide", "poetk_craft_assist", "poetk_economy", "poetk_notes", "poetk_runic_remnant", "poetk_session_stats", "poetk_speedrun_timer"]
+source = ["league_prices", "poetk", "poetk_campaign_guide", "poetk_craft_assist", "poetk_economy", "poetk_notes", "poetk_runic_remnant", "poetk_session_stats", "poetk_speedrun_timer"]
 branch = true
 
 [tool.coverage.report]

@@ -196,6 +196,30 @@ change raises the minor version. To release:
    finds and downloads the release. The downloaded documentation,
    `poetk-<version>-docs.zip`, opens without a web server.
 
+## Comparing leagues
+
+`scripts/compare_leagues.py` opens a window with a graph of how prices develop
+over the leagues of Path of Exile 2, each from its first day to its last. It is
+a program of its own: it runs without poetk, and no release includes it.
+
+```sh
+uv run python scripts/compare_leagues.py
+```
+
+- Check the leagues, and up to six items, to compare.
+- Scroll over the graph to zoom, drag to move, and double-click to see all days
+  again. Move the mouse over it to see the prices of a day.
+- Show prices in exalted, divine or chaos orbs. *Logarithmic* fits cheap and
+  expensive items into one graph.
+
+poe.ninja's API has no prices of the past, so they come from the
+[history of the currency exchange](https://www.pathofexile.com/developer/docs/reference#currencyexchange)
+that Grinding Gear Games publishes. A day's price is the average of the trades
+from 18:00 to 19:00 UTC, so rare items have none on some days. Hardcore and
+private leagues are left out. The history up to the last run of
+`scripts/update_price_history.py` is in the repository, and the window downloads
+the days since then.
+
 ## Zone data
 
 The list of campaign zones is in `src/poetk/zones.json`.
