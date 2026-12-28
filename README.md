@@ -198,13 +198,18 @@ change raises the minor version. To release:
 
 ## Comparing leagues
 
-`scripts/compare_leagues.py` opens a window with a graph of how prices develop
+`scripts/compare_leagues.py` opens a page in the browser with a graph of how prices develop
 over the leagues of Path of Exile 2, each from its first day to its last. It is
 a program of its own: it runs without poetk, and no release includes it.
 
 ```sh
-uv run python scripts/compare_leagues.py
+uv run scripts/compare_leagues.py         # Ctrl+C stops it
+uv run scripts/compare_leagues.py --edit  # change it or explore the prices
 ```
+
+The page is a [marimo](https://marimo.io/) notebook, `scripts/league_notebook.py`,
+with the prices in [Polars](https://pola.rs/) and the graph from
+[Altair](https://altair-viz.github.io/).
 
 - Check the leagues, and up to six items, to compare.
 - Scroll over the graph to zoom, drag to move, and double-click to see all days
@@ -217,7 +222,7 @@ poe.ninja's API has no prices of the past, so they come from the
 that Grinding Gear Games publishes. A day's price is the average of the trades
 from 18:00 to 19:00 UTC, so rare items have none on some days. Hardcore and
 private leagues are left out. The history up to the last run of
-`scripts/update_price_history.py` is in the repository, and the window downloads
+`scripts/update_price_history.py` is in the repository, and the page downloads
 the days since then.
 
 ## Zone data

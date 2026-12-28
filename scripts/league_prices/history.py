@@ -10,25 +10,32 @@ One hour a day is enough to see how prices develop, and keeps the downloads
 few. The hour is just before leagues usually start, so that the first price is
 from the end of a league's first day.
 
-The past is in ``history.json.gz`` next to this module, which
-``scripts/update_price_history.py`` updates. `HistoryLoader` gets the days since
-then.
+The past is in ``history.parquet`` next to this module, which
+``scripts/update_price_history.py`` updates. `update` adds the days since then.
 """
 
 import gzip
 import re
+import urllib.request
 from collections import defaultdict
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from importlib.metadata import version
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+import polars as pl
+from pydantic import BaseModel
 
-from poetk import PriceUnit, bundled_leagues
+from poetk import bundled_leagues
 
-HISTORY_FILE = Path(__file__).with_name("history.json.gz")
+HISTORY_FILE = Path(__file__).with_name("history.parquet")
 
 EXCHANGE_URL = "https://web.poecdn.com/api/currency-exchange/poe2"
+USER_AGENT = f"poetk-league-prices/{version('poetk')}"
+TIMEOUT_SECONDS = 60
+DOWNLOADS_AT_ONCE = 4
 
 FIRST_DAY = date(2024, 12, 7)
 """The first day of the exchange in Path of Exile 2."""
@@ -40,13 +47,6 @@ DIVINE = "Metadata/Items/Currency/CurrencyModValues"
 EXALTED = "Metadata/Items/Currency/CurrencyAddModToRare"
 CHAOS = "Metadata/Items/Currency/CurrencyRerollRare"
 
-UNIT_ITEMS: Mapping[PriceUnit, str] = {
-    PriceUnit.EXALTED: EXALTED,
-    PriceUnit.DIVINE: DIVINE,
-    PriceUnit.CHAOS: CHAOS,
-}
-"""The ids of the currencies that prices can show in."""
-
 EARLY_ACCESS = "Early Access"
 EARLY_ACCESS_END = date(2025, 4, 4)
 """When the first challenge league started. Before, everyone played in what is
@@ -55,70 +55,149 @@ now the permanent league *Early Access*, so it counts as a league until then."""
 _PRIVATE_LEAGUE = re.compile(r"\(PL\d+\)$")
 _HARDCORE_PREFIX = "HC "
 
+_THROUGH = "through"
+"""The key of the file's metadata that names the last day."""
+
 type DayPrices = dict[str, dict[str, float]]
 """The prices of a day in divine orbs, by the league and the item's id."""
 
-
-class LeagueHistory(BaseModel):
-    """The prices of a league on each of its days."""
-
-    first_day: date
-    prices: dict[str, list[float | None]] = Field(
-        default_factory=dict,
-        description="The prices in divine orbs by the item's id, from the first "
-        "day on: None for days without trades. Days after the last trade are "
-        "left out.",
-    )
+SCHEMA = pl.Schema(
+    {"league": pl.String, "item": pl.String, "date": pl.Date, "price": pl.Float64}
+)
+"""A row for each day on which an item was traded, with its price in divine orbs."""
 
 
-class PriceHistory(BaseModel):
+@dataclass(frozen=True)
+class PriceHistory:
     """The prices of all leagues, day by day."""
 
-    through: date = Field(
-        default=FIRST_DAY - timedelta(days=1), description="The last day it has."
-    )
-    leagues: dict[str, LeagueHistory] = Field(
-        default_factory=dict, description="By name, the oldest league first."
-    )
+    prices: pl.DataFrame
+    """The prices, see `SCHEMA`."""
 
-    def add(self, day: date, prices: DayPrices) -> None:
-        """Add the ``prices`` of ``day``, which comes after `through`."""
-        for name, league_prices in prices.items():
-            league = self.leagues.setdefault(name, LeagueHistory(first_day=day))
-            index = (day - league.first_day).days
-            for item, price in league_prices.items():
-                known = league.prices.setdefault(item, [])
-                known.extend([None] * (index - len(known)))
-                known.append(price)
-        self.through = day
+    through: date
+    """The last day it has, which has no prices if no league ran."""
+
+    @classmethod
+    def empty(cls, through: date = FIRST_DAY - timedelta(days=1)) -> PriceHistory:
+        """A history without prices, that goes on after ``through``."""
+        return cls(pl.DataFrame(schema=SCHEMA), through)
+
+    @classmethod
+    def load(cls, file: Path) -> PriceHistory:
+        """The history that `save` wrote to ``file``."""
+        through = pl.read_parquet_metadata(file)[_THROUGH]
+        return cls(pl.read_parquet(file), date.fromisoformat(through))
+
+    def save(self, file: Path) -> None:
+        """Write the history to ``file``, replacing it once it's complete."""
+        file.parent.mkdir(parents=True, exist_ok=True)
+        unfinished = file.with_name(file.name + ".tmp")
+        self.prices.sort("league", "item", "date").write_parquet(
+            unfinished,
+            compression_level=19,
+            metadata={_THROUGH: self.through.isoformat()},
+        )
+        unfinished.replace(file)
+
+    def with_days(self, days: Mapping[date, DayPrices]) -> PriceHistory:
+        """This history and the prices of ``days``, which come after `through`."""
+        rows = [
+            (league, item, day, price)
+            for day, leagues in days.items()
+            for league, prices in leagues.items()
+            for item, price in prices.items()
+        ]
+        new = pl.DataFrame(rows, schema=SCHEMA, orient="row")
+        return PriceHistory(
+            pl.concat([self.prices, new]), max(days, default=self.through)
+        )
+
+    @property
+    def leagues(self) -> list[str]:
+        """The names of all leagues, the oldest first."""
+        starts = self.prices.group_by("league").agg(pl.col("date").min())
+        return starts.sort("date")["league"].to_list()
 
     @property
     def items(self) -> set[str]:
         """The ids of all items that have a price in any league."""
-        return {item for league in self.leagues.values() for item in league.prices}
+        return set(self.prices["item"].unique())
 
-    def series(
-        self, league: str, item: str, unit: PriceUnit
-    ) -> list[tuple[int, float]]:
-        """The days of ``league`` with a price of ``item``, and the price in ``unit``.
+    def compare(
+        self, leagues: Sequence[str], items: Sequence[str], unit: str
+    ) -> pl.DataFrame:
+        """The prices of ``items`` on each day of ``leagues``.
 
-        The league's first day is 1. It is empty for an unknown league or item.
+        The columns are ``league``, ``item``, ``day``, which is 1 on a league's
+        first day, and ``price`` in the currency with the id ``unit``. Days
+        without a price are left out.
         """
-        history = self.leagues.get(league)
-        if history is None:
-            return []
-        prices = history.prices.get(item, [])
-        rates = history.prices.get(UNIT_ITEMS[unit], [])
-        return [
-            (day, price / rate)
-            for day, (price, rate) in enumerate(zip(prices, rates, strict=False), 1)
-            if price is not None and rate is not None
-        ]
+        prices = self.prices.lazy().filter(pl.col("league").is_in(leagues))
+        starts = prices.group_by("league").agg(start=pl.col("date").min())
+        rates = prices.filter(pl.col("item") == unit).select(
+            "league", "date", rate="price"
+        )
+        return (
+            prices.filter(pl.col("item").is_in(items))
+            .join(rates, on=["league", "date"])
+            .join(starts, on="league")
+            .select(
+                "league",
+                "item",
+                day=(pl.col("date") - pl.col("start")).dt.total_days() + 1,
+                price=pl.col("price") / pl.col("rate"),
+            )
+            .sort("league", "item", "day")
+            .collect()
+        )
 
 
-def load_bundled_history() -> PriceHistory:
-    """The history that comes with the code."""
-    return PriceHistory.model_validate_json(gzip.decompress(HISTORY_FILE.read_bytes()))
+def load_latest(*files: Path) -> PriceHistory:
+    """The history that goes on for longest of those ``files`` that exist."""
+    histories = [PriceHistory.load(file) for file in files if file.exists()]
+    return max(histories, key=lambda history: history.through)
+
+
+def download_day(day: date) -> bytes:
+    """The exchange's trades for the prices of ``day``."""
+    headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}
+    request = urllib.request.Request(day_url(day), headers=headers)
+    with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        data = response.read()
+        is_compressed = response.headers.get("Content-Encoding") == "gzip"
+    return gzip.decompress(data) if is_compressed else data
+
+
+def update(
+    history: PriceHistory,
+    now: datetime,
+    download: Callable[[date], bytes] = download_day,
+) -> tuple[PriceHistory, str | None]:
+    """Add the days since ``history`` ends, up to the first that fails to load.
+
+    Args:
+        history: What to add the days to.
+        now: The time now, which says which days are published.
+        download: Gets the exchange's answer for a day.
+
+    Returns:
+        The longer history, and what went wrong, if anything did.
+    """
+
+    def load(day: date) -> DayPrices:
+        return parse_day(download(day), day)
+
+    days = days_after(history.through, now)
+    loaded: dict[date, DayPrices] = {}
+    error = None
+    with ThreadPoolExecutor(DOWNLOADS_AT_ONCE) as pool:
+        try:
+            for day, prices in zip(days, pool.map(load, days), strict=True):
+                loaded[day] = prices
+        except (OSError, ValueError) as failure:
+            pool.shutdown(cancel_futures=True)
+            error = str(failure)
+    return history.with_days(loaded), error
 
 
 def day_url(day: date) -> str:
