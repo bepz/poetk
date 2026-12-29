@@ -104,11 +104,13 @@ class Panel:
         """Whether a panel that is on demand or temporary is open."""
         return self._overlay.is_open(self._panel)
 
-    def open(self, at: Position | None = None) -> None:
+    def open(self, at: Position | None = None, *, keep_minimized: bool = False) -> None:
         """Show a panel that was added with ``on_demand=True`` or ``temporary=True``.
 
         A panel shown on demand stays open until `close`, but is hidden while
-        the overlay is passive. If the user minimized it, it shows again.
+        the overlay is passive. If the user minimized it, it shows again. Set
+        ``keep_minimized`` to leave it minimized, e.g. when the tool opens the
+        panel on its start rather than because the user asked for it.
 
         A temporary panel makes the overlay interactive and shows alone, until
         the user clicks next to it or the overlay becomes passive otherwise. It
@@ -116,7 +118,7 @@ class Panel:
         overlay, else next to its stash. ``at`` is the mouse unless given, e.g.
         on the item the panel is about.
         """
-        self._overlay.open_panel(self._panel, at)
+        self._overlay.open_panel(self._panel, at, keep_minimized=keep_minimized)
 
     def close(self) -> None:
         """Hide a panel that was opened with `open`.

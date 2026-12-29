@@ -1930,6 +1930,16 @@ class TestMinimizing:
         assert interactive.dock_buttons == []
         assert reports == [set()]
 
+    def test_opening_can_keep_a_panel_minimized(self, interactive: Overlay) -> None:
+        editor = interactive.add_panel("Editor", on_demand=True)
+        interactive.set_minimized(editor, True)
+
+        interactive.open_panel(editor, keep_minimized=True)
+
+        assert interactive.is_open(editor)
+        assert editor.frame.isHidden()
+        assert len(interactive.dock_buttons) == 1
+
     def test_removed_panel_takes_its_button_along(
         self, interactive: Overlay, panel: OverlayPanel
     ) -> None:

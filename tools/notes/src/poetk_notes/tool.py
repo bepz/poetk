@@ -103,7 +103,7 @@ class Notes(Tool[NotesConfig]):
         )
         self.editor_panel.add_widget(columns)
         self.editor_panel.icon = EDITOR_ICON
-        self.editor_panel.open()
+        self.editor_panel.open(keep_minimized=True)
         self.note_panels: list[NotePanel] = []
 
         self._autosave = self.context.add_timer(

@@ -360,6 +360,21 @@ class TestSeveralNotePanels:
         assert ids == ["editor", "note-2", "note-3"]
 
 
+def test_minimized_editor_stays_minimized_on_restart(
+    qtbot: QtBot, tool: Notes, start_tool: StartTool, tester: ToolTester[Notes]
+) -> None:
+    (minimize,) = (
+        button
+        for button in frame(tester, "editor").findChildren(QPushButton)
+        if button.toolTip() == "Minimize"
+    )
+    click(qtbot, minimize)
+
+    start_tool()
+
+    assert frame(tester, "editor").isHidden()
+
+
 class TestEditing:
     def test_editor_shows_the_markdown(self, two_notes: Notes) -> None:
         assert two_notes.editing == "Act 1"

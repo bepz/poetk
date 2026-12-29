@@ -640,11 +640,18 @@ class Overlay:
         """
         return not (panel.on_demand or panel.temporary)
 
-    def open_panel(self, panel: OverlayPanel, at: Position | None = None) -> None:
+    def open_panel(
+        self,
+        panel: OverlayPanel,
+        at: Position | None = None,
+        *,
+        keep_minimized: bool = False,
+    ) -> None:
         """Show ``panel``, which is on demand or temporary, see `add_panel`.
 
         A panel shown on demand stays open until `close_panel`, but is hidden
-        while the overlay is passive. If the user minimized it, it shows again.
+        while the overlay is passive. If the user minimized it, it shows again,
+        unless ``keep_minimized`` is set.
 
         A temporary panel makes the overlay interactive, if the game has focus,
         and shows alone until the overlay is passive again. It opens next to
@@ -656,7 +663,7 @@ class Overlay:
             self._open_temporary(panel, at)
             return
         self._open_panels.add(panel)
-        if self.is_minimized(panel):
+        if self.is_minimized(panel) and not keep_minimized:
             self.set_minimized(panel, False)
         else:
             self._update_panel_visibility(panel)
