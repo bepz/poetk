@@ -6,7 +6,6 @@ from poetk_craft_assist.item_text import CopiedItem, parse_item
 from poetk_craft_assist.outcome_list import OutcomeRow
 from poetk_craft_assist.panel import (
     NOTHING_WORKS,
-    PICK_ONE,
     STILL_ROLLS,
     CraftView,
 )
@@ -242,9 +241,7 @@ def test_picked_currency_shows_what_it_can_do(view: CraftView) -> None:
 
     click(view, "Chaos Orb")
 
-    assert view.note.isHidden()
     assert view.outcomes.name.text() == "Chaos Orb"
-    assert view.outcomes.description.isHidden()
     assert list(outcome_groups(view)) == ["Adds one of"]
 
 
@@ -309,7 +306,7 @@ def test_only_one_is_picked(view: CraftView) -> None:
 
 def test_without_a_pick_it_shows_what_can_still_roll(view: CraftView) -> None:
     show(view, amulet("Rare", LAYERED))
-    assert view.note.text() == PICK_ONE
+    assert view.note.isHidden()
     assert view.outcomes.name.text() == STILL_ROLLS
     assert list(outcome_groups(view)) == ["Prefixes", "Suffixes"]
 
@@ -317,7 +314,6 @@ def test_without_a_pick_it_shows_what_can_still_roll(view: CraftView) -> None:
     assert view.outcomes.name.text() == "Exalted Orb"
 
     click(view, "Exalted Orb")
-    assert not view.note.isHidden()
     assert view.outcomes.name.text() == STILL_ROLLS
     assert view.outcomes.omens.isHidden()
 

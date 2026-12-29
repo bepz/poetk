@@ -40,12 +40,7 @@ DISABLED_ALPHA = 100
 CRAFTS_IN_A_ROW = 10
 
 STILL_ROLLS = "What can still roll"
-SHARES = (
-    "The mods that go together with those on the item. Each chance is the one among "
-    "the prefixes or among the suffixes."
-)
 NOTHING_WORKS = "Nothing can change this item."
-PICK_ONE = "Click a currency to see what it can do to the item."
 
 _RANKS = {"Greater": "II", "Perfect": "III"}
 """What marks better currency, by the first word of its name. Its pictures often look
@@ -405,10 +400,6 @@ class OutcomeView(QWidget):
         super().__init__()
         self.name = QLabel()
         theme.style_heading(self.name)
-        self.description = QLabel(SHARES)
-        """Explains the chances of what can still roll."""
-        self.description.setTextFormat(Qt.TextFormat.PlainText)
-        self.description.setWordWrap(True)
         self.omens = OmenPicker()
         self.omens.picked_changed.connect(lambda: self._update())
         self.target = QComboBox()
@@ -424,7 +415,6 @@ class OutcomeView(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.name)
-        layout.addWidget(self.description)
         layout.addWidget(self.omens)
         layout.addWidget(self.target)
         layout.addWidget(self.list)
@@ -436,7 +426,6 @@ class OutcomeView(QWidget):
         Omens stay picked if they work with it too, to compare different currency.
         """
         self.name.setText(craft.used.name)
-        self.description.hide()
         self.omens.show_omens([omen for omen in craft.omens if omen.id in EFFECTS])
         targets = targets_of(craft.used, copied) if is_mark(craft.used) else ()
         self._show_targets(targets)
@@ -453,7 +442,6 @@ class OutcomeView(QWidget):
     def show_rolls(self, outcomes: Outcomes) -> None:
         """Show ``outcomes``, which are the mods that the item can still get."""
         self.name.setText(STILL_ROLLS)
-        self.description.show()
         self.omens.show_omens(())
         self._show_targets(())
         self._show_outcomes(outcomes)
@@ -488,8 +476,8 @@ class CraftView(QWidget):
         super().__init__()
         self.item = ItemView()
         self.crafts = CraftPicker()
-        self.note = QLabel()
-        """Says what to do as long as nothing is picked."""
+        self.note = QLabel(NOTHING_WORKS)
+        """Shows if there is nothing to pick."""
         theme.style_dim(self.note)
         self.outcomes = OutcomeView()
         layout = QVBoxLayout(self)
@@ -516,14 +504,13 @@ class CraftView(QWidget):
         self.item.show_item(copied)
         self.crafts.show_crafts(crafts)
         self.crafts.setVisible(bool(self.crafts.buttons))
-        self.note.setText(PICK_ONE if self.crafts.buttons else NOTHING_WORKS)
+        self.note.setVisible(not self.crafts.buttons)
         self._show_outcomes()
         self.show()
 
     def _show_outcomes(self) -> None:
         assert self._copied is not None  # Only its crafts can be picked.
         picked = self.crafts.picked
-        self.note.setVisible(picked is None)
         if picked is not None:
             self.outcomes.show_craft(picked, self._copied)
             self.outcomes.show()
