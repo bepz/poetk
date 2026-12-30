@@ -12,7 +12,7 @@ from PySide6.QtNetwork import (
     QNetworkRequest,
 )
 
-USER_AGENT = f"poetk/{version('poetk')}"
+USER_AGENT = f"poetk/{version('poetk')} (bepz@bepz.dev)"
 """Tells servers, like poe.ninja, which program asks."""
 
 TIMEOUT_MS = 20_000

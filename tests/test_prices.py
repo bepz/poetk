@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -441,6 +442,14 @@ def test_load_every_category_one_after_the_other_as_poetk(
     assert all(agent.startswith("poetk/") for agent in ninja.user_agents)
     assert [price.name for price in prices.all] == ["Divine Orb"]
     assert prices.fetched_at is not None
+
+
+def test_tell_poe_ninja_whom_to_contact(
+    prices: Prices, ninja: FakeNinja, qtbot: QtBot
+) -> None:
+    load(prices, qtbot)
+
+    assert all(re.fullmatch(r"poetk/\S+ \(\S+\)", a) for a in ninja.user_agents)
 
 
 def test_find_the_price_of_an_item_by_its_name(
