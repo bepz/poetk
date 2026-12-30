@@ -1,4 +1,4 @@
-"""The Economy tool: searches the prices of poe.ninja's currency exchange."""
+"""The Economy tool: searches the prices of items on poe.ninja."""
 
 from functools import partial
 
@@ -6,9 +6,10 @@ from pydantic import BaseModel, Field
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QLineEdit
 
-from poetk import League, OverlayMode, PriceUnit, Tool, theme
+from poetk import League, OverlayMode, Price, PriceUnit, Tool, theme
 from poetk_economy.downloader import Downloader
 from poetk_economy.panel import ICON, Results
+from poetk_economy.pictures import shipped_picture
 from poetk_economy.search import search
 
 CACHE_FOLDER_NAME = "cache"
@@ -57,7 +58,7 @@ class EconomyState(BaseModel):
 
 
 class Economy(Tool[EconomyConfig]):
-    """Searches the prices of poe.ninja's currency exchange.
+    """Searches the prices of items on poe.ninja.
 
     The user stars favorite items, whose prices show while the search is
     empty, and in passive mode. Without favorites, the panel shows in
@@ -82,7 +83,7 @@ class Economy(Tool[EconomyConfig]):
         panel = self.context.panel
         panel.icon = ICON
         self.search_field = QLineEdit()
-        self.search_field.setPlaceholderText("Search the exchange")
+        self.search_field.setPlaceholderText("Search items")
         self.search_field.setClearButtonEnabled(True)
         self.search_field.setToolTip(SEARCH_HINT)
         self.search_field.textChanged.connect(lambda: self._update())
@@ -188,7 +189,7 @@ class Economy(Tool[EconomyConfig]):
         query = self._query()
         if query:
             prices = search(self.context.prices.all, query)
-            if_empty = f"Nothing on the exchange matches “{query}”."
+            if_empty = f"Nothing on poe.ninja matches “{query}”."
         else:
             by_id = {price.id: price for price in self.context.prices.all}
             prices = [by_id[id] for id in self._favorites if id in by_id]
@@ -201,11 +202,17 @@ class Economy(Tool[EconomyConfig]):
             units=self.context.config.prices_in,
             if_empty=if_empty,
         )
+        by_icon = {price.icon: price for price in prices}
         for url in self.results.urls:
-            self._load_icon(url)
+            self._load_icon(by_icon[url])
 
-    def _load_icon(self, url: str) -> None:
+    def _load_icon(self, price: Price) -> None:
+        url = price.icon
         if url in self._icons or url in self._loading_icons:
+            return
+        shipped = shipped_picture(price)
+        if shipped is not None:
+            self._show_icon(url, QPixmap(str(shipped)))
             return
         self._loading_icons.add(url)
         self._downloader.get(
@@ -219,5 +226,8 @@ class Economy(Tool[EconomyConfig]):
         self._loading_icons.discard(url)
         pixmap = QPixmap()
         if pixmap.loadFromData(data):
-            self._icons[url] = pixmap
-            self.results.set_icon(url, pixmap)
+            self._show_icon(url, pixmap)
+
+    def _show_icon(self, url: str, pixmap: QPixmap) -> None:
+        self._icons[url] = pixmap
+        self.results.set_icon(url, pixmap)

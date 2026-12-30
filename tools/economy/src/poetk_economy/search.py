@@ -30,7 +30,7 @@ def search(prices: Iterable[Price], query: str) -> list[Price]:
 
     The best matches come first: the item named ``query``, then names that
     start with it, then the others. Among equal matches, what is traded more
-    comes first. An empty ``query`` matches nothing.
+    comes first, then what is listed more. An empty ``query`` matches nothing.
     """
     terms = _terms(query)
     if not terms:
@@ -38,9 +38,14 @@ def search(prices: Iterable[Price], query: str) -> list[Price]:
     found = [price for price in prices if all(t.matches(price.name) for t in terms)]
     query = " ".join(query.casefold().split())
 
-    def rank(price: Price) -> tuple[bool, bool, float]:
+    def rank(price: Price) -> tuple[bool, bool, float, int]:
         name = price.name.casefold()
-        return name != query, not name.startswith(query), -price.volume
+        return (
+            name != query,
+            not name.startswith(query),
+            -price.volume,
+            -(price.listings or 0),
+        )
 
     return sorted(found, key=rank)
 

@@ -100,6 +100,13 @@ QHeaderView::section:hover {{ color: {colors.text}; }}
 """
 
 
+def _supply(price: Price) -> str:
+    """How much of the item players trade or list."""
+    if price.listings is None:
+        return f"Traded: {format_amount(price.volume)} div"
+    return f"Listed: {price.listings:,}"
+
+
 class PriceList(QTreeWidget):
     """Prices in rows: each item's star, picture and name, price and change.
 
@@ -177,10 +184,7 @@ class PriceList(QTreeWidget):
             row.setData(STAR_COLUMN, _ID_ROLE, price.id)
             self._show_star(row, favorite=price.id in favorites)
             row.setData(ITEM_COLUMN, _URL_ROLE, price.icon)
-            row.setToolTip(
-                ITEM_COLUMN,
-                f"{price.category}\nTraded: {format_amount(price.volume)} div",
-            )
+            row.setToolTip(ITEM_COLUMN, f"{price.category}\n{_supply(price)}")
             row.setTextAlignment(PRICE_COLUMN, _RIGHT)
             row.setTextAlignment(CHANGE_COLUMN, _RIGHT)
             row.setData(GRAPH_COLUMN, HISTORY_ROLE, list(price.history))

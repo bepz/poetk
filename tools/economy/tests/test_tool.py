@@ -105,6 +105,27 @@ def test_finds_prices_in_every_category(
     assert tool.results.rows[1].toolTip(ITEM_COLUMN) == "Omens\nTraded: 10 div"
 
 
+def test_finds_unique_items_and_tablets(
+    tester: ToolTester[Economy], server: FakeNinja, qtbot: QtBot
+) -> None:
+    server.set_prices("UniqueTablets", Item("Season of the Tablet", 2))
+    server.set_prices(
+        "PrecursorTablets",
+        Item("Ritual Tablet", 0.5, variant="Rare"),
+        Item("Ritual Tablet", 0.3, variant="Magic"),
+    )
+    tool = tester.start()
+
+    search(tool, qtbot, "tablet")
+
+    assert rows(tool) == [
+        ("Season of the Tablet", "2 div", "0%"),
+        ("Ritual Tablet (Rare)", "50 ex", "0%"),
+        ("Ritual Tablet (Magic)", "30 ex", "0%"),
+    ]
+    assert tool.results.rows[0].toolTip(ITEM_COLUMN) == "Unique Tablets\nListed: 1,234"
+
+
 def test_loads_no_prices_before_the_first_search(
     tester: ToolTester[Economy], server: FakeNinja, qtbot: QtBot
 ) -> None:
@@ -216,7 +237,7 @@ def test_says_when_nothing_matches(
     search(tool, qtbot, "mirror")
 
     assert rows(tool) == []
-    assert tool.results.note.text() == "Nothing on the exchange matches “mirror”."
+    assert tool.results.note.text() == "Nothing on poe.ninja matches “mirror”."
 
 
 def test_shows_the_best_matches_and_how_many_more_there_are(
@@ -284,6 +305,40 @@ def test_shows_the_pictures_of_the_items(
 
     tool.search_field.setText("divine orb")
     assert not tool.results.rows[0].icon(ITEM_COLUMN).isNull()
+
+
+@pytest.mark.parametrize(
+    ("category", "item"),
+    [
+        ("UniqueAccessories", Item("Mageblood", 500, icon="mageblood.png")),
+        ("PrecursorTablets", Item("Ritual Tablet", 1, icon="r.png", variant="Rare")),
+    ],
+)
+def test_shows_the_pictures_that_poetk_ships_without_a_download(
+    tester: ToolTester[Economy],
+    server: FakeNinja,
+    qtbot: QtBot,
+    category: str,
+    item: NinjaItem,
+) -> None:
+    server.set_prices(category, item)
+    tool = tester.start()
+
+    search(tool, qtbot, item.name)
+
+    assert not tool.results.rows[0].icon(ITEM_COLUMN).isNull()
+
+
+def test_downloads_the_pictures_of_unique_items_that_share_a_name(
+    tester: ToolTester[Economy], server: FakeNinja, qtbot: QtBot
+) -> None:
+    icon = server.add_picture("/ruby.png")
+    server.set_prices("UniqueJewels", Item("Grand Spectrum", 1, icon=icon))
+    tool = tester.start()
+
+    search(tool, qtbot, "spectrum")
+
+    qtbot.waitUntil(lambda: not tool.results.rows[0].icon(ITEM_COLUMN).isNull())
 
 
 def test_each_item_shows_its_own_picture(

@@ -434,7 +434,7 @@ class ToolContext[C: BaseModel]:
 
     @property
     def prices(self) -> Prices:
-        """The prices on poe.ninja's exchange, of the league that the user plays in.
+        """The prices on poe.ninja, of the league that the user plays in.
 
         poetk shares them between the tools. They load only when a tool calls
         `Prices.update`. See `on_prices_changed` to follow changes.

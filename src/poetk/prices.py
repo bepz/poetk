@@ -1,9 +1,12 @@
-"""The prices of items on poe.ninja's currency exchange, which poetk shares.
+"""The prices of items on poe.ninja, which poetk shares.
 
-They come from this endpoint of poe.ninja's public API, see
+They come from these endpoints of poe.ninja's public API, see
 https://poe.ninja/docs/api, for Path of Exile 2:
 ``economy/exchange/current/overview?league=…&type=…`` has the prices of one
-category, in divine orbs. ``league`` is the id of a `League`.
+category of the currency exchange, and
+``economy/stash/current/item/overview?league=…&type=…`` those of one category
+of items that players list in their stashes, like unique jewels. Both are in
+divine orbs. ``league`` is the id of a `League`.
 
 poe.ninja asks clients to respect its cache headers, and to keep the number
 of requests low: its PoE 2 prices change about once an hour. So poetk loads
@@ -13,6 +16,7 @@ them once for all tools, see `Prices`, which tools get as
 
 import logging
 import time
+from collections import Counter
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -36,12 +40,15 @@ API_URL = "https://poe.ninja/poe2/api"
 
 @dataclass(frozen=True)
 class Category:
-    """A category of the currency exchange, like Omens."""
+    """A category of items on poe.ninja, like Omens."""
 
     type: str
     """How the API calls it, like ``Ritual``."""
     title: str
     """How poe.ninja's pages call it, like *Omens*."""
+    stash: bool = False
+    """Whether players list its items in their stashes, like unique items,
+    instead of trading them on the currency exchange."""
 
 
 CURRENCY = Category("Currency", "Currency")
@@ -63,8 +70,18 @@ CATEGORIES = (
     Category("Breach", "Catalysts"),
     Category("Verisium", "Verisium"),
     Category("Forgemarks", "Forgemarks & Bloodmarks"),
+    Category("UniqueWeapons", "Unique Weapons", stash=True),
+    Category("UniqueArmours", "Unique Armours", stash=True),
+    Category("UniqueAccessories", "Unique Accessories", stash=True),
+    Category("UniqueFlasks", "Unique Flasks", stash=True),
+    Category("UniqueCharms", "Unique Charms", stash=True),
+    Category("UniqueJewels", "Unique Jewels", stash=True),
+    Category("UniqueSanctumRelics", "Unique Relics", stash=True),
+    Category("UniqueTablets", "Unique Tablets", stash=True),
+    Category("PrecursorTablets", "Precursor Tablets", stash=True),
 )
-"""The categories of poe.ninja's exchange, in the order of its pages."""
+"""The categories of poe.ninja: those of the exchange, then those of stashes,
+both in the order of its API's docs."""
 
 
 def overview_url(league: League, category: Category, api_url: str = API_URL) -> str:
@@ -74,7 +91,8 @@ def overview_url(league: League, category: Category, api_url: str = API_URL) -> 
     `poetk.testing.FakeNinja`.
     """
     query = urlencode({"league": league.id, "type": category.type})
-    return f"{api_url}/economy/exchange/current/overview?{query}"
+    source = "stash/current/item" if category.stash else "exchange/current"
+    return f"{api_url}/economy/{source}/overview?{query}"
 
 
 class _Response(BaseModel):
@@ -118,14 +136,34 @@ class _Overview(_Response):
     items: list[_Item]
 
 
+class _StashLine(_Response):
+    item_id: str
+    name: str
+    base_type: str
+    variant: str | None = Field(
+        default=None, description="Tells items of one name apart, like Rare."
+    )
+    icon: str
+    primary_value: float
+    listing_count: int = 0
+    spark_line: _Sparkline | None = None
+
+
+class _StashOverview(_Response):
+    core: _Core
+    lines: list[_StashLine]
+
+
 @dataclass(frozen=True)
 class Price:
-    """What an item is worth on the exchange."""
+    """What an item is worth on poe.ninja."""
 
     id: str
     """Identifies the item: its category's type and poe.ninja's id of it,
     like ``Currency/alch``."""
     name: str
+    """Its name, with what tells it apart from others of that name, like
+    ``Ritual Tablet (Rare)``."""
     category: str
     """The title of its category, like *Omens*."""
     icon: str
@@ -136,12 +174,23 @@ class Price:
     chaos: float | None
     """Its value in chaos orbs, unless poe.ninja sent no rate for them."""
     volume: float
-    """How much of it was traded lately, in divine orbs."""
+    """How much of it was traded lately, in divine orbs, on the exchange."""
     change: float | None
     """How much its value changed over the last 7 days, in percent."""
     history: tuple[float | None, ...] = ()
     """How much its value changed by each of the last 7 days, in percent of
     the first day with a value; `None` for days without one."""
+    listings: int | None = None
+    """How many of it players list in their stashes, or `None` for an item of
+    the exchange."""
+    detail: str | None = None
+    """What tells it apart from others of its name, in brackets at the end of
+    `name`, like ``Rare``."""
+
+    @property
+    def item_name(self) -> str:
+        """Its name alone, without its `detail`, like ``Ritual Tablet``."""
+        return self.name.removesuffix(f" ({self.detail})")
 
     def times(self, count: float) -> Price:
         """What ``count`` of the item are worth together."""
@@ -160,9 +209,13 @@ def parse_prices(data: bytes, category: Category) -> list[Price]:
         ValueError: If ``data`` isn't such an answer, or its prices aren't in
             divine orbs.
     """
-    overview = _Overview.model_validate_json(data)
-    if overview.lines and overview.core.primary != "divine":
-        raise ValueError(f"Prices are in {overview.core.primary}, not divine orbs.")
+    if category.stash:
+        return _stash_prices(_StashOverview.model_validate_json(data), category)
+    return _exchange_prices(_Overview.model_validate_json(data), category)
+
+
+def _exchange_prices(overview: _Overview, category: Category) -> list[Price]:
+    _check_currency(overview)
     rates = overview.core.rates
     items = {item.id: item for item in overview.items}
     return [
@@ -181,6 +234,45 @@ def parse_prices(data: bytes, category: Category) -> list[Price]:
         for line in overview.lines
         if (item := items.get(line.id)) is not None
     ]
+
+
+def _stash_prices(overview: _StashOverview, category: Category) -> list[Price]:
+    _check_currency(overview)
+    rates = overview.core.rates
+    counts = Counter(line.name for line in overview.lines)
+    return [
+        _stash_price(line, category, rates, shares_name=counts[line.name] > 1)
+        for line in overview.lines
+    ]
+
+
+def _stash_price(
+    line: _StashLine,
+    category: Category,
+    rates: Mapping[str, float],
+    *,
+    shares_name: bool,
+) -> Price:
+    detail = line.variant or (line.base_type if shares_name else None)
+    return Price(
+        id=f"{category.type}/{line.item_id}",
+        name=f"{line.name} ({detail})" if detail else line.name,
+        category=category.title,
+        icon=line.icon,
+        divines=line.primary_value,
+        exalted=_convert(line.primary_value, rates.get("exalted")),
+        chaos=_convert(line.primary_value, rates.get("chaos")),
+        volume=0,
+        change=line.spark_line.total_change if line.spark_line else None,
+        history=tuple(line.spark_line.data) if line.spark_line else (),
+        listings=line.listing_count,
+        detail=detail,
+    )
+
+
+def _check_currency(overview: _Overview | _StashOverview) -> None:
+    if overview.lines and overview.core.primary != "divine":
+        raise ValueError(f"Prices are in {overview.core.primary}, not divine orbs.")
 
 
 def _convert(divines: float, rate: float | None) -> float | None:
@@ -293,7 +385,7 @@ class _Load:
 
 
 class Prices:
-    """The prices of the league that the user plays in, on poe.ninja's exchange.
+    """The prices of the league that the user plays in, on poe.ninja.
 
     poetk shares them between all tools, so that poe.ninja gets few requests:
     they load only when a tool asks for them with `update`, one category after

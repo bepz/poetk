@@ -61,7 +61,7 @@ more requests for them.
 ## Custom values
 
 On the tool's page in the options, **Custom values** sets what combinations
-are worth to you, such as a unique item, which poe.ninja doesn't price. Click
+are worth to you, such as a random unique item, which has no price. Click
 **+** beside the heading, type any part of the combination's name, like
 *boots*, and choose it from the list. Then set the value and its currency:
 divine, exalted or chaos orbs. You can change a value in the table at any

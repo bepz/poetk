@@ -1,7 +1,7 @@
 [project]
 name = "poetk-economy"
 version = "0.19.0"
-description = "Economy for poetk: searches the prices of poe.ninja's currency exchange"
+description = "Economy for poetk: searches the prices of items on poe.ninja"
 readme = "README.md"
 authors = [
     { name = "bepz", email = "bepz@bepz.dev" }

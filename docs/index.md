@@ -57,8 +57,8 @@ whenever the game is in front.
     the campaign, with notes for each zone and level.
   - [Craft assist](tools/craft-assist.md): see the mods of an item, what you
     can use on it, and which mods that can add.
-  - [Economy](tools/economy.md): search the prices of the currency
-    exchange, as poe.ninja collects them.
+  - [Economy](tools/economy.md): search the prices of currency,
+    unique items and more, as poe.ninja collects them.
   - [Notes](tools/notes.md): read your Markdown notes while you play, and
     write them on the overlay.
   - [Runic Remnant Checker](tools/runic-remnant.md): see what the

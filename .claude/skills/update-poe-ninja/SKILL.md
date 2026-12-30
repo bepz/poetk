@@ -34,7 +34,10 @@ When this skill was written (December 2026), the code used:
   (must be `divine`), `core.rates.exalted`, `lines[].id`,
   `primaryValue`, `volumePrimaryValue`, `sparkline.totalChange`,
   `items[].id`, `name`, `image`.
-- Not used: `stash/current/item/overview` (unique items, tablets).
+- `GET /poe2/api/economy/stash/current/item/overview?league={id}&type={type}`
+  with all 9 stash types, from `UniqueWeapons` to `PrecursorTablets`. Fields
+  read: `core` as above, `lines[].itemId`, `name`, `baseType`, `variant`,
+  `icon`, `primaryValue`, `listingCount`, `sparkLine`.
 
 The tool gets its league from poetk, whose `id` is the `league` parameter.
 Only `scripts/update_leagues.py` reads `GET /poe2/api/economy/leagues`

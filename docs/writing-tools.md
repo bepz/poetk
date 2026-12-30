@@ -233,7 +233,7 @@ a `ToolContext`:
 | `on_game_focus_changed`  | React right away when the game gains or loses focus.               |
 | `league`                 | Know which league the user plays in.                               |
 | `on_league_changed`      | React when the user chooses another league in poetk's options.     |
-| `prices`                 | Know what items are worth on poe.ninja's exchange, in that league. |
+| `prices`                 | Know what items are worth on poe.ninja, in that league.            |
 | `on_prices_changed`      | React when the prices load, or are gone for another league.        |
 | `state_file`             | Keep state that isn't an option, like progress, between sessions.  |
 | `data_dir`               | Keep the tool's own files.                                         |
@@ -581,7 +581,7 @@ if game_data.is_standard_only(omen.id) and not self.context.league.is_permanent:
 
 ### Prices
 
-`self.context.prices` has the prices of poe.ninja's currency exchange, in the
+`self.context.prices` has the prices of items on poe.ninja, in the
 league that the user plays in. poetk shares them between all tools, so that
 poe.ninja gets few requests: they load only once a tool calls `update()`, and
 again only when they are an hour old. A tool calls it when it is about to show

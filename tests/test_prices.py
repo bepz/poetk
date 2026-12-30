@@ -59,6 +59,30 @@ CURRENCY_OVERVIEW = b"""{
 }"""
 
 
+ACCESSORIES = Category("UniqueAccessories", "Unique Accessories", stash=True)
+
+ACCESSORIES_OVERVIEW = b"""{
+  "core": {
+    "rates": {"exalted": 365.1, "chaos": 16.96},
+    "primary": "divine",
+    "secondary": "chaos"
+  },
+  "lines": [
+    {"id": 527, "itemId": "Mageblood Utility Belt", "name": "Mageblood",
+     "baseType": "Utility Belt",
+     "icon": "https://web.poecdn.com/gen/image/Mageblood.png",
+     "category": "Belt", "primaryValue": 560.2, "listingCount": 3630,
+     "corrupted": false,
+     "sparkLine": {"totalChange": 42.18, "data": [0, 4.06, 42.18]}},
+    {"id": 1, "itemId": "Waistgate Runemastered Heavy Belt", "name": "Waistgate",
+     "baseType": "Runemastered Heavy Belt", "icon": "waistgate.png",
+     "category": "Belt", "primaryValue": 0.6958, "listingCount": 83},
+    {"id": 2, "itemId": "Waistgate Heavy Belt", "name": "Waistgate",
+     "baseType": "Heavy Belt", "icon": "waistgate.png",
+     "category": "Belt", "primaryValue": 0.00245, "listingCount": 9617}
+  ]
+}"""
+
 ADAPTIVE = {PriceUnit.ADAPTIVE}
 
 
@@ -97,10 +121,19 @@ def test_the_overview_address_names_the_leagues_id_and_the_category() -> None:
     )
 
 
-def test_categories_are_poe_ninjas_exchange_pages() -> None:
+def test_the_overview_address_of_items_in_stashes_is_another() -> None:
+    url = overview_url(STANDARD, ACCESSORIES)
+
+    assert url.endswith(
+        "/economy/stash/current/item/overview?league=Standard&type=UniqueAccessories"
+    )
+
+
+def test_categories_are_poe_ninjas_pages() -> None:
     titles = {category.type: category.title for category in CATEGORIES}
 
-    assert len(titles) == 15
+    assert len(titles) == 24
+    assert sum(category.stash for category in CATEGORIES) == 9
     assert titles["Ritual"] == "Omens"
     assert titles["Breach"] == "Catalysts"
 
@@ -123,6 +156,59 @@ def test_reads_the_prices_of_a_category() -> None:
     assert prices[0].exalted == pytest.approx(0.01101 * 100.1)
     assert prices[0].chaos == pytest.approx(0.01101 * 21.25)
     assert prices[1].name == "Divine Orb"
+
+
+def test_reads_the_prices_of_items_in_stashes() -> None:
+    mageblood, *_others = parse_prices(ACCESSORIES_OVERVIEW, ACCESSORIES)
+
+    assert replace(mageblood, exalted=None, chaos=None) == Price(
+        id="UniqueAccessories/Mageblood Utility Belt",
+        name="Mageblood",
+        category="Unique Accessories",
+        icon="https://web.poecdn.com/gen/image/Mageblood.png",
+        divines=560.2,
+        exalted=None,
+        chaos=None,
+        volume=0,
+        change=42.18,
+        history=(0, 4.06, 42.18),
+        listings=3630,
+    )
+    assert mageblood.item_name == "Mageblood"
+    assert mageblood.exalted == pytest.approx(560.2 * 365.1)
+    assert mageblood.chaos == pytest.approx(560.2 * 16.96)
+
+
+def test_items_in_stashes_that_share_a_name_show_their_base() -> None:
+    names = [price.name for price in parse_prices(ACCESSORIES_OVERVIEW, ACCESSORIES)]
+
+    assert names == [
+        "Mageblood",
+        "Waistgate (Runemastered Heavy Belt)",
+        "Waistgate (Heavy Belt)",
+    ]
+
+
+def test_items_in_stashes_show_their_variant() -> None:
+    line = {
+        "itemId": "Ritual Tablet Ritual Tablet Rare",
+        "name": "Ritual Tablet",
+        "baseType": "Ritual Tablet",
+        "variant": "Rare",
+        "icon": "tablet.png",
+        "primaryValue": 0.6,
+    }
+    core = {"primary": "divine", "rates": {}}
+    data = json.dumps({"core": core, "lines": [line]}).encode()
+
+    (tablet,) = parse_prices(
+        data, Category("PrecursorTablets", "Precursor Tablets", stash=True)
+    )
+
+    assert tablet.name == "Ritual Tablet (Rare)"
+    assert tablet.item_name == "Ritual Tablet"
+    assert tablet.change is None
+    assert tablet.history == ()
 
 
 def test_prices_take_the_title_of_their_category() -> None:

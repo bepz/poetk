@@ -107,6 +107,11 @@ class NinjaItem:
     """How much its price changed over the last 7 days, in percent."""
     icon: str = f"{NO_NINJA}/none.png"
     """The address of its picture."""
+    base: str = "Base"
+    """Its base type, if it is of a category of stashes, like unique items."""
+    variant: str | None = None
+    """Tells it apart from items of the same name, like ``Rare``, if it is of a
+    category of stashes."""
 
 
 class FakeNinja:
@@ -184,7 +189,11 @@ class FakeNinja:
             league: Whose prices they are; without it, the current league's.
         """
         league_id = (league or bundled_leagues().current).id
-        self.overviews[league_id, category_type] = _overview(items)
+        self.overviews[league_id, category_type] = (
+            _stash_overview(items)
+            if category_type in _STASH_TYPES
+            else _overview(items)
+        )
 
     def add_picture(self, path: str) -> str:
         """Send a small picture at ``path``, and return its address."""
@@ -208,20 +217,46 @@ class FakeNinja:
         query = {key: values[0] for key, values in parse_qs(parts.query).items()}
         if parts.path in self.failing or query.get("type") in self.failing:
             return 500, b"Server error"
+        # Like poe.ninja, answer with no prices for what it has none of.
         if parts.path == "/economy/exchange/current/overview":
-            # Like poe.ninja, answer with no prices for what it has none of.
             key = (query["league"], query["type"])
             return 200, self.overviews.get(key, _overview(()))
+        if parts.path == "/economy/stash/current/item/overview":
+            key = (query["league"], query["type"])
+            return 200, self.overviews.get(key, _stash_overview(()))
         if parts.path in self.files:
             return 200, self.files[parts.path]
         return 404, b"Not found"
 
 
+_STASH_TYPES = {category.type for category in CATEGORIES if category.stash}
+
+_CORE = {"rates": {"exalted": 100.0, "chaos": 20.0}, "primary": "divine"}
+
+
+def _stash_overview(items: Sequence[NinjaItem]) -> bytes:
+    """poe.ninja's prices of a category of stashes."""
+    lines = [
+        {
+            "itemId": " ".join(filter(None, (item.name, item.base, item.variant))),
+            "name": item.name,
+            "baseType": item.base,
+            "variant": item.variant,
+            "icon": item.icon,
+            "primaryValue": item.divines,
+            "listingCount": 1234,
+            "sparkLine": {"totalChange": item.change},
+        }
+        for item in items
+    ]
+    return json.dumps({"core": _CORE, "lines": lines}).encode()
+
+
 def _overview(items: Sequence[NinjaItem]) -> bytes:
-    """poe.ninja's prices of a category."""
+    """poe.ninja's prices of a category of the exchange."""
     ids = [f"item-{number}" for number in range(len(items))]
     data = {
-        "core": {"rates": {"exalted": 100.0, "chaos": 20.0}, "primary": "divine"},
+        "core": _CORE,
         "lines": [
             {
                 "id": id,

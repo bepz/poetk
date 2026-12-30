@@ -1,11 +1,13 @@
 # Economy
 
-Economy searches the prices of the currency exchange, as
-[poe.ninja](https://poe.ninja/poe2/economy) collects them. It covers every
-category of poe.ninja's exchange pages: currency, fragments, abyssal bones,
-uncut and lineage gems, essences, soul cores, idols, runes, omens,
-expedition items, liquid emotions, catalysts, verisium, and forgemarks.
-Unique items aren't included.
+Economy searches the prices of items, as
+[poe.ninja](https://poe.ninja/poe2/economy) collects them. It covers:
+
+- what trades on the currency exchange: currency, fragments, abyssal bones,
+  uncut and lineage gems, essences, soul cores, idols, runes, omens,
+  expedition items, liquid emotions, catalysts, verisium, and forgemarks.
+- what players list in their stashes: unique weapons, armours, accessories,
+  flasks, charms, jewels, relics and tablets, and precursor tablets.
 
 Enable it with its switch in the list of pages in the options.
 
@@ -17,7 +19,7 @@ typed, best match first, in a list with a row per item:
 
 ```text
 Economy (Conquerors of Wraeclast)
-[Search the exchange: exalted             ]
+[Search items: exalted                    ]
     Item                    Price   7 days
  ☆  Exalted Orb        0.0092 div     -71%  ⟍
  ★  Greater Exalted Orb    11.92 ex     +39%  ⟋
@@ -39,11 +41,16 @@ Fetched from poe.ninja at 14:02.
   after it shows the change day by day, green if the price rose and red
   if it fell, like on poe.ninja. Early in a league, it shows only the days
   with prices.
-- Hover over a name to see its category and how much of it was traded
-  lately.
+- Hover over a name to see its category, and how much of it was traded
+  lately or, for unique items and tablets, how many are listed. A price with
+  few listings says little.
+- Precursor tablets have a price for each rarity, like *Ritual Tablet
+  (Rare)*. Unique items that share a name show their base, like *Waistgate
+  (Heavy Belt)*. The price of a unique item doesn't tell what its rolls are
+  worth.
 - The item named exactly as you typed comes first, then names that start
-  with it, then the others. Among those, items that are traded more come
-  first.
+  with it, then the others. Among those, items that are traded or
+  listed more come first.
 - Click *Item*, *Price* or *7 days* above the list to sort by it, and again to
   turn the order around. A third click goes back to the best match first. This
   sorts your favorites too, until you restart poetk.
@@ -92,8 +99,9 @@ their own.
 The panel's title names the league of the prices, and the line below the
 results says when they were fetched, or what went wrong. poetk's log,
 `%APPDATA%\poetk\poetk.log`, has an entry for each load, with the number
-of requests it took, and a warning for what failed. The item pictures are
-kept in `%APPDATA%\poetk\tools\economy\cache`, so they load only once.
+of requests it took, and a warning for what failed. poetk
+comes with the pictures of unique items and tablets. The others load once, and are
+kept in `%APPDATA%\poetk\tools\economy\cache`.
 
 ## Options
 
