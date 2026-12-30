@@ -16,7 +16,7 @@ from poetk.app.menus.config import (
     TextAction,
     UseHotkey,
 )
-from poetk.app.menus.writing import paste_text, send_to_chat
+from poetk.chat import paste_text, write_to_chat
 from poetk.config import ConfigSection
 from poetk.hotkeys import HotkeyError
 from poetk.overlay import Overlay
@@ -127,7 +127,7 @@ class Menus:
         """
         match action:
             case ChatCommand() as command:
-                send_to_chat(command.message)
+                write_to_chat(command.message)
             case PasteText(text=text):
                 paste_text(text)
             case hotkey:  # UseHotkey, the only action left

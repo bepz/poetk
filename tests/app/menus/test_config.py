@@ -5,7 +5,6 @@ from poetk.app.menus.config import (
     DELETED_MENU,
     TITLE_LENGTH,
     UNNAMED_MENU,
-    Chat,
     ChatCommand,
     Menu,
     MenuItem,
@@ -14,6 +13,7 @@ from poetk.app.menus.config import (
     PasteText,
     UseHotkey,
 )
+from poetk.chat import Chat
 
 RESET = UseHotkey(id="stats.reset", title="Reset")
 WHISPER = ChatCommand(chat=Chat.WHISPER, recipient="Exile", text="hi")

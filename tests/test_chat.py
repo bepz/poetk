@@ -1,11 +1,12 @@
 from collections.abc import Callable
+from functools import partial
 
 import pytest
 from PySide6.QtGui import QGuiApplication
 from pytestqt.qtbot import QtBot
 
-from poetk.app.menus import writing
-from poetk.app.menus.writing import paste_text, send_to_chat
+from poetk import chat
+from poetk.chat import paste_text, write_to_chat
 
 BEFORE = "what the player copied"
 
@@ -19,7 +20,7 @@ def pressed(qapp: object, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ..
     def press_keys(*combinations: str) -> None:
         pressed.append((*combinations, QGuiApplication.clipboard().text()))
 
-    monkeypatch.setattr(writing, "press_keys", press_keys)
+    monkeypatch.setattr(chat, "press_keys", press_keys)
     return pressed
 
 
@@ -28,12 +29,13 @@ def pressed(qapp: object, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, ..
     [
         (paste_text, "waystone", ("Ctrl+V",)),
         (paste_text, "/hideout", ("Ctrl+V",)),
-        (send_to_chat, "/hideout", ("Enter", "Ctrl+V", "Enter")),
-        (send_to_chat, "#hi", ("Enter", "Ctrl+V", "Enter")),
-        (send_to_chat, "@Exile hi", ("Enter", "Ctrl+V", "Enter")),
-        (send_to_chat, "hi", ("Enter", "Ctrl+A", "Ctrl+V", "Enter")),
+        (write_to_chat, "/hideout", ("Enter", "Ctrl+V", "Enter")),
+        (write_to_chat, "#hi", ("Enter", "Ctrl+V", "Enter")),
+        (write_to_chat, "@Exile hi", ("Enter", "Ctrl+V", "Enter")),
+        (write_to_chat, "hi", ("Enter", "Ctrl+A", "Ctrl+V", "Enter")),
+        (partial(write_to_chat, send=False), "@Exile ", ("Enter", "Ctrl+V")),
     ],
-    ids=["paste", "paste command", "command", "global", "whisper", "local"],
+    ids=["paste", "paste command", "command", "global", "whisper", "local", "draft"],
 )
 def test_presses_the_keys_and_restores_the_clipboard(
     pressed: list[tuple[str, ...]],

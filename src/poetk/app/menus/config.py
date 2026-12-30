@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field, field_validator
 
+from poetk.chat import CHAT_PREFIXES, COMMAND_PREFIX, Chat
 from poetk.hotkeys import Hotkey
 
 logger = logging.getLogger(__name__)
@@ -20,30 +21,6 @@ TITLE_LENGTH = 24
 UNNAMED_MENU = "Unnamed menu"
 DELETED_MENU = "Deleted menu"
 """Shown for an item that opens a menu that is gone."""
-
-
-class Chat(StrEnum):
-    """Where a message in the game's chat goes."""
-
-    LOCAL = "local"
-    GLOBAL = "global"
-    TRADE = "trade"
-    PARTY = "party"
-    GUILD = "guild"
-    WHISPER = "whisper"
-
-
-CHAT_PREFIXES: Mapping[Chat, str] = {
-    Chat.LOCAL: "",
-    Chat.GLOBAL: "#",
-    Chat.TRADE: "$",
-    Chat.PARTY: "%",
-    Chat.GUILD: "&",
-    Chat.WHISPER: "@",
-}
-"""What a message starts with for the game to send it to a chat."""
-
-COMMAND_PREFIX = "/"
 
 
 class ChatCommand(BaseModel):

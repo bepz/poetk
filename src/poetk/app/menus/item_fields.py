@@ -22,7 +22,6 @@ from poetk import theme
 from poetk.actions import Action
 from poetk.app.menus.config import (
     DELETED_MENU,
-    Chat,
     ChatCommand,
     MenuAction,
     MenuItem,
@@ -30,6 +29,7 @@ from poetk.app.menus.config import (
     PasteText,
     UseHotkey,
 )
+from poetk.chat import Chat
 from poetk.widgets import GroupedComboBox
 
 NO_OTHER_MENU = "Make another menu first"

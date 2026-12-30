@@ -313,6 +313,10 @@ class ToolTester[T: Tool[Any]]:
         self._prices: Prices | None = None
         self._clock = clock
         self._screen: QImage | None = None
+        self.chat: list[str] = []
+        """What the tool sent in the game's chat."""
+        self.chat_draft = ""
+        """What the tool wrote into the game's chat without sending it."""
         self._tool: T | None = None
         self._context: ToolContext[Any] | None = None
 
@@ -377,6 +381,7 @@ class ToolTester[T: Tool[Any]]:
             league=self._league,
             prices=self._prices,
             screen_grabber=self._grab_screen,
+            chat_writer=self._write_to_chat,
         )
         self._tool = self._tool_class(self._context)
         self._tool.start()
@@ -425,6 +430,12 @@ class ToolTester[T: Tool[Any]]:
     @screen.setter
     def screen(self, screen: QImage | None) -> None:
         self._screen = screen
+
+    def _write_to_chat(self, message: str, *, send: bool = True) -> None:
+        if send:
+            self.chat.append(message)
+        else:
+            self.chat_draft = message
 
     def _grab_screen(self, area: tuple[int, int, int, int] | None) -> QImage:
         if self._screen is None:

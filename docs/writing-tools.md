@@ -242,6 +242,7 @@ a `ToolContext`:
 | `actions`                | Find what the hotkeys of all running tools do, and run it.         |
 | `on_actions_changed`     | React when tools with actions start or stop.                       |
 | `add_layer`              | Draw over the whole screen, below the panels.                      |
+| `write_to_chat`          | Send a command or message in the game's chat, or start one.        |
 | `grab_screen`            | Read what the screen shows, like the game's interface.             |
 | `add_timer`              | Do something after a while, once or repeatedly, like a clock.      |
 | `add_file_watcher`       | React when files or folders change, also outside poetk.            |
@@ -734,6 +735,21 @@ that the player still holds, like those of the hotkey, don't get in the way. Onl
 press keys when the player asks for it, with one action in the game for each press
 of a hotkey: the game's terms of use don't allow more.
 
+### Writing in the chat
+
+`self.context.write_to_chat` opens the game's chat and sends a command or a
+message, for example from a button on the tool's panel:
+
+```python
+self.context.write_to_chat("/hideout")
+self.context.write_to_chat("@Exile ", send=False)
+```
+
+With `send=False`, the chat stays open for the player to go on writing. The
+overlay gets passive, so that the game gets the keys. Only send something when
+the player asks for it, and one message each time: the game's rules don't allow
+more.
+
 ### Radial menus
 
 A radial menu shows items in a ring around the mouse, above the game, and
@@ -926,6 +942,8 @@ in a folder of the test. Each test does what the user or the game would:
 - `tester.league = ...` chooses another league.
 - `tester.mode` and `tester.game_focused` switch the overlay's mode and
   the game's focus.
+- `tester.chat` has what the tool sent in the game's chat, and
+  `tester.chat_draft` what it wrote there without sending it.
 - `tester.panels` are the tool's panels. `tester.resize` resizes one like
   the user, and `tester.frame` gives the widget that shows it, e.g. to check
   its size after `tester.show()` put the overlay on the screen.

@@ -312,7 +312,7 @@ class TestTextHotkeys:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         sent: list[str] = []
-        monkeypatch.setattr(runner, "send_to_chat", sent.append)
+        monkeypatch.setattr(runner, "write_to_chat", sent.append)
         hotkey = TextHotkey(hotkey="F5", action=ChatCommand(text="/hideout"))
         config = TextHotkeysConfig(hotkeys=[hotkey])
         config_path.write_text(json.dumps({"hotkeys": config.model_dump(mode="json")}))

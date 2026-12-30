@@ -221,3 +221,24 @@ def test_the_tool_grabs_the_screen_that_the_test_sets(
     assert whole.size() == QSize(300, 240)
     assert (part.size(), part.devicePixelRatio()) == (QSize(45, 60), 1.5)
     assert part.pixelColor(0, 0) == QColor("gold")
+
+
+def test_the_tool_writes_into_the_chat(tester: ToolTester[Recorder]) -> None:
+    tool = tester.start()
+    tester.mode = OverlayMode.INTERACTIVE
+
+    tool.context.write_to_chat("/hideout")
+    tool.context.write_to_chat("@Exile ", send=False)
+
+    assert tester.chat == ["/hideout"]
+    assert tester.chat_draft == "@Exile "
+    assert tester.mode is OverlayMode.PASSIVE  # The game gets the keys.
+
+
+def test_the_chat_needs_the_games_focus(tester: ToolTester[Recorder]) -> None:
+    tool = tester.start()
+    tester.game_focused = False
+
+    tool.context.write_to_chat("/hideout")
+
+    assert tester.chat == []

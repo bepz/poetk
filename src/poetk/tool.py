@@ -24,6 +24,7 @@ from PySide6.QtWidgets import QWidget
 
 from poetk import _screen_grab
 from poetk.actions import Action, Actions
+from poetk.chat import write_to_chat
 from poetk.client_log import ClientLog, LogEvent
 from poetk.config import ConfigSection, NoConfig
 from poetk.file_watcher import FileWatcher
@@ -76,6 +77,14 @@ class Hotkeys(Protocol):
         ...
 
 
+class ChatWriter(Protocol):
+    """Writes into the game's chat, like `poetk.chat.write_to_chat`."""
+
+    def __call__(self, message: str, *, send: bool = True) -> None:
+        """Write ``message``, and send it too if ``send``."""
+        ...
+
+
 class _NoHotkeys:
     def add(self, shortcut: str, handler: Callable[[], None]) -> Callable[[], None]:
         raise HotkeyError("Global shortcuts aren't available.")
@@ -102,6 +111,7 @@ class ToolContext[C: BaseModel]:
         league: PlayedLeague | None = None,
         prices: Prices | None = None,
         screen_grabber: ScreenGrabber | None = None,
+        chat_writer: ChatWriter = write_to_chat,
     ) -> None:
         """Create a context. poetk does this for every tool it starts.
 
@@ -126,6 +136,8 @@ class ToolContext[C: BaseModel]:
             screen_grabber: Takes the pictures of `grab_screen`, instead of
                 the screen that the overlay covers. For tests, see
                 `poetk.testing.ToolTester.screen`.
+            chat_writer: Writes into the game's chat for `write_to_chat`. For
+                tests, see `poetk.testing.ToolTester.chat`.
         """
         self._name = name
         self._config = config
@@ -138,6 +150,7 @@ class ToolContext[C: BaseModel]:
         self._prices = prices
         self._own_prices: Prices | None = None
         self._screen_grabber = screen_grabber or self._grab_overlay_screen
+        self._chat_writer = chat_writer
         self._tool_id = tool_id
         self._panel: Panel | None = None
         self._extra_panels: list[Panel] = []
@@ -473,6 +486,26 @@ class ToolContext[C: BaseModel]:
             A function that cancels it, like `subscribe`.
         """
         return self._keep(self._overlay.on_game_focus_changed(handler))
+
+    def write_to_chat(self, message: str, *, send: bool = True) -> None:
+        """Write ``message`` into the game's chat, like the player would.
+
+        This makes the overlay passive, so that the game gets the keys. It does
+        nothing while the game doesn't have focus, see `game_focused`.
+
+        The game's rules allow a tool to send one message or command each time
+        that the player presses a key or button, but not by itself.
+
+        Args:
+            message: What to write, with what the game needs before it: a command
+                such as ``/hideout``, or a whisper such as ``@Exile hi``.
+            send: Whether to send it too. Otherwise the chat stays open, for the
+                player to go on writing.
+        """
+        if not self.game_focused:
+            return
+        self._overlay.mode = OverlayMode.PASSIVE
+        self._chat_writer(message, send=send)
 
     def grab_screen(self, area: tuple[int, int, int, int] | None = None) -> QImage:
         """A picture of what the screen that the overlay covers shows now.

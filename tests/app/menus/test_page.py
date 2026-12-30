@@ -9,7 +9,6 @@ from poetk.actions import Action
 from poetk.app.menus.config import (
     DELETED_MENU,
     UNNAMED_MENU,
-    Chat,
     ChatCommand,
     Menu,
     MenuItem,
@@ -24,6 +23,7 @@ from poetk.app.menus.item_fields import (
     NO_OTHER_MENU,
 )
 from poetk.app.menus.page import ItemsEditor, MenuEditor, MenusPage
+from poetk.chat import Chat
 
 HIDEOUT = MenuItem(action=ChatCommand(text="/hideout"))
 MAPS = MenuItem(label="Maps", action=PasteText(text="waystone"))

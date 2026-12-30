@@ -34,7 +34,7 @@ def written(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
     """What the menus wrote into the game, and where."""
     written: list[tuple[str, str]] = []
     monkeypatch.setattr(
-        runner, "send_to_chat", lambda text: written.append(("chat", text))
+        runner, "write_to_chat", lambda text: written.append(("chat", text))
     )
     monkeypatch.setattr(
         runner, "paste_text", lambda text: written.append(("field", text))
