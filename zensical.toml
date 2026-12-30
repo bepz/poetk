@@ -18,6 +18,7 @@ nav = [
     { "Runic Remnant Checker" = "tools/runic-remnant.md" },
     { "Session Stats" = "tools/session-stats.md" },
     { "Speedrun Timer" = "tools/speedrun-timer.md" },
+    { "Whispers" = "tools/whispers.md" },
   ] },
   { "API reference" = [
     "reference/index.md",

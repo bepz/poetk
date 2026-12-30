@@ -12,5 +12,6 @@ the switch behind its name to enable it.
 | [Runic Remnant Checker](runic-remnant.md) | Writes next to each runeshape combination of the Runic Remnant what its reward is worth. |
 | [Session Stats](session-stats.md)     | Shows how long you've played this session, your deaths, levels gained and areas entered. |
 | [Speedrun Timer](speedrun-timer.md)   | Times your campaign runs, with the time spent in each zone, level-ups and deaths, and saves them to files. |
+| [Whispers](whispers.md)               | Shows your whispers as one conversation per player, with the full history. |
 
 To build a tool of your own, see [Writing tools](../writing-tools.md).

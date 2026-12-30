@@ -28,6 +28,7 @@ def test_bundles_every_built_in_tool() -> None:
         "runic-remnant",
         "session-stats",
         "speedrun-timer",
+        "whispers",
     ]
     assert NOTES in tools
 

@@ -35,6 +35,7 @@ dev = [
     "poetk-runic-remnant",
     "poetk-session-stats",
     "poetk-speedrun-timer",
+    "poetk-whispers",
     "polars>=2.2.0",
     "pyinstaller>=6.22.3",
     "pytest>=9.2.0",
@@ -81,7 +82,7 @@ pythonpath = ["scripts"]
 addopts = ["--import-mode=importlib", "--cov", "--cov-report=term-missing", "--strict-markers"]
 
 [tool.coverage.run]
-source = ["league_prices", "poetk", "poetk_campaign_guide", "poetk_craft_assist", "poetk_economy", "poetk_notes", "poetk_runic_remnant", "poetk_session_stats", "poetk_speedrun_timer"]
+source = ["league_prices", "poetk", "poetk_campaign_guide", "poetk_craft_assist", "poetk_economy", "poetk_notes", "poetk_runic_remnant", "poetk_session_stats", "poetk_speedrun_timer", "poetk_whispers"]
 branch = true
 
 [tool.coverage.report]
@@ -100,6 +101,7 @@ poetk-campaign-guide = { workspace = true }
 poetk-economy = { workspace = true }
 poetk-craft-assist = { workspace = true }
 poetk-runic-remnant = { workspace = true }
+poetk-whispers = { workspace = true }
 
 [tool.marimo.display]
 theme = "dark"

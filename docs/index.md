@@ -67,6 +67,8 @@ whenever the game is in front.
     session, your deaths, levels gained and areas entered.
   - [Speedrun Timer](tools/speedrun-timer.md): time your campaign runs, with
     the time spent in each zone, your level-ups and deaths.
+  - [Whispers](tools/whispers.md): read your conversations with other players,
+    also those from long ago.
 - [API reference](reference/index.md): everything the framework offers to
   tools.
 
