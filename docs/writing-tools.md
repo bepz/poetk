@@ -819,8 +819,9 @@ The picture has the screen's own pixels: divide its coordinates by
 `devicePixelRatio()` to draw on a layer where it found something. The
 overlay is on the picture too, so don't draw over what you read. Grabbing
 takes a few milliseconds and runs on the overlay's thread; read large
-pictures in a thread of your own, as the Runic Remnant Checker does. In
-tests, set `ToolTester.screen` to the picture the tool should see.
+pictures in a thread of your own, as the Runic Remnant Checker does. Leave
+widgets and timers to the overlay's thread: Qt only allows to change and delete
+them there. In tests, set `ToolTester.screen` to the picture the tool should see.
 
 ### Timers
 

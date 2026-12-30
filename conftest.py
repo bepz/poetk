@@ -1,5 +1,6 @@
 """Fixtures shared by the tests of poetk and its built-in tools."""
 
+import gc
 import os
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -20,6 +21,23 @@ from poetk.overlay._window import _OverlayWindow
 _SCREENS = Path(__file__).parent / "tests" / "screens.json"
 _SCREENS_PATH = _SCREENS.relative_to(Path.cwd(), walk_up=True).as_posix()
 os.environ.setdefault("QT_QPA_PLATFORM", f"offscreen:configfile={_SCREENS_PATH}")
+
+
+# Python would also collect garbage in the threads that tests start, and crash
+# when it deletes Qt's timers there, see `poetk.app.garbage`.
+gc.disable()
+
+_GARBAGE_LIMIT = 100_000
+"""After how many new objects garbage is collected. Doing it after every test
+would take longer than the tests."""
+
+
+@pytest.fixture(autouse=True)
+def collect_garbage() -> Iterator[None]:
+    """Collect the garbage that tests leave, between them in the main thread."""
+    yield
+    if gc.get_count()[0] > _GARBAGE_LIMIT:
+        gc.collect()
 
 
 @pytest.fixture

@@ -211,6 +211,14 @@ class FakeReleases:
         self.installed_silently = False
         self.install_error: Exception | None = None
 
+    def finish(self) -> None:
+        """Answer everything, and wait until the threads that asked have ended."""
+        self.checks_answered.set()
+        self.downloads_answered.set()
+        for thread in threading.enumerate():
+            if thread is not threading.current_thread():
+                thread.join(timeout=5)
+
     def check_for_updates(self) -> velopack.UpdateInfo | None:
         self.checks += 1
         self.checks_answered.wait(timeout=5)

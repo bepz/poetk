@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from importlib.metadata import version
 from pathlib import Path
 
@@ -36,8 +37,11 @@ def state(tmp_path: Path) -> StateFile[UpdateState]:
 @pytest.fixture
 def updater(
     qtbot: QtBot, releases: FakeReleases, state: StateFile[UpdateState]
-) -> Updater:
-    return Updater(releases, state)
+) -> Iterator[Updater]:
+    updater = Updater(releases, state)
+    yield updater
+    # A thread that still uses the updater would delete it, and its timer.
+    releases.finish()
 
 
 @pytest.fixture
