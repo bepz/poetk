@@ -237,6 +237,42 @@ class TestClientLog:
         assert len(errors) == 2
 
 
+class TestPastEvents:
+    def test_are_those_that_subscribers_dont_get(
+        self, client_log: ClientLog, write_log: Callable[[str], None]
+    ) -> None:
+        write_log("@From Exile: before")
+        client_log.follow(client_log.path)
+        messages: list[ChatMessage] = []
+        client_log.subscribe(ChatMessage, messages.append)
+        write_log("@From Exile: after")
+
+        past = client_log.read_past_events(ChatMessage)
+        client_log.poll()
+
+        assert [message.text for message in past] == ["before"]
+        assert [message.text for message in messages] == ["after"]
+
+    def test_can_be_narrowed_down(
+        self, client_log: ClientLog, write_log: Callable[[str], None]
+    ) -> None:
+        write_log("#Exile: hello")
+        write_log("@From Exile: hi")
+        write_log(": Exile has been slain.")
+        client_log.poll()
+
+        whispers = client_log.read_past_events(ChatMessage, containing="] @")
+
+        assert [message.text for message in whispers] == ["hi"]
+        assert len(client_log.read_past_events(ChatMessage)) == 2
+
+    def test_without_file_there_are_none(self, tmp_path: Path) -> None:
+        missing = ClientLog(tmp_path / "Client.txt")
+
+        assert ClientLog().read_past_events(LevelUp) == []
+        assert missing.read_past_events(LevelUp) == []
+
+
 class TestFindClientLog:
     def test_returns_first_existing_candidate(self, tmp_path: Path) -> None:
         steam = tmp_path / "steam" / "Client.txt"

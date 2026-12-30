@@ -286,6 +286,36 @@ class ClientLog:
 
         return self._handlers.add(handle_matching)
 
+    def read_past_events[E: LogEvent](
+        self, event_type: type[E], *, containing: str = ""
+    ) -> list[E]:
+        """Read the events of ``event_type`` that were logged before, oldest first.
+
+        Those are the ones that subscribers didn't get, or got already: together
+        with the events they get from now on, none is missing or there twice.
+
+        Args:
+            event_type: The events to read. `LogLine` isn't supported.
+            containing: Only read lines with this text in them. The log can have
+                millions of lines, and skipping most of them is a lot faster.
+        """
+        if self._path is None or not self._path.exists():
+            return []
+        wanted = containing.encode()
+        events: list[E] = []
+        unread = self._position - len(self._partial_line)
+        with self._path.open("rb") as log:
+            for line in log:
+                unread -= len(line)
+                if unread < 0:
+                    break
+                if wanted not in line:
+                    continue
+                event = parse_line(line.decode("utf-8", errors="replace"))
+                if isinstance(event, event_type):
+                    events.append(event)
+        return events
+
     def poll(self) -> None:
         """Read lines appended since the last poll and publish them."""
         for line in self._read_new_lines():

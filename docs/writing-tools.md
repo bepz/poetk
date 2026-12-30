@@ -225,6 +225,7 @@ a `ToolContext`:
 | `add_panel`              | Add more panels, also ones that only open on demand.               |
 | `config`                 | Read the current option values.                                    |
 | `subscribe`              | React to events from the game's client log.                        |
+| `read_past_events`       | Read what the game's client log already has, from earlier sessions too. |
 | `on_config_changed`      | React when the user changes the tool's options.                    |
 | `mode`                   | Check whether the overlay is in passive or interactive mode.       |
 | `on_mode_changed`        | React when the overlay switches between passive and interactive mode. |
@@ -502,7 +503,13 @@ These events are available:
 | `LogLine`          | Any line of the log, also unrecognised ones.  |
 
 Their fields are listed in the [client log reference](reference/client-log.md).
-Only lines the game writes while poetk runs become events.
+Only lines the game writes while poetk runs become events. For those from before,
+use `read_past_events`. The log can have millions of lines, so name a text that
+the lines have in them, which is a lot faster:
+
+```python
+deaths = self.context.read_past_events(CharacterSlain, containing="has been slain")
+```
 
 `AreaGenerated` names the area by its id, because zone names aren't unique.
 `bundled_zones().name(area_id)` looks up the zone's name, and `ZonePicker`

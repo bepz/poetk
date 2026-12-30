@@ -315,6 +315,21 @@ class ToolContext[C: BaseModel]:
         """
         return self._keep(self._client_log.subscribe(event_type, handler))
 
+    def read_past_events[E: LogEvent](
+        self, event_type: type[E], *, containing: str = ""
+    ) -> list[E]:
+        """Read the client log's events of ``event_type`` up to now, oldest first.
+
+        `subscribe` gives the ones after that. The log goes back to when the
+        game was installed, or the player deleted it, so this can take a while.
+
+        Args:
+            event_type: The events to read, any but `LogLine`.
+            containing: Only read lines of the log with this text in them, which
+                is a lot faster, e.g. ``"has been slain"``.
+        """
+        return self._client_log.read_past_events(event_type, containing=containing)
+
     def add_hotkey(
         self, shortcut: str, handler: Callable[[], None]
     ) -> Callable[[], None]:

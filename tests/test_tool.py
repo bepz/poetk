@@ -139,6 +139,19 @@ class TestToolContext:
 
         assert [area.area_id for area in areas] == ["G2_12_2"]
 
+    def test_past_events_come_from_the_client_log(
+        self,
+        context: ToolContext[SampleConfig],
+        client_log: ClientLog,
+        write_log: Callable[[str], None],
+    ) -> None:
+        write_log('Generating level 32 area "G2_12_2" with seed 348206764')
+        client_log.poll()
+
+        areas = context.read_past_events(AreaGenerated, containing="Generating")
+
+        assert [area.area_id for area in areas] == ["G2_12_2"]
+
     def test_close_removes_panel_and_subscriptions(
         self,
         context: ToolContext[SampleConfig],
