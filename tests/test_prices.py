@@ -212,6 +212,25 @@ def test_items_in_stashes_show_their_variant() -> None:
     assert tablet.history == ()
 
 
+def test_an_item_can_have_more_listings_than_poe_ninja_counted() -> None:
+    line = {
+        "itemId": "Mageblood Utility Belt",
+        "name": "Mageblood",
+        "baseType": "Utility Belt",
+        "icon": "mageblood.png",
+        "primaryValue": 560.2,
+        "listingCount": 10000,
+    }
+    lines = [line, line | {"listedWithin": "3hours"}]
+    core = {"primary": "divine", "rates": {}}
+    data = json.dumps({"core": core, "lines": lines}).encode()
+
+    counted, uncounted = parse_prices(data, ACCESSORIES)
+
+    assert not counted.has_more_listings
+    assert uncounted.has_more_listings
+
+
 def test_prices_take_the_title_of_their_category() -> None:
     (alchemy, _divine) = parse_prices(CURRENCY_OVERVIEW, Category("Currency", "Orbs"))
 

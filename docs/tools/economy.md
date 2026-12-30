@@ -42,8 +42,9 @@ Fetched from poe.ninja at 14:02.
   if it fell, like on poe.ninja. Early in a league, it shows only the days
   with prices.
 - Hover over a name to see its category, and how much of it was traded
-  lately or, for unique items and tablets, how many are listed. A price with
-  few listings says little.
+  lately or, for unique items and tablets, how many are listed. A plus, like
+  *10,000+*, means that there are more than poe.ninja could count. A price
+  with few listings says little.
 - Precursor tablets have a price for each rarity, like *Ritual Tablet
   (Rare)*. Unique items that share a name show their base, like *Waistgate
   (Heavy Belt)*. The price of a unique item doesn't tell what its rolls are

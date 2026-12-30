@@ -126,6 +126,17 @@ def test_finds_unique_items_and_tablets(
     assert tool.results.rows[0].toolTip(ITEM_COLUMN) == "Unique Tablets\nListed: 1,234"
 
 
+def test_shows_when_more_are_listed_than_poe_ninja_counted(
+    tester: ToolTester[Economy], server: FakeNinja, qtbot: QtBot
+) -> None:
+    server.set_prices("UniqueJewels", Item("Megalomaniac", 2, listed_within="3hours"))
+    tool = tester.start()
+
+    search(tool, qtbot, "megalomaniac")
+
+    assert tool.results.rows[0].toolTip(ITEM_COLUMN) == "Unique Jewels\nListed: 1,234+"
+
+
 def test_loads_no_prices_before_the_first_search(
     tester: ToolTester[Economy], server: FakeNinja, qtbot: QtBot
 ) -> None:

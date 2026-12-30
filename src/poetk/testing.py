@@ -112,6 +112,9 @@ class NinjaItem:
     variant: str | None = None
     """Tells it apart from items of the same name, like ``Rare``, if it is of a
     category of stashes."""
+    listed_within: str | None = None
+    """How recent the listings are that were counted, like ``3hours``, if it
+    is of a category of stashes and has more than can be counted."""
 
 
 class FakeNinja:
@@ -247,6 +250,7 @@ def _stash_overview(items: Sequence[NinjaItem]) -> bytes:
             "listingCount": 1234,
             "sparkLine": {"totalChange": item.change},
         }
+        | ({"listedWithin": item.listed_within} if item.listed_within else {})
         for item in items
     ]
     return json.dumps({"core": _CORE, "lines": lines}).encode()

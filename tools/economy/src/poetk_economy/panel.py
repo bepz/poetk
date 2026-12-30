@@ -104,7 +104,8 @@ def _supply(price: Price) -> str:
     """How much of the item players trade or list."""
     if price.listings is None:
         return f"Traded: {format_amount(price.volume)} div"
-    return f"Listed: {price.listings:,}"
+    more = "+" if price.has_more_listings else ""
+    return f"Listed: {price.listings:,}{more}"
 
 
 class PriceList(QTreeWidget):

@@ -146,6 +146,10 @@ class _StashLine(_Response):
     icon: str
     primary_value: float
     listing_count: int = 0
+    listed_within: str | None = Field(
+        default=None,
+        description="Only sent if there are more listings than `listing_count`.",
+    )
     spark_line: _Sparkline | None = None
 
 
@@ -183,6 +187,9 @@ class Price:
     listings: int | None = None
     """How many of it players list in their stashes, or `None` for an item of
     the exchange."""
+    has_more_listings: bool = False
+    """Whether players list more of it than `listings`, which is then only a
+    minimum."""
     detail: str | None = None
     """What tells it apart from others of its name, in brackets at the end of
     `name`, like ``Rare``."""
@@ -266,6 +273,7 @@ def _stash_price(
         change=line.spark_line.total_change if line.spark_line else None,
         history=tuple(line.spark_line.data) if line.spark_line else (),
         listings=line.listing_count,
+        has_more_listings=line.listed_within is not None,
         detail=detail,
     )
 
