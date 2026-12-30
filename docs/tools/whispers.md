@@ -22,6 +22,11 @@ Tuesday, 29 December 2026
 Hold the mouse over a whisper to see its date and time to the second. Select
 text with the mouse and press ++ctrl+c++ to copy it.
 
+Items are in brackets: `[Headhunter, Heavy Belt] price?`. This works for items
+that somebody linked, and for what the trade site's messages ask for. The log only
+has an item's name, so poetk can't show its mods, and it marks a name that
+somebody typed the same way. It knows the English names only.
+
 - A whisper that you receive or send opens the player's tab. If it came while
   poetk was closed, the tab opens on the next start.
 - The cross closes a tab. It stays closed, also after a restart, until there is

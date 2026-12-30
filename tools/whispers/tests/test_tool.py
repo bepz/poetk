@@ -115,6 +115,13 @@ class TestTranscript:
             *("03:45", "Exile", "thanks"),
         ]
 
+    def test_items_are_in_brackets(self, tester: ToolTester[Whispers]) -> None:
+        tool = tester.start()
+
+        tester.log("@From Exile: Headhunter, Heavy Belt for <3 div?", at=MONDAY)
+
+        assert "[Headhunter, Heavy Belt] for <3 div?" in lines(tool)
+
     def test_tooltip_has_the_full_time(self, tool: Whispers) -> None:
         text = tool.view.transcript.document().find("hi")
 

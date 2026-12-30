@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QFrame, QTextBrowser
 
 from poetk import ChatMessage, theme
 from poetk_whispers.conversations import is_own
+from poetk_whispers.items import split_at_items
 
 TRANSCRIPT_SIZE = QSize(460, 320)
 """How large a transcript is until the user resizes the panel."""
@@ -167,5 +168,15 @@ def _row(whisper: ChatMessage, colors: theme.Theme, *, with_heading: bool) -> st
         f'<tr title="{whisper.timestamp:%Y-%m-%d %H:%M:%S}">'
         f'<td style="color: {colors.dim}; {gap}">{time}</td>'
         f'<td style="color: {name_color}; {gap}">{name}</td>'
-        f'<td width="100%">{escape(whisper.text)}</td></tr>'
+        f'<td width="100%">{_text(whisper.text, colors)}</td></tr>'
+    )
+
+
+def _text(text: str, colors: theme.Theme) -> str:
+    """``text``, with the names of items in brackets."""
+    return "".join(
+        f'<b style="color: {colors.accent};">[{escape(part)}]</b>'
+        if is_item
+        else escape(part)
+        for part, is_item in split_at_items(text)
     )
