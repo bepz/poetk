@@ -65,6 +65,13 @@ def test_the_tag_of_a_bone_allows_more_mods() -> None:
     assert set(with_tag) > set(without)
 
 
+def test_mods_of_the_genesis_tree_only_roll_with_its_tag() -> None:
+    minion_damage = game_data.mods()["MinionDamage8"]
+
+    assert minion_damage not in rollable_mods(RING, 100)
+    assert minion_damage in rollable_mods(RING, 100, item_tag="genesis_tree_minion")
+
+
 def test_corrupting_adds_enchantments_for_the_base() -> None:
     amulet = game_data.corruption_mods(base("Gold Amulet"))
     ruby = game_data.corruption_mods(base("Ruby"))

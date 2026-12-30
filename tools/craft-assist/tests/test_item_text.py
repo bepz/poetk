@@ -220,6 +220,53 @@ Fractured Item"""
     ]
 
 
+def test_reads_mods_that_only_the_genesis_tree_adds() -> None:
+    ring = """\
+Item Class: Rings
+Rarity: Rare
+Rage Turn
+Breach Ring
+--------
+Quality (Minion Modifiers): +60% (augmented)
+--------
+Requires: Level 65
+--------
+Item Level: 82
+--------
+{ Implicit Modifier }
++20% to Maximum Quality
+--------
+{ Fractured Prefix Modifier "Puppeteer's" (Tier: 1) — Damage, Minion — 60% Increased }
+Minions deal 31(28-31)% increased Damage
+{ Fractured Crafted Prefix Modifier "Breachlord's" (Tier: 1) }
++20% to Maximum Quality — Unscalable Value
+{ Desecrated Prefix Modifier "Amanamu's" (Tier: 1) — Damage, Minion — 60% Increased }
+Minions deal 24(15-25)% increased Damage if you've Hit Recently
+{ Suffix Modifier "of Tzteosh" (Tier: 1) — Elemental, Fire, Resistance }
++44(41-45)% to Fire Resistance
+{ Suffix Modifier "of Ephij" (Tier: 1) — Elemental, Lightning, Resistance }
++43(41-45)% to Lightning Resistance
+--------
+Fractured Item"""
+
+    mods = parse_item(ring).item.mods
+
+    assert [
+        (mod.mod.id, mod.fractured, mod.crafted, mod.desecrated) for mod in mods
+    ] == [
+        ("MinionDamage8", True, False, False),
+        ("EssenceBreach", True, True, False),
+        (
+            "AbyssModRingAmuletAmanamuPrefixMinionDamageIfYou'veHitRecently",
+            False,
+            False,
+            True,
+        ),
+        ("FireResist8", False, False, False),
+        ("LightningResist8", False, False, False),
+    ]
+
+
 @pytest.mark.parametrize("language", list(game_data.Language))
 def test_reads_that_a_rune_allows_another_crafted_mod(
     language: game_data.Language,
