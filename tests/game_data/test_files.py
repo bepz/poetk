@@ -111,6 +111,28 @@ def test_every_traded_item_has_a_picture() -> None:
     assert all(picture is not None and picture.is_file() for picture in pictures)
 
 
+def test_every_tablet_has_a_picture() -> None:
+    tablets = [
+        base.id for base in game_data.base_items().values() if base.domain == "tablet"
+    ]
+    pictures = [game_data.picture(tablet) for tablet in tablets]
+
+    assert pictures
+    assert all(picture is not None and picture.is_file() for picture in pictures)
+
+
+def test_unique_items_have_a_picture_by_their_name() -> None:
+    picture = game_data.unique_picture("Mageblood")
+
+    assert picture is not None
+    assert picture.is_file()
+
+
+@pytest.mark.parametrize("name", ["Grand Spectrum", "Utility Belt"])
+def test_names_of_several_or_no_unique_items_have_no_picture(name: str) -> None:
+    assert game_data.unique_picture(name) is None
+
+
 def test_other_items_have_no_picture() -> None:
     assert game_data.picture("Metadata/Items/Rings/FourRing1") is None
 

@@ -3,10 +3,13 @@ from pathlib import Path
 
 import pytest
 import update_game_data
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QImage
 from update_game_data import (
     CHECKED_DESCRIPTIONS,
     COPIED,
     TRANSLATIONS,
+    UNIQUE_PICTURE_SIZE,
     changes,
     descriptions,
     main,
@@ -21,7 +24,11 @@ def write_export(folder: Path, version: str = "1.0.0c") -> None:
     write(
         folder,
         "pictures",
-        {"version": version, "pictures": {"Orb": "pictures/Currency/Orb.png"}},
+        {
+            "version": version,
+            "pictures": {"Orb": "pictures/Currency/Orb.png"},
+            "uniques": {"Bow": ["pictures/Bow.png"], "Ring": ["pictures/Ring.png"]},
+        },
     )
     runes = {"Fire": "runeshapes/Fire.png"}
     write(
@@ -33,6 +40,8 @@ def write_export(folder: Path, version: str = "1.0.0c") -> None:
     write(folder, TRANSLATIONS, {"version": version, "languages": languages})
     (folder / "pictures" / "Currency").mkdir(parents=True)
     (folder / "pictures" / "Currency" / "Orb.png").write_bytes(b"png")
+    write_picture(folder / "pictures" / "Bow.png", QSize(200, 400))
+    write_picture(folder / "pictures" / "Ring.png", QSize(100, 100))
     (folder / "runeshapes").mkdir()
     (folder / "runeshapes" / "Fire.png").write_bytes(b"fire")
     (folder / "runeshapes" / "Tile.png").write_bytes(b"tile")
@@ -40,6 +49,12 @@ def write_export(folder: Path, version: str = "1.0.0c") -> None:
 
 def write(folder: Path, name: str, content: object) -> None:
     (folder / f"{name}.min.json").write_text(json.dumps(content), encoding="utf-8")
+
+
+def write_picture(path: Path, size: QSize) -> None:
+    image = QImage(size, QImage.Format.Format_ARGB32)
+    image.fill(0)
+    assert image.save(str(path))
 
 
 @pytest.fixture
@@ -71,6 +86,24 @@ def test_the_pictures_of_runeshapes_are_copied(export: Path, tmp_path: Path) -> 
     runeshapes = tmp_path / "files" / "runeshapes"
     assert (runeshapes / "Fire.png").read_bytes() == b"fire"
     assert (runeshapes / "Tile.png").read_bytes() == b"tile"
+
+
+def test_large_pictures_of_unique_items_are_shrunk(
+    export: Path, tmp_path: Path
+) -> None:
+    update_files(export, tmp_path / "files")
+
+    pictures = tmp_path / "files" / "pictures"
+    size = UNIQUE_PICTURE_SIZE
+    assert QImage(str(pictures / "Bow.png")).size() == QSize(size // 2, size)
+    assert QImage(str(pictures / "Ring.png")).size() == QSize(100, 100)
+
+
+def test_a_picture_that_isnt_one_is_refused(export: Path, tmp_path: Path) -> None:
+    (export / "pictures" / "Bow.png").write_bytes(b"not a picture")
+
+    with pytest.raises(SystemExit, match=r"Bow\.png isn't a picture"):
+        update_files(export, tmp_path / "files")
 
 
 def test_every_language_gets_its_own_file(export: Path, tmp_path: Path) -> None:

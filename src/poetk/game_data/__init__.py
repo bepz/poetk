@@ -11,7 +11,8 @@ Import the module and ask it for what you need::
 
 Nearly everything is found by the game's id, as names aren't unique. The same
 ids are used everywhere: `picture` has the picture for the id of a currency, and
-`Translation.items` its name in another language.
+`Translation.items` its name in another language. Unique items have no id:
+`unique_picture` finds theirs by name.
 
 poetk's developers update the data with ``scripts/update_game_data.py`` after a
 patch of the game, so it can be older than the game: `version` says which one it
@@ -38,6 +39,7 @@ from poetk.game_data._files import (
     stat_lines,
     traded_items,
     translation,
+    unique_picture,
     version,
     weights,
 )
@@ -118,6 +120,7 @@ __all__ = [
     "stat_lines",
     "traded_items",
     "translation",
+    "unique_picture",
     "usable_on",
     "version",
     "weights",

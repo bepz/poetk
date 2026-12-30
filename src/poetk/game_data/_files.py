@@ -1,7 +1,7 @@
 """Reading the files that poetk ships, each once when it is first needed."""
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from enum import StrEnum
 from functools import cache
 from pathlib import Path
@@ -205,10 +205,26 @@ def _pictures() -> Mapping[str, str]:
 def picture(item_id: str) -> Path | None:
     """The PNG file with the picture of an item, if there is one.
 
-    There are pictures of the `traded_items`.
+    There are pictures of the `traded_items` and of tablets. `unique_picture`
+    has those of unique items.
     """
     path = _pictures().get(item_id)
     return None if path is None else FOLDER / path
+
+
+@cache
+def _unique_pictures() -> Mapping[str, Sequence[str]]:
+    return _read("pictures")["uniques"]
+
+
+def unique_picture(name: str) -> Path | None:
+    """The PNG file with the picture of a unique item, by its English name.
+
+    It is `None` if there is none, or if the name doesn't tell which: a few
+    unique items, like Grand Spectrum, have several versions with a picture each.
+    """
+    paths = _unique_pictures().get(name, ())
+    return FOLDER / paths[0] if len(paths) == 1 else None
 
 
 @cache

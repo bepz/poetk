@@ -527,6 +527,7 @@ from poetk import game_data
 orb = "Metadata/Items/Currency/CurrencyAddModToRare"
 game_data.currency()[orb].name  # "Exalted Orb"
 game_data.picture(orb)  # the path of a PNG file
+game_data.unique_picture("Mageblood")  # unique items have no id
 game_data.translation(game_data.Language.GERMAN).items[orb]
 ```
 

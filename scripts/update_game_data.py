@@ -22,6 +22,9 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage
+
 from poetk import game_data
 
 ROOT = Path(__file__).parent.parent
@@ -42,6 +45,10 @@ COPIED = (
     "weights",
 )
 TRANSLATIONS = "translations"
+
+UNIQUE_PICTURE_SIZE = 108
+"""How wide and high the pictures of unique items are at most: as those of
+currency. The game's are up to five times as high, and take 33 MB."""
 
 
 def _write(path: Path, content: Any) -> None:
@@ -81,11 +88,29 @@ def update_files(export: Path, files: Path) -> str:
     for picture in _pictures(contents):
         (files / picture).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(export / picture, files / picture)
+    for paths in contents["pictures"]["uniques"].values():
+        for picture in paths:
+            _copy_smaller(export / picture, files / picture)
     return versions.pop()
 
 
+def _copy_smaller(source: Path, target: Path) -> None:
+    """Copy a picture, shrunk to `UNIQUE_PICTURE_SIZE` if it's larger."""
+    image = QImage(str(source))
+    if max(image.width(), image.height()) > UNIQUE_PICTURE_SIZE:
+        image = image.scaled(
+            UNIQUE_PICTURE_SIZE,
+            UNIQUE_PICTURE_SIZE,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if not image.save(str(target)):
+        raise SystemExit(f"error: {source} isn't a picture.")
+
+
 def _pictures(contents: Mapping[str, Any]) -> set[str]:
-    """The paths of the pictures that the files name, from their folder."""
+    """The paths of the pictures to copy as they are, from their folder."""
     runeshapes = contents["runeshapes"]
     return {
         *contents["pictures"]["pictures"].values(),
