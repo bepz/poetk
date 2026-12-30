@@ -17,7 +17,7 @@ from PySide6.QtCore import (
     Qt,
     Signal,
 )
-from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette, QShowEvent
 from PySide6.QtWidgets import (
     QDialogButtonBox,
     QHBoxLayout,
@@ -372,6 +372,12 @@ class OptionsPanel(QWidget):
         self._show_tool_hotkeys()
         self._fit_navigation()
         self.navigation.setCurrentRow(0)
+
+    @override
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        # Only now has the scroll bar the width that the overlay's style gives it.
+        self._fit_navigation()
 
     @property
     def page_titles(self) -> list[str]:

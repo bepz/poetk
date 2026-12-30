@@ -7,6 +7,7 @@ from PySide6.QtCore import QObject, QPoint, QRect, QSize, Qt
 from PySide6.QtGui import (
     QColor,
     QCursor,
+    QFont,
     QIcon,
     QImage,
     QPainter,
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QLabel,
     QLineEdit,
+    QListWidget,
     QSpinBox,
     QStyle,
     QStyleOptionButton,
@@ -373,3 +375,22 @@ def test_buttons_in_a_field_show_the_background_of_a_style_sheet(
     field.show()
 
     assert button.grab().toImage().pixelColor(1, 1).name() == "#ff0000"
+
+
+def test_lists_keep_the_apps_font(
+    qapp: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = QApplication.font()
+
+    def set_style(style: QStyle) -> None:
+        """What it does to the font on Windows, but not on the tests' platform."""
+        font = QFont("Windows Font")
+        QApplication.setFont(font, "QListWidget")  # ty: ignore[invalid-argument-type] - PySide's hint says bytes, but it takes str
+
+    monkeypatch.setattr(QApplication, "setStyle", set_style)
+    QApplication.setFont(QFont("App Font"))
+    try:
+        theme._use_in_qt()
+        assert QApplication.font(QListWidget()).family() == "App Font"
+    finally:
+        QApplication.setFont(before)

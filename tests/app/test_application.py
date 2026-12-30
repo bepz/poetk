@@ -41,7 +41,7 @@ from poetk.overlay import IconBarDirection, OverlayMode
 from poetk.overlay._menu import _PanelMenu
 from poetk.radial_menu import RadialItem
 from poetk.theme import ThemeName
-from tests.app.conftest import FakeHotkeyBackend, FakeReleases, FakeRunKey
+from tests.app.conftest import CounterTool, FakeHotkeyBackend, FakeReleases, FakeRunKey
 
 
 @pytest.fixture
@@ -532,6 +532,18 @@ class TestPanelLayout:
 
         assert app.overlay.icon_bar_position == (40, 300)
         assert app.overlay.icon_bar_direction is IconBarDirection.UP
+
+    def test_page_list_is_as_wide_on_the_first_open_as_later(
+        self, app: Application, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(CounterTool, "name", "A counter with a long name")
+        app.overlay.mode = OverlayMode.INTERACTIVE
+
+        app.open_options()
+        first = app.options.navigation.width()
+        app.open_options()
+
+        assert app.options.navigation.width() == first
 
     def test_reset_from_the_options_clears_saved_positions(
         self, make_app: Any, layout_path: Path

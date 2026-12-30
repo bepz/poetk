@@ -207,8 +207,11 @@ def _use_in_qt() -> None:
     same everywhere, in the colors of the palette.
     """
     QGuiApplication.styleHints().setColorScheme(Qt.ColorScheme.Dark)
-    # Setting a style resets the palette, so the palette comes after it.
+    # Setting a style resets the palette, and the font of lists and tables, so
+    # both come after it.
+    font = QApplication.font()
     QApplication.setStyle(_Style())
+    QApplication.setFont(font)
     _use_palette(_current)
 
 
