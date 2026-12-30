@@ -86,6 +86,11 @@ class OverlayLayout(BaseModel):
         default=None, description="Where the user moved the options icon to."
     )
     icon_bar_direction: IconBarDirection = IconBarDirection.LEFT
+    options_page_list_width: int | None = Field(
+        default=None,
+        description="How wide the user made the list of pages in the options. "
+        "Without it, the list fits its names.",
+    )
 
 
 class Application:
@@ -186,9 +191,8 @@ class Application:
         self.overlay.on_panels_hidden(lambda hidden: self._save_layout())
         self.overlay.on_panels_minimized(lambda minimized: self._save_layout())
         self.overlay.on_icon_bar_moved(self._save_layout)
-        self.options.reset_positions_requested.connect(
-            self.overlay.reset_panel_positions
-        )
+        self.options.page_list_resized.connect(self._save_layout)
+        self.options.reset_positions_requested.connect(self._reset_layout)
         self.global_config.on_change(self._apply_global_config)
 
     def start(self) -> None:
@@ -335,6 +339,12 @@ class Application:
             self.overlay.restore_minimized_panels(layout.minimized_panels)
             self.overlay.icon_bar_direction = layout.icon_bar_direction
             self.overlay.icon_bar_position = layout.icon_bar_position
+            self.options.page_list_width = layout.options_page_list_width
+
+    def _reset_layout(self) -> None:
+        self.options.page_list_width = None
+        self.overlay.reset_panel_positions()
+        self._save_layout()
 
     def _save_layout(self) -> None:
         self.layout.update(
@@ -345,6 +355,7 @@ class Application:
                 minimized_panels=sorted(self.overlay.minimized_panels),
                 icon_bar_position=self.overlay.icon_bar_position,
                 icon_bar_direction=self.overlay.icon_bar_direction,
+                options_page_list_width=self.options.page_list_width,
             )
         )
 

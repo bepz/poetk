@@ -20,6 +20,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPalette, QShowEvent
 from PySide6.QtWidgets import (
     QDialogButtonBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -57,7 +58,14 @@ from poetk.theme import ICON_SIZE
 type Resolve = Callable[[ConfigSection[Any], Resolution], None]
 
 _NAVIGATION_WIDTH = 180
-"""How wide the page list is at least. It is wider where a name needs it."""
+"""How wide the page list is at least, unless the user makes it narrower. It is
+wider where a name needs it."""
+
+_MIN_NAVIGATION_WIDTH = 100
+"""How narrow the user can make the page list."""
+
+_DIVIDER_WIDTH = 8
+"""How wide the area is that drags the line beside the page list."""
 
 TOOL_PAGE_ROLE = Qt.ItemDataRole.UserRole
 """Marks the entries of the page list that belong to a tool."""
@@ -122,8 +130,11 @@ GGG_NOTICE = (
 """The notice Grinding Gear Games asks every Path of Exile tool to show."""
 
 
-_NAVIGATION_STYLE = "QListWidget::item { padding: 6px 0; }"
-"""The delegate draws the entries: their padding only sets their height."""
+_NAVIGATION_STYLE = (
+    "QListWidget { border: none; } QListWidget::item { padding: 6px 0; }"
+)
+"""The delegate draws the entries: their padding only sets their height. The
+line at the right is the `_Divider`."""
 
 
 class _PageListDelegate(QStyledItemDelegate):
@@ -189,7 +200,10 @@ class _PageListDelegate(QStyledItemDelegate):
             painter.setOpacity(1)
         painter.setPen(text_color)
         painter.setFont(item.font)
-        painter.drawText(name_rect, Qt.AlignmentFlag.AlignVCenter, item.text)
+        name = painter.fontMetrics().elidedText(
+            item.text, Qt.TextElideMode.ElideRight, int(name_rect.width())
+        )
+        painter.drawText(name_rect, Qt.AlignmentFlag.AlignVCenter, name)
         if is_tool:
             _paint_switch(painter, switch, _is_checked(index))
         painter.restore()
@@ -226,6 +240,42 @@ class _PageListDelegate(QStyledItemDelegate):
         return True
 
 
+class _Divider(QFrame):
+    """The line between the page list and the page. Dragging it moves it."""
+
+    grabbed = Signal()
+
+    dragged = Signal(int)
+    """Emitted with how far to the right the mouse is from where it grabbed it."""
+
+    released = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFixedWidth(_DIVIDER_WIDTH)
+        self.setCursor(Qt.CursorShape.SplitHCursor)
+        theme.style(self, _divider_style)
+        self._grabbed_at: float | None = None
+
+    @override
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() is Qt.MouseButton.LeftButton:
+            # On the screen, as the divider moves along with the mouse.
+            self._grabbed_at = event.globalPosition().x()
+            self.grabbed.emit()
+
+    @override
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._grabbed_at is not None:
+            self.dragged.emit(round(event.globalPosition().x() - self._grabbed_at))
+
+    @override
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if self._grabbed_at is not None:
+            self._grabbed_at = None
+            self.released.emit()
+
+
 class OptionsPanel(QWidget):
     """Options on pages that the user picks from a list on the left.
 
@@ -241,6 +291,9 @@ class OptionsPanel(QWidget):
 
     reset_positions_requested = Signal()
     """Emitted when the user wants all panels back in their default places."""
+
+    page_list_resized = Signal()
+    """Emitted when the user changed `page_list_width`."""
 
     theme_previewed = Signal(object)
     """Emitted with the `Theme` the user chose, to show it before it's saved."""
@@ -281,11 +334,17 @@ class OptionsPanel(QWidget):
 
         self.navigation = QListWidget()
         self.navigation.setHorizontalScrollBarPolicy(
-            Qt.ScrollBarPolicy.ScrollBarAlwaysOff  # It fits the names.
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff  # Long names end with "…".
         )
         self.navigation.setItemDelegate(_PageListDelegate(self.navigation))
         self.navigation.setMouseTracking(True)  # Hovered names light up.
         self.navigation.setStyleSheet(_NAVIGATION_STYLE)
+        self._page_list_width: int | None = None
+        self.divider = _Divider()
+        self._width_when_grabbed = 0
+        self.divider.grabbed.connect(self._grab_divider)
+        self.divider.dragged.connect(self._drag_divider)
+        self.divider.released.connect(self.page_list_resized)
         self.pages = QStackedWidget()
         self.navigation.currentItemChanged.connect(
             lambda current, previous: self._show_page_of(current)
@@ -307,7 +366,9 @@ class OptionsPanel(QWidget):
         self.apply_button.clicked.connect(self.apply)
 
         body = QHBoxLayout()
+        body.setSpacing(0)  # The divider has the space.
         body.addWidget(self.navigation)
+        body.addWidget(self.divider)
         body.addWidget(self.pages, stretch=1)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -370,14 +431,24 @@ class OptionsPanel(QWidget):
         about = self._add_page("About", self._about_page())
         about.setIcon(theme.icon(ABOUT_ICON))
         self._show_tool_hotkeys()
-        self._fit_navigation()
+        self._size_navigation()
         self.navigation.setCurrentRow(0)
 
     @override
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
         # Only now has the scroll bar the width that the overlay's style gives it.
-        self._fit_navigation()
+        self._size_navigation()
+
+    @property
+    def page_list_width(self) -> int | None:
+        """How wide the user made the page list, or `None` to fit its names."""
+        return self._page_list_width
+
+    @page_list_width.setter
+    def page_list_width(self, width: int | None) -> None:
+        self._page_list_width = width
+        self._size_navigation()
 
     @property
     def page_titles(self) -> list[str]:
@@ -506,15 +577,28 @@ class OptionsPanel(QWidget):
         self.navigation.addItem(item)
         return item
 
-    def _fit_navigation(self) -> None:
-        """Make the page list as wide as its longest name needs.
+    def _grab_divider(self) -> None:
+        self._width_when_grabbed = self.navigation.width()
+
+    def _drag_divider(self, distance: int) -> None:
+        # The page can't get smaller than its content.
+        widest = self.width() - _DIVIDER_WIDTH - self.pages.minimumSizeHint().width()
+        width = min(self._width_when_grabbed + distance, widest)
+        self.page_list_width = max(width, _MIN_NAVIGATION_WIDTH)
+
+    def _size_navigation(self) -> None:
+        self.navigation.setFixedWidth(self._page_list_width or self._fitting_width())
+
+    def _fitting_width(self) -> int:
+        """How wide the page list has to be for its longest name.
 
         Each entry has room for an icon and a switch, and the list for its
         scroll bar, in case its pages don't fit in its height.
         """
         metrics = self.navigation.fontMetrics()
         name = max(
-            metrics.horizontalAdvance(item.text()) for item in self._page_items()
+            (metrics.horizontalAdvance(item.text()) for item in self._page_items()),
+            default=0,  # The pages aren't built yet.
         )
         entry = (
             ICON_SIZE.width()
@@ -526,9 +610,7 @@ class OptionsPanel(QWidget):
         )
         scroll_bar = self.navigation.verticalScrollBar().sizeHint().width()
         frame = 2 * self.navigation.frameWidth()
-        self.navigation.setFixedWidth(
-            max(_NAVIGATION_WIDTH, entry + scroll_bar + frame)
-        )
+        return max(_NAVIGATION_WIDTH, entry + scroll_bar + frame)
 
     def _add_separator(self) -> None:
         item = QListWidgetItem()
@@ -836,3 +918,11 @@ def _validate[M: BaseModel](
             field = ".".join(str(part) for part in details["loc"])
             errors.append(f"{title} > {field}: {details['msg']}")
         return None
+
+
+def _divider_style(colors: theme.Theme) -> str:
+    line = theme.translucent(colors.accent, _SEPARATOR_ALPHA)
+    return f"""
+QFrame {{ border: none; border-left: 1px solid {line}; }}
+QFrame:hover {{ border-left-color: {colors.accent}; }}
+"""

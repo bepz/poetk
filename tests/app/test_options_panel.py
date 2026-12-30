@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, Field
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QImage, QKeySequence
 from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFormLayout,
@@ -674,6 +674,71 @@ def test_page_list_fits_long_names(
 
 def test_page_list_keeps_its_width_with_short_names(panel: OptionsPanel) -> None:
     assert panel.navigation.width() == 180
+
+
+def drag_divider(qtbot: QtBot, panel: OptionsPanel, distance: int) -> None:
+    start = QPoint(3, 50)
+    end = start + QPoint(distance, 0)
+    qtbot.mousePress(panel.divider, Qt.MouseButton.LeftButton, pos=start)
+    qtbot.mouseMove(panel.divider, end)
+    qtbot.mouseRelease(panel.divider, Qt.MouseButton.LeftButton, pos=start)
+
+
+def test_dragging_the_divider_resizes_the_page_list(
+    qtbot: QtBot, panel: OptionsPanel
+) -> None:
+    panel.resize(1600, 700)
+    panel.show()
+
+    with qtbot.waitSignal(panel.page_list_resized):
+        drag_divider(qtbot, panel, 40)
+    assert panel.page_list_width == panel.navigation.width() == 220
+
+    panel.refresh()
+    assert panel.navigation.width() == 220
+
+    panel.page_list_width = None
+    assert panel.navigation.width() == 180
+
+
+def test_dragging_the_divider_stops_at_the_smallest_sizes(
+    qtbot: QtBot, panel: OptionsPanel
+) -> None:
+    panel.resize(1600, 700)
+    panel.show()
+
+    drag_divider(qtbot, panel, 5000)
+    qtbot.waitUntil(
+        lambda: panel.pages.width() == panel.pages.minimumSizeHint().width()
+    )
+    assert panel.width() == 1600
+
+    drag_divider(qtbot, panel, -5000)
+    assert panel.navigation.width() == 100
+
+
+def test_only_the_left_mouse_button_drags_the_divider(
+    qtbot: QtBot, panel: OptionsPanel
+) -> None:
+    with qtbot.assertNotEmitted(panel.page_list_resized):
+        qtbot.mousePress(panel.divider, Qt.MouseButton.RightButton)
+        qtbot.mouseMove(panel.divider, QPoint(50, 0))
+        qtbot.mouseRelease(panel.divider, Qt.MouseButton.RightButton)
+
+    assert panel.page_list_width is None
+
+
+def test_names_that_dont_fit_end_with_an_ellipsis(panel: OptionsPanel) -> None:
+    item = panel.tool_item("counter")
+    panel.page_list_width = 120
+
+    def drawn(name: str) -> QImage:
+        item.setText(name)
+        return panel.navigation.grab().toImage()
+
+    name = "Counter of many things"
+    shortened = [f"{name[:length]}…" for length in range(len(name))]
+    assert drawn(name) in [drawn(short) for short in shortened]
 
 
 @pytest.mark.parametrize("name", ["General", "Menus", "About"])

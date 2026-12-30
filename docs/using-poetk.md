@@ -130,6 +130,10 @@ One page per tool
 About
 :   The version of poetk, its license, and the software it uses.
 
+Drag the line beside the list of pages to make the list wider or narrower.
+Names that don't fit end with "…". poetk remembers the width, also across
+restarts, and *Reset panel positions* makes the list fit its names again.
+
 **OK** saves your changes and closes the options, **Apply** saves them and
 keeps the options open, and **Cancel** discards them.
 

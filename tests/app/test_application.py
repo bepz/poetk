@@ -533,6 +533,19 @@ class TestPanelLayout:
         assert app.overlay.icon_bar_position == (40, 300)
         assert app.overlay.icon_bar_direction is IconBarDirection.UP
 
+    def test_width_of_the_page_list_is_saved_and_restored(
+        self, make_app: Any, layout_path: Path
+    ) -> None:
+        app = make_app()
+        app.start()
+        app.options.page_list_width = 250
+        app.options.page_list_resized.emit()
+
+        restarted = make_app()
+        restarted.start()
+
+        assert restarted.options.page_list_width == 250
+
     def test_page_list_is_as_wide_on_the_first_open_as_later(
         self, app: Application, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -549,7 +562,14 @@ class TestPanelLayout:
         self, make_app: Any, layout_path: Path
     ) -> None:
         layout_path.write_text(
-            json.dumps({"overlay": {"panel_positions": {"counter": [300, 200]}}})
+            json.dumps(
+                {
+                    "overlay": {
+                        "panel_positions": {"counter": [300, 200]},
+                        "options_page_list_width": 250,
+                    }
+                }
+            )
         )
         app = make_app()
         app.start()
@@ -558,7 +578,9 @@ class TestPanelLayout:
 
         saved = json.loads(layout_path.read_text())
         assert saved["overlay"]["panel_positions"] == {}
+        assert saved["overlay"]["options_page_list_width"] is None
         assert app.overlay.panel_positions == {}
+        assert app.options.page_list_width is None
 
     def test_invalid_layout_is_ignored(
         self, make_app: Any, layout_path: Path, messages: list[str]
