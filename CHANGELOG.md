@@ -4,6 +4,13 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.20.1 (2026-12-30)
+
+### Fixes
+
+- **App:** Collect garbage in the main thread only
+- **Economy:** Show when more are listed than poe.ninja counted
+
 ## 0.20.0 (2026-12-30)
 
 ### Features

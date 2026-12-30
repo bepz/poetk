@@ -1,6 +1,6 @@
 [project]
 name = "poetk-whispers"
-version = "0.20.0"
+version = "0.20.1"
 description = "poetk tool: your whispers, one conversation per player"
 readme = "README.md"
 authors = [
