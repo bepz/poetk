@@ -4,6 +4,27 @@ All notable changes to poetk and its built-in tools. Versions follow
 [Semantic Versioning](https://semver.org/): until 1.0.0, a breaking change
 raises the minor version, e.g. from 0.1.x to 0.2.0.
 
+## 0.20.0 (2026-12-30)
+
+### Features
+
+- **Client Log:** Let tools read events from before they started
+- **Craft Assist:** Remove the explanatory texts
+- **Economy:** Search the prices of unique items and tablets
+- **Game Data:** Add the pictures of unique items and tablets
+- **Options:** Resize the list of pages by dragging its divider
+- **Tool:** Let tools write in the game's chat
+- **Whispers:** Add a tool that shows whispers as conversations
+- **Whispers:** Group all conversations by day and show search matches
+- **Whispers:** Put the names of items in brackets
+
+### Fixes
+
+- **Game Data:** Add the mods that only the genesis tree adds
+- **Notes:** Keep the editor minimized across restarts
+- **Options:** Show the longest name in full in the list of pages
+- **Prices:** Tell poe.ninja whom to contact again
+
 ## 0.19.0 (2026-12-27)
 
 ### Features
