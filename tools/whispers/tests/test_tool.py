@@ -1,12 +1,13 @@
 from collections.abc import Iterator
-from datetime import datetime
+from datetime import date, datetime
 from importlib.metadata import entry_points
 from pathlib import Path
 
 import pytest
+from poetk_whispers import history
 from poetk_whispers.tool import Whispers
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QColor, QGuiApplication, QTextTable
 from PySide6.QtWidgets import QPushButton, QTabBar
 from pytestqt.qtbot import QtBot
 
@@ -15,6 +16,12 @@ from poetk.testing import ToolTester
 
 MONDAY = datetime(2026, 12, 28, 22, 14, 5)
 TUESDAY = datetime(2026, 12, 29, 3, 45, 43)
+
+
+@pytest.fixture(autouse=True)
+def today(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make it the day of `TUESDAY`."""
+    monkeypatch.setattr(history, "today", TUESDAY.date)
 
 
 @pytest.fixture
@@ -40,9 +47,21 @@ def lines(tool: Whispers) -> list[str]:
 
 
 def listed(tool: Whispers) -> list[str]:
-    """The conversations in the history."""
-    players = tool.view.history.players
-    return [players.item(row).text() for row in range(players.count())]
+    """The rows of the history."""
+    rows = tool.view.history.list
+    return [rows.item(row).text() for row in range(rows.count())]
+
+
+def marked(tool: Whispers) -> list[str]:
+    """The whispers that are highlighted in the shown conversation."""
+    (table,) = tool.view.transcript.document().rootFrame().childFrames()
+    assert isinstance(table, QTextTable)
+    cells = [table.cellAt(row, 2) for row in range(table.rows())]
+    return [
+        cell.firstCursorPosition().block().text()
+        for cell in cells
+        if cell.format().background().style() is not Qt.BrushStyle.NoBrush
+    ]
 
 
 def click_tab(qtbot: QtBot, tool: Whispers, player: str) -> None:
@@ -60,10 +79,16 @@ def close_tab(tool: Whispers, player: str) -> None:
     button.click()
 
 
-def open_from_history(tool: Whispers, player: str) -> None:
-    players = tool.view.history.players
-    (item,) = players.findItems(player, Qt.MatchFlag.MatchStartsWith)
-    players.itemClicked.emit(item)
+def click_row(qtbot: QtBot, tool: Whispers, row: int) -> None:
+    """Click a row of the history."""
+    rows = tool.view.history.list
+    position = rows.visualItemRect(rows.item(row)).center()
+    qtbot.mouseClick(rows.viewport(), Qt.MouseButton.LeftButton, pos=position)
+
+
+def click_in_history(qtbot: QtBot, tool: Whispers, text: str) -> None:
+    """Click the row of the history that says ``text``."""
+    click_row(qtbot, tool, listed(tool).index(text))
 
 
 def test_is_registered_as_poetk_tool() -> None:
@@ -209,7 +234,7 @@ class TestRestart:
 
         assert tool.view.tabs.players == []
         assert tool.view.shows_history
-        assert listed(tool) == ["Exile, 28 December 2026"]
+        assert listed(tool) == ["Yesterday 28 December 2026", "22:14 Exile hello"]
 
     def test_closed_tabs_stay_closed(
         self, tester: ToolTester[Whispers], tool: Whispers
@@ -245,18 +270,153 @@ class TestHistory:
         click_tab(qtbot, tool, "Ranger")  # It is selected already.
         assert not tool.view.shows_history
 
-    def test_search_and_open(self, tool: Whispers) -> None:
+    def test_lists_the_newest_whisper_of_each_player(
+        self, tester: ToolTester[Whispers], tool: Whispers
+    ) -> None:
+        tester.log("@To Ranger: bye", at=TUESDAY)
+
+        assert listed(tool) == [
+            *("Today", "03:45 Ranger You: bye"),
+            *("Yesterday 28 December 2026", "22:14 Exile hello"),
+        ]
+
+    @pytest.mark.parametrize("clicked", ["Exile 1 match", "Yesterday hello"])
+    def test_search_and_open(
+        self,
+        qtbot: QtBot,
+        tester: ToolTester[Whispers],
+        tool: Whispers,
+        clicked: str,
+    ) -> None:
+        tester.show()
         close_tab(tool, "Exile")
         close_tab(tool, "Ranger")
         assert tool.view.shows_history
 
-        tool.view.history.search.setText("hello")
-        assert listed(tool) == ["Exile, 28 December 2026"]
-        open_from_history(tool, "Exile")
+        tool.view.history.search.setText("HELLO")
+        assert listed(tool) == ["Exile 1 match", "Yesterday hello"]
+        click_in_history(qtbot, tool, clicked)
 
         assert tool.view.tabs.players == ["Exile"]
         assert not tool.view.shows_history
         assert "hello" in lines(tool)
+
+    @pytest.mark.parametrize("found", ["message 0", "message 25", "message 49"])
+    def test_a_found_whisper_is_in_view_and_highlighted(
+        self,
+        qtbot: QtBot,
+        tester: ToolTester[Whispers],
+        tool: Whispers,
+        found: str,
+    ) -> None:
+        for number in range(50):
+            tester.log(f"@From Monk: message {number}", at=TUESDAY)
+        tester.show()
+        for player in ("Monk", "Exile", "Ranger"):
+            close_tab(tool, player)
+        tool.view.history.search.setText(found)
+        click_row(qtbot, tool, 1)
+
+        transcript = tool.view.transcript
+        line = transcript.cursorRect(transcript.document().find(found))
+        assert transcript.viewport().rect().contains(line)
+        assert marked(tool) == [found]
+
+        place = transcript.verticalScrollBar().value()
+        tester.log("@From Exile: hello again", at=TUESDAY)
+        assert transcript.verticalScrollBar().value() == place
+        assert marked(tool) == [found]
+
+        click_tab(qtbot, tool, "Monk")
+        assert marked(tool) == []
+
+    def test_only_the_found_one_of_equal_whispers_is_highlighted(
+        self, qtbot: QtBot, tester: ToolTester[Whispers], tool: Whispers
+    ) -> None:
+        tester.log("@From Ranger: hi", at=TUESDAY)
+        tester.show()
+        tool.view.history_button.click()
+        tool.view.history.search.setText("hi")
+        click_row(qtbot, tool, 1)
+
+        assert marked(tool) == ["hi"]
+
+    def test_without_a_search_nothing_is_highlighted(
+        self, qtbot: QtBot, tester: ToolTester[Whispers], tool: Whispers
+    ) -> None:
+        tester.show()
+        tool.view.history_button.click()
+
+        click_in_history(qtbot, tool, "22:14 Exile hello")
+
+        assert tool.shown == "Exile"
+        assert marked(tool) == []
+
+    def test_days_cant_be_clicked(
+        self, qtbot: QtBot, tester: ToolTester[Whispers], tool: Whispers
+    ) -> None:
+        tester.show()
+        tool.view.history_button.click()
+
+        click_in_history(qtbot, tool, "Today")
+
+        assert tool.view.shows_history
+
+    def test_a_new_day_shows_when_it_opens(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tester: ToolTester[Whispers],
+        tool: Whispers,
+    ) -> None:
+        tester.show()
+        monkeypatch.setattr(history, "today", lambda: date(2026, 12, 30))
+
+        tool.view.history_button.click()
+
+        assert listed(tool)[0] == "Yesterday 29 December 2026"
+
+    def test_new_whispers_keep_the_users_place_and_a_search_starts_at_the_top(
+        self, tester: ToolTester[Whispers], tool: Whispers
+    ) -> None:
+        for number in range(50):
+            tester.log(f"@From Player{number}: hi", at=TUESDAY)
+        tester.show()
+        tool.view.history_button.click()
+        scroll_bar = tool.view.history.list.verticalScrollBar()
+
+        scroll_bar.setValue(100)
+        tester.log("@From Exile: one more", at=TUESDAY)
+        assert scroll_bar.value() == 100
+
+        tool.view.history.search.setText("hi")
+        assert scroll_bar.value() == 0
+
+    def test_long_whispers_are_cut_off(
+        self, tester: ToolTester[Whispers], tool: Whispers
+    ) -> None:
+        tester.log(f"@From Exile: {'many words ' * 50}", at=TUESDAY)
+        tester.show()
+        tool.view.history_button.click()
+        rows = tool.view.history.list
+
+        assert not rows.grab().isNull()
+        assert rows.horizontalScrollBar().maximum() == 0
+
+    def test_the_line_below_the_mouse_is_highlighted(
+        self, qtbot: QtBot, tester: ToolTester[Whispers], tool: Whispers
+    ) -> None:
+        tester.show()
+        tool.view.history_button.click()
+        rows = tool.view.history.list.viewport()
+        line = tool.view.history.list.visualItemRect(tool.view.history.list.item(1))
+
+        def background() -> QColor:
+            return rows.grab(line).toImage().pixelColor(1, 1)
+
+        before = background()
+        qtbot.mouseMove(rows, line.center())
+
+        assert background() != before
 
 
 class TestButtons:

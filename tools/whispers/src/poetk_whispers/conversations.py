@@ -1,5 +1,6 @@
 """The whispers of the client log, as one conversation per player."""
 
+import re
 from collections.abc import Iterable, Sequence
 
 from poetk import ChatChannel, ChatMessage
@@ -18,6 +19,27 @@ def is_whisper(message: ChatMessage) -> bool:
 def is_own(whisper: ChatMessage) -> bool:
     """Whether the user sent ``whisper``. Its sender is who it went to then."""
     return whisper.channel is ChatChannel.WHISPER_SENT
+
+
+def is_match(text: str, query: str) -> bool:
+    """Whether ``text`` contains ``query``, in upper or lower case."""
+    return _pattern(query).search(text) is not None
+
+
+def split_at_matches(text: str, query: str) -> Sequence[tuple[str, bool]]:
+    """The parts of ``text``, each with whether it matches ``query``.
+
+    They alternate, and the first one, which may be empty, doesn't match.
+    """
+    if not query:
+        return [(text, False)]
+    parts = _pattern(query).split(text)
+    return [(part, index % 2 == 1) for index, part in enumerate(parts)]
+
+
+def _pattern(query: str) -> re.Pattern[str]:
+    # The group makes `split` keep the matches.
+    return re.compile(f"({re.escape(query)})", re.IGNORECASE)
 
 
 class Conversations:
@@ -46,12 +68,9 @@ class Conversations:
 
     def search(self, query: str) -> Sequence[str]:
         """The `players` whose name or conversation contains ``query``."""
-        wanted = query.casefold()
         return [
             player
             for player in self.players
-            if wanted in player.casefold()
-            or any(
-                wanted in whisper.text.casefold() for whisper in self._whispers[player]
-            )
+            if is_match(player, query)
+            or any(is_match(whisper.text, query) for whisper in self._whispers[player])
         ]

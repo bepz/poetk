@@ -44,9 +44,25 @@ held.
 ## History
 
 The clock at the top right lists every conversation, also those without a tab.
-Type into the search field to only list those whose player or whispers contain
-what you typed, and click one to open it. Without open tabs, the list always
-shows.
+Each has its newest whisper next to the player's name, below headings for when
+that was:
+
+```text
+Today
+14:32   Exile_One      thanks!
+Yesterday  29 December 2026
+22:41   MapRunner      You: sure, one minute
+Earlier in December
+20 Dec  Old_Friend     long time no see
+```
+
+Type into the search field to find players and whispers. The whispers that
+contain what you typed are listed below their player, the newest first. If only
+the name of a player matches, their newest whisper is there instead.
+
+Click a row to open the conversation. If you searched for a whisper, the
+conversation opens at that whisper and highlights it. Without open tabs, the
+list always shows.
 
 ## Where the whispers are
 

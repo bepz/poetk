@@ -1,7 +1,7 @@
 from datetime import datetime
 
 import pytest
-from poetk_whispers.conversations import Conversations
+from poetk_whispers.conversations import Conversations, split_at_matches
 
 from poetk import ChatChannel, ChatMessage
 
@@ -46,3 +46,25 @@ def test_search_looks_at_names_and_whispers(
     conversations: Conversations, query: str, found: list[str]
 ) -> None:
     assert conversations.search(query) == found
+
+
+@pytest.mark.parametrize(
+    ("query", "parts"),
+    [
+        ("", [("Ring (rare) ring", False)]),
+        ("amulet", [("Ring (rare) ring", False)]),
+        (
+            "ring",
+            [
+                ("", False),
+                ("Ring", True),
+                (" (rare) ", False),
+                ("ring", True),
+                ("", False),
+            ],
+        ),
+        ("(rare)", [("Ring ", False), ("(rare)", True), (" ring", False)]),
+    ],
+)
+def test_split_at_matches(query: str, parts: list[tuple[str, bool]]) -> None:
+    assert split_at_matches("Ring (rare) ring", query) == parts

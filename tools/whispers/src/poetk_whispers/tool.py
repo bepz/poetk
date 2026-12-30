@@ -96,10 +96,10 @@ class Whispers(Tool):
         self._save()
         self._show(keep_place=reading)
 
-    def _choose(self, player: str) -> None:
+    def _choose(self, player: str, whisper: ChatMessage | None = None) -> None:
         self.shown = player
         self.view.history_button.setChecked(False)
-        self._show()
+        self._show(marked=whisper)
 
     def _close(self, player: str) -> None:
         tabs = self.open_tabs
@@ -112,10 +112,10 @@ class Whispers(Tool):
         self._save()
         self._show()
 
-    def _open_from_history(self, player: str) -> None:
+    def _open_from_history(self, player: str, whisper: ChatMessage | None) -> None:
         self._open.add(player)
         self._save()
-        self._choose(player)
+        self._choose(player, whisper)
 
     def _reply(self) -> None:
         self.context.write_to_chat(f"@{self.shown} ", send=False)
@@ -131,9 +131,13 @@ class Whispers(Tool):
         self._state.open_tabs = self.open_tabs
         self._state_file.save(self._state)
 
-    def _show(self, *, keep_place: bool = False) -> None:
+    def _show(
+        self, *, keep_place: bool = False, marked: ChatMessage | None = None
+    ) -> None:
         self.view.show_tabs(self.open_tabs, self.shown)
         self.view.history.show_conversations(self.conversations)
         if self.shown is not None:
             whispers = self.conversations.whispers_with(self.shown)
-            self.view.transcript.show_whispers(whispers, keep_place=keep_place)
+            self.view.transcript.show_whispers(
+                whispers, keep_place=keep_place, marked=marked
+            )

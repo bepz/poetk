@@ -1,12 +1,13 @@
 """A conversation, written down like a transcript."""
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from datetime import date
 from html import escape
 from itertools import groupby
 from typing import override
 
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QColor, QTextTable, QTextTableCell
 from PySide6.QtWidgets import QFrame, QTextBrowser
 
 from poetk import ChatMessage, theme
@@ -16,6 +17,9 @@ TRANSCRIPT_SIZE = QSize(460, 320)
 """How large a transcript is until the user resizes the panel."""
 
 YOU = "You"
+
+MARK_ALPHA = 60
+"""How strong the background of the marked whisper is."""
 
 
 def format_day(day: date) -> str:
@@ -33,6 +37,7 @@ class Transcript(QTextBrowser):
         """Create an empty transcript."""
         super().__init__()
         self._whispers: Sequence[ChatMessage] = ()
+        self._marked: ChatMessage | None = None
         self._at_end = True
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -47,7 +52,11 @@ class Transcript(QTextBrowser):
         theme.follow(self, self._render)
 
     def show_whispers(
-        self, whispers: Sequence[ChatMessage], *, keep_place: bool = False
+        self,
+        whispers: Sequence[ChatMessage],
+        *,
+        keep_place: bool = False,
+        marked: ChatMessage | None = None,
     ) -> None:
         """Show the conversation ``whispers``, oldest first.
 
@@ -55,10 +64,17 @@ class Transcript(QTextBrowser):
             whispers: What to show.
             keep_place: Stay where the user scrolled to, e.g. as the same
                 conversation has a new whisper, instead of going to the end.
+                What was marked stays marked.
+            marked: One of ``whispers`` to highlight and go to, instead of
+                going to the end.
         """
         self._whispers = whispers
-        self._at_end = self._at_end or not keep_place
+        if not keep_place:
+            self._marked = marked
+            self._at_end = True
         self._render(theme.current())
+        if marked is not None:
+            self._scroll_to(marked)
 
     @override
     def sizeHint(self) -> QSize:
@@ -72,8 +88,33 @@ class Transcript(QTextBrowser):
         scroll_bar = self.verticalScrollBar()
         at_end, scrolled = self._at_end, scroll_bar.value()
         self.setHtml(_html(self._whispers, colors))
+        if self._marked is not None:
+            self._highlight(self._marked, colors)
         self._at_end = at_end
         scroll_bar.setValue(scroll_bar.maximum() if at_end else scrolled)
+
+    def _highlight(self, whisper: ChatMessage, colors: theme.Theme) -> None:
+        background = QColor(colors.accent)
+        background.setAlpha(MARK_ALPHA)
+        for cell in self._cells(whisper):
+            cell_format = cell.format()
+            cell_format.setBackground(background)
+            cell.setFormat(cell_format)
+
+    def _scroll_to(self, whisper: ChatMessage) -> None:
+        """Have ``whisper`` in the middle, if there is enough above and below it."""
+        *_, text = self._cells(whisper)
+        line = self.cursorRect(text.firstCursorPosition())
+        scroll_bar = self.verticalScrollBar()
+        from_middle = line.center().y() - self.viewport().rect().center().y()
+        scroll_bar.setValue(scroll_bar.value() + from_middle)
+
+    def _cells(self, whisper: ChatMessage) -> Sequence[QTextTableCell]:
+        """The cells of ``whisper``'s row: the time, who wrote it, and the text."""
+        (table,) = self.document().rootFrame().childFrames()
+        assert isinstance(table, QTextTable)
+        row = _row_number(self._whispers, whisper)
+        return [table.cellAt(row, column) for column in range(table.columns())]
 
     def _scrolled(self, value: int) -> None:
         self._at_end = value == self.verticalScrollBar().maximum()
@@ -83,9 +124,22 @@ class Transcript(QTextBrowser):
             self.verticalScrollBar().setValue(maximum)
 
 
+def _by_day(
+    whispers: Sequence[ChatMessage],
+) -> Iterator[tuple[date, Iterator[ChatMessage]]]:
+    return groupby(whispers, lambda whisper: whisper.timestamp.date())
+
+
+def _row_number(whispers: Sequence[ChatMessage], wanted: ChatMessage) -> int:
+    """The row of ``wanted`` in the transcript, where each day has a heading."""
+    rows = [row for _, of_day in _by_day(whispers) for row in (None, *of_day)]
+    # Not `rows.index`, as somebody may write the same twice within a second.
+    return next(number for number, row in enumerate(rows) if row is wanted)
+
+
 def _html(whispers: Sequence[ChatMessage], colors: theme.Theme) -> str:
     rows: list[str] = []
-    for day, of_day in groupby(whispers, lambda whisper: whisper.timestamp.date()):
+    for day, of_day in _by_day(whispers):
         rows.append(
             f'<tr><td colspan="3" style="color: {colors.accent}; padding-top: 8px;">'
             f"<b>{day:%A}, {format_day(day)}</b></td></tr>"

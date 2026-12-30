@@ -7,9 +7,6 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
-    QLineEdit,
-    QListWidget,
-    QListWidgetItem,
     QPushButton,
     QSizePolicy,
     QStackedWidget,
@@ -19,13 +16,10 @@ from PySide6.QtWidgets import (
 )
 
 from poetk import icon_button, theme
-from poetk_whispers.conversations import Conversations
-from poetk_whispers.transcript import Transcript, format_day
+from poetk_whispers.history import History
+from poetk_whispers.transcript import Transcript
 
 ICONS = Path(__file__).with_name("icons")
-
-HISTORY_STYLE = "QListWidget { border: none; } QListWidget::item { padding: 2px 6px; }"
-"""Compact rows, and no line at the right, as nothing is next to the list."""
 
 CLOSE_BUTTON_SIZE = 16
 CLOSE_ICON_SIZE = QSize(10, 10)
@@ -84,44 +78,6 @@ class PlayerTabs(QTabBar):
         theme.style(button, _close_button_style)
         button.clicked.connect(partial(self.closed.emit, player))
         return button
-
-
-class History(QWidget):
-    """Finds every conversation, also those without a tab."""
-
-    chosen = Signal(str)
-    """The user clicked the conversation with this player."""
-
-    def __init__(self) -> None:
-        """Create the history, without conversations."""
-        super().__init__()
-        self._conversations = Conversations([])
-        self.search = QLineEdit()
-        self.search.setPlaceholderText("Search players and messages")
-        self.search.setClearButtonEnabled(True)
-        self.search.textChanged.connect(lambda: self._list())
-        self.players = QListWidget()
-        self.players.setStyleSheet(HISTORY_STYLE)
-        self.players.itemClicked.connect(
-            lambda item: self.chosen.emit(item.data(Qt.ItemDataRole.UserRole))
-        )
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.search)
-        layout.addWidget(self.players)
-
-    def show_conversations(self, conversations: Conversations) -> None:
-        """List ``conversations``, or those of them that match the search."""
-        self._conversations = conversations
-        self._list()
-
-    def _list(self) -> None:
-        self.players.clear()
-        for player in self._conversations.search(self.search.text()):
-            newest = self._conversations.whispers_with(player)[-1]
-            item = QListWidgetItem(f"{player}, {format_day(newest.timestamp)}")
-            item.setData(Qt.ItemDataRole.UserRole, player)
-            self.players.addItem(item)
 
 
 class WhispersView(QWidget):
